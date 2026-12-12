@@ -38,9 +38,8 @@ ProfileCard::ProfileCard(QWidget *parent)
     _bio->setAlignment(Qt::AlignCenter);
     _bio->setWordWrap(true);
     // Shirone title-large (22/28), body-medium (14/21). Component-local typography.
-    QFont bioFont = UiFont::make(14);
+    QFont bioFont = UiFont::make(UiMetrics::Profile::BioFontSize);
     bioFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
-    bioFont.setPixelSize(14);
     _bio->setFont(bioFont);
     QFont nameFont = UiFont::make(22, QFont::Bold);
     nameFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
@@ -123,7 +122,9 @@ void ProfileCard::setAvatar(const QPixmap &avatar)
 void ProfileCard::applyBio()
 {
     _bio->setText(
-        QStringLiteral("<p style='line-height:150%; margin:0'>%1</p>").arg(_bioText.toHtmlEscaped()));
+        QStringLiteral("<p style='line-height:%1px; margin:0'>%2</p>")
+            .arg(UiMetrics::Profile::BioLineHeight)
+            .arg(_bioText.toHtmlEscaped()));
     updateGeometry();
 }
 

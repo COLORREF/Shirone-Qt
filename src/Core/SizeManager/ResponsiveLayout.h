@@ -20,6 +20,7 @@ struct Metrics
     int gap = 16;
     int cardRadius = 16;
     int bannerHeight = 240;
+    int bannerPanelOverlap = 0;
     int waveHeight = 0;
     bool stacked = false;
     bool compactPostCards = false; // Shirone 的视口 md 断点。
@@ -63,6 +64,8 @@ inline ResponsiveLayout::Metrics layoutForViewport(QSize viewport)
                           : width < 768  ? qMax(438, qRound(viewport.height() * 0.75))
                           : width < 1024 ? qMax(500, qRound(viewport.height() * 0.70))
                                          : qRound(viewport.height() * 0.65);
+    result.bannerPanelOverlap = width < 768 ? UiMetrics::Banner::CompactPanelOverlap
+                                          : UiMetrics::Banner::PanelOverlap;
     result.waveHeight = viewport.width() >= 768 ? qRound(qBound(72.0, viewport.height() * 0.15, 152.0))
                                                 : qRound(qBound(width < 480 ? 40.0 : 48.0, viewport.height() * 0.08, 72.0));
     return result;

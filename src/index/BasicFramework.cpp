@@ -83,6 +83,9 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
     if (!_content || !_wave)
         return;
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
+    _bannerSpace->changeSize(0, metrics.bannerHeight - metrics.bannerPanelOverlap,
+                             QSizePolicy::Minimum, QSizePolicy::Fixed);
+    _vboxLayout->invalidate();
     _content->applyLayout(metrics);
     _wave->setCompact(metrics.compactPostCards);
     _wave->setFixedHeight(metrics.waveHeight);
@@ -122,8 +125,12 @@ void BasicFramework::initMainUI()
     _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);
-    _vboxLayout->addWidget(_bannerCarousel);
+    // Banner 保留完整绘制高度，正文从波浪底部的重叠区进入。
+    _bannerSpace = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Fixed);
+    _vboxLayout->addItem(_bannerSpace);
     _vboxLayout->addWidget(_content);
+    _bannerCarousel->resize(_scrollContent->width(), _bannerCarousel->height());
+    _bannerCarousel->lower();
 
     _bannerCarousel->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Fixed);
 
@@ -183,12 +190,15 @@ void BasicFramework::initMainUI()
     // 滚动移动内容容器，布局/窗口缩放改变视口或 Banner 的几何；均按需更新，无轮询。
     for (QWidget *widget : {viewport(), _scrollContent, static_cast<QWidget *>(_bannerCarousel)})
         widget->installEventFilter(this);
+    _bannerCarousel->show(); // Banner 在资源加载完成后创建，且不由外层布局负责显示。
     updateBannerPlayback();
 }
 
 bool BasicFramework::eventFilter(QObject *watched, QEvent *event)
 {
     const bool handled = ScrollArea::eventFilter(watched, event);
+    if (watched == _scrollContent && event->type() == QEvent::Resize && _bannerCarousel)
+        _bannerCarousel->resize(_scrollContent->width(), _bannerCarousel->height());
     if (watched == viewport() || watched == _scrollContent || watched == _bannerCarousel)
     {
         switch (event->type())

@@ -24,6 +24,11 @@ constexpr int Gap = 8;
 constexpr int TopGap = 12;
 constexpr int BottomGap = 4;
 }
+namespace Profile
+{
+constexpr int BioFontSize = 14;
+constexpr int BioLineHeight = 21;
+}
 namespace Pagination
 {
 constexpr int PageSize = 8;
@@ -40,6 +45,8 @@ constexpr int AdjacentPages = 2;
 }
 namespace Banner
 {
+constexpr int PanelOverlap = 16;
+constexpr int CompactPanelOverlap = 7; // 0.5rem at the narrow layout's 14px root size.
 constexpr int TitleWeight = 700;
 constexpr int SubtitleWeight = 400;
 constexpr qreal TitleLineHeight = 1.1;

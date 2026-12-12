@@ -351,13 +351,15 @@ void ContentWidget::paintEvent(QPaintEvent *event)
     Q_UNUSED(event);
     QPainter painter(this);
     painter.setPen(Qt::PenStyle::NoPen);
-    painter.fillRect(rect(), Palette::instance()[ColorRole::PageBg]);
+    painter.fillRect(rect().adjusted(0, _bannerOverlap, 0, 0), Palette::instance()[ColorRole::PageBg]);
 }
 
-void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics) const
+void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     _parcelLayout->setSpacing(metrics.gap);
-    _parcelLayout->setContentsMargins(metrics.margin, metrics.gap, metrics.margin, metrics.gap);
+    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, metrics.gap);
+    _bannerOverlap = metrics.bannerPanelOverlap;
+    update();
     _leftBarLayout->setSpacing(metrics.gap);
     _leftSticky->contentLayout()->setSpacing(metrics.gap);
     _leftSticky->setStickyEnabled(!metrics.stacked);

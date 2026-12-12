@@ -31,6 +31,7 @@ class BasicFramework : public ScrollArea
   private:
     QWidget *_scrollContent;
     QVBoxLayout *_vboxLayout;
+    QSpacerItem *_bannerSpace = nullptr;
     BannerCarouselWidget *_bannerCarousel = nullptr;
     QVBoxLayout *_bannerVboxLayout = nullptr;
     BannerTextLabel *_bannerTitle = nullptr;

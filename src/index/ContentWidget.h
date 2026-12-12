@@ -37,7 +37,7 @@ class ContentWidget : public QWidget
 
   public:
     explicit ContentWidget(const Home::HomeData &data, QWidget *parent = nullptr);
-    void applyLayout(const ResponsiveLayout::Metrics &metrics) const;
+    void applyLayout(const ResponsiveLayout::Metrics &metrics);
     void setScrollArea(QScrollArea *area);
 
   signals:
@@ -92,6 +92,7 @@ class ContentWidget : public QWidget
     QVector<Home::PostSummary> _posts;
     QString _selectedCategoryId;
     int _currentPage = 1;
+    int _bannerOverlap = 0;
 };
 
 #endif // MIZUKI_QT_CONTENTWIDGET_H
