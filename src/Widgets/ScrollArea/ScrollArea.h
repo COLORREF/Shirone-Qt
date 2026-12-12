@@ -7,6 +7,7 @@
 
 
 #include <QScrollArea>
+#include <QVariantAnimation>
 
 
 class ScrollArea : public QScrollArea
@@ -15,6 +16,13 @@ class ScrollArea : public QScrollArea
 
 public:
     explicit ScrollArea(QWidget *parent = nullptr);
+
+protected:
+    void wheelEvent(QWheelEvent *event) override;
+
+private:
+    QVariantAnimation _wheelAnimation;
+    bool _applyingWheelFrame = false;
 };
 
 

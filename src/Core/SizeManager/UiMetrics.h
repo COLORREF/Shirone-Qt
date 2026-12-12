@@ -9,6 +9,10 @@ constexpr int SidebarWidth = 280;
 constexpr int Gap = 16;
 constexpr int CardPadding = 12;
 constexpr int CardRadius = 16;
+namespace Scrolling
+{
+constexpr int WheelDurationMs = 180;
+}
 namespace Sidebar
 {
 constexpr int StickyTop = 80; // Shirone lg:top-20（5rem）。
