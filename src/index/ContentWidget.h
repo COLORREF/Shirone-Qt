@@ -26,6 +26,8 @@ class CalendarCard;
 class CategoryBar;
 class PostCard;
 class Pagination;
+class StickyRegion;
+class QScrollArea;
 
 // 首页视图：展示已加载的数据，直接处理分类选择和文章分页。
 // 构造时接收已加载的完整配置，图片请求和更新由各卡片自行处理。
@@ -36,6 +38,7 @@ class ContentWidget : public QWidget
   public:
     explicit ContentWidget(const Home::HomeData &data, QWidget *parent = nullptr);
     void applyLayout(const ResponsiveLayout::Metrics &metrics) const;
+    void setScrollArea(QScrollArea *area);
 
   signals:
     void pageChanged();
@@ -68,6 +71,7 @@ class ContentWidget : public QWidget
     QWidget *_rightBar;
 
     QVBoxLayout *_leftBarLayout;
+    StickyRegion *_leftSticky;
     ProfileCard *_profileCard;
     MusicPlayerCard *_musicCard;
     AnnouncementCard *_announcementCard;

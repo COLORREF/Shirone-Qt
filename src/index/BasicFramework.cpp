@@ -115,6 +115,7 @@ void BasicFramework::initMainUI()
     _bannerTitle->setObjectName(QStringLiteral("bannerTitle"));
     _typewriterLabel = new TypewriterLabel(_bannerCarousel);
     _content = new ContentWidget(data, _scrollContent);
+    _content->setScrollArea(this);
     connect(_content, &ContentWidget::pageChanged, this, [this] {
         verticalScrollBar()->setValue(_content->y());
     });

@@ -15,6 +15,7 @@
 #include "Widgets/SeriesCard/SeriesCard.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include "Widgets/SiteStatsCard/SiteStatsCard.h"
+#include "Widgets/StickyRegion/StickyRegion.h"
 
 #include <QDateTime>
 #include <QHBoxLayout>
@@ -40,7 +41,8 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent)
     : QWidget(parent), _contentLayout(new QHBoxLayout(this)), _parcel(new QWidget(this)),
       _parcelLayout(new QHBoxLayout(_parcel)), _leftBar(new QWidget(_parcel)),
       _middleBar(new QWidget(_parcel)), _rightBar(new QWidget(_parcel)),
-      _leftBarLayout(new QVBoxLayout(_leftBar)), _profileCard(new ProfileCard(_leftBar)),
+      _leftBarLayout(new QVBoxLayout(_leftBar)), _leftSticky(new StickyRegion(_leftBar)),
+      _profileCard(new ProfileCard(_leftBar)),
       _musicCard(new MusicPlayerCard(_leftBar)), _announcementCard(new AnnouncementCard(_leftBar)),
       _categoriesCard(new CategoriesCard({}, _leftBar)), _seriesCard(new SeriesCard({}, _leftBar)),
       _tagsCard(new TagsCard({}, _leftBar)), _categoryBar(new CategoryBar(_middleBar)), _statusBar(nullptr),
@@ -103,10 +105,13 @@ void ContentWidget::buildUi()
     _leftBarLayout->addWidget(_profileCard);
     _leftBarLayout->addWidget(_musicCard);
     _leftBarLayout->addWidget(_announcementCard);
-    _leftBarLayout->addWidget(_categoriesCard);
-    _leftBarLayout->addWidget(_seriesCard);
-    _leftBarLayout->addWidget(_tagsCard);
-    _leftBarLayout->addStretch();
+    _leftSticky->setObjectName(QStringLiteral("leftStickyRegion"));
+    _leftSticky->setTopOffset(UiMetrics::Sidebar::StickyTop);
+    _leftSticky->contentLayout()->setSpacing(UiMetrics::Gap);
+    _leftSticky->contentLayout()->addWidget(_categoriesCard);
+    _leftSticky->contentLayout()->addWidget(_seriesCard);
+    _leftSticky->contentLayout()->addWidget(_tagsCard);
+    _leftBarLayout->addWidget(_leftSticky, 1);
 
     auto *middle = new QVBoxLayout(_middleBar);
     middle->setContentsMargins(0, 0, 0, 0);
@@ -354,6 +359,8 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics) const
     _parcelLayout->setSpacing(metrics.gap);
     _parcelLayout->setContentsMargins(metrics.margin, metrics.gap, metrics.margin, metrics.gap);
     _leftBarLayout->setSpacing(metrics.gap);
+    _leftSticky->contentLayout()->setSpacing(metrics.gap);
+    _leftSticky->setStickyEnabled(!metrics.stacked);
     _profileCard->setCompact(metrics.stacked);
     for (auto *card : _postContainer->findChildren<PostCard *>(QString(), Qt::FindDirectChildrenOnly))
         card->setCompact(metrics.compactPostCards);
@@ -372,4 +379,9 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics) const
     _leftBar->setMinimumWidth(metrics.stacked ? 0 : UiMetrics::SidebarWidth);
     _leftBar->setMaximumWidth(metrics.stacked ? QWIDGETSIZE_MAX : UiMetrics::SidebarWidth);
     _rightBar->setFixedWidth(UiMetrics::SidebarWidth);
+}
+
+void ContentWidget::setScrollArea(QScrollArea *area)
+{
+    _leftSticky->setScrollArea(area);
 }
