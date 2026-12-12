@@ -11,74 +11,74 @@
 
 namespace
 {
-struct TextBlock
-{
-    QStringList lines;
-    QRectF rect;
-    QFont font;
-    qreal lineHeight = 0;
-};
-
-// 测量和绘制使用同一设备的字体度量。摘要末行省略，不裁切字形。
-TextBlock wrapText(const QString &text, const QFont &font, QRectF area, qreal lineHeight,
-                   const QPaintDevice *device, int maxLines = 0)
-{
-    TextBlock block;
-    block.rect = area;
-    block.font = font;
-    block.lineHeight = qMax(lineHeight, QFontMetricsF(font, device).height());
-    QTextLayout layout(text, font, device);
-    QTextOption option;
-    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    layout.setTextOption(option);
-    layout.beginLayout();
-    while (true)
+    struct TextBlock
     {
-        QTextLine line = layout.createLine();
-        if (!line.isValid())
-            break;
-        line.setLineWidth(qMax(1.0, area.width()));
-        QString value = text.mid(line.textStart(), line.textLength()).trimmed();
-        if (maxLines && block.lines.size() == maxLines - 1)
+        QStringList lines;
+        QRectF rect;
+        QFont font;
+        qreal lineHeight = 0;
+    };
+
+    // 测量和绘制使用同一设备的字体度量。摘要末行省略，不裁切字形。
+    TextBlock wrapText(const QString &text, const QFont &font, QRectF area, qreal lineHeight, const QPaintDevice *device, int maxLines = 0)
+    {
+        TextBlock block;
+        block.rect = area;
+        block.font = font;
+        block.lineHeight = qMax(lineHeight, QFontMetricsF(font, device).height());
+        QTextLayout layout(text, font, device);
+        QTextOption option;
+        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        layout.setTextOption(option);
+        layout.beginLayout();
+        while (true)
         {
-            value = QFontMetricsF(font, device)
+            QTextLine line = layout.createLine();
+            if (!line.isValid())
+                break;
+            line.setLineWidth(qMax(1.0, area.width()));
+            QString value = text.mid(line.textStart(), line.textLength()).trimmed();
+            if (maxLines && block.lines.size() == maxLines - 1)
+            {
+                value = QFontMetricsF(font, device)
                         .elidedText(text.mid(line.textStart()), Qt::ElideRight, area.width());
+                block.lines.append(value);
+                break;
+            }
             block.lines.append(value);
-            break;
         }
-        block.lines.append(value);
+        layout.endLayout();
+        block.rect.setHeight(block.lines.size() * block.lineHeight);
+        return block;
     }
-    layout.endLayout();
-    block.rect.setHeight(block.lines.size() * block.lineHeight);
-    return block;
-}
 
-void drawTextBlock(QPainter &painter, const TextBlock &block, QColor color)
-{
-    painter.setFont(block.font);
-    painter.setPen(color);
-    const QFontMetricsF metrics(block.font, painter.device());
-    qreal top = block.rect.top();
-    for (const auto &line : block.lines)
+    void drawTextBlock(QPainter &painter, const TextBlock &block, QColor color)
     {
-        painter.drawText(
-            QPointF(block.rect.left(), top + (block.lineHeight - metrics.height()) / 2 + metrics.ascent()),
-            line);
-        top += block.lineHeight;
+        painter.setFont(block.font);
+        painter.setPen(color);
+        const QFontMetricsF metrics(block.font, painter.device());
+        qreal top = block.rect.top();
+        for (const auto &line: block.lines)
+        {
+            painter.drawText(
+                QPointF(block.rect.left(), top + (block.lineHeight - metrics.height()) / 2 + metrics.ascent()),
+                line);
+            top += block.lineHeight;
+        }
     }
-}
 
-struct MetaItem
-{
-    SvgIcon::Kind icon;
-    QString text;
-    QRectF rect;
-};
-struct TagItem
-{
-    QString text;
-    QRectF rect;
-};
+    struct MetaItem
+    {
+        SvgIcon::Kind icon;
+        QString text;
+        QRectF rect;
+    };
+
+    struct TagItem
+    {
+        QString text;
+        QRectF rect;
+    };
 } // namespace
 
 struct PostCard::Layout
@@ -133,11 +133,13 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     }
     const int arrowSize = _compact ? 32 : 24;
     const qreal titleWidth = qMax(1.0, padding + available - titleX - arrowSize - 8);
-    result.title = wrapText(_data.title, UiFont::make(22, QFont::DemiBold), QRectF(titleX, y, titleWidth, 0),
-                            22 * 1.35, this);
+    // Shirone 的 600 字重由浏览器基于 Outfit Regular 合成；Qt 从 Bold 起合成。
+    auto titleFont = UiFont::make(22, QFont::Bold);
+    titleFont.setStyleName(QStringLiteral("Regular"));
+    result.title = wrapText(_data.title, titleFont, QRectF(titleX, y, titleWidth, 0), 22 * 1.35, this);
     qreal titleTextWidth = 0;
     const QFontMetricsF titleMetrics(result.title.font, this);
-    for (const auto &line : result.title.lines)
+    for (const auto &line: result.title.lines)
         titleTextWidth = qMax(titleTextWidth, titleMetrics.horizontalAdvance(line));
     result.arrow = QRectF(titleX + qMin(titleWidth, titleTextWidth) + 8,
                           y + (qMax(32.0, result.title.rect.height()) - arrowSize) / 2, arrowSize, arrowSize);
@@ -146,12 +148,14 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     const QFont metaFont = UiFont::make(14, QFont::Medium);
     const QFontMetricsF metaMetrics(metaFont, this);
     const qreal metaRowHeight = qMax(32.0, metaMetrics.height());
-    QList<MetaItem> items = {{SvgIcon::Kind::Calendar, _data.date, {}},
-                             {SvgIcon::Kind::Book, _data.category, {}}};
+    QList<MetaItem> items = {
+        {.icon = SvgIcon::Kind::Calendar, .text = _data.date, .rect = {}},
+        {.icon = SvgIcon::Kind::Book, .text = _data.category, .rect = {}}
+    };
     if (!_data.wordCount.isEmpty())
-        items.append({SvgIcon::Kind::Article, _data.wordCount, {}});
+        items.append({.icon = SvgIcon::Kind::Article, .text = _data.wordCount, .rect = {}});
     qreal x = padding;
-    for (auto item : items)
+    for (auto item: items)
     {
         const qreal itemWidth = qMin(available, 40.0 + qCeil(metaMetrics.horizontalAdvance(item.text)));
         if (x > padding && x + itemWidth > padding + available)
@@ -176,7 +180,7 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     x = padding;
     const QFontMetricsF tagMetrics(UiFont::make(12, QFont::Medium), this);
     const qreal tagHeight = qMax(24.0, tagMetrics.height() + 8);
-    for (const auto &tag : _data.tags)
+    for (const auto &tag: _data.tags)
     {
         const QString text = "# " + tag;
         const qreal tagWidth = qMin(available, qCeil(tagMetrics.horizontalAdvance(text)) + 20.0);
@@ -205,6 +209,7 @@ int PostCard::heightForWidth(int width) const
 {
     return calculateLayout(width).height;
 }
+
 QSize PostCard::sizeHint() const
 {
     return {760, heightForWidth(760)};
@@ -221,7 +226,7 @@ void PostCard::setCompact(bool compact)
 void PostCard::setData(const PostCardData &data)
 {
     const bool changed =
-        data.id != _data.id || data.hasCover != _data.hasCover || data.coverUrl != _data.coverUrl;
+            data.id != _data.id || data.hasCover != _data.hasCover || data.coverUrl != _data.coverUrl;
     _data = data;
     if (changed)
     {
@@ -319,7 +324,7 @@ void PostCard::paintEvent(QPaintEvent *event)
     drawTextBlock(painter, layout.title, colors[underMouse() ? ColorRole::Primary : ColorRole::OnSurface]);
     SvgIcon::paint(painter, SvgIcon::Kind::Chevron, layout.arrow, colors[ColorRole::Primary]);
     painter.setFont(UiFont::make(14, QFont::Medium));
-    for (const auto &item : layout.meta)
+    for (const auto &item: layout.meta)
     {
         const QRectF badge(item.rect.left(), item.rect.top(), 32, 32);
         painter.setPen(Qt::NoPen);
@@ -334,7 +339,7 @@ void PostCard::paintEvent(QPaintEvent *event)
     }
     drawTextBlock(painter, layout.description, colors[ColorRole::OnSurfaceVariant]);
     painter.setFont(UiFont::make(12, QFont::Medium));
-    for (const auto &tag : layout.tags)
+    for (const auto &tag: layout.tags)
     {
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);

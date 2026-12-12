@@ -90,8 +90,10 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _wave->setCompact(metrics.compactPostCards);
     _wave->setFixedHeight(metrics.waveHeight);
     _wave->setAnimationEnabled(metrics.waveHeight > 0);
-    _bannerTitle->setFont(
-        UiFont::make(metrics.titleSize, QFont::Weight(UiMetrics::Banner::TitleWeight), _bannerTitle));
+    auto titleFont = UiFont::make(metrics.titleSize, QFont::Weight(UiMetrics::Banner::TitleWeight), _bannerTitle);
+    // 选中 Outfit Regular，由 Qt 按请求的字重合成粗体。
+    titleFont.setStyleName(QStringLiteral("Regular"));
+    _bannerTitle->setFont(titleFont);
     _typewriterLabel->setFont(UiFont::make(
         metrics.subtitleSize, QFont::Weight(UiMetrics::Banner::SubtitleWeight), _typewriterLabel));
     _bannerTitle->setLineHeight(metrics.titleLineHeight);

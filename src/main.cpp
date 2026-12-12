@@ -6,6 +6,10 @@
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WASM
+    // 允许 Qt 为 64px 及以上的文字合成粗体，例如首页 80px 的 Banner 标题。
+    qputenv("QT_NO_SYNTHESIZED_BOLD_LIMIT", "1");
+#endif
     QApplication a(argc, argv);
 
     // 验证实际主程序链接的资源，避免测试程序的独立 qrc 掩盖打包遗漏。
