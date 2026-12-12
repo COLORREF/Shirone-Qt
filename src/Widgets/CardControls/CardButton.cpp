@@ -1,6 +1,7 @@
 #include "CardButton.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
+#include "Core/SizeManager/UiMetrics.h"
 #include <QEvent>
 #include <QPainter>
 
@@ -53,7 +54,9 @@ void CardButton::paintEvent(QPaintEvent *)
     QColor foreground = colors[ColorRole::OnSurfaceVariant];
     QColor background = Qt::transparent;
     qreal radius = width() / 2.0;
-    if (_style == Style::Filled) {
+    if (_style == Style::Standard) {
+        foreground = colors[ColorRole::OnSurface];
+    } else if (_style == Style::Filled) {
         background = colors[ColorRole::Primary];
         foreground = colors[ColorRole::OnPrimary];
     } else if (_style == Style::TonalText) {
@@ -72,13 +75,14 @@ void CardButton::paintEvent(QPaintEvent *)
     painter.setPen(Qt::NoPen);
     painter.setBrush(background);
     painter.drawRoundedRect(rect(), radius, radius);
-    if (underMouse() || isDown() || isChecked()) {
+    if (underMouse() || isDown() || isChecked() || (_style == Style::Standard && hasFocus())) {
         QColor overlay = foreground;
-        overlay.setAlphaF(isDown() ? 0.12 : 0.08);
+        overlay.setAlphaF(isDown() || (_style == Style::Standard && hasFocus()) ? 0.12 : 0.08);
         painter.setBrush(overlay);
         painter.drawRoundedRect(rect(), radius, radius);
     }
-    const int iconSize = _style == Style::TonalText || width() <= 20 ? 16 : width() <= 32 ? 20 : 24;
+    const int iconSize = _style == Style::Standard ? UiMetrics::IconButton::StandardIconSize
+        : _style == Style::TonalText || width() <= 20 ? 16 : width() <= 32 ? 20 : 24;
     QRectF iconRect((width() - iconSize) / 2.0, (height() - iconSize) / 2.0, iconSize, iconSize);
     if (_style == Style::TonalText) {
         painter.setFont(font());

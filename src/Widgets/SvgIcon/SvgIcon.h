@@ -35,6 +35,9 @@ public:
         Close,
         Outward,
         Home,
+        XTwitter,
+        Steam,
+        GitHub,
         Count
     };
     static QString resourcePath(Kind icon);

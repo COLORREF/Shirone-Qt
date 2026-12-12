@@ -8,39 +8,42 @@
 #include <iterator>
 
 namespace {
-constexpr const char *IconNames[] = {
-    "article-outline-rounded",
-    "forum-outline-rounded",
-    "folder-outline-rounded",
-    "tag-rounded",
-    "book-2-outline-rounded",
-    "auto-stories-outline-rounded",
-    "edit-note-outline-rounded",
-    "calendar-today-outline-rounded",
-    "calendar-month-outline-rounded",
-    "update-rounded",
-    "chevron-right-rounded",
-    "chevron-left-rounded",
-    "keep-rounded",
-    "lock-rounded",
-    "play-arrow-rounded",
-    "pause-rounded",
-    "skip-previous-rounded",
-    "skip-next-rounded",
-    "repeat-rounded",
-    "queue-music-rounded",
-    "volume-up-rounded",
-    "volume-off-rounded",
-    "close-rounded",
-    "arrow-outward-rounded",
-    "home",
+constexpr const char *IconPaths[] = {
+    "MaterialSymbols/article-outline-rounded",
+    "MaterialSymbols/forum-outline-rounded",
+    "MaterialSymbols/folder-outline-rounded",
+    "MaterialSymbols/tag-rounded",
+    "MaterialSymbols/book-2-outline-rounded",
+    "MaterialSymbols/auto-stories-outline-rounded",
+    "MaterialSymbols/edit-note-outline-rounded",
+    "MaterialSymbols/calendar-today-outline-rounded",
+    "MaterialSymbols/calendar-month-outline-rounded",
+    "MaterialSymbols/update-rounded",
+    "MaterialSymbols/chevron-right-rounded",
+    "MaterialSymbols/chevron-left-rounded",
+    "MaterialSymbols/keep-rounded",
+    "MaterialSymbols/lock-rounded",
+    "MaterialSymbols/play-arrow-rounded",
+    "MaterialSymbols/pause-rounded",
+    "MaterialSymbols/skip-previous-rounded",
+    "MaterialSymbols/skip-next-rounded",
+    "MaterialSymbols/repeat-rounded",
+    "MaterialSymbols/queue-music-rounded",
+    "MaterialSymbols/volume-up-rounded",
+    "MaterialSymbols/volume-off-rounded",
+    "MaterialSymbols/close-rounded",
+    "MaterialSymbols/arrow-outward-rounded",
+    "MaterialSymbols/home",
+    "FontAwesomeBrands/x-twitter",
+    "FontAwesomeBrands/steam",
+    "FontAwesomeBrands/github",
 };
-static_assert(std::size(IconNames) == static_cast<int>(SvgIcon::Kind::Count));
+static_assert(std::size(IconPaths) == static_cast<int>(SvgIcon::Kind::Count));
 }
 
 QString SvgIcon::resourcePath(Kind icon)
 {
-    return QStringLiteral(":/icons/MaterialSymbols/%1.svg").arg(QLatin1String(IconNames[static_cast<int>(icon)]));
+    return QStringLiteral(":/icons/%1.svg").arg(QLatin1String(IconPaths[static_cast<int>(icon)]));
 }
 
 void SvgIcon::paint(QPainter &painter, Kind icon, const QRectF &rect, QColor color)

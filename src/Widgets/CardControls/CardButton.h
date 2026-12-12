@@ -7,7 +7,7 @@
 class CardButton : public QAbstractButton
 {
 public:
-    enum class Style { Plain, Filled, TonalText, Close };
+    enum class Style { Plain, Filled, TonalText, Close, Standard };
     CardButton(SvgIcon::Kind icon, const QString &label, Style style, int size, QWidget *parent = nullptr);
     void setIconKind(SvgIcon::Kind icon);
     // TonalText 带内联文字：文字或字体变化时同步重算宽度，避免沿用构造时的尺寸把文字裁掉。

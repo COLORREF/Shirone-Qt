@@ -7,8 +7,10 @@
 #include "AvatarButton.h"
 #include "Core/AppResources/AppResources.h"
 #include "ProfileCard.h"
+#include "Widgets/CardControls/CardButton.h"
 
 #include <QLabel>
+#include <QHBoxLayout>
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
@@ -58,7 +60,27 @@ ProfileCard::ProfileCard(QWidget *parent)
     // Rich text supplies the CSS line-height without embedding colors in the text.
     _bio->setTextFormat(Qt::RichText);
     _cardLayout->addWidget(_bio);
-    _cardLayout->addSpacing(12);
+    _cardLayout->addSpacing(UiMetrics::ProfileLinks::TopGap);
+    auto *links = new QHBoxLayout;
+    links->setContentsMargins(0, 0, 0, 0);
+    links->setSpacing(UiMetrics::ProfileLinks::Gap);
+    links->addStretch();
+    const struct { SvgIcon::Kind icon; const char *name; } socials[] = {
+        {SvgIcon::Kind::XTwitter, "X"},
+        {SvgIcon::Kind::Steam, "Steam"},
+        {SvgIcon::Kind::GitHub, "GitHub"},
+    };
+    for (const auto &social : socials)
+    {
+        const auto name = QString::fromLatin1(social.name);
+        auto *button = new CardButton(social.icon, name, CardButton::Style::Standard,
+                                      UiMetrics::IconButton::StandardSize, this);
+        button->setObjectName(QStringLiteral("profileLink%1").arg(name));
+        links->addWidget(button);
+    }
+    links->addStretch();
+    _cardLayout->addLayout(links);
+    _cardLayout->addSpacing(UiMetrics::ProfileLinks::BottomGap);
 
     // 色相 / 主题切换 → 重绘
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ProfileCard::update));

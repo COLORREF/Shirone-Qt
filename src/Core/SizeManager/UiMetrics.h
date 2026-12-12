@@ -13,6 +13,17 @@ namespace Sidebar
 {
 constexpr int StickyTop = 80; // Shirone lg:top-20（5rem）。
 }
+namespace IconButton
+{
+constexpr int StandardSize = 40;
+constexpr int StandardIconSize = 20;
+}
+namespace ProfileLinks
+{
+constexpr int Gap = 8;
+constexpr int TopGap = 12;
+constexpr int BottomGap = 4;
+}
 namespace Pagination
 {
 constexpr int PageSize = 8;
