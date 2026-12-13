@@ -6,9 +6,9 @@
 #ifndef SHIRONE_QT_SCROLLBARSTYLE_H
 #define SHIRONE_QT_SCROLLBARSTYLE_H
 
+#include "Core/Defs.h"
 #include <QProxyStyle>
 
-enum class Direction;
 class QScrollBar;
 
 class ScrollBarStyle final : public QProxyStyle

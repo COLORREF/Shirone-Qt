@@ -18,8 +18,7 @@
 // ============================================================
 // 资源路径统一声明
 //
-// 静态资源与本地 qrc 资源路径均集中在此一处维护，
-// 配置清单由脚本生成，其他资源路径在此维护，无需在业务代码中搜索硬编码字符串。
+// 固定路径与配置枚举见 Defs.h，此处负责构造资源地址。
 // ============================================================
 
 namespace ResourcePath
@@ -38,21 +37,6 @@ namespace ResourcePath
     } // namespace Server
 
     // ─────────────────────────────────────────────
-    // 本地 Qt 资源（qrc 编译嵌入，通过 :/ 前缀访问）
-    // ─────────────────────────────────────────────
-    namespace Local
-    {
-        // 内置动态 SVG 波浪（原始 CSS 提取版用于兼容性测试）。
-        inline constexpr auto BannerWave = ":/waves/shirone.svg";
-        inline constexpr auto BannerWaveCompact = ":/waves/shirone-compact.svg";
-        inline constexpr auto BannerWaveCss = ":/waves/shirone-css.svg";
-
-        // 调色板 JSON 配置
-        inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";
-        inline constexpr auto ShironeSchemes = ":/Profiles/Palette/ShironeSchemes.json";
-    } // namespace Local
-
-    // ─────────────────────────────────────────────
     // 平台基地址
     // ─────────────────────────────────────────────
 #ifdef Q_OS_WASM
@@ -64,7 +48,7 @@ namespace ResourcePath
 #else
     inline QString serverBase()
     {
-        return QStringLiteral("http://localhost:8000/");
+        return QString::fromLatin1(ResourceDefaults::PreviewUrl);
     }
 #endif
 

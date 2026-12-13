@@ -5,6 +5,7 @@
 #ifndef SHIRONE_QT_SHIRONEBUTTONSTYLE_H
 #define SHIRONE_QT_SHIRONEBUTTONSTYLE_H
 
+#include "Core/Defs.h"
 #include <QProxyStyle>
 
 class QPushButton;
@@ -31,7 +32,7 @@ public:
     [[nodiscard]] int cornerRadius() const;
 
 private:
-    int _buttonRadius = 8;
+    int _buttonRadius = UiMetrics::ShironeButtonStyle::Radius;
 };
 
 #endif // SHIRONE_QT_SHIRONEBUTTONSTYLE_H

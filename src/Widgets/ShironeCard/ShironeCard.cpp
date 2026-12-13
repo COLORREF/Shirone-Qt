@@ -47,7 +47,8 @@ void ShironeCard::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::RenderHint::Antialiasing);
 
-    const QRectF r = rect().toRectF().adjusted(0, 0, -0.5, -0.5);
+    const QRectF r =
+        rect().toRectF().adjusted(0, 0, -UiMetrics::ShironeCard::EdgeInset, -UiMetrics::ShironeCard::EdgeInset);
 
     // 背景
     QPainterPath bgPath;
@@ -58,7 +59,7 @@ void ShironeCard::paintEvent(QPaintEvent *event)
         return;
 
     // 边框
-    const QPen borderPen(Palette::instance()[ColorRole::LineDivider], 1.0);
+    const QPen borderPen(Palette::instance()[ColorRole::LineDivider], UiMetrics::ShironeCard::BorderWidth);
     painter.setPen(borderPen);
     painter.setBrush(Qt::NoBrush);
     painter.drawRoundedRect(r, _cornerRadius, _cornerRadius);

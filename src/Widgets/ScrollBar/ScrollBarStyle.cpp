@@ -13,6 +13,8 @@
 #include "Core/Defs.h"
 #include "Core/Paltette/Palette.h"
 
+namespace Metrics = UiMetrics::ScrollBar;
+
 static QColor thumbColor()
 {
     return Palette::instance()[ColorRole::ScrollbarBg];
@@ -47,8 +49,6 @@ void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOpti
     }
 
     const bool isHorizontal = (opt->orientation == Qt::Horizontal);
-    constexpr int sliderThick = 9;
-    constexpr int sliderCenterOff = 4;
 
     const QRectF sliderRect = subControlRect(control, option, SC_ScrollBarSlider, widget);
     const QRectF grooveRect = subControlRect(control, option, SC_ScrollBarGroove, widget);
@@ -56,16 +56,23 @@ void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOpti
 
     const qreal center = isHorizontal ? sliderRect.center().y() : sliderRect.center().x();
 
-    const QRectF addArrowRect = isHorizontal
-                                    ? QRectF{grooveRect.topRight(), rect.bottomRight()}.adjusted(8, 4, -3, -4)
-                                    : QRectF{grooveRect.bottomLeft(), rect.bottomRight()}.adjusted(4, 6, -4, -5);
-    const QRectF subArrowRect = isHorizontal ? QRectF{rect.topLeft(), grooveRect.bottomLeft()}.adjusted(3, 4, -8, -4)
-                                             : QRectF{rect.topLeft(), grooveRect.topRight()}.adjusted(4, 5, -4, -6);
+    const QRectF addArrowRect =
+        isHorizontal ? QRectF{grooveRect.topRight(), rect.bottomRight()}.adjusted(
+                           Metrics::LongInset, Metrics::CrossInset, -Metrics::ShortInset, -Metrics::CrossInset)
+                     : QRectF{grooveRect.bottomLeft(), rect.bottomRight()}.adjusted(
+                           Metrics::VerticalInset, Metrics::OuterInset, -Metrics::VerticalInset, -Metrics::InnerInset);
+    const QRectF subArrowRect =
+        isHorizontal
+            ? QRectF{rect.topLeft(), grooveRect.bottomLeft()}.adjusted(Metrics::ShortInset, Metrics::CrossInset,
+                                                                       -Metrics::LongInset, -Metrics::CrossInset)
+            : QRectF{rect.topLeft(), grooveRect.topRight()}.adjusted(Metrics::VerticalInset, Metrics::InnerInset,
+                                                                     -Metrics::VerticalInset, -Metrics::OuterInset);
 
     // 滑块（两端各缩 1px，增大与箭头间距）
-    const QRectF slider =
-        isHorizontal ? QRectF(sliderRect.left() + 1, center - sliderCenterOff, sliderRect.width() - 2, sliderThick)
-                     : QRectF(center - sliderCenterOff, sliderRect.top() + 1, sliderThick, sliderRect.height() - 2);
+    const QRectF slider = isHorizontal ? QRectF(sliderRect.left() + Metrics::EndInset, center - Metrics::CenterOffset,
+                                                sliderRect.width() - 2 * Metrics::EndInset, Metrics::Thickness)
+                                       : QRectF(center - Metrics::CenterOffset, sliderRect.top() + Metrics::EndInset,
+                                                Metrics::Thickness, sliderRect.height() - 2 * Metrics::EndInset);
 
     const qreal sliderRadius = (isHorizontal ? slider.height() : slider.width()) / 2.0;
 
@@ -107,9 +114,9 @@ int ScrollBarStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, 
     switch (metric)
     {
         case PM_ScrollBarExtent:
-            return 15;
+            return Metrics::Extent;
         case PM_ScrollBarSliderMin:
-            return 18;
+            return Metrics::MinLength;
         default:
             break;
     }
@@ -154,5 +161,5 @@ void ScrollBarStyle::drawArrow(QPainter *painter, const QRectF &arrowRect, Direc
 
     const QColor arrowColor = thumbColor();
     painter->fillPath(path, arrowColor);
-    painter->strokePath(path, QPen(arrowColor, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->strokePath(path, QPen(arrowColor, Metrics::Stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 }

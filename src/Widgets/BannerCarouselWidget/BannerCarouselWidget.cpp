@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "BannerCarouselWidget.h"
 #include <QApplication>
 #include <QDebug>
@@ -99,6 +100,7 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
     });
     _view->engine()->addImageProvider(QStringLiteral("banner"), new ImageProvider);
     _view->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    _view->setInitialProperties(UiMetrics::Banner::initialProperties());
     _view->setSource(QUrl(QStringLiteral("qrc:/qml/BannerCarousel.qml")));
     connect(&AppResources::instance(), &AppResources::ready, this, &BannerCarouselWidget::updateSources);
     connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,

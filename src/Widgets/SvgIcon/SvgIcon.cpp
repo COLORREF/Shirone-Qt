@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "SvgIcon.h"
 #include <QFile>
 #include <QDebug>
@@ -5,46 +6,10 @@
 #include <QPixmapCache>
 #include <QSvgRenderer>
 #include <QtMath>
-#include <array>
-
-namespace
-{
-    constexpr std::array IconPaths = {
-        "MaterialSymbols/article-outline-rounded",
-        "MaterialSymbols/forum-outline-rounded",
-        "MaterialSymbols/folder-outline-rounded",
-        "MaterialSymbols/tag-rounded",
-        "MaterialSymbols/book-2-outline-rounded",
-        "MaterialSymbols/auto-stories-outline-rounded",
-        "MaterialSymbols/edit-note-outline-rounded",
-        "MaterialSymbols/calendar-today-outline-rounded",
-        "MaterialSymbols/calendar-month-outline-rounded",
-        "MaterialSymbols/update-rounded",
-        "MaterialSymbols/chevron-right-rounded",
-        "MaterialSymbols/chevron-left-rounded",
-        "MaterialSymbols/keep-rounded",
-        "MaterialSymbols/lock-rounded",
-        "MaterialSymbols/play-arrow-rounded",
-        "MaterialSymbols/pause-rounded",
-        "MaterialSymbols/skip-previous-rounded",
-        "MaterialSymbols/skip-next-rounded",
-        "MaterialSymbols/repeat-rounded",
-        "MaterialSymbols/queue-music-rounded",
-        "MaterialSymbols/volume-up-rounded",
-        "MaterialSymbols/volume-off-rounded",
-        "MaterialSymbols/close-rounded",
-        "MaterialSymbols/arrow-outward-rounded",
-        "MaterialSymbols/home",
-        "FontAwesomeBrands/x-twitter",
-        "FontAwesomeBrands/steam",
-        "FontAwesomeBrands/github",
-    };
-    static_assert(IconPaths.size() == static_cast<int>(SvgIcon::Kind::Count));
-} // namespace
 
 QString SvgIcon::resourcePath(Kind icon)
 {
-    return QStringLiteral(":/icons/%1.svg").arg(QLatin1String(IconPaths[static_cast<int>(icon)]));
+    return QStringLiteral(":/icons/%1.svg").arg(QLatin1String(UiMetrics::IconPaths[static_cast<int>(icon)]));
 }
 
 void SvgIcon::paint(QPainter &painter, Kind icon, const QRectF &rect, QColor color)

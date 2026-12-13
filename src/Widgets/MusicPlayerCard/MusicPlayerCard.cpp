@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "MusicPlayerCard.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
@@ -10,6 +11,8 @@
 #include <QPainterPath>
 #include <QSlider>
 #include <QVBoxLayout>
+
+namespace Metrics = UiMetrics::Music;
 
 namespace
 {
@@ -25,13 +28,13 @@ namespace
 class TrackLabel : public QWidget
 {
 public:
-    TrackLabel(const QString &text, int pixels, QFont::Weight weight, ColorRole role, QWidget *parent) :
+    TrackLabel(const QString &text, int pixels, int lineHeight, QFont::Weight weight, ColorRole role, QWidget *parent) :
         QWidget(parent),
         _text(text),
         _role(role)
     {
         setFont(UiFont::make(pixels, weight));
-        setFixedHeight(pixels == 14 ? 20 : 18);
+        setFixedHeight(lineHeight);
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         setText(text);
         connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
@@ -67,10 +70,10 @@ public:
         QSlider(Qt::Horizontal, parent),
         _volume(volume)
     {
-        setFixedHeight(20);
+        setFixedHeight(Metrics::SliderHeight);
         setMinimumWidth(0);
         if (volume)
-            setFixedWidth(52);
+            setFixedWidth(Metrics::VolumeWidth);
         setCursor(Qt::PointingHandCursor);
         connect(&Palette::instance(), &Palette::appColorChange, this, &MusicSlider::updateColors);
         updateColors();
@@ -80,18 +83,22 @@ private:
     void updateColors()
     {
         const auto &colors = Palette::instance();
-        const int handle = _volume ? 8 : 12;
-        setStyleSheet(QString("QSlider::groove:horizontal {height:4px; border-radius:2px; background:%1;}"
-                              "QSlider::sub-page:horizontal {background:%2; border-radius:2px;}"
+        const int handle = _volume ? Metrics::VolumeHandle : Metrics::ProgressHandle;
+        setStyleSheet(QString("QSlider::groove:horizontal {height:%7px; border-radius:%8px; background:%1;}"
+                              "QSlider::sub-page:horizontal {background:%2; border-radius:%8px;}"
                               "QSlider::handle:horizontal {width:%3px; height:%3px; margin:-%4px 0; "
-                              "border-radius:%5px; background:%2; border:1px solid %6;}"
-                              "QSlider::handle:horizontal:hover {border:1px solid %2;}"
-                              "QSlider:focus {border:1px solid %2; border-radius:8px;}")
+                              "border-radius:%5px; background:%2; border:%9px solid %6;}"
+                              "QSlider::handle:horizontal:hover {border:%9px solid %2;}"
+                              "QSlider:focus {border:%9px solid %2; border-radius:%10px;}")
                           .arg(colors[ColorRole::SurfaceContainerHighest].name(), colors[ColorRole::Primary].name())
                           .arg(handle)
-                          .arg((handle - 4) / 2)
+                          .arg((handle - Metrics::GrooveHeight) / 2)
                           .arg(handle / 2)
-                          .arg(colors[ColorRole::SurfaceContainerLowest].name()));
+                          .arg(colors[ColorRole::SurfaceContainerLowest].name())
+                          .arg(Metrics::GrooveHeight)
+                          .arg(Metrics::GrooveHeight / 2)
+                          .arg(Metrics::SliderBorder)
+                          .arg(Metrics::SliderFocusRadius));
     }
 
     bool _volume;
@@ -101,29 +108,32 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     SidebarCard(QStringLiteral("音乐播放器"), parent),
     _cover(new QLabel(this))
 {
-    contentLayout->setSpacing(12);
+    contentLayout->setSpacing(Metrics::Gap);
     auto *trackRow = new QHBoxLayout;
-    trackRow->setSpacing(12);
-    _cover->setFixedSize(52, 52);
+    trackRow->setSpacing(Metrics::TrackGap);
+    _cover->setFixedSize(Metrics::CoverSize, Metrics::CoverSize);
     _cover->setAccessibleName(QStringLiteral("音乐封面"));
     _cover->setObjectName(QStringLiteral("musicCover"));
     trackRow->addWidget(_cover, 0, Qt::AlignVCenter);
     auto *details = new QVBoxLayout;
-    details->setSpacing(2);
-    _titleLabel = new TrackLabel(QString(), 14, QFont::Medium, ColorRole::OnSurface, this);
-    _artistLabel = new TrackLabel(QString(), 12, QFont::Normal, ColorRole::OnSurfaceVariant, this);
+    details->setSpacing(Metrics::DetailGap);
+    _titleLabel = new TrackLabel(QString(), Metrics::TitleFont, Metrics::TitleHeight, Metrics::TitleWeight,
+                                 ColorRole::OnSurface, this);
+    _artistLabel = new TrackLabel(QString(), Metrics::ArtistFont, Metrics::ArtistHeight, Metrics::ArtistWeight,
+                                  ColorRole::OnSurfaceVariant, this);
     details->addWidget(_titleLabel);
     details->addWidget(_artistLabel);
     auto *submeta = new QHBoxLayout;
-    submeta->setSpacing(4);
+    submeta->setSpacing(Metrics::MetadataGap);
     _timeLabel = new QLabel(this);
-    _timeLabel->setFont(UiFont::make(12));
+    _timeLabel->setFont(UiFont::make(Metrics::TimeFont));
     submeta->addWidget(_timeLabel);
     submeta->addStretch();
-    _muteButton = new CardButton(SvgIcon::Kind::Volume, QStringLiteral("静音"), CardButton::Style::Plain, 20, this);
+    _muteButton = new CardButton(SvgIcon::Kind::Volume, QStringLiteral("静音"), CardButton::Style::Plain,
+                                 Metrics::MuteSize, this);
     _volume = new MusicSlider(true, this);
-    _volume->setRange(0, 100);
-    _volume->setValue(70);
+    _volume->setRange(0, Metrics::MaxVolume);
+    _volume->setValue(Metrics::InitialVolume);
     _volume->setAccessibleName(QStringLiteral("音量"));
     submeta->addWidget(_muteButton);
     submeta->addWidget(_volume);
@@ -134,15 +144,18 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     _progress->setAccessibleName(QStringLiteral("播放进度"));
     contentLayout->addWidget(_progress);
     auto *controls = new QHBoxLayout;
-    controls->setContentsMargins(4, 0, 4, 0);
+    controls->setContentsMargins(Metrics::ControlsInset, 0, Metrics::ControlsInset, 0);
     controls->setSpacing(0);
-    auto *mode = new CardButton(SvgIcon::Kind::Repeat, QStringLiteral("播放模式"), CardButton::Style::Plain, 32, this);
-    auto *previous =
-        new CardButton(SvgIcon::Kind::Previous, QStringLiteral("上一首"), CardButton::Style::Plain, 40, this);
-    _playButton = new CardButton(SvgIcon::Kind::Play, QStringLiteral("播放"), CardButton::Style::Filled, 56, this);
-    auto *next = new CardButton(SvgIcon::Kind::Next, QStringLiteral("下一首"), CardButton::Style::Plain, 40, this);
-    auto *playlist =
-        new CardButton(SvgIcon::Kind::Playlist, QStringLiteral("播放列表"), CardButton::Style::Plain, 32, this);
+    auto *mode = new CardButton(SvgIcon::Kind::Repeat, QStringLiteral("播放模式"), CardButton::Style::Plain,
+                                Metrics::SecondaryButtonSize, this);
+    auto *previous = new CardButton(SvgIcon::Kind::Previous, QStringLiteral("上一首"), CardButton::Style::Plain,
+                                    Metrics::SkipSize, this);
+    _playButton =
+        new CardButton(SvgIcon::Kind::Play, QStringLiteral("播放"), CardButton::Style::Filled, Metrics::PlaySize, this);
+    auto *next = new CardButton(SvgIcon::Kind::Next, QStringLiteral("下一首"), CardButton::Style::Plain,
+                                Metrics::SkipSize, this);
+    auto *playlist = new CardButton(SvgIcon::Kind::Playlist, QStringLiteral("播放列表"), CardButton::Style::Plain,
+                                    Metrics::SecondaryButtonSize, this);
     const QList<CardButton *> buttons = {mode, previous, _playButton, next, playlist};
     for (int index = 0; index < buttons.size(); ++index)
     {
@@ -161,7 +174,8 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
         _playButton->setToolTip(_playButton->accessibleName());
     });
     connect(_progress, &QSlider::valueChanged, this, [this](int value) { updateTimeLabel(value); });
-    connect(_muteButton, &QAbstractButton::clicked, this, [this] { _volume->setValue(_volume->value() ? 0 : 70); });
+    connect(_muteButton, &QAbstractButton::clicked, this,
+            [this] { _volume->setValue(_volume->value() ? 0 : Metrics::InitialVolume); });
     connect(_volume, &QSlider::valueChanged, this, [this](int value) {
         _muteButton->setIconKind(value ? SvgIcon::Kind::Volume : SvgIcon::Kind::Muted);
         _muteButton->setAccessibleName(value ? QStringLiteral("静音") : QStringLiteral("取消静音"));
@@ -194,7 +208,7 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
         setTrack({selected->title, selected->artist, selected->durationSeconds, QUrl(selected->coverUrl)});
     else
         setTrack(MusicTrack{});
-    setVolumePercent(qBound(0, qRound(music.defaultVolume * 100.0), 100));
+    setVolumePercent(qBound(0, qRound(music.defaultVolume * Metrics::MaxVolume), Metrics::MaxVolume));
     if (!music.enabled)
         hide();
 }
@@ -239,7 +253,7 @@ void MusicPlayerCard::clearCover()
 
 void MusicPlayerCard::setVolumePercent(int percent)
 {
-    _volume->setValue(qBound(0, percent, 100));
+    _volume->setValue(qBound(0, percent, Metrics::MaxVolume));
 }
 
 bool MusicPlayerCard::event(QEvent *event)
@@ -270,24 +284,27 @@ void MusicPlayerCard::updateEnabledState()
 void MusicPlayerCard::rebuildCover()
 {
     const qreal dpr = devicePixelRatioF();
-    QPixmap result(QSize(qRound(52 * dpr), qRound(52 * dpr)));
+    QPixmap result(QSize(qRound(Metrics::CoverSize * dpr), qRound(Metrics::CoverSize * dpr)));
     result.setDevicePixelRatio(dpr);
     result.fill(Qt::transparent);
     QPainter painter(&result);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     QPainterPath clip;
-    clip.addEllipse(QRectF(2, 2, 48, 48));
+    clip.addEllipse(QRectF(Metrics::CoverInset, Metrics::CoverInset, Metrics::ArtworkSize, Metrics::ArtworkSize));
     painter.setClipPath(clip);
-    painter.fillRect(QRectF(0, 0, 52, 52), Palette::instance()[ColorRole::SecondaryContainer]);
+    painter.fillRect(QRectF(0, 0, Metrics::CoverSize, Metrics::CoverSize),
+                     Palette::instance()[ColorRole::SecondaryContainer]);
     if (!_coverSource.isNull())
     {
-        const QImage image = ImageScaler::scale(_coverSource.toImage(), QSize(48, 48), dpr);
-        painter.drawImage(QRectF(2, 2, 48, 48), image);
+        const QImage image =
+            ImageScaler::scale(_coverSource.toImage(), QSize(Metrics::ArtworkSize, Metrics::ArtworkSize), dpr);
+        painter.drawImage(QRectF(Metrics::CoverInset, Metrics::CoverInset, Metrics::ArtworkSize, Metrics::ArtworkSize),
+                          image);
     }
     painter.setClipping(false);
     painter.setBrush(Qt::NoBrush);
-    painter.setPen(QPen(Palette::instance()[ColorRole::OutlineVariant], 1));
-    painter.drawEllipse(QRectF(0.5, 0.5, 51, 51));
+    painter.setPen(QPen(Palette::instance()[ColorRole::OutlineVariant], Metrics::CoverBorder));
+    painter.drawEllipse(QRectF(Metrics::BorderInset, Metrics::BorderInset, Metrics::BorderSize, Metrics::BorderSize));
     painter.end();
     _cover->setPixmap(result);
 }

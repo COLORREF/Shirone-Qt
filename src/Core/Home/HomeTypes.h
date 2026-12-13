@@ -9,6 +9,7 @@
 #ifndef SHIRONE_QT_HOMETYPES_H
 #define SHIRONE_QT_HOMETYPES_H
 
+#include "Core/Defs.h"
 #include <QDate>
 #include <QDateTime>
 #include <QString>
@@ -92,7 +93,7 @@ namespace Home
     {
         bool enabled = false;
         QString defaultTrackId;
-        double defaultVolume = 0.7;
+        double defaultVolume = ResourceDefaults::MusicVolume;
         QString defaultMode = QStringLiteral("sequence"); // 合约当前只定义 sequence
         QVector<MusicTrack> tracks;
     };

@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_CARDBUTTON_H
 #define SHIRONE_QT_CARDBUTTON_H
+#include "Core/Defs.h"
 #include <QAbstractButton>
 #include "Widgets/SvgIcon/SvgIcon.h"
 
@@ -7,14 +8,7 @@
 class CardButton : public QAbstractButton
 {
 public:
-    enum class Style
-    {
-        Plain,
-        Filled,
-        TonalText,
-        Close,
-        Standard
-    };
+    using Style = UiMetrics::ButtonStyle;
 
     CardButton(SvgIcon::Kind icon, const QString &label, Style style, int size, QWidget *parent = nullptr);
 

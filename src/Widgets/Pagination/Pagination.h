@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_PAGINATION_H
 #define SHIRONE_QT_PAGINATION_H
+#include "Core/Defs.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include <QWidget>
 
@@ -57,7 +58,7 @@ private:
     QHBoxLayout *_numberLayout;
     int _current = 1;
     int _total = 0;
-    int _rem = 16;
+    int _rem = UiMetrics::Viewport::NormalRem;
 };
 
 #endif // SHIRONE_QT_PAGINATION_H

@@ -2,6 +2,7 @@
 // Created by TX on 2026/6/25.
 //
 
+#include "Core/Defs.h"
 #include "Palette.h"
 
 #include <QCoreApplication>
@@ -88,8 +89,8 @@ void Palette::loadSchemes()
     _hueSchemes = QJsonDocument::fromJson(table.readAll()).object()["schemes"].toArray();
     _aliases = root["aliases"].toObject();
     _fixedColors = root["fixedColors"].toObject();
-    if (_hueSchemes.size() != 360)
-        qFatal("Palette: expected 360 hue entries");
+    if (_hueSchemes.size() != UiMetrics::ThemeColors::HueCount)
+        qFatal("Palette: expected %d hue entries", UiMetrics::ThemeColors::HueCount);
     for (const Theme theme: {Theme::Light, Theme::Dark})
         _schemes[{ColorGroups::Default, theme}] = resolveColors(root["defaultHue"].toInt(), theme);
 }
@@ -103,7 +104,11 @@ void Palette::generateCustomScheme(int hue)
 Palette::ColorsHash Palette::resolveColors(int hue, Theme theme) const
 {
     const QString mode = theme == Theme::Light ? "light" : "dark";
-    const auto material = _hueSchemes.at((hue % 360 + 360) % 360).toObject()[mode].toObject();
+    const auto material = _hueSchemes
+                              .at((hue % UiMetrics::ThemeColors::HueCount + UiMetrics::ThemeColors::HueCount) %
+                                  UiMetrics::ThemeColors::HueCount)
+                              .toObject()[mode]
+                              .toObject();
     ColorsHash colors;
     const auto meta = QMetaEnum::fromType<ColorRole>();
     for (int i = 0; i < static_cast<int>(ColorRole::Last); ++i)

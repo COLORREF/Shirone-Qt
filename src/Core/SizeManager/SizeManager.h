@@ -4,6 +4,7 @@
 
 #ifndef SHIRONE_QT_SIZEMANAGER_H
 #define SHIRONE_QT_SIZEMANAGER_H
+#include "Core/Defs.h"
 #include <QObject>
 #include "ResponsiveLayout.h"
 
@@ -28,7 +29,8 @@ signals:
 
 private:
     QSize _viewport;
-    ResponsiveLayout::Metrics _metrics = layoutForViewport(QSize(640, 480));
+    ResponsiveLayout::Metrics _metrics =
+        layoutForViewport(QSize(UiMetrics::Viewport::InitialWidth, UiMetrics::Viewport::InitialHeight));
 };
 
 #endif // SHIRONE_QT_SIZEMANAGER_H

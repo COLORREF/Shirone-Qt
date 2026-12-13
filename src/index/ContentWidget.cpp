@@ -2,6 +2,7 @@
 // Created by TX on 2026/6/23.
 //
 
+#include "Core/Defs.h"
 #include "ContentWidget.h"
 #include "Core/UiFont.h"
 #include "Core/SizeManager/SizeManager.h"
@@ -26,8 +27,9 @@
 #include <QVBoxLayout>
 
 #include "Core/Paltette/Palette.h"
-#include "Core/SizeManager/UiMetrics.h"
 #include "Core/Theme/ThemeModeController.h"
+
+namespace Metrics = UiMetrics::Content;
 
 namespace
 {
@@ -66,21 +68,20 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
 
 void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
-    _parcelLayout->setSpacing(metrics.gap);
-    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, metrics.gap);
+    _parcelLayout->setSpacing(UiMetrics::Gap);
+    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, UiMetrics::Gap);
     _bannerOverlap = metrics.bannerPanelOverlap;
     update();
-    _leftBarLayout->setSpacing(metrics.gap);
-    _leftSticky->contentLayout()->setSpacing(metrics.gap);
+    _leftBarLayout->setSpacing(UiMetrics::Gap);
+    _leftSticky->contentLayout()->setSpacing(UiMetrics::Gap);
     _leftSticky->setStickyEnabled(!metrics.stacked);
     _profileCard->setCompact(metrics.stacked);
     for (auto *card: _postContainer->findChildren<PostCard *>(QString(), Qt::FindDirectChildrenOnly))
-        card->setCompact(metrics.compactPostCards);
+        card->setCompact(metrics.compact);
     for (const QWidget *column: {_middleBar, _rightBar})
-        column->layout()->setSpacing(metrics.gap);
-    _postLayout->setSpacing(metrics.gap);
+        column->layout()->setSpacing(UiMetrics::Gap);
+    _postLayout->setSpacing(UiMetrics::Gap);
     _pagination->applyLayout(metrics);
-    _leftBar->setVisible(metrics.leftVisible);
     _rightBar->setVisible(metrics.rightVisible);
     // Below lg, Shirone places the primary sidebar after the main content.
     _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
@@ -123,20 +124,16 @@ void ContentWidget::buildUi()
     _contentLayout->setContentsMargins(0, 0, 0, 0);
     _contentLayout->setSpacing(0);
 
-    constexpr QSizePolicy parcel_policy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Preferred);
-    _parcel->setSizePolicy(parcel_policy);
+    _parcel->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Preferred);
     _parcel->setMaximumWidth(UiMetrics::PageWidth);
     _middleBar->setMinimumWidth(0);
 
-    _parcelLayout->setSpacing(15);
-    _parcelLayout->setContentsMargins(13, 0, 13, 0);
+    _parcelLayout->setSpacing(UiMetrics::Gap);
+    _parcelLayout->setContentsMargins(UiMetrics::Viewport::Margin, 0, UiMetrics::Viewport::Margin, 0);
 
-    constexpr QSizePolicy leftBar_policy(QSizePolicy::Policy::Fixed, QSizePolicy::Policy::Preferred);
-    _leftBar->setSizePolicy(leftBar_policy);
-    constexpr QSizePolicy middleBar_policy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Preferred);
-    _middleBar->setSizePolicy(middleBar_policy);
-    constexpr QSizePolicy rightBar_policy(QSizePolicy::Policy::Fixed, QSizePolicy::Policy::Preferred);
-    _rightBar->setSizePolicy(rightBar_policy);
+    _leftBar->setSizePolicy(QSizePolicy::Policy::Fixed, QSizePolicy::Policy::Preferred);
+    _middleBar->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Preferred);
+    _rightBar->setSizePolicy(QSizePolicy::Policy::Fixed, QSizePolicy::Policy::Preferred);
 
     _parcelLayout->addWidget(_leftBar);
     _parcelLayout->addWidget(_middleBar);
@@ -171,11 +168,11 @@ void ContentWidget::buildUi()
     // 配置已在启动前加载；这里仅显示空文章列表。
     _statusBar = new QWidget(_middleBar);
     auto *statusLayout = new QHBoxLayout(_statusBar);
-    statusLayout->setContentsMargins(4, 0, 4, 0);
-    statusLayout->setSpacing(8);
+    statusLayout->setContentsMargins(Metrics::StatusInset, 0, Metrics::StatusInset, 0);
+    statusLayout->setSpacing(Metrics::StatusGap);
     _statusLabel = new QLabel(_statusBar);
     _statusLabel->setObjectName(QStringLiteral("statusLabel"));
-    _statusLabel->setFont(UiFont::make(14));
+    _statusLabel->setFont(UiFont::make(Metrics::StatusFont));
     QPalette statusPalette = _statusLabel->palette();
     statusPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
     _statusLabel->setPalette(statusPalette);
@@ -380,7 +377,7 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
     data.coverUrl = QUrl(post.coverUrl);
 
     auto *card = new PostCard(data, _postContainer);
-    card->setCompact(SizeManager::manager()->metrics().compactPostCards);
+    card->setCompact(SizeManager::manager()->metrics().compact);
     return card;
 }
 

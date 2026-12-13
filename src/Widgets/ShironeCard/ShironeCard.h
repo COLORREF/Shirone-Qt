@@ -5,6 +5,7 @@
 #ifndef SHIRONE_QT_SHIRONECARD_H
 #define SHIRONE_QT_SHIRONECARD_H
 
+#include "Core/Defs.h"
 #include <QWidget>
 
 /**
@@ -35,7 +36,7 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    int _cornerRadius = 16;
+    int _cornerRadius = UiMetrics::ShironeCard::Radius;
     bool _borderVisible = true;
 };
 

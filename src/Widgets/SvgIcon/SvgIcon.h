@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_SVGICON_H
 #define SHIRONE_QT_SVGICON_H
+#include "Core/Defs.h"
 #include <QColor>
 #include <QRectF>
 #include <QString>
@@ -9,38 +10,7 @@ class QPainter;
 class SvgIcon
 {
 public:
-    enum class Kind
-    {
-        Article,
-        Forum,
-        Folder,
-        Tag,
-        Book,
-        Stories,
-        Edit,
-        Calendar,
-        CalendarMonth,
-        Update,
-        Chevron,
-        ChevronLeft,
-        Pin,
-        Lock,
-        Play,
-        Pause,
-        Previous,
-        Next,
-        Repeat,
-        Playlist,
-        Volume,
-        Muted,
-        Close,
-        Outward,
-        Home,
-        XTwitter,
-        Steam,
-        GitHub,
-        Count
-    };
+    using Kind = UiMetrics::IconKind;
 
     static QString resourcePath(Kind icon);
 

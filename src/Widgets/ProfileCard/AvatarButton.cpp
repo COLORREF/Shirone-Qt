@@ -2,6 +2,7 @@
 // Created by TX on 2026/6/23.
 //
 
+#include "Core/Defs.h"
 #include "AvatarButton.h"
 
 #include <QPainter>
@@ -9,13 +10,13 @@
 #include <QPaintEvent>
 #include <QImage>
 
-constexpr qreal kCornerRadius = 12.0; // 圆角半径，对齐 Shirone shape-corner-m
+namespace Metrics = UiMetrics::Avatar;
 
 AvatarButton::AvatarButton(QWidget *parent) :
     QPushButton(parent)
 {
     _resizeTimer.setSingleShot(true);
-    _resizeTimer.setInterval(100);
+    _resizeTimer.setInterval(Metrics::ResizeDelayMs);
     connect(&_resizeTimer, &QTimer::timeout, this, &AvatarButton::rebuildCache);
     setFlat(true);
     setCursor(Qt::PointingHandCursor);
@@ -45,7 +46,7 @@ void AvatarButton::paintEvent(QPaintEvent *event)
 
     // 圆角裁剪路径
     QPainterPath clipPath;
-    clipPath.addRoundedRect(rect(), kCornerRadius, kCornerRadius);
+    clipPath.addRoundedRect(rect(), Metrics::Radius, Metrics::Radius);
     painter.setClipPath(clipPath);
 
     const auto &pixmap = _image.pixmap();

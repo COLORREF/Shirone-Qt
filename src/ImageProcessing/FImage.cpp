@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "FImage.h"
 
 #include <algorithm>
@@ -461,7 +462,7 @@ FImage::operator QImage() const
 
 #if 1 // was: #ifdef Q_OS_WIN — 手动实现，全平台通用
 
-constexpr qsizetype BytesPerPixel = 4;
+using ImageDefaults::BytesPerPixel;
 
 // ── 内部辅助：高斯模糊（横向 + 纵向分离卷积） ──
 static QImage gaussianBlurInternal(const QImage &src, const int radius)
@@ -1104,21 +1105,23 @@ FImage &FImage::medianBlur(int radius)
 
 FImage &FImage::impulseNoise(double noiseRatio)
 {
-    constexpr QRgb white = qRgba(255, 255, 255, 255);
-    constexpr QRgb black = qRgba(0, 0, 0, 255);
 
     if (noiseRatio > 0.0 && noiseRatio < 1.0)
     {
         for (int x = 0; x < _qimage.width(); x++)
             for (int y = 0; y < _qimage.height(); y++)
                 if (QRandomGenerator::global()->bounded(1.0) <= noiseRatio)
-                    _qimage.setPixel(x, y, QRandomGenerator::global()->bounded(0, 2) ? black : white);
+                    _qimage.setPixel(x, y,
+                                     QRandomGenerator::global()->bounded(0, 2) ? ImageDefaults::NoiseBlack
+                                                                               : ImageDefaults::NoiseWhite);
     }
     else if (noiseRatio >= 1.0)
     {
         for (int x = 0; x < _qimage.width(); x++)
             for (int y = 0; y < _qimage.height(); y++)
-                _qimage.setPixel(x, y, QRandomGenerator::global()->bounded(0, 2) ? black : white);
+                _qimage.setPixel(x, y,
+                                 QRandomGenerator::global()->bounded(0, 2) ? ImageDefaults::NoiseBlack
+                                                                           : ImageDefaults::NoiseWhite);
     }
     else if (noiseRatio < 0.0)
         qWarning() << "Noise ratio must be greater than or equal to 0";

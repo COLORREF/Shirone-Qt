@@ -67,6 +67,26 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 
 下一阶段 TODO：完善 SidebarCard 的标题、内容和底部区域接口，提取分类/系列共用的计数列表及标签、索引按钮组件，并增加可继承的 SidebarCardBuilder，通过创建函数组合具体卡片，支持覆盖外壳或内容创建的扩展点。具体工作清单见 `src/Widgets/SidebarCards/SidebarCards.h`，迁移时保持现有主题配色、控件所有权及断点布局行为。
 
+## 界面参数维护
+
+枚举、公共参数和控件专用参数统一定义在 [Defs.h](src/Core/Defs.h)。固定数值优先用 `inline constexpr`，按用途选择命名空间。
+
+| 调整内容 | 定义位置 |
+| --- | --- |
+| 页面宽度、侧栏宽度、栏间距 | `UiMetrics` |
+| 视口断点、根字号、页边距 | `UiMetrics::Viewport` |
+| 字体族、默认字号和色相 | `UiMetrics::Font`、`UiMetrics::ThemeColors` |
+| 轮播尺寸、QML 动画初值、波浪和打字机 | `UiMetrics::Banner`、`Wave`、`Typing` |
+| 文章卡片、资料卡、侧栏、分类栏和分页 | `UiMetrics::Post`、`Profile`、`Sidebar`、`Category`、`Pagination` |
+| 日历、音乐、公告和统计 | `UiMetrics::Calendar`、`Music`、`Announcement`、`Stats` |
+
+- 按控件和用途命名。两个控件的字号或圆角恰好相同，也保留各自的定义，只有需要联动的参数才共享
+- 同一控件的测量、布局和绘制复用相应参数。能由尺寸推导的值直接计算，例如日历列间距总和等于列间隙数量乘以单个间距
+- [ResponsiveLayout.h](src/Core/SizeManager/ResponsiveLayout.h) 根据视口计算布局，[SizeManager](src/Core/SizeManager/SizeManager.cpp) 分发变化。分页根据自身容器宽度决定展示模式
+- 固定样式直接读取常量。仅为运行时会变化或需跨事件保留的状态设置成员，例如当前页、动画进度和用户覆盖的打字速度
+- 轮播控件在加载 QML 前传入 `UiMetrics::Banner::initialProperties()`。单独复用 BannerCarousel.qml 时也需提供这些初始属性
+- 主题色表和站点内容仍由各自的 JSON 提供。配置目录变化后运行枚举更新脚本，它只更新 `ConfigId` 的成员
+
 ## 目录结构
 
 ```text

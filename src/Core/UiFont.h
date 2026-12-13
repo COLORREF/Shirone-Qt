@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_UIFONT_H
 #define SHIRONE_QT_UIFONT_H
+#include "Core/Defs.h"
 #include <QFont>
 #include <QPaintDevice>
 #include <QStringList>
@@ -7,10 +8,10 @@
 namespace UiFont
 {
     // 灰度抗锯齿避免小字号的彩色边缘，无 hinting 保留矢量轮廓。
-    inline QFont make(int pixels, QFont::Weight weight = QFont::Normal)
+    inline QFont make(int pixels, QFont::Weight weight = UiMetrics::Font::DefaultWeight)
     {
         QFont font;
-        font.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
+        font.setFamilies(UiMetrics::Font::families());
         font.setPixelSize(pixels);
         font.setWeight(weight);
         font.setStyleStrategy(static_cast<QFont::StyleStrategy>(QFont::PreferAntialias | QFont::NoSubpixelAntialias));
@@ -21,7 +22,7 @@ namespace UiFont
     inline QFont make(qreal pixels, QFont::Weight weight, const QPaintDevice *device)
     {
         auto font = make(qRound(pixels), weight);
-        font.setPointSizeF(pixels * 72.0 / device->logicalDpiY());
+        font.setPointSizeF(pixels * UiMetrics::Font::PointsPerInch / device->logicalDpiY());
         return font;
     }
 } // namespace UiFont

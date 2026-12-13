@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_RESOURCEMANAGER_H
 #define SHIRONE_QT_RESOURCEMANAGER_H
+#include "Core/Defs.h"
 #include <QObject>
 #include <QUrl>
 #include <QNetworkReply>
@@ -21,7 +22,7 @@ public:
     ResourceManager &operator=(const ResourceManager &) = delete;
 
     // 返回请求句柄用于取消；下载完成统一由 resourceFinished 通知。
-    QNetworkReply *loadResource(const QUrl &url, QObject *context, int timeoutMs = 10000);
+    QNetworkReply *loadResource(const QUrl &url, QObject *context, int timeoutMs = ResourceDefaults::TimeoutMs);
 
 signals:
     void resourceFinished(QNetworkReply *request, const QByteArray &bytes, const QString &error);

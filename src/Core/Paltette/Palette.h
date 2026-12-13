@@ -49,7 +49,7 @@ public:
      * @param hue  自定义色相（0~360°）
      *              - 仅当 group == ColorGroups::Custom 时 hue 参数生效
      */
-    void setColorGroups(ColorGroups group, int hue = 315);
+    void setColorGroups(ColorGroups group, int hue = UiMetrics::ThemeColors::DefaultHue);
 
     /**
      * @brief 设置自定义色相

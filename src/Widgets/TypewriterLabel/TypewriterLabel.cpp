@@ -19,7 +19,6 @@ TypewriterLabel::TypewriterLabel(QWidget *parent) :
         QStringLiteral("君と話すと、なんか毎日がちょっと楽しくなるんだ"),
         QStringLiteral("今日はなんでもない日。でも、ちょっとだけいい日"),
     });
-    setSpeed(100, 50, 2000);
 }
 
 void TypewriterLabel::setTexts(const QStringList &texts)

@@ -15,7 +15,7 @@ public:
     }
 
     void rebuild(QSize target, qreal dpr, ImageScaler::Fit fit = ImageScaler::Fit::Cover,
-                 QPointF position = {0.5, 0.5});
+                 QPointF position = ImageDefaults::Center);
 
     [[nodiscard]] const QPixmap &pixmap() const
     {

@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_APPRESOURCES_H
 #define SHIRONE_QT_APPRESOURCES_H
+#include "Core/Defs.h"
 #include "AppResourceTypes.h"
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourcePath.h"
@@ -45,7 +46,8 @@ public:
 
     // 始终发送 imageReady；下载/解码失败时发送空图，不区分错误原因。
     // needPixmap=true 时再发送 pixmapReady（失败时同样为空）。
-    QNetworkReply *requestImage(const QUrl &url, QObject *requester, bool needPixmap = true, int timeoutMs = 10000);
+    QNetworkReply *requestImage(const QUrl &url, QObject *requester, bool needPixmap = true,
+                                int timeoutMs = ResourceDefaults::TimeoutMs);
 
 signals:
     void ready();

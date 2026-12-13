@@ -1,4 +1,5 @@
 // Created by TX on 2026/6/17.
+#include "Core/Defs.h"
 #include "WaveWidget.h"
 #include <QFile>
 #include <QPainter>
@@ -6,6 +7,8 @@
 #include <QDebug>
 #include "Core/Paltette/Palette.h"
 #include "Core/ResourcePath.h"
+
+namespace Metrics = UiMetrics::Wave;
 
 WaveWidget::WaveWidget(QWidget *parent) :
     QWidget(parent),
@@ -55,7 +58,7 @@ void WaveWidget::paintEvent(QPaintEvent *)
         return;
     QPainter painter(this);
     // SVG viewBox仍为240×42；容器裁切掉左右各6%的溢出区域。
-    _renderer->render(&painter, QRectF(-width() * 0.06, 0, width() * 1.12, height()));
+    _renderer->render(&painter, QRectF(-width() * Metrics::Overhang, 0, width() * Metrics::WidthFactor, height()));
 }
 
 void WaveWidget::loadSvg()
@@ -70,7 +73,7 @@ void WaveWidget::loadSvg()
     // SVG 独立保存有效的白色填充；加载时替换为当前页面背景色。
     svg.replace("#ffffff", Palette::instance()[ColorRole::PageBg].name().toUtf8());
     const bool valid = _renderer->load(svg);
-    _renderer->setFramesPerSecond(30);
+    _renderer->setFramesPerSecond(Metrics::FramesPerSecond);
     _renderer->setAnimationEnabled(_animationEnabled && _playbackEnabled);
     qInfo() << "[WaveSvg]" << file.fileName() << "valid=" << valid << "animated=" << _renderer->animated();
     update();

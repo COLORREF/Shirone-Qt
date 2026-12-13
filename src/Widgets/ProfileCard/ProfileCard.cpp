@@ -1,13 +1,14 @@
-#include "Core/SizeManager/UiMetrics.h"
-#include "Core/UiFont.h"
 //
 // Created by TX on 2026/6/23.
 //
 
+#include "ProfileCard.h"
 #include "AvatarButton.h"
 #include "Core/AppResources/AppResources.h"
-#include "ProfileCard.h"
-#include <array>
+#include "Core/Defs.h"
+#include "Core/Paltette/Palette.h"
+#include "Core/Theme/ThemeModeController.h"
+#include "Core/UiFont.h"
 #include "Widgets/CardControls/CardButton.h"
 
 #include <QLabel>
@@ -16,10 +17,7 @@
 #include <QResizeEvent>
 #include <QVBoxLayout>
 
-#include "Core/Paltette/Palette.h"
-#include "Core/Theme/ThemeModeController.h"
-
-constexpr int kCornerRadius = UiMetrics::CardRadius;
+namespace Metrics = UiMetrics::Profile;
 
 ProfileCard::ProfileCard(QWidget *parent) :
     QWidget(parent),
@@ -34,32 +32,25 @@ ProfileCard::ProfileCard(QWidget *parent) :
     setAutoFillBackground(false);
     _avatar->setObjectName(QStringLiteral("avatarButton"));
 
-    constexpr int padding = UiMetrics::CardPadding;
-    _cardLayout->setContentsMargins(padding, padding, padding, padding);
+    _cardLayout->setContentsMargins(Metrics::Padding, Metrics::Padding, Metrics::Padding, Metrics::Padding);
     _cardLayout->setSpacing(0);
     _cardLayout->addWidget(_avatar, 0, Qt::AlignHCenter);
     _name->setAlignment(Qt::AlignCenter);
     _bio->setAlignment(Qt::AlignCenter);
     _bio->setWordWrap(true);
     // Shirone title-large (22/28), body-medium (14/21). Component-local typography.
-    QFont bioFont = UiFont::make(UiMetrics::Profile::BioFontSize);
-    bioFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
-    _bio->setFont(bioFont);
-    QFont nameFont = UiFont::make(22, QFont::Bold);
-    nameFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
-    nameFont.setBold(true);
-    nameFont.setPixelSize(22);
-    _name->setFont(nameFont);
-    _name->setFixedHeight(28);
+    _bio->setFont(UiFont::make(Metrics::BioFontSize));
+    _name->setFont(UiFont::make(Metrics::NameFont, Metrics::NameWeight));
+    _name->setFixedHeight(Metrics::NameHeight);
     // The info area has an additional 8px horizontal inset in Profile.astro.
-    _name->setContentsMargins(8, 0, 8, 0);
-    _bio->setContentsMargins(8, 0, 8, 0);
-    _accent->setFixedSize(20, 4);
-    _cardLayout->addSpacing(12);
+    _name->setContentsMargins(Metrics::TextInset, 0, Metrics::TextInset, 0);
+    _bio->setContentsMargins(Metrics::TextInset, 0, Metrics::TextInset, 0);
+    _accent->setFixedSize(Metrics::AccentWidth, Metrics::AccentHeight);
+    _cardLayout->addSpacing(Metrics::AvatarGap);
     _cardLayout->addWidget(_name);
-    _cardLayout->addSpacing(4);
+    _cardLayout->addSpacing(Metrics::NameGap);
     _cardLayout->addWidget(_accent, 0, Qt::AlignHCenter);
-    _cardLayout->addSpacing(8);
+    _cardLayout->addSpacing(Metrics::BioGap);
     // Rich text supplies the CSS line-height without embedding colors in the text.
     _bio->setTextFormat(Qt::RichText);
     _cardLayout->addWidget(_bio);
@@ -68,18 +59,7 @@ ProfileCard::ProfileCard(QWidget *parent) :
     links->setContentsMargins(0, 0, 0, 0);
     links->setSpacing(UiMetrics::ProfileLinks::Gap);
     links->addStretch();
-    struct SocialLink
-    {
-        SvgIcon::Kind icon;
-        const char *name;
-    };
-
-    constexpr std::array<SocialLink, 3> socials = {{
-        {.icon = SvgIcon::Kind::XTwitter, .name = "X"},
-        {.icon = SvgIcon::Kind::Steam, .name = "Steam"},
-        {.icon = SvgIcon::Kind::GitHub, .name = "GitHub"},
-    }};
-    for (const auto &[icon, n]: socials)
+    for (const auto &[icon, n]: UiMetrics::SocialLinks)
     {
         const auto name = QString::fromLatin1(n);
         auto *button =
@@ -125,8 +105,8 @@ void ProfileCard::setCompact(bool compact)
     if (_compact == compact)
         return;
     _compact = compact;
-    _cardLayout->setContentsMargins(UiMetrics::CardPadding, compact ? 16 : UiMetrics::CardPadding,
-                                    UiMetrics::CardPadding, UiMetrics::CardPadding);
+    _cardLayout->setContentsMargins(Metrics::Padding, compact ? Metrics::CompactTop : Metrics::Padding,
+                                    Metrics::Padding, Metrics::Padding);
     updateAvatarSize();
 }
 
@@ -144,25 +124,25 @@ void ProfileCard::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::RenderHint::Antialiasing);
 
-    const QRectF r = rect().toRectF().adjusted(0, 0, -0.5, -0.5);
+    const QRectF r = rect().toRectF().adjusted(0, 0, -Metrics::EdgeInset, -Metrics::EdgeInset);
 
     // 背景
     QPainterPath bgPath;
-    bgPath.addRoundedRect(r, kCornerRadius, kCornerRadius);
+    bgPath.addRoundedRect(r, Metrics::Radius, Metrics::Radius);
     painter.fillPath(bgPath, Palette::instance()[ColorRole::CardBg]);
 }
 
 void ProfileCard::updateAvatarSize()
 {
-    const int available = qMax(1, width() - 2 * UiMetrics::CardPadding);
-    _avatar->setFixedWidth(_compact ? qMin(176, available) : available);
+    const int available = qMax(1, width() - 2 * Metrics::Padding);
+    _avatar->setFixedWidth(_compact ? qMin(Metrics::CompactAvatar, available) : available);
     updateGeometry();
 }
 
 void ProfileCard::applyBio()
 {
     _bio->setText(QStringLiteral("<p style='line-height:%1px; margin:0'>%2</p>")
-                      .arg(UiMetrics::Profile::BioLineHeight)
+                      .arg(Metrics::BioLineHeight)
                       .arg(_bioText.toHtmlEscaped()));
     updateGeometry();
 }
@@ -175,8 +155,9 @@ void ProfileCard::updateColors()
     QPalette bioPalette = _bio->palette();
     bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
     _bio->setPalette(bioPalette);
-    _accent->setStyleSheet(
-        QStringLiteral("background-color:%1; border-radius:2px;").arg(Palette::instance()[ColorRole::Primary].name()));
+    _accent->setStyleSheet(QStringLiteral("background-color:%1; border-radius:%2px;")
+                               .arg(Palette::instance()[ColorRole::Primary].name())
+                               .arg(Metrics::AccentRadius));
 
     update();
 }

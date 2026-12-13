@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "PostCard.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
@@ -7,6 +8,8 @@
 #include <QPainterPath>
 #include <QTextLayout>
 #include <QtMath>
+
+namespace Metrics = UiMetrics::Post;
 
 namespace
 {
@@ -146,7 +149,7 @@ int PostCard::heightForWidth(int width) const
 
 QSize PostCard::sizeHint() const
 {
-    return {760, heightForWidth(760)};
+    return {Metrics::PreferredWidth, heightForWidth(Metrics::PreferredWidth)};
 }
 
 void PostCard::paintEvent(QPaintEvent *event)
@@ -159,54 +162,61 @@ void PostCard::paintEvent(QPaintEvent *event)
     painter.setPen(Qt::NoPen);
     painter.setBrush(colors[ColorRole::Primary]);
     if (!layout.accent.isEmpty())
-        painter.drawRoundedRect(layout.accent, 2, 2);
+        painter.drawRoundedRect(layout.accent, Metrics::AccentRadius, Metrics::AccentRadius);
     if (!layout.badge.isEmpty())
     {
         painter.setBrush(colors[_data.pinned ? ColorRole::PrimaryContainer : ColorRole::TertiaryContainer]);
-        painter.drawRoundedRect(layout.badge, 12, 12);
-        SvgIcon::paint(painter, _data.pinned ? SvgIcon::Kind::Pin : SvgIcon::Kind::Lock,
-                       layout.badge.adjusted(5, 5, -5, -5),
-                       colors[_data.pinned ? ColorRole::OnPrimaryContainer : ColorRole::OnTertiaryContainer]);
+        painter.drawRoundedRect(layout.badge, Metrics::BadgeRadius, Metrics::BadgeRadius);
+        SvgIcon::paint(
+            painter, _data.pinned ? SvgIcon::Kind::Pin : SvgIcon::Kind::Lock,
+            layout.badge.adjusted(Metrics::BadgeInset, Metrics::BadgeInset, -Metrics::BadgeInset, -Metrics::BadgeInset),
+            colors[_data.pinned ? ColorRole::OnPrimaryContainer : ColorRole::OnTertiaryContainer]);
         if (_data.pinned && _data.encrypted)
         {
-            const QRectF lock(layout.badge.right() - 11, layout.badge.top() - 6, 16, 16);
+            const QRectF lock(layout.badge.right() - Metrics::LockOffsetX, layout.badge.top() - Metrics::LockOffsetY,
+                              Metrics::LockSize, Metrics::LockSize);
             painter.setBrush(colors[ColorRole::TertiaryContainer]);
             painter.drawEllipse(lock);
-            SvgIcon::paint(painter, SvgIcon::Kind::Lock, lock.adjusted(3, 3, -3, -3),
-                           colors[ColorRole::OnTertiaryContainer]);
+            SvgIcon::paint(
+                painter, SvgIcon::Kind::Lock,
+                lock.adjusted(Metrics::LockInset, Metrics::LockInset, -Metrics::LockInset, -Metrics::LockInset),
+                colors[ColorRole::OnTertiaryContainer]);
         }
     }
     drawTextBlock(painter, layout.title, colors[underMouse() ? ColorRole::Primary : ColorRole::OnSurface]);
     SvgIcon::paint(painter, SvgIcon::Kind::Chevron, layout.arrow, colors[ColorRole::Primary]);
-    painter.setFont(UiFont::make(14, QFont::Medium));
+    painter.setFont(UiFont::make(Metrics::MetaFont, Metrics::MetaWeight));
     for (const auto &item: layout.meta)
     {
-        const QRectF badge(item.rect.left(), item.rect.top(), 32, 32);
+        const QRectF badge(item.rect.left(), item.rect.top(), Metrics::MetaBadge, Metrics::MetaBadge);
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);
-        painter.drawRoundedRect(badge, 8, 8);
-        SvgIcon::paint(painter, item.icon, badge.adjusted(6, 6, -6, -6), colors[ColorRole::BtnContent]);
+        painter.drawRoundedRect(badge, Metrics::MetaRadius, Metrics::MetaRadius);
+        SvgIcon::paint(painter, item.icon,
+                       badge.adjusted(Metrics::MetaInset, Metrics::MetaInset, -Metrics::MetaInset, -Metrics::MetaInset),
+                       colors[ColorRole::BtnContent]);
         painter.setPen(colors[ColorRole::OnSurfaceVariant]);
-        const QRectF textRect = item.rect.adjusted(40, 0, 0, 0);
+        const QRectF textRect = item.rect.adjusted(Metrics::MetaTextOffset, 0, 0, 0);
         painter.drawText(textRect, Qt::AlignVCenter,
                          QFontMetricsF(painter.font(), this).elidedText(item.text, Qt::ElideRight, textRect.width()));
     }
     drawTextBlock(painter, layout.description, colors[ColorRole::OnSurfaceVariant]);
-    painter.setFont(UiFont::make(12, QFont::Medium));
+    painter.setFont(UiFont::make(Metrics::TagFont, Metrics::TagWeight));
     for (const auto &tag: layout.tags)
     {
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);
-        painter.drawRoundedRect(tag.rect, 8, 8);
+        painter.drawRoundedRect(tag.rect, Metrics::TagRadius, Metrics::TagRadius);
         painter.setPen(colors[ColorRole::ContentMeta]);
-        const QRectF textRect = tag.rect.adjusted(8, 0, -8, 0);
+        const QRectF textRect = tag.rect.adjusted(Metrics::TagInset, 0, -Metrics::TagInset, 0);
         painter.drawText(textRect, Qt::AlignVCenter,
                          QFontMetricsF(painter.font(), this).elidedText(tag.text, Qt::ElideRight, textRect.width()));
     }
     if (!layout.cover.isEmpty())
     {
         QPainterPath clip;
-        clip.addRoundedRect(layout.cover, _compact ? 12 : 8, _compact ? 12 : 8);
+        clip.addRoundedRect(layout.cover, _compact ? Metrics::CompactCoverRadius : Metrics::CoverRadius,
+                            _compact ? Metrics::CompactCoverRadius : Metrics::CoverRadius);
         painter.setClipPath(clip);
         painter.fillRect(layout.cover, colors[ColorRole::BtnRegularBg]);
         if (!_cover.pixmap().isNull())
@@ -216,8 +226,10 @@ void PostCard::paintEvent(QPaintEvent *event)
     {
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);
-        painter.drawRoundedRect(layout.rail, 12, 12);
-        SvgIcon::paint(painter, SvgIcon::Kind::Chevron, QRectF(layout.rail.center() - QPointF(18, 18), QSizeF(36, 36)),
+        painter.drawRoundedRect(layout.rail, Metrics::RailRadius, Metrics::RailRadius);
+        SvgIcon::paint(painter, SvgIcon::Kind::Chevron,
+                       QRectF(layout.rail.center() - QPointF(Metrics::HalfRailIcon, Metrics::HalfRailIcon),
+                              QSizeF(Metrics::RailIcon, Metrics::RailIcon)),
                        colors[ColorRole::Primary]);
     }
 }
@@ -242,45 +254,50 @@ bool PostCard::event(QEvent *event)
 PostCard::Layout PostCard::calculateLayout(int width) const
 {
     Layout result;
-    const qreal padding = _compact ? 16 : 24;
-    const qreal rightPadding = _compact ? 16 : _data.hasCover ? width * 0.28 + 24 : 76;
+    const qreal padding = _compact ? Metrics::CompactPadding : Metrics::Padding;
+    const qreal rightPadding = _compact         ? Metrics::CompactPadding
+                               : _data.hasCover ? width * Metrics::CoverRatio + Metrics::Padding
+                                                : Metrics::RailSpace;
     const qreal available = qMax(1.0, width - padding - rightPadding);
     qreal y = padding;
     if (_data.hasCover && _compact)
     {
-        const qreal coverWidth = qMax(1, width - 32);
-        result.cover = QRectF(16, 16, coverWidth, coverWidth / 2);
+        const qreal coverWidth = qMax(1, width - Metrics::CompactInsets);
+        result.cover =
+            QRectF(Metrics::CompactPadding, Metrics::CompactPadding, coverWidth, coverWidth / Metrics::CompactAspect);
         y = result.cover.bottom() + padding;
     }
     const bool badge = _data.pinned || _data.encrypted;
     qreal titleX = padding;
     if (!_compact)
     {
-        result.accent = QRectF(padding, y + 6, 4, 20);
-        titleX += 12;
+        result.accent = QRectF(padding, y + Metrics::AccentTop, Metrics::AccentWidth, Metrics::AccentHeight);
+        titleX += Metrics::AccentAdvance;
     }
     if (badge)
     {
-        result.badge = QRectF(titleX, y + 2, 28, 28);
-        titleX += 36;
+        result.badge = QRectF(titleX, y + Metrics::BadgeTop, Metrics::BadgeSize, Metrics::BadgeSize);
+        titleX += Metrics::BadgeAdvance;
     }
-    const int arrowSize = _compact ? 32 : 24;
-    const qreal titleWidth = qMax(1.0, padding + available - titleX - arrowSize - 8);
+    const int arrowSize = _compact ? Metrics::CompactArrow : Metrics::Arrow;
+    const qreal titleWidth = qMax(1.0, padding + available - titleX - arrowSize - Metrics::ArrowGap);
     // Shirone 的 600 字重由浏览器基于 Outfit Regular 合成；Qt 从 Bold 起合成。
-    auto titleFont = UiFont::make(22, QFont::Bold);
-    titleFont.setStyleName(QStringLiteral("Regular"));
-    result.title = wrapText(_data.title, titleFont, QRectF(titleX, y, titleWidth, 0), 22 * 1.35, this);
+    auto titleFont = UiFont::make(Metrics::TitleFont, Metrics::TitleWeight);
+    titleFont.setStyleName(UiMetrics::Font::RegularStyle);
+    result.title = wrapText(_data.title, titleFont, QRectF(titleX, y, titleWidth, 0),
+                            Metrics::TitleFont * Metrics::TitleLineHeight, this);
     qreal titleTextWidth = 0;
     const QFontMetricsF titleMetrics(result.title.font, this);
     for (const auto &line: result.title.lines)
         titleTextWidth = qMax(titleTextWidth, titleMetrics.horizontalAdvance(line));
-    result.arrow = QRectF(titleX + qMin(titleWidth, titleTextWidth) + 8,
-                          y + (qMax(32.0, result.title.rect.height()) - arrowSize) / 2, arrowSize, arrowSize);
-    y += qMax(32.0, result.title.rect.height()) + 16;
+    result.arrow =
+        QRectF(titleX + qMin(titleWidth, titleTextWidth) + Metrics::ArrowGap,
+               y + (qMax(Metrics::MinTitleHeight, result.title.rect.height()) - arrowSize) / 2, arrowSize, arrowSize);
+    y += qMax(Metrics::MinTitleHeight, result.title.rect.height()) + Metrics::TitleGap;
 
-    const QFont metaFont = UiFont::make(14, QFont::Medium);
+    const QFont metaFont = UiFont::make(Metrics::MetaFont, Metrics::MetaWeight);
     const QFontMetricsF metaMetrics(metaFont, this);
-    const qreal metaRowHeight = qMax(32.0, metaMetrics.height());
+    const qreal metaRowHeight = qMax(Metrics::MinMetaHeight, metaMetrics.height());
     QList<MetaItem> items = {{.icon = SvgIcon::Kind::Calendar, .text = _data.date, .rect = {}},
                              {.icon = SvgIcon::Kind::Book, .text = _data.category, .rect = {}}};
     if (!_data.wordCount.isEmpty())
@@ -288,50 +305,54 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     qreal x = padding;
     for (auto item: items)
     {
-        const qreal itemWidth = qMin(available, 40.0 + qCeil(metaMetrics.horizontalAdvance(item.text)));
+        const qreal itemWidth =
+            qMin(available, Metrics::MetaReserved + qCeil(metaMetrics.horizontalAdvance(item.text)));
         if (x > padding && x + itemWidth > padding + available)
         {
             x = padding;
-            y += metaRowHeight + 8;
+            y += metaRowHeight + Metrics::MetaRowGap;
         }
         item.rect = QRectF(x, y, itemWidth, metaRowHeight);
         result.meta.append(item);
-        x += itemWidth + 12;
+        x += itemWidth + Metrics::MetaColumnGap;
     }
     y += metaRowHeight;
     if (!_data.description.isEmpty())
     {
-        y += 12;
+        y += Metrics::DescriptionGap;
         result.description =
-            wrapText(_data.description, UiFont::make(14), QRectF(padding, y, available, 0), 14 * 1.6, this, 2);
+            wrapText(_data.description, UiFont::make(Metrics::DescriptionFont), QRectF(padding, y, available, 0),
+                     Metrics::DescriptionFont * Metrics::DescriptionLineHeight, this, Metrics::DescriptionLines);
         y += result.description.rect.height();
     }
     if (!_data.tags.isEmpty())
-        y += 16;
+        y += Metrics::TagsTop;
     x = padding;
-    const QFontMetricsF tagMetrics(UiFont::make(12, QFont::Medium), this);
-    const qreal tagHeight = qMax(24.0, tagMetrics.height() + 8);
+    const QFontMetricsF tagMetrics(UiFont::make(Metrics::TagFont, Metrics::TagWeight), this);
+    const qreal tagHeight = qMax(Metrics::MinTagHeight, tagMetrics.height() + Metrics::TagVerticalSpace);
     for (const auto &tag: _data.tags)
     {
         const QString text = "# " + tag;
-        const qreal tagWidth = qMin(available, qCeil(tagMetrics.horizontalAdvance(text)) + 20.0);
+        const qreal tagWidth = qMin(available, qCeil(tagMetrics.horizontalAdvance(text)) + Metrics::TagHorizontalSpace);
         if (x > padding && x + tagWidth > padding + available)
         {
             x = padding;
-            y += tagHeight + 8;
+            y += tagHeight + Metrics::TagRowGap;
         }
         result.tags.append({text, QRectF(x, y, tagWidth, tagHeight)});
-        x += tagWidth + 8;
+        x += tagWidth + Metrics::TagColumnGap;
     }
     if (!result.tags.isEmpty())
         y += tagHeight;
-    result.height = qCeil(y + (_compact ? 16 : 20));
+    result.height = qCeil(y + (_compact ? Metrics::CompactBottom : Metrics::Bottom));
     if (!_compact)
     {
         if (_data.hasCover)
-            result.cover = QRectF(width * 0.72 - 12, 12, width * 0.28, result.height - 24);
+            result.cover = QRectF(width * Metrics::CoverStart - Metrics::CoverInset, Metrics::CoverInset,
+                                  width * Metrics::CoverRatio, result.height - Metrics::CoverInsets);
         else
-            result.rail = QRectF(width - 64, 12, 52, result.height - 24);
+            result.rail = QRectF(width - Metrics::RailOffset, Metrics::RailInset, Metrics::RailWidth,
+                                 result.height - Metrics::RailInsets);
     }
     return result;
 }

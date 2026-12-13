@@ -4,6 +4,7 @@
 
 #ifndef SHIRONE_QT_TYPEWRITERLABEL_H
 #define SHIRONE_QT_TYPEWRITERLABEL_H
+#include "Core/Defs.h"
 #include "BannerTextLabel.h"
 #include <QStringList>
 #include <QTimer>
@@ -27,7 +28,7 @@ public:
     /// 设置轮播文本列表；按最长文本预留换行高度
     void setTexts(const QStringList &texts);
 
-    /// typeMs=100, deleteMs=50, pauseMs=2000
+    /// 运行时覆盖打字、删除和停顿时长，单位为毫秒
     void setSpeed(int typeMs, int deleteMs, int pauseMs);
 
     // 视口外暂停计时，恢复时保留当前文字、状态和下一次更新的剩余等待时间。
@@ -45,21 +46,16 @@ protected:
     void updateTextHeight() override;
 
 private:
-    enum class State
-    {
-        Type,
-        Pause,
-        Delete
-    };
+    using State = UiMetrics::TypingState;
 
     QTimer _timer;
     QStringList _texts;
     State _state = State::Type;
     qsizetype _textIdx = 0;
     qsizetype _charIdx = 0;
-    int _typeMs = 100;
-    int _deleteMs = 50;
-    int _pauseMs = 2000;
+    int _typeMs = UiMetrics::Typing::TypeMs;
+    int _deleteMs = UiMetrics::Typing::DeleteMs;
+    int _pauseMs = UiMetrics::Typing::PauseMs;
     bool _playbackEnabled = true;
     int _resumeDelayMs = -1;
 };

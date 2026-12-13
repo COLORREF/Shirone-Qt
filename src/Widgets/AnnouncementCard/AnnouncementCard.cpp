@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "AnnouncementCard.h"
 #include "Widgets/CardControls/CardButton.h"
 #include "Core/UiFont.h"
@@ -5,11 +6,13 @@
 #include <QLabel>
 #include <QVBoxLayout>
 
+namespace Metrics = UiMetrics::Announcement;
+
 AnnouncementCard::AnnouncementCard(QWidget *parent) :
     SidebarCard(QStringLiteral("公告"), parent)
 {
     _text = new QLabel(this);
-    _text->setFont(UiFont::make(14));
+    _text->setFont(UiFont::make(Metrics::FontSize));
     _text->setWordWrap(true);
     _text->setMinimumWidth(0);
     _text->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -22,13 +25,15 @@ AnnouncementCard::AnnouncementCard(QWidget *parent) :
     connect(&Palette::instance(), &Palette::appColorChange, _text, recolor);
     recolor();
     contentLayout->addWidget(_text);
-    contentLayout->setSpacing(12);
+    contentLayout->setSpacing(Metrics::Gap);
     auto *actions = new QHBoxLayout;
-    actions->setSpacing(12);
-    _actionButton = new CardButton(SvgIcon::Kind::Outward, QString(), CardButton::Style::TonalText, 32, this);
+    actions->setSpacing(Metrics::ActionGap);
+    _actionButton =
+        new CardButton(SvgIcon::Kind::Outward, QString(), CardButton::Style::TonalText, Metrics::ActionSize, this);
     actions->addWidget(_actionButton);
     actions->addStretch();
-    _closeButton = new CardButton(SvgIcon::Kind::Close, QStringLiteral("关闭公告"), CardButton::Style::Close, 32, this);
+    _closeButton = new CardButton(SvgIcon::Kind::Close, QStringLiteral("关闭公告"), CardButton::Style::Close,
+                                  Metrics::CloseSize, this);
     actions->addWidget(_closeButton);
     contentLayout->addLayout(actions);
     connect(_closeButton, &QAbstractButton::clicked, this, [this] {
@@ -51,7 +56,8 @@ void AnnouncementCard::setAnnouncement(const AnnouncementData &data)
     _id = data.id;
     // 与参考实现一致：转义文本后按 1.6 倍行高渲染，避免把内容当作 HTML 执行。
     const QString html = data.text.toHtmlEscaped().replace("\n", "<br>");
-    _text->setText("<p style='line-height:160%; margin:0'>" + html + "</p>");
+    _text->setText(QStringLiteral("<p style='line-height:%1%; margin:0'>").arg(Metrics::LineHeightPercent) + html +
+                   "</p>");
     _actionButton->setProperty("actionUrl", data.actionUrl);
     _actionButton->setLabel(data.actionLabel);
     _closeButton->setVisible(data.closable);

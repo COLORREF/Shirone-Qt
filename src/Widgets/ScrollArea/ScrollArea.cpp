@@ -2,10 +2,10 @@
 // Created by TX on 2026/6/12.
 //
 
+#include "Core/Defs.h"
 #include "ScrollArea.h"
 
 #include "ScrollAreaStyle.h"
-#include "Core/SizeManager/UiMetrics.h"
 #include "Widgets/ScrollBar/ScrollBar.h"
 
 #include <QApplication>
@@ -28,7 +28,7 @@ ScrollArea::ScrollArea(QWidget *parent) :
 
     auto *bar = verticalScrollBar();
     _wheelAnimation.setDuration(UiMetrics::Scrolling::WheelDurationMs);
-    _wheelAnimation.setEasingCurve(QEasingCurve::OutCubic);
+    _wheelAnimation.setEasingCurve(UiMetrics::Scrolling::WheelCurve);
     connect(&_wheelAnimation, &QVariantAnimation::valueChanged, this, [this, bar](const QVariant &frame) {
         const QScopedValueRollback applyingFrame(_applyingWheelFrame, true);
         bar->setValue(qRound(frame.toReal()));
@@ -59,8 +59,9 @@ void ScrollArea::wheelEvent(QWheelEvent *event)
     }
 
     const auto *bar = verticalScrollBar();
-    const qreal distance =
-        pixels.isNull() ? delta.y() / 120.0 * QApplication::wheelScrollLines() * bar->singleStep() : delta.y();
+    const qreal distance = pixels.isNull() ? delta.y() / UiMetrics::Scrolling::WheelStep *
+                                                 QApplication::wheelScrollLines() * bar->singleStep()
+                                           : delta.y();
     const bool running = _wheelAnimation.state() == QAbstractAnimation::Running;
     const qreal pending = running ? _wheelAnimation.endValue().toReal() : bar->value();
     // 同向累积尚未走完的距离；反向滚动立即从当前画面位置开始。

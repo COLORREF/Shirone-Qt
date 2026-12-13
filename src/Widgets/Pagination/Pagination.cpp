@@ -1,6 +1,6 @@
+#include "Core/Defs.h"
 #include "Pagination.h"
 #include "Core/Paltette/Palette.h"
-#include "Core/SizeManager/UiMetrics.h"
 #include "Core/UiFont.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QAbstractButton>
@@ -20,13 +20,8 @@ namespace
     class PageButton : public QAbstractButton
     {
     public:
-        enum Kind
-        {
-            Previous,
-            Next,
-            Number,
-            Jump
-        };
+        using Kind = UiMetrics::PageButtonKind;
+        using enum UiMetrics::PageButtonKind;
 
         PageButton(Kind kind, QWidget *parent) :
             QAbstractButton(parent),
@@ -42,7 +37,7 @@ namespace
         void setRem(int rem)
         {
             _rem = rem;
-            setFont(UiFont::make(rem * Tokens::FontRem, QFont::Bold, this));
+            setFont(UiFont::make(rem * Tokens::FontRem, Tokens::NumberWeight, this));
             if (_kind == Jump)
                 setFixedWidth(rem * Tokens::JumpWidthRem);
         }
@@ -68,14 +63,14 @@ namespace
                                                                                 : ColorRole::OnSurfaceVariant];
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing);
-            painter.setOpacity(isEnabled() ? 1 : 0.38);
+            painter.setOpacity(isEnabled() ? 1 : Tokens::DisabledOpacity);
             painter.setPen(Qt::NoPen);
             painter.setBrush(colors[isChecked() ? ColorRole::Primary : ColorRole::SurfaceContainerLow]);
             painter.drawRoundedRect(rect(), Tokens::Radius, Tokens::Radius);
             if (isEnabled() && (underMouse() || isDown()))
             {
                 auto overlay = foreground;
-                overlay.setAlphaF(isDown() ? 0.12 : 0.08);
+                overlay.setAlphaF(isDown() ? Tokens::PressedOpacity : Tokens::HoverOpacity);
                 painter.setBrush(overlay);
                 painter.drawRoundedRect(rect(), Tokens::Radius, Tokens::Radius);
             }
@@ -103,15 +98,16 @@ namespace
                 painter.drawText(rect(), Qt::AlignCenter, text());
             if (hasFocus())
             {
-                painter.setPen(QPen(colors[ColorRole::Primary], 2));
+                painter.setPen(QPen(colors[ColorRole::Primary], Tokens::FocusWidth));
                 painter.setBrush(Qt::NoBrush);
-                painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), Tokens::Radius, Tokens::Radius);
+                const int inset = Tokens::FocusWidth / 2;
+                painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), Tokens::Radius, Tokens::Radius);
             }
         }
 
     private:
         Kind _kind;
-        int _rem = 16;
+        int _rem = UiMetrics::Viewport::NormalRem;
     };
 
     QList<int> pageWindow(int current, int total)
@@ -210,7 +206,7 @@ void Pagination::setPage(int current, int total)
 
 void Pagination::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
-    const int rem = metrics.compactPostCards ? 14 : 16;
+    const int rem = metrics.rootFontSize();
     if (_rem == rem)
         return;
     _rem = rem;
@@ -254,10 +250,12 @@ void Pagination::updateControls()
     _editor->setMaxLength(static_cast<int>(QString::number(qMax(1, _total)).size()));
     const auto &colors = Palette::instance();
     _editor->setStyleSheet(
-        QStringLiteral("QLineEdit {background:%1;color:%2;border:2px solid %3;border-radius:%4px;padding:0 8px;}")
+        QStringLiteral("QLineEdit {background:%1;color:%2;border:%5px solid %3;border-radius:%4px;padding:0 %6px;}")
             .arg(colors[ColorRole::SurfaceContainerLow].name(), colors[ColorRole::OnSurface].name(),
                  colors[ColorRole::Primary].name())
-            .arg(Tokens::Radius));
+            .arg(Tokens::Radius)
+            .arg(Tokens::FocusWidth)
+            .arg(Tokens::EditorPadding));
     while (const auto *item = _numberLayout->takeAt(0))
     {
         item->widget()->hide();

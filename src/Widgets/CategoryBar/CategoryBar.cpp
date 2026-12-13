@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "CategoryBar.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
@@ -11,6 +12,8 @@
 #include <QScrollBar>
 #include <QWheelEvent>
 
+namespace Metrics = UiMetrics::Category;
+
 namespace
 {
     class CategoryPill : public QAbstractButton
@@ -23,11 +26,11 @@ namespace
         {
             setText(label);
             setAccessibleName(label);
-            setFont(UiFont::make(14, QFont::Medium));
+            setFont(UiFont::make(Metrics::FontSize, Metrics::LabelWeight));
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::StrongFocus);
             setCheckable(true);
-            setFixedHeight(32);
+            setFixedHeight(Metrics::ButtonHeight);
             setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
             connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
         }
@@ -35,13 +38,15 @@ namespace
         [[nodiscard]] QSize sizeHint() const override
         {
             if (_home)
-                return {42, 32};
-            const int badgeWidth =
-                _count < 0
-                    ? 0
-                    : QFontMetrics(UiFont::make(11, QFont::DemiBold), this).horizontalAdvance(QString::number(_count)) +
-                          12;
-            return {fontMetrics().horizontalAdvance(text()) + 24 + (_count < 0 ? 0 : badgeWidth + 8), 32};
+                return {Metrics::HomeWidth, Metrics::ButtonHeight};
+            const int badgeWidth = _count < 0
+                                       ? 0
+                                       : QFontMetrics(UiFont::make(Metrics::BadgeFont, Metrics::BadgeWeight), this)
+                                                 .horizontalAdvance(QString::number(_count)) +
+                                             Metrics::BadgePadding;
+            return {fontMetrics().horizontalAdvance(text()) + Metrics::TextPadding +
+                        (_count < 0 ? 0 : badgeWidth + Metrics::BadgeGap),
+                    Metrics::ButtonHeight};
         }
 
     protected:
@@ -92,32 +97,35 @@ namespace
             painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
             painter.setPen(Qt::NoPen);
             painter.setBrush(colors[background]);
-            painter.drawRoundedRect(rect(), 16, 16);
+            painter.drawRoundedRect(rect(), Metrics::Radius, Metrics::Radius);
             if (underMouse() || isDown() || _showFocus)
             {
                 QColor overlay = foreground;
-                overlay.setAlphaF(isDown() || _showFocus ? 0.12 : 0.08);
+                overlay.setAlphaF(isDown() || _showFocus ? Metrics::PressedOpacity : Metrics::HoverOpacity);
                 painter.setBrush(overlay);
-                painter.drawRoundedRect(rect(), 16, 16);
+                painter.drawRoundedRect(rect(), Metrics::Radius, Metrics::Radius);
             }
             if (_home)
             {
-                SvgIcon::paint(painter, SvgIcon::Kind::Home, QRectF(12, 7, 18, 18), foreground);
+                SvgIcon::paint(painter, SvgIcon::Kind::Home,
+                               QRectF(Metrics::HomeLeft, Metrics::HomeTop, Metrics::HomeIcon, Metrics::HomeIcon),
+                               foreground);
             }
             else
             {
                 painter.setFont(font());
                 painter.setPen(foreground);
-                painter.drawText(rect().adjusted(12, 0, -12, 0), Qt::AlignVCenter, text());
+                painter.drawText(rect().adjusted(Metrics::Inset, 0, -Metrics::Inset, 0), Qt::AlignVCenter, text());
                 if (_count >= 0)
                 {
                     const QString number = QString::number(_count);
-                    painter.setFont(UiFont::make(11, QFont::DemiBold));
-                    const int badgeWidth = painter.fontMetrics().horizontalAdvance(number) + 12;
-                    const QRectF badge(width() - 12 - badgeWidth, 7, badgeWidth, 18);
+                    painter.setFont(UiFont::make(Metrics::BadgeFont, Metrics::BadgeWeight));
+                    const int badgeWidth = painter.fontMetrics().horizontalAdvance(number) + Metrics::BadgePadding;
+                    const QRectF badge(width() - Metrics::Inset - badgeWidth, Metrics::BadgeTop, badgeWidth,
+                                       Metrics::BadgeHeight);
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(colors[isChecked() ? ColorRole::OnPrimary : ColorRole::BtnRegularBgActive]);
-                    painter.drawRoundedRect(badge, 6, 6);
+                    painter.drawRoundedRect(badge, Metrics::BadgeRadius, Metrics::BadgeRadius);
                     painter.setPen(colors[isChecked() ? ColorRole::Primary : ColorRole::BtnContent]);
                     painter.drawText(badge, Qt::AlignCenter, number);
                 }
@@ -125,8 +133,10 @@ namespace
             if (_showFocus)
             {
                 painter.setBrush(Qt::NoBrush);
-                painter.setPen(QPen(colors[ColorRole::Primary], 2));
-                painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 16, 16);
+                painter.setPen(QPen(colors[ColorRole::Primary], Metrics::FocusWidth));
+                const int inset = Metrics::FocusWidth / 2;
+                painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), Metrics::Radius,
+                                        Metrics::Radius);
             }
         }
 
@@ -148,7 +158,7 @@ namespace
             setWidgetResizable(true);
             setMinimumWidth(0);
             setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-            setFixedHeight(32);
+            setFixedHeight(Metrics::ButtonHeight);
             setAutoFillBackground(false);
             viewport()->setAutoFillBackground(false);
         }
@@ -158,7 +168,8 @@ namespace
         {
             auto *bar = horizontalScrollBar();
             const int delta = event->pixelDelta().isNull()
-                                  ? (event->angleDelta().x() ? event->angleDelta().x() : event->angleDelta().y()) / 3
+                                  ? (event->angleDelta().x() ? event->angleDelta().x() : event->angleDelta().y()) /
+                                        Metrics::WheelDivisor
                                   : (event->pixelDelta().x() ? event->pixelDelta().x() : event->pixelDelta().y());
             const int previous = bar->value();
             bar->setValue(previous - delta);
@@ -174,11 +185,11 @@ CategoryBar::CategoryBar(QWidget *parent) :
     ShironeCard(parent)
 {
     setBorderVisible(false);
-    setFixedHeight(48);
+    setFixedHeight(Metrics::Height);
     setMinimumWidth(0);
     auto *row = new QHBoxLayout(this);
-    row->setContentsMargins(8, 8, 8, 8);
-    row->setSpacing(8);
+    row->setContentsMargins(Metrics::Padding, Metrics::Padding, Metrics::Padding, Metrics::Padding);
+    row->setSpacing(Metrics::Gap);
     _group = new QButtonGroup(this);
     auto *home = new CategoryPill(QStringLiteral("首页"), -1, true, this);
     auto *archive = new CategoryPill(QStringLiteral("归档"), -1, false, this);
@@ -197,7 +208,7 @@ CategoryBar::CategoryBar(QWidget *parent) :
     _list = new QWidget(scroller);
     _itemsLayout = new QHBoxLayout(_list);
     _itemsLayout->setContentsMargins(0, 0, 0, 0);
-    _itemsLayout->setSpacing(8);
+    _itemsLayout->setSpacing(Metrics::ItemGap);
     _itemsLayout->setSizeConstraint(QLayout::SetMinimumSize);
     _itemsLayout->addStretch();
     scroller->setWidget(_list);

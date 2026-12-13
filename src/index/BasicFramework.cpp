@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include "Core/Theme/ThemeModeController.h"
@@ -26,6 +27,8 @@
 #include "Widgets/TypewriterLabel/TypewriterLabel.h"
 #include "Widgets/WaveWidget/WaveWidget.h"
 
+namespace Metrics = UiMetrics::Page;
+
 namespace
 {
     void logBannerFont(const char *role, const BannerTextLabel *label, const QString &sample)
@@ -34,7 +37,7 @@ namespace
         QTextLayout layout(sample, font);
         layout.beginLayout();
         if (auto line = layout.createLine(); line.isValid())
-            line.setLineWidth(10000);
+            line.setLineWidth(Metrics::MeasureWidth);
         layout.endLayout();
         QStringList actualFonts;
         for (const auto &run: layout.glyphRuns())
@@ -46,9 +49,10 @@ namespace
                 actualFonts.append(description);
         }
         qDebug() << "[BannerFont]" << role << "families=" << font.families()
-                 << "pixelSize=" << font.pointSizeF() * label->logicalDpiY() / 72.0 << "weight=" << font.weight()
-                 << "lineHeight=" << label->lineHeight() << "fontLineSpacing=" << label->fontMetrics().lineSpacing()
-                 << "letterSpacing=" << font.letterSpacing() << "sample=" << sample << "glyphFonts=" << actualFonts;
+                 << "pixelSize=" << font.pointSizeF() * label->logicalDpiY() / UiMetrics::Font::PointsPerInch
+                 << "weight=" << font.weight() << "lineHeight=" << label->lineHeight()
+                 << "fontLineSpacing=" << label->fontMetrics().lineSpacing() << "letterSpacing=" << font.letterSpacing()
+                 << "sample=" << sample << "glyphFonts=" << actualFonts;
     }
 } // namespace
 
@@ -107,15 +111,14 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
                              QSizePolicy::Fixed);
     _vboxLayout->invalidate();
     _content->applyLayout(metrics);
-    _wave->setCompact(metrics.compactPostCards);
+    _wave->setCompact(metrics.compact);
     _wave->setFixedHeight(metrics.waveHeight);
     _wave->setAnimationEnabled(metrics.waveHeight > 0);
-    auto titleFont = UiFont::make(metrics.titleSize, QFont::Weight(UiMetrics::Banner::TitleWeight), _bannerTitle);
+    auto titleFont = UiFont::make(metrics.titleSize, UiMetrics::Banner::TitleWeight, _bannerTitle);
     // 选中 Outfit Regular，由 Qt 按请求的字重合成粗体。
-    titleFont.setStyleName(QStringLiteral("Regular"));
+    titleFont.setStyleName(UiMetrics::Font::RegularStyle);
     _bannerTitle->setFont(titleFont);
-    _typewriterLabel->setFont(
-        UiFont::make(metrics.subtitleSize, QFont::Weight(UiMetrics::Banner::SubtitleWeight), _typewriterLabel));
+    _typewriterLabel->setFont(UiFont::make(metrics.subtitleSize, UiMetrics::Banner::SubtitleWeight, _typewriterLabel));
     _bannerTitle->setLineHeight(metrics.titleLineHeight);
     _typewriterLabel->setLineHeight(metrics.subtitleLineHeight);
     _bannerVboxLayout->setContentsMargins(metrics.bannerPaddingHorizontal, metrics.bannerPaddingTop,
@@ -213,7 +216,7 @@ void BasicFramework::initMainUI()
     _typewriterLabel->setGraphicsEffect(subtitleShadow);
 
 #ifdef Q_OS_WIN
-    resize(1000, 562);
+    resize(Metrics::InitialWidth, Metrics::InitialHeight);
 #endif
 
     applyLayout(SizeManager::manager()->metrics());

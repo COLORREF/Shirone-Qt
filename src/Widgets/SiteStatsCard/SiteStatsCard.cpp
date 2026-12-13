@@ -1,9 +1,12 @@
+#include "Core/Defs.h"
 #include "Core/UiFont.h"
 #include "SiteStatsCard.h"
 #include "Core/Paltette/Palette.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QVBoxLayout>
+
+namespace Metrics = UiMetrics::Stats;
 
 namespace
 {
@@ -14,7 +17,7 @@ namespace
             QWidget(parent),
             _item(item)
         {
-            setFixedHeight(32);
+            setFixedHeight(Metrics::RowHeight);
             connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
             setAccessibleName(item.label + " " + item.value);
         }
@@ -27,23 +30,28 @@ namespace
             painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
             painter.setPen(Qt::NoPen);
             painter.setBrush(colors[ColorRole::BtnRegularBg]);
-            painter.drawRoundedRect(QRectF(0, 0, 32, 32), 8, 8);
-            SvgIcon::paint(painter, _item.icon, QRectF(6, 6, 20, 20), colors[ColorRole::BtnContent]);
-            QFont font = UiFont::make(14, QFont::Medium);
+            painter.drawRoundedRect(QRectF(0, 0, Metrics::RowHeight, Metrics::RowHeight), Metrics::IconRadius,
+                                    Metrics::IconRadius);
+            SvgIcon::paint(painter, _item.icon,
+                           QRectF(Metrics::IconInset, Metrics::IconInset, Metrics::IconSize, Metrics::IconSize),
+                           colors[ColorRole::BtnContent]);
+            QFont font = UiFont::make(Metrics::FontSize, Metrics::LabelWeight);
             painter.setFont(font);
             painter.setPen(colors[ColorRole::OnSurfaceVariant]);
             const int labelWidth = QFontMetrics(font, this).horizontalAdvance(_item.label);
-            painter.drawText(QRect(40, 0, labelWidth, 32), Qt::AlignVCenter, _item.label);
-            font.setWeight(QFont::DemiBold);
+            painter.drawText(QRect(Metrics::LabelLeft, 0, labelWidth, Metrics::RowHeight), Qt::AlignVCenter,
+                             _item.label);
+            font.setWeight(Metrics::ValueWeight);
             painter.setFont(font);
             const int valueWidth = QFontMetrics(font, this).horizontalAdvance(_item.value);
             painter.setPen(colors[ColorRole::OnSurface]);
-            painter.drawText(QRect(width() - valueWidth, 0, valueWidth, 32), Qt::AlignVCenter, _item.value);
-            painter.setPen(QPen(colors[ColorRole::OutlineVariant], 2, Qt::DotLine));
-            const int lineStart = 40 + labelWidth + 8;
-            const int lineEnd = width() - valueWidth - 8;
+            painter.drawText(QRect(width() - valueWidth, 0, valueWidth, Metrics::RowHeight), Qt::AlignVCenter,
+                             _item.value);
+            painter.setPen(QPen(colors[ColorRole::OutlineVariant], Metrics::RuleWidth, Qt::DotLine));
+            const int lineStart = Metrics::LabelLeft + labelWidth + Metrics::RuleGap;
+            const int lineEnd = width() - valueWidth - Metrics::RuleGap;
             if (lineEnd > lineStart)
-                painter.drawLine(lineStart, 24, lineEnd, 24);
+                painter.drawLine(lineStart, Metrics::RuleY, lineEnd, Metrics::RuleY);
         }
 
     private:
@@ -69,7 +77,7 @@ void SiteStatsCard::setItems(const QList<SiteStatsItem> &items)
 void SiteStatsCard::rebuild()
 {
     clearContent();
-    contentLayout->setSpacing(8);
+    contentLayout->setSpacing(Metrics::Gap);
     for (const auto &item: _items)
         contentLayout->addWidget(new StatsRow(item, this));
     updateGeometry();

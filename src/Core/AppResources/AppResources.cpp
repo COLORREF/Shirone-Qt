@@ -1,3 +1,4 @@
+#include "Core/Defs.h"
 #include "AppResources.h"
 #include "Core/ResourceManager/ResourceManager.h"
 #include <QApplication>
@@ -56,7 +57,7 @@ namespace
                 m.tracks.clear();
                 m.enabled = o["enabled"].toBool();
                 m.defaultTrackId = o["default_track_id"].toString();
-                m.defaultVolume = o["default_volume"].toDouble(0.7);
+                m.defaultVolume = o["default_volume"].toDouble(ResourceDefaults::MusicVolume);
                 m.defaultMode = o["default_mode"].toString("sequence");
                 for (const auto &value: o["tracks"].toArray())
                 {
@@ -236,8 +237,8 @@ void AppResources::loadFonts()
 void AppResources::finishInitialization()
 {
     QFont font;
-    font.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
-    font.setPixelSize(16);
+    font.setFamilies(UiMetrics::Font::families());
+    font.setPixelSize(UiMetrics::Font::DefaultSize);
     QApplication::setFont(font);
     const QFontInfo actual(QApplication::font());
     qDebug() << "[Fonts] application font" << font.families() << "pixelSize=" << font.pixelSize()

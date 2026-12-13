@@ -9,8 +9,10 @@ Item {
     property bool darkMode: false
     property bool playbackEnabled: false
     property bool reducedMotion: false
-    property int intervalMs: 6000
-    property int fadeDurationMs: 1200
+    required property int intervalMs
+    required property int fadeDurationMs
+    required property var motionStyle
+    readonly property real zoomRange: motionStyle.maxZoom - motionStyle.minZoom
     property bool loadingFailed: false
     readonly property bool rotating: imageSources.length > 1 && !reducedMotion && !loadingFailed
 
@@ -127,7 +129,7 @@ Item {
             to: 1
             duration: root.fadeDurationMs
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+            easing.bezierCurve: root.motionStyle.fadeCurve
         }
         NumberAnimation {
             target: root.layers[1 - root.currentLayer]
@@ -136,7 +138,7 @@ Item {
             to: 0
             duration: root.fadeDurationMs
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+            easing.bezierCurve: root.motionStyle.fadeCurve
         }
         onFinished: root.finishTransition()
     }
@@ -151,8 +153,8 @@ Item {
         property real progress: 0
         property bool motionEnabled: false
         readonly property real zoom: !motionEnabled ? 1
-            : preset === 0 ? 1.02 + 0.08 * progress
-            : preset === 2 ? 1.10 - 0.08 * progress : 1.06
+            : preset === 0 ? root.motionStyle.minZoom + root.zoomRange * progress
+            : preset === 2 ? root.motionStyle.maxZoom - root.zoomRange * progress : root.motionStyle.panZoom
 
         function resetMotion() {
             motion.stop()
@@ -171,8 +173,8 @@ Item {
         // CSS scale() translate() 的平移量也乘缩放倍率。
         transform: Translate {
             x: !slide.motionEnabled ? 0
-                : slide.preset === 1 ? slide.width * slide.zoom * (-0.015 + 0.03 * slide.progress)
-                : slide.preset === 3 ? slide.width * slide.zoom * (0.015 - 0.03 * slide.progress) : 0
+                : slide.preset === 1 ? slide.width * slide.zoom * root.motionStyle.panDistance * (slide.progress - 0.5)
+                : slide.preset === 3 ? slide.width * slide.zoom * root.motionStyle.panDistance * (0.5 - slide.progress) : 0
         }
 
         Image {
@@ -204,7 +206,7 @@ Item {
             duration: root.intervalMs + root.fadeDurationMs
             paused: running && !root.playbackEnabled
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0, 0, 0.58, 1, 1, 1]
+            easing.bezierCurve: root.motionStyle.motionCurve
         }
     }
 
@@ -214,6 +216,6 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "black"
-        opacity: root.darkMode ? 0.24 : 0.24 * 0.55
+        opacity: root.motionStyle.overlayOpacity * (root.darkMode ? 1 : root.motionStyle.lightOverlayFactor)
     }
 }

@@ -47,7 +47,14 @@ def replace_enum(source: str, members: str) -> str:
         raise ValueError("ConfigId 枚举定义不完整")
     # 只替换花括号内部，保留声明、命名空间、Qt 注册和其他枚举。
     indent = re.match(r"[ \t]*", source[source.rfind("\n", 0, declarations[0].start()) + 1:]).group()
-    body = "\n" + "\n".join(indent + line for line in members.splitlines()) + "\n" + indent
+    # 按成员名保留行尾用途说明，避免配置文件增删后注释错位。
+    comments = {}
+    for match in re.compile(r"(?m)^[ \t]*(\w+),").finditer(code, start, end - 1):
+        note = re.match(r"[ \t]*//[^\n]*", source[match.end():])
+        if note:
+            comments[match[1]] = note[0]
+    rows = [indent + line + comments.get(line.strip().rstrip(","), "") for line in members.splitlines()]
+    body = "\n" + "\n".join(rows) + "\n" + indent
     return source[:start] + body + source[end - 1:]
 
 

@@ -1,9 +1,11 @@
+#include "Core/Defs.h"
 #include "CardButton.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
-#include "Core/SizeManager/UiMetrics.h"
 #include <QEvent>
 #include <QPainter>
+
+namespace ButtonMetrics = UiMetrics::Button;
 
 CardButton::CardButton(SvgIcon::Kind icon, const QString &label, Style style, int size, QWidget *parent) :
     QAbstractButton(parent),
@@ -14,10 +16,10 @@ CardButton::CardButton(SvgIcon::Kind icon, const QString &label, Style style, in
     setToolTip(label);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
-    setFont(UiFont::make(12, QFont::Medium));
+    setFont(UiFont::make(ButtonMetrics::FontSize, ButtonMetrics::LabelWeight));
     if (style == Style::TonalText)
     {
-        setFixedHeight(32);
+        setFixedHeight(ButtonMetrics::TextHeight);
         QAbstractButton::setText(label);
         updateTextMetrics();
     }
@@ -59,7 +61,7 @@ void CardButton::paintEvent(QPaintEvent *)
     {
         background = colors[ColorRole::SecondaryContainer];
         foreground = colors[ColorRole::OnSecondaryContainer];
-        radius = 12;
+        radius = ButtonMetrics::Radius;
     }
     else if (_style == Style::Close)
     {
@@ -80,28 +82,31 @@ void CardButton::paintEvent(QPaintEvent *)
     if (underMouse() || isDown() || isChecked() || (_style == Style::Standard && hasFocus()))
     {
         QColor overlay = foreground;
-        overlay.setAlphaF(isDown() || (_style == Style::Standard && hasFocus()) ? 0.12 : 0.08);
+        overlay.setAlphaF(isDown() || (_style == Style::Standard && hasFocus()) ? ButtonMetrics::PressedOpacity
+                                                                                : ButtonMetrics::HoverOpacity);
         painter.setBrush(overlay);
         painter.drawRoundedRect(rect(), radius, radius);
     }
-    const int iconSize = _style == Style::Standard                     ? UiMetrics::IconButton::StandardIconSize
-                         : _style == Style::TonalText || width() <= 20 ? 16
-                         : width() <= 32                               ? 20
-                                                                       : 24;
+    const int iconSize = _style == Style::Standard ? UiMetrics::IconButton::StandardIconSize
+                         : _style == Style::TonalText || width() <= ButtonMetrics::SmallMax ? ButtonMetrics::SmallIcon
+                         : width() <= ButtonMetrics::MediumMax                              ? ButtonMetrics::MediumIcon
+                                                                                            : ButtonMetrics::LargeIcon;
     QRectF iconRect((width() - iconSize) / 2.0, (height() - iconSize) / 2.0, iconSize, iconSize);
     if (_style == Style::TonalText)
     {
         painter.setFont(font());
         painter.setPen(foreground);
-        painter.drawText(rect().adjusted(12, 0, -32, 0), Qt::AlignVCenter, text());
-        iconRect.moveLeft(width() - 28);
+        painter.drawText(rect().adjusted(ButtonMetrics::TextLeft, 0, -ButtonMetrics::TextRight, 0), Qt::AlignVCenter,
+                         text());
+        iconRect.moveLeft(width() - ButtonMetrics::IconOffset);
     }
     SvgIcon::paint(painter, _icon, iconRect, foreground);
     if (hasFocus())
     {
-        painter.setPen(QPen(colors[ColorRole::Primary], 2));
+        painter.setPen(QPen(colors[ColorRole::Primary], ButtonMetrics::FocusWidth));
         painter.setBrush(Qt::NoBrush);
-        painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), radius, radius);
+        const int inset = ButtonMetrics::FocusWidth / 2;
+        painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), radius, radius);
     }
 }
 
@@ -129,5 +134,5 @@ void CardButton::updateTextMetrics()
     if (_style != Style::TonalText)
         return;
     // 与 paintEvent 的内边距保持一致：左右各 12px、文本与图标间隔 4px、图标 16px。
-    setFixedWidth(fontMetrics().horizontalAdvance(text()) + 44);
+    setFixedWidth(fontMetrics().horizontalAdvance(text()) + ButtonMetrics::TextInsets);
 }
