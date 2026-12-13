@@ -1,0 +1,199 @@
+#include "ConfigManager.h"
+#include <QJsonArray>
+#include <QJsonObject>
+#include "Core/NetworkManager/NetworkManager.h"
+#include <QApplication>
+
+namespace
+{
+    using ResourcePath::Server::ConfigId;
+
+    void parseHomeSection(ConfigId id, const QJsonDocument &json, Home::HomeData *data)
+    {
+        const auto o = json.object();
+        switch (id)
+        {
+            case ConfigId::home_text: {
+                data->homeText.title = o["title"].toString();
+                data->homeText.subtitles.clear();
+                for (const auto &text: o["subtitles"].toArray())
+                    data->homeText.subtitles.append(text.toString());
+                data->timezone = o["timezone"].toString("Asia/Shanghai");
+                data->today = QDate::fromString(o["today"].toString(), Qt::ISODate);
+                break;
+            }
+            case ConfigId::profile: {
+                data->profile = {o["name"].toString(), o["bio"].toString(), o["avatar_url"].toString()};
+                break;
+            }
+            case ConfigId::announcement: {
+                auto &a = data->announcement;
+                a.id = o["id"].toString();
+                a.title = o["title"].toString();
+                a.text = o["text"].toString();
+                a.enabled = o["enabled"].toBool();
+                a.closable = o["closable"].toBool(true);
+                a.actionLabel = o["action_label"].toString();
+                a.actionUrl = o["action_url"].toString();
+                a.actionExternal = o["action_external"].toBool();
+                a.hasAction = !a.actionUrl.isEmpty();
+                data->hasAnnouncement = a.enabled;
+                break;
+            }
+            case ConfigId::music: {
+                auto &m = data->music;
+                m.tracks.clear();
+                m.enabled = o["enabled"].toBool();
+                m.defaultTrackId = o["default_track_id"].toString();
+                m.defaultVolume = o["default_volume"].toDouble(ResourceDefaults::MusicVolume);
+                m.defaultMode = o["default_mode"].toString("sequence");
+                for (const auto &value: o["tracks"].toArray())
+                {
+                    const auto t = value.toObject();
+                    m.tracks.append({t["id"].toString(), t["title"].toString(), t["artist"].toString(),
+                                     t["cover_url"].toString(), t["duration_seconds"].toInt(-1)});
+                }
+                break;
+            }
+            case ConfigId::categories:
+            case ConfigId::series:
+            case ConfigId::tags: {
+                auto &items = id == ConfigId::categories ? data->categories
+                              : id == ConfigId::series   ? data->series
+                                                         : data->tags;
+                items.clear();
+                for (const auto &value: json.array())
+                {
+                    const auto t = value.toObject();
+                    items.append({t["id"].toString(), t["name"].toString(), t["count"].toInt()});
+                }
+                break;
+            }
+            case ConfigId::stats: {
+                auto &s = data->stats;
+                s.posts = o["posts"].toInt();
+                s.moments = o["moments"].toInt();
+                s.categories = o["categories"].toInt();
+                s.tags = o["tags"].toInt();
+                s.series = o["series"].toInt();
+                s.words = o["words"].toInt();
+                s.runningDays = o["running_days"].toInt();
+                s.lastActivity = o["last_activity"].toString(QStringLiteral("—"));
+                break;
+            }
+            case ConfigId::calendar: {
+                data->calendarDays.clear();
+                for (const auto &value: json.array())
+                {
+                    const auto day = value.toObject();
+                    data->calendarDays.append(
+                        {QDate::fromString(day["date"].toString(), Qt::ISODate), day["count"].toInt()});
+                }
+                break;
+            }
+            case ConfigId::posts: {
+                data->posts.clear();
+                for (const auto &value: json.array())
+                {
+                    const auto t = value.toObject();
+                    Home::PostSummary p;
+                    p.id = t["id"].toString();
+                    p.title = t["title"].toString();
+                    p.description = t["description"].toString();
+                    p.publishedAt = QDateTime::fromString(t["published_at"].toString(), Qt::ISODate);
+                    p.updatedAt = QDateTime::fromString(t["updated_at"].toString(), Qt::ISODate);
+                    p.category = {t["category_id"].toString(), t["category_name"].toString(), 0};
+                    for (const auto &tag: t["tags"].toArray())
+                        p.tags.append({QString(), tag.toString(), 0});
+                    p.seriesId = t["series_id"].toString();
+                    p.wordCount = t["word_count"].toInt(-1);
+                    p.pinned = t["pinned"].toBool();
+                    p.encrypted = t["encrypted"].toBool();
+                    p.coverUrl = t["cover_url"].toString();
+                    data->posts.append(p);
+                }
+                break;
+            }
+            case ConfigId::banner:
+            case ConfigId::fonts:
+                break;
+        }
+    }
+} // namespace
+
+ConfigManager &ConfigManager::instance()
+{
+    static auto *manager = new ConfigManager;
+    return *manager;
+}
+
+ConfigManager::ConfigManager() :
+    QObject(qApp)
+{}
+
+void ConfigManager::initialize(const QUrl &baseUrl)
+{
+    _home = {};
+    _banner = {};
+    _fonts.clear();
+    _home.resourceBase = baseUrl;
+    const auto configs = QMetaEnum::fromType<ConfigId>();
+    _pending = configs.keyCount();
+    // 每批请求共享一个上下文，失败时销毁它以取消本批剩余下载。
+    auto *batch = new QObject(this);
+    for (int i = 0; i < configs.keyCount(); ++i)
+    {
+        const auto id = static_cast<ConfigId>(configs.value(i));
+        const auto url = baseUrl.resolved(QUrl(ResourcePath::Server::configPath(id)));
+        NetworkManager::instance().get(url, batch, [this, batch, id](const QByteArray &data) {
+            const auto json = QJsonDocument::fromJson(data);
+            if (json.isNull())
+            {
+                if (!data.isEmpty())
+                    qWarning() << "配置格式错误" << ResourcePath::Server::configPath(id);
+                delete batch;
+                emit failed();
+                return;
+            }
+            applyConfig(id, json);
+            if (--_pending == 0)
+            {
+                delete batch;
+                emit ready();
+            }
+        });
+    }
+}
+
+const QList<QUrl> &ConfigManager::bannerImages(bool mobile, bool dark) const
+{
+    if (mobile)
+        return dark ? _banner.mobileDark : _banner.mobileLight;
+    return dark ? _banner.desktopDark : _banner.desktopLight;
+}
+
+void ConfigManager::applyConfig(ConfigId id, const QJsonDocument &json)
+{
+    if (id == ConfigId::fonts)
+    {
+        for (const auto &font: json.array())
+            _fonts.append(_home.resourceBase.resolved(QUrl(font.toString())));
+        return;
+    }
+    if (id != ConfigId::banner)
+    {
+        parseHomeSection(id, json, &_home);
+        return;
+    }
+    const auto object = json.object();
+    // Media paths are relative to the site entry, not the config/ directory.
+    const auto base = _home.resourceBase;
+    const auto urls = [&object, &base](const char *viewport, const char *theme) {
+        QList<QUrl> result;
+        for (const auto &value: object[viewport].toObject()[theme].toArray())
+            if (!value.toString().isEmpty())
+                result.append(base.resolved(QUrl(value.toString())));
+        return result;
+    };
+    _banner = {urls("desktop", "light"), urls("desktop", "dark"), urls("mobile", "light"), urls("mobile", "dark")};
+}

@@ -193,6 +193,15 @@ namespace ResourcePath
     } // namespace Local
 } // namespace ResourcePath
 
+enum class InitializationState
+{
+    Idle,           // 尚未开始初始化
+    LoadingConfigs, // 正在加载和解析配置
+    LoadingFonts,   // 正在加载和注册字体
+    Ready,          // 应用资源已就绪
+    Failed          // 初始化失败，可重新加载
+};
+
 namespace ResourceDefaults
 {
     inline constexpr int TimeoutMs = 10000;                      // 资源请求超时（毫秒）

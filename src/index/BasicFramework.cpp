@@ -69,8 +69,8 @@ BasicFramework::BasicFramework(QWidget *parent) :
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);
     connect(&AppResources::instance(), &AppResources::ready, this, &BasicFramework::initMainUI);
-    connect(&AppResources::instance(), &AppResources::failed, this, [this](const QString &error) {
-        auto *label = new QLabel(error, _scrollContent);
+    connect(&AppResources::instance(), &AppResources::failed, this, [this] {
+        auto *label = new QLabel(tr("资源加载失败"), _scrollContent);
         label->setWordWrap(true);
         _vboxLayout->addWidget(label);
     });

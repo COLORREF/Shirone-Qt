@@ -66,8 +66,10 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 - `src/index/ContentWidget`：构造时接收完整配置并创建控件，保存文章索引和分类/分页展示状态，不请求或处理图片。
 - `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 每页展示8篇、切分类回到第一页，BasicFramework 在切页后将滚动位置移到文章区域。分页尺寸与页容量统一位于 UiMetrics::Pagination，字体随现有视口参数变化。
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
-- `src/Core/ResourceManager`：只通过 QNetworkAccessManager 异步下载字节，返回可取消的请求句柄，并通过 resourceFinished 信号通知结果/错误，不认识配置、字体、图片或 HomeData。
-- `src/Core/AppResources`：独立于窗口的应用级单例，负责配置解析、字体注册/应用和所有图片解码，持有 HomeData 和 BannerSources。initialize() 在加载中或已经就绪时不会重复下载，isReady() 表示状态，完成后发出 ready。requestImage() 委托 ResourceManager 下载，统一在槽函数中解码后发出 imageReady(requester, url, image)，不使用图片回调参数；请求者销毁时取消下载。
+- `src/Core/NetworkManager` 通过 QNetworkAccessManager 异步下载字节。每次请求独立回调，失败返回空字节，详细原因仅记入调试日志。请求句柄可主动取消，上下文销毁时中止下载并跳过回调。
+- `src/Core/AppResources` 是控件访问资源的统一入口，负责解析站点相对地址、协调初始化和转发信号。加载期间或就绪后再次调用 `initialize()` 不会重复下载。
+- `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，FontManager 注册并应用字体，ImageManager 解码图片并按需转换为 QPixmap。控件无需包含这些内部头文件。
+- 请求者仍存活时，AppResources 转发 `imageReady`，如果需要 QPixmap 还会转发 `pixmapReady`。下载或解码失败时发送空图。支持线程的套件在后台解码，单线程套件在下载回调中直接解码。
 - `src/Widgets/ProfileCard`、`MusicPlayerCard`：在原有构造函数中读取 AppResources 中的配置，自行请求头像或音乐封面。
 - `src/Widgets/PostCard`：从已有 PostCardData 中读取封面地址，自行请求；更换文章时忽略旧地址的图片结果。
 - `src/Widgets/BannerCarouselWidget`：创建后自行监听 AppResources、主题和布局变化；取得对应地址表后通过 AppResources 请求图片，独立管理播放索引、预取、取消、双图片槽位和动画。各图片控件通过槽函数接收 imageReady，只处理请求者和地址均匹配的图片。
@@ -76,8 +78,8 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 
 1. main 创建 QApplication 和 Widget，显示窗口并进入事件循环。
 2. BasicFramework 构造时启动资源初始化，暂不创建轮播等首页子控件。
-3. BasicFramework 调用 AppResources::initialize；单例通过 QMetaEnum 遍历 ConfigId，一次发起全部12份配置（首页十份、banner.json、fonts.json）的请求，ResourceManager 统一异步下载并发出 resourceFinished。实际网络并发由 QNetworkAccessManager 调度。
-4. AppResources 的 onResourceFinished 槽按请求句柄解析各配置，全部配置完成后一次发起所有字体文件请求；字体也全部完成后注册完毕、应用字体并发出 ready。响应可以乱序，任何必需资源失败会取消本批剩余初始化请求。若早已就绪，窗口直接读取现成数据，不重新下载。
+3. BasicFramework 调用 AppResources::initialize，ConfigManager 通过 QMetaEnum 遍历 ConfigId 并行请求配置。回调捕获各自的配置 ID，实际网络并发由 QNetworkAccessManager 调度。
+4. 配置全部就绪后，AppResources 把字体地址交给 FontManager 并行下载。字体注册并应用后，AppResources 发出 ready。任一必要资源失败时取消本批剩余请求，发出无参数的 failed，窗口显示统一提示。失败后可以重新调用 initialize。
 5. BasicFramework 按原顺序创建轮播控件、标题、ContentWidget 和波浪控件；轮播控件在构造时检测到资源已就绪，自行取得图片地址并开始预取。后续每张图片及主题/断点切组都不经过 BasicFramework。
 
 所有请求都是异步的，不使用 QEventLoop::exec 等同步等待，也不需要 Asyncify。配置路径通过 src/Core/ResourcePath.h 中引入的枚举统一访问，使用 configPath(ConfigId::banner) 等调用从枚举名称生成路径，并统一生成 config/<名称>.json 路径。媒体路径来自 JSON，按站点入口目录解析（不是 config/ 目录）。banner.json 启动时读取一次，切换主题/断点只更换已解析的地址表；图片仍以6秒周期预取和取消，保留双槽位、1.2秒淡出与放大动画。

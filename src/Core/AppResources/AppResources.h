@@ -1,20 +1,15 @@
 #ifndef SHIRONE_QT_APPRESOURCES_H
 #define SHIRONE_QT_APPRESOURCES_H
 #include "Core/Defs.h"
-#include "AppResourceTypes.h"
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourcePath.h"
-#include <QHash>
 #include <QImage>
-#include <QJsonArray>
-#include <QJsonDocument>
 #include <QNetworkReply>
 #include <QObject>
 #include <QPixmap>
-#include <QPointer>
 
-// 应用级资源单例：解析配置、注册字体并持有数据，独立于窗口生命周期。
-class AppResources : public QObject
+// 应用级资源单例：协调初始化并向控件提供统一的资源接口，独立于窗口生命周期。
+class AppResources final : public QObject
 {
     Q_OBJECT
 
@@ -29,13 +24,10 @@ public:
 
     [[nodiscard]] bool isReady() const
     {
-        return _ready;
+        return _state == InitializationState::Ready;
     }
 
-    [[nodiscard]] const Home::HomeData &home() const
-    {
-        return _home;
-    }
+    [[nodiscard]] const Home::HomeData &home() const;
 
     [[nodiscard]] const QList<QUrl> &bannerImages(bool mobile, bool dark) const;
 
@@ -52,7 +44,7 @@ public:
 signals:
     void ready();
 
-    void failed(const QString &message);
+    void failed();
 
     void pixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 
@@ -61,38 +53,14 @@ signals:
 private:
     AppResources();
 
-    void fail(const QString &error);
+    void onConfigReady();
 
-    void applyConfig(ResourcePath::Server::ConfigId id, const QJsonDocument &json);
+    void onFontsReady();
 
-    void loadFonts();
+    void onInitializationFailed();
 
-    void finishInitialization();
-
-private slots:
-    void onResourceFinished(QNetworkReply *request, const QByteArray &bytes, const QString &error);
-
-private:
-    void deliverImage(const QImage &image, const QPointer<QObject> &requester, const QUrl &url, bool needPixmap);
-
-    void convertPixmap(const QImage &image, const QPointer<QObject> &requester, const QUrl &url);
-
-    struct ImageRequest
-    {
-        QPointer<QObject> requester;
-        QUrl url;
-        bool needPixmap;
-    };
-
-    QHash<QNetworkReply *, ResourcePath::Server::ConfigId> _configRequests;
-    QHash<QNetworkReply *, QString> _fontRequests;
-    QHash<QNetworkReply *, ImageRequest> _imageRequests;
-    Home::HomeData _home;
-    BannerSources _banner;
+    InitializationState _state = InitializationState::Idle;
     QUrl _baseUrl;
-    QJsonArray _fonts;
-    bool _loading = false;
-    bool _ready = false;
 };
 
 #endif // SHIRONE_QT_APPRESOURCES_H
