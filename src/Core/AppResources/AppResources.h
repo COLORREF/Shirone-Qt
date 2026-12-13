@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_APPRESOURCES_H
-#define MIZUKI_QT_APPRESOURCES_H
+#ifndef SHIRONE_QT_APPRESOURCES_H
+#define SHIRONE_QT_APPRESOURCES_H
 #include "AppResourceTypes.h"
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourcePath.h"
@@ -93,4 +93,4 @@ private:
     bool _ready = false;
 };
 
-#endif // MIZUKI_QT_APPRESOURCES_H
+#endif // SHIRONE_QT_APPRESOURCES_H

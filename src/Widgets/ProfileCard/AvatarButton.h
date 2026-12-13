@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/23.
 //
 
-#ifndef MIZUKI_QT_AVATARBUTTON_H
-#define MIZUKI_QT_AVATARBUTTON_H
+#ifndef SHIRONE_QT_AVATARBUTTON_H
+#define SHIRONE_QT_AVATARBUTTON_H
 
 #include <QPushButton>
 #include <QTimer>
@@ -45,4 +45,4 @@ private:
     void rebuildCache();
 };
 
-#endif // MIZUKI_QT_AVATARBUTTON_H
+#endif // SHIRONE_QT_AVATARBUTTON_H

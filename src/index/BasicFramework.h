@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/12.
 //
 
-#ifndef MIZUKI_QT_BASICFRAMEWORK_H
-#define MIZUKI_QT_BASICFRAMEWORK_H
+#ifndef SHIRONE_QT_BASICFRAMEWORK_H
+#define SHIRONE_QT_BASICFRAMEWORK_H
 
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include <QLabel>
@@ -47,4 +47,4 @@ private slots:
     void initMainUI();
 };
 
-#endif // MIZUKI_QT_BASICFRAMEWORK_H
+#endif // SHIRONE_QT_BASICFRAMEWORK_H

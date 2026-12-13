@@ -1,8 +1,8 @@
-# Mizuki-Qt
+# Shirone-Qt
 
 提交改动前请先阅读[提交信息规范](docs/commit-message.md)，按实际改动选择类型，并用简体中文撰写提交信息。
 
-Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone) 外观体验的个人博客项目。项目目标不是移植原项目源码，而是用完全不同的技术栈重新实现一个可在桌面端和 WebAssembly 环境运行的博客前端，采用静态 JSON 和资源文件提供内容；Django 只用于本地静态文件预览。
+Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 WebAssembly，界面与交互参考 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone)。站点内容由静态 JSON 和媒体文件提供，Django 仅用于本地预览。
 
 当前已完成首页框架、轮播图、字体与图片加载，以及资料、音乐展示、公告、分类、系列、标签、统计和文章列表的静态数据接入。部署前运行 Python 脚本生成 JSON，Qt 客户端直接加载；分类筛选、分页在客户端处理，日历数量和运行天数由脚本预先计算。
 
@@ -10,11 +10,13 @@ Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Shirone](https://github.com/Ly
 
 内容准备与部署流程见 [静态首页说明](docs/static-home.md)，示例原稿见 [内容目录](run/server/content/shirone/README.md)。
 
+项目仓库：[COLORREF/Shirone-Qt](https://github.com/COLORREF/Shirone-Qt)
+
 ## 参考基准
 
-Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 Shirone 为准。Qt 项目名称暂保留 Mizuki-Qt。Shirone 使用 Material 3 Expressive 设计体系，Qt 端逐步对齐，尚未实现的效果不视为已经完成。
+项目以 Shirone 的 Material 3 Expressive 设计、响应式布局与交互为参考。Qt 端独立实现，具体支持范围见下方的当前进度。
 
-当前参考源码：`reference/Shirone`，提交 `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。旧 `reference/Mizuki` 已清理；既有素材的历史来源见 `resource/MIZUKI-ASSETS.md`。参考仓库、依赖与缓存均不提交。
+当前参考源码：`reference/Shirone`，提交 `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。参考仓库、依赖与缓存均不提交。
 
 如果你想了解原项目，请访问：
 
@@ -178,7 +180,7 @@ cmake --build build/desktop-msvc -j 4
 
 ## 开源协议
 
-Qt 界面采用 C++ 重新实现。现有部分素材复制自旧 Mizuki，来源记录见 `resource/MIZUKI-ASSETS.md`；后续视觉基准为 Shirone。
+素材来源与许可见[资源映射](resource/SHIRONE-ASSETS.md)和[轮播图片来源](resource/BANNER-ASSETS.md)。
 
 仓库代码采用 MIT License 发布。项目中使用的字体、图片、Qt、Django 等第三方内容遵循其各自许可证。
 

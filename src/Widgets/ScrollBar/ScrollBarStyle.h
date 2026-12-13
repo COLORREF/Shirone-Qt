@@ -3,8 +3,8 @@
 // 移植自 QWidget-FancyUI /src/Fancy/Widgets/ScrollBar/
 //
 
-#ifndef MIZUKI_QT_SCROLLBARSTYLE_H
-#define MIZUKI_QT_SCROLLBARSTYLE_H
+#ifndef SHIRONE_QT_SCROLLBARSTYLE_H
+#define SHIRONE_QT_SCROLLBARSTYLE_H
 
 #include <QProxyStyle>
 
@@ -26,4 +26,4 @@ public:
     static void drawArrow(QPainter *painter, const QRectF &arrowRect, Direction dir);
 };
 
-#endif // MIZUKI_QT_SCROLLBARSTYLE_H
+#endif // SHIRONE_QT_SCROLLBARSTYLE_H

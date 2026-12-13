@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/23.
 //
 
-#ifndef MIZUKI_QT_SIZEMANAGER_H
-#define MIZUKI_QT_SIZEMANAGER_H
+#ifndef SHIRONE_QT_SIZEMANAGER_H
+#define SHIRONE_QT_SIZEMANAGER_H
 #include <QObject>
 #include "ResponsiveLayout.h"
 
@@ -31,4 +31,4 @@ private:
     ResponsiveLayout::Metrics _metrics = layoutForViewport(QSize(640, 480));
 };
 
-#endif // MIZUKI_QT_SIZEMANAGER_H
+#endif // SHIRONE_QT_SIZEMANAGER_H

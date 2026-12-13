@@ -3,8 +3,8 @@
 // 移植自 QWidget-FancyUI /src/Fancy/Widgets/ScrollBar/
 //
 
-#ifndef MIZUKI_QT_SCROLLBAR_H
-#define MIZUKI_QT_SCROLLBAR_H
+#ifndef SHIRONE_QT_SCROLLBAR_H
+#define SHIRONE_QT_SCROLLBAR_H
 
 #include <QScrollBar>
 
@@ -18,4 +18,4 @@ public:
     explicit ScrollBar(Qt::Orientation orientation, QWidget *parent = nullptr);
 };
 
-#endif // MIZUKI_QT_SCROLLBAR_H
+#endif // SHIRONE_QT_SCROLLBAR_H

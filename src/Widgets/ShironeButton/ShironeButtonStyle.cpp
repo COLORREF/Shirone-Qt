@@ -2,7 +2,7 @@
 // Created by TX on 2026/6/26.
 //
 
-#include "MizukiButtonStyle.h"
+#include "ShironeButtonStyle.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -12,14 +12,14 @@
 #include "Core/Defs.h"
 #include "Core/Paltette/Palette.h"
 
-MizukiButtonStyle::MizukiButtonStyle(QPushButton *parent) :
+ShironeButtonStyle::ShironeButtonStyle(QPushButton *parent) :
     QProxyStyle(nullptr)
 {
     setParent(parent);
     connect(&Palette::instance(), &Palette::appColorChange, parent, QOverload<>::of(&QPushButton::update));
 }
 
-void MizukiButtonStyle::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
+void ShironeButtonStyle::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
                                     const QWidget *widget) const
 {
     if (element == CE_PushButtonBevel)
@@ -51,12 +51,12 @@ void MizukiButtonStyle::drawControl(ControlElement element, const QStyleOption *
     QProxyStyle::drawControl(element, option, painter, widget);
 }
 
-void MizukiButtonStyle::setCornerRadius(const int radius)
+void ShironeButtonStyle::setCornerRadius(const int radius)
 {
     _buttonRadius = radius;
 }
 
-int MizukiButtonStyle::cornerRadius() const
+int ShironeButtonStyle::cornerRadius() const
 {
     return _buttonRadius;
 }

@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_UIFONT_H
-#define MIZUKI_QT_UIFONT_H
+#ifndef SHIRONE_QT_UIFONT_H
+#define SHIRONE_QT_UIFONT_H
 #include <QFont>
 #include <QPaintDevice>
 #include <QStringList>
@@ -26,4 +26,4 @@ namespace UiFont
     }
 } // namespace UiFont
 
-#endif // MIZUKI_QT_UIFONT_H
+#endif // SHIRONE_QT_UIFONT_H

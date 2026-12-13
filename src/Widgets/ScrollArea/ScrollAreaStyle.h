@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/13.
 //
 
-#ifndef MIZUKI_QT_SCROLLAREASTYLE_H
-#define MIZUKI_QT_SCROLLAREASTYLE_H
+#ifndef SHIRONE_QT_SCROLLAREASTYLE_H
+#define SHIRONE_QT_SCROLLAREASTYLE_H
 
 #include <QProxyStyle>
 class QScrollArea;
@@ -22,4 +22,4 @@ public:
                      const QWidget *widget) const override;
 };
 
-#endif // MIZUKI_QT_SCROLLAREASTYLE_H
+#endif // SHIRONE_QT_SCROLLAREASTYLE_H

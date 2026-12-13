@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_PAGINATION_H
-#define MIZUKI_QT_PAGINATION_H
+#ifndef SHIRONE_QT_PAGINATION_H
+#define SHIRONE_QT_PAGINATION_H
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include <QWidget>
 
@@ -60,4 +60,4 @@ private:
     int _rem = 16;
 };
 
-#endif // MIZUKI_QT_PAGINATION_H
+#endif // SHIRONE_QT_PAGINATION_H

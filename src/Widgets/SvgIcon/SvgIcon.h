@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_SVGICON_H
-#define MIZUKI_QT_SVGICON_H
+#ifndef SHIRONE_QT_SVGICON_H
+#define SHIRONE_QT_SVGICON_H
 #include <QColor>
 #include <QRectF>
 #include <QString>
@@ -47,4 +47,4 @@ public:
     static void paint(QPainter &painter, Kind icon, const QRectF &rect, QColor color);
 };
 
-#endif // MIZUKI_QT_SVGICON_H
+#endif // SHIRONE_QT_SVGICON_H

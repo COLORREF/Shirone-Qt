@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_STICKYREGION_H
-#define MIZUKI_QT_STICKYREGION_H
+#ifndef SHIRONE_QT_STICKYREGION_H
+#define SHIRONE_QT_STICKYREGION_H
 
 #include <QPointer>
 #include <QWidget>
@@ -47,4 +47,4 @@ private:
     int _topOffset = 0;
 };
 
-#endif // MIZUKI_QT_STICKYREGION_H
+#endif // SHIRONE_QT_STICKYREGION_H

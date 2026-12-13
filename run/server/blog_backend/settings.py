@@ -4,7 +4,7 @@ Django 博客后端配置
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MIZUKI_WWW_ROOT = BASE_DIR / 'www'
+SHIRONE_WWW_ROOT = BASE_DIR / 'www'
 
 SECRET_KEY = "django-insecure-blog-wasm-dev-key-2024"
 

@@ -6,8 +6,8 @@
 // 调用方无需层层判空。
 //
 
-#ifndef MIZUKI_QT_HOMETYPES_H
-#define MIZUKI_QT_HOMETYPES_H
+#ifndef SHIRONE_QT_HOMETYPES_H
+#define SHIRONE_QT_HOMETYPES_H
 
 #include <QDate>
 #include <QDateTime>
@@ -122,4 +122,4 @@ namespace Home
     };
 } // namespace Home
 
-#endif // MIZUKI_QT_HOMETYPES_H
+#endif // SHIRONE_QT_HOMETYPES_H

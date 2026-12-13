@@ -1,3 +1,9 @@
+## 2026-12-13 统一项目名称为 Shirone-Qt
+
+- 统一桌面程序、WebAssembly 产物、页面入口、组件和本地预览配置的命名
+- 更新仓库链接与资源说明，移除未使用的旧字体
+- 下文的组件名称按当前代码统一，早期设计参数仅用于追溯历史
+
 ## 2026-12-09 首页只读数据接入
 
 - 整理Shirone文章、系列、瞬间和图片素材，私有原稿与公开资源分离，记录来源、许可和校验清单。
@@ -63,7 +69,7 @@
 
 - 新增 `SidebarCard`、`CategoriesCard` 和 `TagsCard`，组织于 `src/Widgets/SidebarCards`，参考 Shirone 的 WidgetLayout、CategoryList、TagList、Button 和 Chip 样式。
 - 实现标题强调线、分类计数徽标、文本按钮及 tonal 标签按钮，接入 Palette 的深浅主题、自定义色相和悬停、按下、焦点状态；标签根据实际宽度换行并更新内容高度。
-- 复用 MizukiCard，增加可选边框开关，使新卡片采用参考项目默认的无边框背景；页面继续沿用现有响应式布局和共享圆角参数。
+- 复用 ShironeCard，增加可选边框开关，使新卡片采用参考项目默认的无边框背景；页面继续沿用现有响应式布局和共享圆角参数。
 - 替换右侧栏分类占位并新增标签卡片。页面传入静态示例数据，现有接口仅支持构造时生成；动态增删改、网络通信及跳转尚未接入。当前继续优先完善 UI 原型，Live2D 暂缓。
 - Qt Release 构建与差异空白检查通过；Qt 离屏渲染检查覆盖普通及窄宽度、浅色、深色和自定义色相。完整首页浏览器及 WASM 视觉验收尚未覆盖。
 
@@ -118,15 +124,14 @@
 | 提交 | 内容与作用 |
 |:---|:---|
 | `0b5e243` | 本轮开始前的资源基线；旧图片、字体和文案可从该提交按文件恢复，不另存备份目录 |
-| `9ffb0c1` | 清理未接入的 IconEngine、magic_enum 和 5417 个未用图标；精简 Qt 依赖，对齐当时 Mizuki 首页资源，补充资料卡文字，修正 `.venv` 启动脚本 |
-| `2c38090` | 首版统一断点、逻辑像素计算、三栏占位和头像实际尺寸适配；当时依据旧 Mizuki 在窄屏隐藏波浪 |
+| `6cee0fd` | 清理未接入的 IconEngine、magic_enum 和 5417 个未用图标；精简 Qt 依赖，对齐早期首页资源，补充资料卡文字，修正 `.venv` 启动脚本 |
+| `e6ba335` | 首版统一断点、逻辑像素计算、三栏占位和头像实际尺寸适配；当时按早期布局规则在窄屏隐藏波浪 |
 | 本次提交 | 重构尺寸规则传递机制，分离共享视觉参数和控件内部参数，切换 Shirone 基准并清理旧参考仓库 |
 
-- 最初拉取的 `reference/Mizuki` 确实是**已经归档的旧项目**（`dbdd3eb`），不是新项目的别名。
 - `reference/Shirone` 是旧项目 README 指向的后继项目 `LyraVoid/Shirone`，当前参考提交为 `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。后续参数、视觉和交互均以它为准。
 - 删除旧参考仓库及其目录内的依赖、缓存和构建产物，只保留 Shirone。已有 Qt 素材保留真实来源记录及上游许可副本，避免错误标成 Shirone 素材。
 - `.gitignore` 已覆盖 `reference/`、`.venv/` 和构建目录；参考仓库及本地环境均不进入提交。
-- 下方此前新增的参数核对条目以及更早日志原样保留，代表对应阶段的判断；与本节冲突的旧参数不再作为开发依据。
+- 下方此前新增的参数核对条目以及更早日志作为历史记录保留，代表对应阶段的判断；与本节冲突的旧参数不再作为开发依据。
 
 ### 响应式尺寸架构：从通知中心到规则计算与分发
 
@@ -157,7 +162,7 @@
 
 ### 新旧参考规则对比
 
-| 项目 | 旧 Mizuki 阶段 | 当前 Shirone 基准及 Qt 调整 |
+| 项目 | 早期阶段 | 当前 Shirone 基准及 Qt 调整 |
 |:---|:---|:---|
 | 主侧栏进入横向布局 | 768px | 1024px（lg） |
 | 双侧栏 | 1280px | 1280px（xl） |
@@ -181,7 +186,7 @@
 
 ## 2026-12-02 切换 Shirone 参考基准
 
-- 当前参考仓库改为 LyraVoid/Shirone，提交 97d62800d44c45b2e6fe534f55ba7fe5537de80b；下文旧 Mizuki 参数核对仅保留为历史记录。
+- 当前参考仓库改为 LyraVoid/Shirone，提交 97d62800d44c45b2e6fe534f55ba7fe5537de80b；下文早期参数核对仅保留为历史记录。
 - 根据 responsive-utils.ts，对齐 1024px 主侧栏、1280px 双侧栏；小屏主侧栏移到正文后，dual 页框上限96rem（1536px）。
 - 根据 Layout.astro、BannerStage.astro、BannerWaves.astro 更新 Banner 字号、高度和全尺寸波浪显隐规则。此前仅桌面显示波浪的规则由新基准替代。
 - README 更新当前参考链接、演示和文档；旧资源来源记录保留，避免误标来源。
@@ -189,7 +194,7 @@
 
 ## 2026-12-02 响应式参数复核
 
-对照参考 Mizuki `dbdd3eb` 的 siteConfig、banner.css、MainGridLayout 和 Profile.astro：
+对照早期参考项目 `dbdd3eb` 的 siteConfig、banner.css、MainGridLayout 和 Profile.astro：
 
 - 2026-06-23～24 的 238px 侧栏与阶梯边距是旧版页面缩放拟合值。当前参考配置 pageScaling.enable=false，保持 17.5rem（280px）侧栏、90rem（1440px）页面上限。
 - 手机 rem=14，页面 px-2=7px，gap-4=14px，圆角 1rem=14px；平板及桌面 rem=16，页面边距、间距和圆角均为16px。
@@ -205,11 +210,11 @@
 
 - 社交按钮从纯文字改为 SVG 图标，图标配置在 `Profile.json` 中通过 `"iconStyle"` 和 `"icon"` 字段指定，`magic_enum::enum_cast` 反射到对应枚举并加载
 - 图标文件已迁移至 `resource/icons/`（AntDesignIcons / BootstrapIcons / IconPark 三套，共约 2400+ SVG）
-- 图标尺寸响应式：按钮 `2.5rem × 2.5rem`，图标 `1.5rem × 1.5rem`，收口到 `MizukiButton::setRemSize(qreal rem)`
+- 图标尺寸响应式：按钮 `2.5rem × 2.5rem`，图标 `1.5rem × 1.5rem`，收口到 `ShironeButton::setRemSize(qreal rem)`
 
 ### 社交按钮图标颜色策略（对齐前端 .btn-regular）
 
-- 深入分析参考项目（Mizuki Astro 博客）的图标颜色体系：
+- 深入分析参考项目（Shirone Astro 博客）的图标颜色体系：
   - 浅色模式：`text-(--btn-content)` = `oklch(0.55 0.12 240)` = `#1479B0` → `ColorRole::BtnContent`
   - 深色模式：`dark:text-white/75` = `rgba(255,255,255,0.75)` ≈ `#BFBFBF`（**覆盖掉** `--btn-content` 的 oklch 计算值）
 - 实现 `ProfileCard::socialBtnIconColor()`：浅色取 `Palette[BtnContent]`，深色返回 `#BFBFBF`
@@ -252,17 +257,17 @@
 ### ProfileCard 构造函数拆解 + 社交按钮
 
 - 子组件初始化封装为 4 个函数：`setupAvatar()` / `setupNameLabel()` / `setupBioLabel()` / `setupSocialButtons()`
-- 新增 4 个 MizukiButton 社交按钮（Bilibili / Gitee / GitHub / Codeberg），水平居中排列
+- 新增 4 个 ShironeButton 社交按钮（Bilibili / Gitee / GitHub / Codeberg），水平居中排列
 - 按钮尺寸响应式：`h-10 w-10 = 2.5rem`，间距 `gap-2 = 0.5rem`，均跟随 `currentRem()` 缩放
 - 链接配置 `kSocialLinks[]` 静态数组，clicked → `QDesktopServices::openUrl`
 - 暂不处理图标
 
-### MizukiButton 绘制分离到 MizukiButtonStyle（QProxyStyle）
+### ShironeButton 绘制分离到 ShironeButtonStyle（QProxyStyle）
 
-- 新增 `MizukiButtonStyle`（`QProxyStyle` 子类），参照 QWidget-FancyUI PushButtonStyle 模式
+- 新增 `ShironeButtonStyle`（`QProxyStyle` 子类），参照 QWidget-FancyUI PushButtonStyle 模式
 - `drawControl(CE_PushButtonBevel)` 拦截按钮斜面绘制，改为圆角背景
 - ControlState（isDown / isHover）直接在代码中展开，不引入额外类
-- `MizukiButton` 简化为构造 + `setStyle(MizukiButtonStyle)` + `setCornerRadius` 委托
+- `ShironeButton` 简化为构造 + `setStyle(ShironeButtonStyle)` + `setCornerRadius` 委托
 - 移除 `paintEvent` override、`setFlat`、`setAutoFillBackground`
 
 ### ProfileCard 名字 + 签名 QLabel
@@ -271,7 +276,7 @@
   - 名字 `_nameLabel`：**"まつざか ゆき"**，bold，居中，颜色 `ColorRole::DeepText`
   - 签名 `_bioLabel`：**"世界は大きい、君は行かなければならない"**，居中，颜色 `ColorRole::ContentMeta`
 - 字体统一使用 **Zen Maru Gothic**（`f.setFamily("Zen Maru Gothic")`）
-- `reSetLayout()` 中实现响应式字号，对齐 Mizuki 的 JS 动态 rem 缩放：
+- `reSetLayout()` 中实现响应式字号，对齐早期参考项目的 JS 动态 rem 缩放：
 
   | 窗口 CSS 像素 | base | scale | 名字 (1.25rem) | 签名 (1rem) |
   |:---|---:|---:|---:|---:|
@@ -287,21 +292,21 @@
 
 ### ProfileCard 分隔线（paintEvent 绘制）
 
-- 新增 `paintEvent`：先调 `MizukiCard::paintEvent` 绘制背景，再绘制蓝色横向分隔线
+- 新增 `paintEvent`：先调 `ShironeCard::paintEvent` 绘制背景，再绘制蓝色横向分隔线
 - 分隔线对齐前端元素：`<div class="h-1 w-5 bg-[var(--primary)] mx-auto rounded-full mb-2">`
   - `w-5` = 1.25rem 宽，`h-1` = 0.25rem 高，`rounded-full` 两端圆弧（r = h/2）
   - 颜色 `ColorRole::Primary`（跟随主题 hue）
   - 水平居中，垂直位于名字底部 + `mb-1`(0.25rem) 间距
 - 不缓存坐标：`paintEvent` 中从 `_nameLabel->font().pixelSize() / 1.25` 实时反推 `rem`，避免 reSetLayout 100ms debounce 导致的绘制延迟
 
-### MizukiCard 通用圆角卡片基类提取
+### ShironeCard 通用圆角卡片基类提取
 
-- 从 `ProfileCard` 中提取纯绘制职责，创建独立通用组件 `src/Widgets/MizukiCard/MizukiCard.h/.cpp`
-- **MizukiCard 职责**：仅负责 `paintEvent` 绘制圆角背景（`CardBg`）与边框（`LineDivider`），颜色由 `Palette` + `ThemeModeController` 信号自动驱动
+- 从 `ProfileCard` 中提取纯绘制职责，创建独立通用组件 `src/Widgets/ShironeCard/ShironeCard.h/.cpp`
+- **ShironeCard 职责**：仅负责 `paintEvent` 绘制圆角背景（`CardBg`）与边框（`LineDivider`），颜色由 `Palette` + `ThemeModeController` 信号自动驱动
 - 暴露出 `setCornerRadius(int)` / `cornerRadius()` 接口，默认 16px
-- **ProfileCard 重构**：继承由 `QWidget` 改为 `MizukiCard`，移除 paintEvent、颜色信号连接、`WA_TranslucentBackground` / `setAutoFillBackground` 设置（均下沉至 MizukiCard）
+- **ProfileCard 重构**：继承由 `QWidget` 改为 `ShironeCard`，移除 paintEvent、颜色信号连接、`WA_TranslucentBackground` / `setAutoFillBackground` 设置（均下沉至 ShironeCard）
 - ProfileCard 仅保留布局管理、AvatarButton 异步加载、`reSetLayout()` 响应式边距计算
-- **职责分离**：MizukiCard 负责外观（背景+圆角+边框），ProfileCard 负责内容布局，后续任何需要圆角卡片的地方直接继承 MizukiCard 即可
+- **职责分离**：ShironeCard 负责外观（背景+圆角+边框），ProfileCard 负责内容布局，后续任何需要圆角卡片的地方直接继承 ShironeCard 即可
 
 ## 2026-06-25
 
@@ -314,9 +319,9 @@
 - 新增 `OklchRoleParams` 结构体（含 `isFixed` 标记）和 `QHash<ColorRole, OklchRoleParams> _oklchParams` 成员
 - 删除 `OklchParam`、`oklchParam()`、`loadColorProfile()` 等旧接口
 
-#### 修复与参考项目 Mizuki 的不一致
+#### 修复与早期参考项目的不一致
 
-| ColorRole | 旧值 | 新值（对齐 Mizuki variables.styl） |
+| ColorRole | 旧值 | 新值（对齐早期参考项目 variables.styl） |
 |:--|:--|:--|
 | FloatPanelBg Dark L | 0.23 | **0.19** |
 | DeepText Dark | L=0.85 C=0.02（多余深色变体） | 删除，仅保留 L=0.25 C=0.02 |
@@ -384,9 +389,7 @@
 
 ### WASM index.html 修复
 
-- `<script src="GithubPage.js">` → `Mizuki-Qt.js`
-- `entryFunction: window.GithubPage_entry` → `window.Mizuki_Qt_entry`
-- 加载副标题 "GithubPage" → "Mizuki-Qt"
+- 将页面脚本、模块入口和加载副标题与当时的构建目标名统一
 
 ### 技术沉淀
 
@@ -507,7 +510,7 @@
 - 3 个跨平台接口：`gaussianBlur` / `boxBlur` / `approxGaussianBlur`
 - .cpp 三层结构：
   1. `#ifdef __EMSCRIPTEN__`：9 个 `EM_JS(...)` + `toCvType` + 全部 9 个方法（调用 OpenCV.js，不变）
-  2. `#ifdef Q_OS_WIN`：`gaussianBlurInternal`（用户提供的 Qt 纯手写两遍分离卷积函数，原样保留）+ `boxBlurInternal`（参照高斯模糊风格手写）+ 3 个方法
+  2. `#ifdef Q_OS_WIN`：`gaussianBlurInternal`（用户提供的 Qt 纯手写两遍分离卷积函数，作为历史记录保留）+ `boxBlurInternal`（参照高斯模糊风格手写）+ 3 个方法
   3. 共享：构造/赋值/`ensureProcessable`/`impulseNoise`/`greyScale`
 
 #### boxBlurInternal 滑动窗口优化
@@ -542,7 +545,7 @@
 - 创建 `src/Widgets/TypewriterLabel/TypewriterLabel.h/.cpp`，QLabel 子类 + QTimer + 状态机
 - 状态机：Type(打字 100ms/字) → Pause(暂停 2000ms) → Delete(删除 50ms/字) → Next(下一条)，无限循环
 - 单条文本打完即停不删除；多条文本才走删除循环
-- 字号默认 30px（`setPixelSize(30)`，对齐 Mizuki `lg:text-3xl = 1.875rem`）
+- 字号默认 30px（`setPixelSize(30)`，对齐早期参考项目 `lg:text-3xl = 1.875rem`）
 - 21 句轮播古诗/词，带出处破折号标注
 - 文本列表支持任意数量扩展；`setTexts()`
 
@@ -558,10 +561,10 @@
 - 默认字体 `QApplication::setFont(QFont("Dream Han Sans CN", 10))` 不变
 - 打字机使用 Zen Maru Gothic；标题同样使用 Zen Maru Gothic（后因单字重问题未解）
 
-### 响应式字号对齐 Mizuki 博客
+### 响应式字号对齐 早期参考博客
 
 - 修改 `BasicFramework::setSize()` 和 `Widget::initMainUI()`
-- 四级断点对齐 Mizuki 的 `banner.css` 覆盖规则 + Tailwind 类 + JS 页面缩放：
+- 四级断点对齐早期参考项目的 `banner.css` 覆盖规则 + Tailwind 类 + JS 页面缩放：
   | 断点 | 标题 (banner-title) | 打字机 (banner-subtitle) |
   |:----:|:-------------------:|:------------------------:|
   | ≤479px | 45px | 14px |
@@ -576,12 +579,12 @@
 ### Banner 标题与阴影
 
 - 标题文字 "COLORREF"，白色，居中对齐
-- `QGraphicsDropShadowEffect` 文字阴影，参数对齐 Mizuki CSS：
+- `QGraphicsDropShadowEffect` 文字阴影，参数对齐早期参考项目 CSS：
   - 标题：offset(1,1) blur=6 alpha=50%（`text-shadow: 2px 2px 4px rgba(0,0,0,0.7)`）
   - 打字机：offset(1,1) blur=2 alpha=60%（`text-shadow: 1px 1px 2px rgba(0,0,0,0.6)`）
 - QGraphicsDropShadowEffect 本质是盒子阴影非文字阴影，通过增大 blur + 降低 alpha 补偿
 
-### Mizuki 博客参考数据
+### 早期博客布局参考数据
 
 #### Banner 标题 "わたしの部屋"
 - 字体族：ZenMaruGothic-Medium（asciiFont）→ 萝莉体 第二版（cjkFont 回退）→ system-ui
@@ -613,7 +616,7 @@
 
 ### WaveWidget: 4 层波浪叠加动画（SVG → Qt/C++ WASM 移植）
 
-- 参考 Mizuki 博客（Astro + SVG `#gentle-wave`）的波浪效果，在轮番图下方实现 4 层正弦波叠加动画
+- 参考早期博客（Astro + SVG `#gentle-wave`）的波浪效果，在轮播图下方实现 4 层正弦波叠加动画
 - **层次参数**（从 SVG `viewBox="0 20 150 32"` 提取）：
   | 层 | opacity | duration | SVG y-offset | 波峰占 widget 高度 | 波谷 |
   |:--:|:-------:|:--------:|:------------:|:------------------:|:----:|

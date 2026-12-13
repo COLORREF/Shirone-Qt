@@ -15,6 +15,6 @@ AppResources 在启动时下载并解析轮播清单。轮播控件在配置和�
 
 轮播控件自行调用 AppResources::requestImage 请求图片；AppResources 委托 ResourceManager 下载字节，在统一槽函数中解码，再通过 imageReady 信号交给轮播控件显示。BasicFramework 不参与图片请求或结果处理。
 
-示例图片来自 Qt 历史提交 2d34a65 的 Homepage 与 MobileBanner；许可来源见 resource/MIZUKI-ASSETS.md。
+分组示例图片的来源和许可见[轮播图片来源](../../../resource/BANNER-ASSETS.md)。
 
 首页其他区域也已改用独立静态 JSON；部署前运行 `python build_static.py`，见 `docs/static-home.md`。

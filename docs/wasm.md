@@ -39,5 +39,5 @@ QQuickWidget 轮播实验：背景 Quick 视图作为普通 QWidget 容器的独
 CLion 中两个 WASM 运行配置的构建目标应选择 `deploy_wasm`，并绑定各自的
 `wasm-singlethread` / `wasm-multithread` profile。该目标先增量构建应用，再始终
 同步产物与 `wasm-build.json`。切换模式时不需要清理或完整重编译。
-仅构建 `Mizuki-Qt` 时，若源码没有变化，链接及 POST_BUILD 都会跳过；`ALL` 也不
+仅构建 `Shirone-Qt` 时，若源码没有变化，链接及 POST_BUILD 都会跳过；`ALL` 也不
 表示它会随任意指定目标执行，因此不能依靠此入口切换当前发布版本。

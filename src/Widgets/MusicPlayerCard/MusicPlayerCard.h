@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_MUSICPLAYERCARD_H
-#define MIZUKI_QT_MUSICPLAYERCARD_H
+#ifndef SHIRONE_QT_MUSICPLAYERCARD_H
+#define SHIRONE_QT_MUSICPLAYERCARD_H
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include <QPixmap>
 #include <QUrl>
@@ -65,4 +65,4 @@ private slots:
     void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 
-#endif // MIZUKI_QT_MUSICPLAYERCARD_H
+#endif // SHIRONE_QT_MUSICPLAYERCARD_H

@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_BANNERTEXTLABEL_H
-#define MIZUKI_QT_BANNERTEXTLABEL_H
+#ifndef SHIRONE_QT_BANNERTEXTLABEL_H
+#define SHIRONE_QT_BANNERTEXTLABEL_H
 #include <QEvent>
 #include <QLabel>
 #include <QPainter>
@@ -86,4 +86,4 @@ private:
     qreal _lineHeight = 0;
 };
 
-#endif // MIZUKI_QT_BANNERTEXTLABEL_H
+#endif // SHIRONE_QT_BANNERTEXTLABEL_H

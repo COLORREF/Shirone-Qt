@@ -55,7 +55,7 @@ void SvgIcon::paint(QPainter &painter, Kind icon, const QRectF &rect, QColor col
     const QSize pixels(qCeil(rect.width() * dpr), qCeil(rect.height() * dpr));
     const QString path = resourcePath(icon);
     const QString rgb = color.name(QColor::HexRgb);
-    const QString key = QStringLiteral("mizuki-svg:%1:%2x%3:%4:%5")
+    const QString key = QStringLiteral("shirone-svg:%1:%2x%3:%4:%5")
                             .arg(path)
                             .arg(pixels.width())
                             .arg(pixels.height())

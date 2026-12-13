@@ -112,10 +112,10 @@ opencv.js
 /tools
 
 # Current WASM runtime published by CMake
-run/server/www/Mizuki-Qt.js
+run/server/www/Shirone-Qt.js
 
 # Variant-specific WASM deployment metadata and glue
-run/server/www/Mizuki-Qt-*.js
+run/server/www/Shirone-Qt-*.js
 run/server/www/wasm-build.json
 
 # Local-only tests, capture tools, and validation helpers

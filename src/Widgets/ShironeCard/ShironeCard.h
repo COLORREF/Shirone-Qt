@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/26.
 //
 
-#ifndef MIZUKI_QT_MIZUKICARD_H
-#define MIZUKI_QT_MIZUKICARD_H
+#ifndef SHIRONE_QT_SHIRONECARD_H
+#define SHIRONE_QT_SHIRONECARD_H
 
 #include <QWidget>
 
@@ -17,12 +17,12 @@
  *
  * 子类只需关注内容布局，无需关心背景绘制。
  */
-class MizukiCard : public QWidget
+class ShironeCard : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit MizukiCard(QWidget *parent = nullptr);
+    explicit ShironeCard(QWidget *parent = nullptr);
 
     /// 圆角半径（默认 16px）
     void setCornerRadius(int radius);
@@ -39,4 +39,4 @@ private:
     bool _borderVisible = true;
 };
 
-#endif // MIZUKI_QT_MIZUKICARD_H
+#endif // SHIRONE_QT_SHIRONECARD_H

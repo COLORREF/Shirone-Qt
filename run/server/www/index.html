@@ -9,7 +9,7 @@
         and Qt device independent pixels. -->
     <meta name="viewport" content="width=device-width, height=device-height, user-scalable=0"/>
 
-    <title>Mizuki-Qt</title>
+    <title>Shirone-Qt</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -359,8 +359,8 @@
     <figure id="qtspinner" aria-live="polite">
       <section class="loader-shell" aria-label="Qt WebAssembly loading">
         <div class="loader-mark" aria-hidden="true"></div>
-        <h1 class="loader-title">Mizuki-Qt</h1>
-        <p class="loader-meta">Qt for WebAssembly · Mizuki-Qt</p>
+        <h1 class="loader-title">Shirone-Qt</h1>
+        <p class="loader-meta">Qt for WebAssembly · Shirone-Qt</p>
         <div class="loader-bar" aria-hidden="true"></div>
         <div id="qtstatus" role="status"></div>
         <div class="status-actions" id="statusActions">
@@ -400,7 +400,7 @@
                 `Service Worker API: ${'serviceWorker' in navigator}`,
                 `Service Worker 已接管: ${check(() => !!navigator.serviceWorker?.controller)}`,
                 `Service Worker 状态: ${check(() => navigator.serviceWorker?.controller?.state || '无控制器')}`,
-                `隔离刷新标记: ${check(() => sessionStorage.getItem('mizuki-isolation-reload') || '无')}`,
+                `隔离刷新标记: ${check(() => sessionStorage.getItem('shirone-isolation-reload') || '无')}`,
                 '',
                 '共享内存检查不代表完整的线程启动测试。',
                 '若 crossOriginIsolated=false，需结合 Service Worker 接管状态判断隔离是否生效；不能仅据此认定浏览器不支持多线程。',
@@ -477,7 +477,7 @@
                 if (!response.ok) throw new Error('没有可用的 WASM 构建，请先编译并部署。');
                 const build = await response.json();
                 if (!['singlethread', 'multithread'].includes(build.variant)
-                    || build.stem !== `Mizuki-Qt-${build.variant}`)
+                    || build.stem !== `Shirone-Qt-${build.variant}`)
                     throw new Error('无效的 WASM 构建信息');
                 if (build.variant === 'multithread') {
                     if (!window.isSecureContext)
@@ -512,7 +512,7 @@
                             setStatus(exitMessage, exitData.code !== 0);
                             showUi(spinner);
                         },
-                        entryFunction: window.Mizuki_Qt_entry,
+                        entryFunction: window.Shirone_Qt_entry,
                         containerElements: [screen],
                         
                     }

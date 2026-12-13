@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/19.
 //
 
-#ifndef MIZUKI_QT_TYPEWRITERLABEL_H
-#define MIZUKI_QT_TYPEWRITERLABEL_H
+#ifndef SHIRONE_QT_TYPEWRITERLABEL_H
+#define SHIRONE_QT_TYPEWRITERLABEL_H
 #include "BannerTextLabel.h"
 #include <QStringList>
 #include <QTimer>
@@ -11,7 +11,7 @@
 /*
  * 打字机效果标签 — QLabel 子类，QLabel + QTimer 实现轮播打字机动画
  *
- * 参考 Mizuki 博客 (Astro TypewriterText)，用 Qt/C++ 在 WASM 上重新实现：
+ * 使用 Qt/C++ 实现以下打字机行为：
  *   - 状态机：Type(打字) → Pause(暂停) → Delete(删除) → Type(下一条)
  *   - 单一 QTimer，根据状态切换 interval (typeMs / pauseMs / deleteMs)
  *   - 按可用宽度预留最长文本高度，避免打字过程换行造成布局抖动
@@ -27,7 +27,7 @@ public:
     /// 设置轮播文本列表；按最长文本预留换行高度
     void setTexts(const QStringList &texts);
 
-    /// typeMs=100, deleteMs=50, pauseMs=2000（同 Mizuki 博客参数）
+    /// typeMs=100, deleteMs=50, pauseMs=2000
     void setSpeed(int typeMs, int deleteMs, int pauseMs);
 
     // 视口外暂停计时，恢复时保留当前文字、状态和下一次更新的剩余等待时间。
@@ -64,4 +64,4 @@ private:
     int _resumeDelayMs = -1;
 };
 
-#endif // MIZUKI_QT_TYPEWRITERLABEL_H
+#endif // SHIRONE_QT_TYPEWRITERLABEL_H

@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_CALENDARCARD_H
-#define MIZUKI_QT_CALENDARCARD_H
+#ifndef SHIRONE_QT_CALENDARCARD_H
+#define SHIRONE_QT_CALENDARCARD_H
 #include "Core/Home/HomeTypes.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include <QDate>
@@ -33,4 +33,4 @@ private:
     CalendarView *_view;
 };
 
-#endif // MIZUKI_QT_CALENDARCARD_H
+#endif // SHIRONE_QT_CALENDARCARD_H

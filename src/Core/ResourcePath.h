@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/25.
 //
 
-#ifndef MIZUKI_QT_RESOURCEPATH_H
-#define MIZUKI_QT_RESOURCEPATH_H
+#ifndef SHIRONE_QT_RESOURCEPATH_H
+#define SHIRONE_QT_RESOURCEPATH_H
 
 #include "Defs.h"
 #include <QMetaEnum>
@@ -75,4 +75,4 @@ namespace ResourcePath
     }
 } // namespace ResourcePath
 
-#endif // MIZUKI_QT_RESOURCEPATH_H
+#endif // SHIRONE_QT_RESOURCEPATH_H

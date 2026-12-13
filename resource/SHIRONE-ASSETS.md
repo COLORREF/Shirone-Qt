@@ -16,9 +16,9 @@
 - `font/Shirone/Yozai-Medium.ttf`：上游本地字体，用于 CJK 字形；Outfit 400/500/700 来自上游锁定的 @fontsource/outfit 包，将 WOFF 容器解压还原为 Qt 桌面支持的 TrueType 格式（字形及字体表不变），应用默认字体为 Outfit。
 - 标题和资料卡对应 siteConfig/profileConfig；打字机内容经核对与新参考一致。
 
-旧素材可从 Qt 提交 `2d34a65` 恢复，历史来源见 MIZUKI-ASSETS.md。Qt 使用实际注册的字体族 Outfit / Yozai；轮播标题使用 Outfit 700，副标题使用 400 字重请求并回退到 Yozai。轮播字号、行高、间距和留白由 ResponsiveLayout / UiMetrics 管理，手机端保留小数字号。Qt 与浏览器的字体栅格化仍可能存在细微差异。
+当前轮播清单使用的分组图片见[轮播图片来源](BANNER-ASSETS.md)。Qt 使用实际注册的字体族 Outfit / Yozai；轮播标题使用 Outfit 700，副标题使用 400 字重请求并回退到 Yozai。轮播字号、行高、间距和留白由 ResponsiveLayout / UiMetrics 管理，手机端保留小数字号。Qt 与浏览器的字体栅格化仍可能存在细微差异。
 
-Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配色与图标资源。资料源配置位于 `content/shirone/config/profile.json`，发布文件为 `www/profile.json`。
+Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配色与图标资源。资料源配置位于 `content/shirone/config/profile.json`，发布文件为 `www/config/profile.json`。
 
 - 文章封面来自内容集：`run/server/content/shirone/posts/guide/index.md` 的 `./cover.jpeg` 由导出脚本解析为 `Images/Posts/guide/cover.jpeg?v=...`（文件位于 `run/server/www/Images/Posts/guide/cover.jpeg`），写入 `www/posts.json` 的 `cover_url`；旧的原型兼容副本 `www/Images/Posts/guide-cover.jpeg` 与临时接口 `/api/demo/post-cover` 已删除。
 

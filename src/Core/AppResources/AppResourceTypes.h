@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_APPRESOURCETYPES_H
-#define MIZUKI_QT_APPRESOURCETYPES_H
+#ifndef SHIRONE_QT_APPRESOURCETYPES_H
+#define SHIRONE_QT_APPRESOURCETYPES_H
 #include <QList>
 #include <QUrl>
 
@@ -11,4 +11,4 @@ struct BannerSources
     QList<QUrl> mobileDark;
 };
 
-#endif // MIZUKI_QT_APPRESOURCETYPES_H
+#endif // SHIRONE_QT_APPRESOURCETYPES_H

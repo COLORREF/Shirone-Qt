@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_CARDBUTTON_H
-#define MIZUKI_QT_CARDBUTTON_H
+#ifndef SHIRONE_QT_CARDBUTTON_H
+#define SHIRONE_QT_CARDBUTTON_H
 #include <QAbstractButton>
 #include "Widgets/SvgIcon/SvgIcon.h"
 
@@ -39,4 +39,4 @@ private:
     Style _style;
 };
 
-#endif // MIZUKI_QT_CARDBUTTON_H
+#endif // SHIRONE_QT_CARDBUTTON_H

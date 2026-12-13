@@ -2,7 +2,7 @@
 // Created by TX on 2026/6/26.
 //
 
-#include "MizukiCard.h"
+#include "ShironeCard.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -10,37 +10,37 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/Theme/ThemeModeController.h"
 
-MizukiCard::MizukiCard(QWidget *parent) :
+ShironeCard::ShironeCard(QWidget *parent) :
     QWidget(parent)
 {
     setAttribute(Qt::WA_TranslucentBackground, false);
     setAutoFillBackground(false);
 
     // 主题 / 色相切换 → 重绘
-    connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&MizukiCard::update));
+    connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ShironeCard::update));
     connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,
-            QOverload<>::of(&MizukiCard::update));
+            QOverload<>::of(&ShironeCard::update));
 }
 
-void MizukiCard::setCornerRadius(const int radius)
+void ShironeCard::setCornerRadius(const int radius)
 {
     _cornerRadius = radius;
     update();
 }
 
-int MizukiCard::cornerRadius() const
+int ShironeCard::cornerRadius() const
 {
     return _cornerRadius;
 }
 
-void MizukiCard::setBorderVisible(bool visible)
+void ShironeCard::setBorderVisible(bool visible)
 {
     _borderVisible = visible;
     update();
 }
 
 // ── 绘制圆角背景 + 边框（颜色从 Palette 获取） ──
-void MizukiCard::paintEvent(QPaintEvent *event)
+void ShironeCard::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
 

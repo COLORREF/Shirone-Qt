@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_RESPONSIVELAYOUT_H
-#define MIZUKI_QT_RESPONSIVELAYOUT_H
+#ifndef SHIRONE_QT_RESPONSIVELAYOUT_H
+#define SHIRONE_QT_RESPONSIVELAYOUT_H
 #include "UiMetrics.h"
 #include <QSize>
 #include <QtMath>
@@ -73,4 +73,4 @@ inline ResponsiveLayout::Metrics layoutForViewport(QSize viewport)
     return result;
 }
 
-#endif // MIZUKI_QT_RESPONSIVELAYOUT_H
+#endif // SHIRONE_QT_RESPONSIVELAYOUT_H

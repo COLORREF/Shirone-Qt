@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_IMAGERENDERCACHE_H
-#define MIZUKI_QT_IMAGERENDERCACHE_H
+#ifndef SHIRONE_QT_IMAGERENDERCACHE_H
+#define SHIRONE_QT_IMAGERENDERCACHE_H
 #include "ImageScaler.h"
 #include <QPixmap>
 
@@ -31,4 +31,4 @@ private:
     QPointF _position;
 };
 
-#endif // MIZUKI_QT_IMAGERENDERCACHE_H
+#endif // SHIRONE_QT_IMAGERENDERCACHE_H

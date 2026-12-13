@@ -1,7 +1,7 @@
 if (NOT VARIANT MATCHES "^(singlethread|multithread)$")
     message(FATAL_ERROR "Invalid WASM variant: ${VARIANT}")
 endif ()
-set(stem "Mizuki-Qt-${VARIANT}")
+set(stem "Shirone-Qt-${VARIANT}")
 file(MAKE_DIRECTORY "${DEPLOY_DIR}")
 foreach (name IN ITEMS "${stem}.js" "${stem}.wasm" qtloader.js)
     execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_if_different
@@ -17,4 +17,4 @@ file(WRITE "${DEPLOY_DIR}/wasm-build.${VARIANT}.json.tmp"
         "{\n  \"variant\": \"${VARIANT}\",\n  \"stem\": \"${stem}\",\n  \"js_sha256\": \"${js_hash}\",\n  \"wasm_sha256\": \"${wasm_hash}\"\n}\n")
 file(RENAME "${DEPLOY_DIR}/wasm-build.${VARIANT}.json.tmp" "${DEPLOY_DIR}/wasm-build.json")
 # 清理旧命名的发布文件，避免与带线程后缀的产物混淆。
-file(REMOVE "${DEPLOY_DIR}/Mizuki-Qt.js" "${DEPLOY_DIR}/Mizuki-Qt.wasm")
+file(REMOVE "${DEPLOY_DIR}/Shirone-Qt.js" "${DEPLOY_DIR}/Shirone-Qt.wasm")

@@ -171,7 +171,7 @@ namespace
 } // namespace
 
 CategoryBar::CategoryBar(QWidget *parent) :
-    MizukiCard(parent)
+    ShironeCard(parent)
 {
     setBorderVisible(false);
     setFixedHeight(48);

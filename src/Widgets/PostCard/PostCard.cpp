@@ -95,7 +95,7 @@ struct PostCard::Layout
 };
 
 PostCard::PostCard(const PostCardData &data, QWidget *parent) :
-    MizukiCard(parent),
+    ShironeCard(parent),
     _data(data)
 {
     setBorderVisible(false);
@@ -151,7 +151,7 @@ QSize PostCard::sizeHint() const
 
 void PostCard::paintEvent(QPaintEvent *event)
 {
-    MizukiCard::paintEvent(event);
+    ShironeCard::paintEvent(event);
     const auto layout = calculateLayout(width());
     const auto &colors = Palette::instance();
     QPainter painter(this);
@@ -224,13 +224,13 @@ void PostCard::paintEvent(QPaintEvent *event)
 
 void PostCard::resizeEvent(QResizeEvent *event)
 {
-    MizukiCard::resizeEvent(event);
+    ShironeCard::resizeEvent(event);
     updateLayout();
 }
 
 bool PostCard::event(QEvent *event)
 {
-    const bool handled = MizukiCard::event(event);
+    const bool handled = ShironeCard::event(event);
     if (event->type() == QEvent::DevicePixelRatioChange || event->type() == QEvent::FontChange ||
         event->type() == QEvent::ApplicationFontChange)
         updateLayout();

@@ -1,6 +1,6 @@
 // Created by TX on 2026/6/17.
-#ifndef MIZUKI_QT_WAVEWIDGET_H
-#define MIZUKI_QT_WAVEWIDGET_H
+#ifndef SHIRONE_QT_WAVEWIDGET_H
+#define SHIRONE_QT_WAVEWIDGET_H
 #include <QWidget>
 class QSvgRenderer;
 
@@ -31,4 +31,4 @@ private:
     bool _playbackEnabled = true;
     bool _compact = false;
 };
-#endif // MIZUKI_QT_WAVEWIDGET_H
+#endif // SHIRONE_QT_WAVEWIDGET_H

@@ -1,7 +1,7 @@
-#ifndef MIZUKI_QT_POSTCARD_H
-#define MIZUKI_QT_POSTCARD_H
+#ifndef SHIRONE_QT_POSTCARD_H
+#define SHIRONE_QT_POSTCARD_H
 #include "ImageProcessing/ImageRenderCache.h"
-#include "Widgets/MizukiCard/MizukiCard.h"
+#include "Widgets/ShironeCard/ShironeCard.h"
 #include <QStringList>
 #include <QUrl>
 
@@ -20,7 +20,7 @@ struct PostCardData
     bool hasCover = false;
 };
 
-class PostCard : public MizukiCard
+class PostCard : public ShironeCard
 {
     Q_OBJECT
 
@@ -75,4 +75,4 @@ private slots:
     void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 
-#endif // MIZUKI_QT_POSTCARD_H
+#endif // SHIRONE_QT_POSTCARD_H

@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_UIMETRICS_H
-#define MIZUKI_QT_UIMETRICS_H
+#ifndef SHIRONE_QT_UIMETRICS_H
+#define SHIRONE_QT_UIMETRICS_H
 #include <QtGlobal>
 
 // Shared visual tokens; independent of viewport breakpoints.
@@ -72,4 +72,4 @@ namespace UiMetrics
     } // namespace Banner
 } // namespace UiMetrics
 
-#endif // MIZUKI_QT_UIMETRICS_H
+#endif // SHIRONE_QT_UIMETRICS_H

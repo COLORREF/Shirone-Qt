@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)                                    # CMake 版本要求 — 最低 3.16
 
-project(Mizuki-Qt VERSION 0.1 LANGUAGES CXX)                            # 项目名称、版本、语言
+project(Shirone-Qt VERSION 0.1 LANGUAGES CXX)                            # 项目名称、版本、语言
 
 set(CMAKE_AUTOUIC ON)                                                   # 自动编译 .ui 文件
 set(CMAKE_AUTOMOC ON)                                                   # 自动调用 moc 处理 Q_OBJECT 宏
@@ -34,50 +34,50 @@ file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
 # 所有应用构建与发布规则集中在这里维护。
 # 从 QML 子目录调用函数，使目标和资源生成处于同一目录作用域，
 # 同时将 Qt 的 QML 导入扫描限制在 resource/qml，避免递归扫描整个仓库。
-function(mizuki_add_application)
+function(shirone_add_application)
     # 资源生成命令必须与使用其生成源码的目标在同一目录作用域，
     # 否则旧构建目录可能继续编译失去生成规则的历史 qrc_rcc.cpp。
     qt_add_resources(PROJECT_SOURCES "${PROJECT_SOURCE_DIR}/resource/rcc.qrc")
 
-    qt_add_executable(Mizuki-Qt
+    qt_add_executable(Shirone-Qt
             MANUAL_FINALIZATION
             ${PROJECT_SOURCES}
     )
-    target_include_directories(Mizuki-Qt PRIVATE "${PROJECT_SOURCE_DIR}/src")
-    set_target_properties(Mizuki-Qt PROPERTIES
+    target_include_directories(Shirone-Qt PRIVATE "${PROJECT_SOURCE_DIR}/src")
+    set_target_properties(Shirone-Qt PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
 
-    target_link_libraries(Mizuki-Qt PRIVATE
+    target_link_libraries(Shirone-Qt PRIVATE
             Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Network
             Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg
     )
     if (EMSCRIPTEN)
-        set_target_properties(Mizuki-Qt PROPERTIES QT_WASM_INITIAL_MEMORY "80MB")
+        set_target_properties(Shirone-Qt PROPERTIES QT_WASM_INITIAL_MEMORY "80MB")
     endif ()
 
     # 所有 WASM 套件发布到同一静态目录，以最后一次构建为准。
     if (EMSCRIPTEN)
         if (QT_FEATURE_thread)
-            set(MIZUKI_WASM_VARIANT multithread)
+            set(SHIRONE_WASM_VARIANT multithread)
         else ()
-            set(MIZUKI_WASM_VARIANT singlethread)
+            set(SHIRONE_WASM_VARIANT singlethread)
         endif ()
-        set_target_properties(Mizuki-Qt PROPERTIES OUTPUT_NAME "Mizuki-Qt-${MIZUKI_WASM_VARIANT}")
-        set(MIZUKI_WASM_COPY_COMMANDS
+        set_target_properties(Shirone-Qt PROPERTIES OUTPUT_NAME "Shirone-Qt-${SHIRONE_WASM_VARIANT}")
+        set(SHIRONE_WASM_COPY_COMMANDS
                 COMMAND ${CMAKE_COMMAND}
                 "-DINPUT_DIR=${CMAKE_BINARY_DIR}"
                 "-DDEPLOY_DIR=${PROJECT_SOURCE_DIR}/run/server/www"
-                "-DVARIANT=${MIZUKI_WASM_VARIANT}"
+                "-DVARIANT=${SHIRONE_WASM_VARIANT}"
                 -P "${PROJECT_SOURCE_DIR}/cmake/DeployWasm.cmake"
-                COMMENT "Publishing ${MIZUKI_WASM_VARIANT} WASM artifacts"
+                COMMENT "Publishing ${SHIRONE_WASM_VARIANT} WASM artifacts"
         )
-        add_custom_command(TARGET Mizuki-Qt POST_BUILD ${MIZUKI_WASM_COPY_COMMANDS} VERBATIM)
-        add_custom_target(deploy_wasm ALL ${MIZUKI_WASM_COPY_COMMANDS} DEPENDS Mizuki-Qt VERBATIM)
+        add_custom_command(TARGET Shirone-Qt POST_BUILD ${SHIRONE_WASM_COPY_COMMANDS} VERBATIM)
+        add_custom_target(deploy_wasm ALL ${SHIRONE_WASM_COPY_COMMANDS} DEPENDS Shirone-Qt VERBATIM)
     endif ()
 endfunction()
 
 add_subdirectory(resource/qml)
 
 # 保持在顶层最终化，让 WASM loader 等生成文件仍位于构建根目录。
-qt_finalize_executable(Mizuki-Qt)
+qt_finalize_executable(Shirone-Qt)

@@ -313,7 +313,7 @@ namespace
 } // namespace
 
 SidebarCard::SidebarCard(const QString &title, QWidget *parent) :
-    MizukiCard(parent),
+    ShironeCard(parent),
     contentLayout(new QVBoxLayout(this)),
     _title(title)
 {
@@ -334,7 +334,7 @@ void SidebarCard::setTitle(const QString &title)
 
 void SidebarCard::paintEvent(QPaintEvent *event)
 {
-    MizukiCard::paintEvent(event);
+    ShironeCard::paintEvent(event);
     QPainter painter(this);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
     painter.setPen(Qt::NoPen);

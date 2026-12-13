@@ -1,6 +1,6 @@
-#ifndef MIZUKI_QT_SIDEBARCARDS_H
-#define MIZUKI_QT_SIDEBARCARDS_H
-#include "Widgets/MizukiCard/MizukiCard.h"
+#ifndef SHIRONE_QT_SIDEBARCARDS_H
+#define SHIRONE_QT_SIDEBARCARDS_H
+#include "Widgets/ShironeCard/ShironeCard.h"
 #include <QList>
 
 class QVBoxLayout;
@@ -13,7 +13,7 @@ class QVBoxLayout;
 // - 卡片接管内容 QWidget 的所有权；主题和尺寸继续沿用 Palette、UiMetrics。
 // - 页面迁移为通过 builder 创建卡片，并验证迁移前后的视觉及断点布局一致。
 // WidgetLayout 对应的侧栏容器：标题、强调线和内容间距。
-class SidebarCard : public MizukiCard
+class SidebarCard : public ShironeCard
 {
 public:
     explicit SidebarCard(const QString &title, QWidget *parent = nullptr);
@@ -109,4 +109,4 @@ private:
     QList<TagItem> _tags;
 };
 
-#endif // MIZUKI_QT_SIDEBARCARDS_H
+#endif // SHIRONE_QT_SIDEBARCARDS_H

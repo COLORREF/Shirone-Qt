@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_RESOURCEMANAGER_H
-#define MIZUKI_QT_RESOURCEMANAGER_H
+#ifndef SHIRONE_QT_RESOURCEMANAGER_H
+#define SHIRONE_QT_RESOURCEMANAGER_H
 #include <QObject>
 #include <QUrl>
 #include <QNetworkReply>

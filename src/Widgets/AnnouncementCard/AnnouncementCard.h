@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_ANNOUNCEMENTCARD_H
-#define MIZUKI_QT_ANNOUNCEMENTCARD_H
+#ifndef SHIRONE_QT_ANNOUNCEMENTCARD_H
+#define SHIRONE_QT_ANNOUNCEMENTCARD_H
 #include "Widgets/SidebarCards/SidebarCards.h"
 
 class QLabel;
@@ -54,4 +54,4 @@ private:
     bool _enabled = false;
 };
 
-#endif // MIZUKI_QT_ANNOUNCEMENTCARD_H
+#endif // SHIRONE_QT_ANNOUNCEMENTCARD_H

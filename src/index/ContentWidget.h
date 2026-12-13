@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/23.
 //
 
-#ifndef MIZUKI_QT_CONTENTWIDGET_H
-#define MIZUKI_QT_CONTENTWIDGET_H
+#ifndef SHIRONE_QT_CONTENTWIDGET_H
+#define SHIRONE_QT_CONTENTWIDGET_H
 
 #include <QWidget>
 
@@ -104,4 +104,4 @@ private:
     int _bannerOverlap = 0;
 };
 
-#endif // MIZUKI_QT_CONTENTWIDGET_H
+#endif // SHIRONE_QT_CONTENTWIDGET_H

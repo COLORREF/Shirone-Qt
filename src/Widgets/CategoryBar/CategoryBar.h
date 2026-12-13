@@ -1,6 +1,6 @@
-#ifndef MIZUKI_QT_CATEGORYBAR_H
-#define MIZUKI_QT_CATEGORYBAR_H
-#include "Widgets/MizukiCard/MizukiCard.h"
+#ifndef SHIRONE_QT_CATEGORYBAR_H
+#define SHIRONE_QT_CATEGORYBAR_H
+#include "Widgets/ShironeCard/ShironeCard.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
 
 #include <QList>
@@ -11,7 +11,7 @@ class QHBoxLayout;
 class QWidget;
 
 // 首页/归档固定在左侧，分类项横向滚动；点击发出交互意图，由页面决定数据。
-class CategoryBar : public MizukiCard
+class CategoryBar : public ShironeCard
 {
     Q_OBJECT
 
@@ -47,4 +47,4 @@ private:
     QString _selectedId;
 };
 
-#endif // MIZUKI_QT_CATEGORYBAR_H
+#endif // SHIRONE_QT_CATEGORYBAR_H

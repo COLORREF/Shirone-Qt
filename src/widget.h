@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_WIDGET_H
-#define MIZUKI_QT_WIDGET_H
+#ifndef SHIRONE_QT_WIDGET_H
+#define SHIRONE_QT_WIDGET_H
 
 #include "index/BasicFramework.h"
 
@@ -19,4 +19,4 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
 };
 
-#endif // MIZUKI_QT_WIDGET_H
+#endif // SHIRONE_QT_WIDGET_H

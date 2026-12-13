@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/25.
 //
 
-#ifndef MIZUKI_QT_DEFS_H
-#define MIZUKI_QT_DEFS_H
+#ifndef SHIRONE_QT_DEFS_H
+#define SHIRONE_QT_DEFS_H
 
 #include <QObject>
 
@@ -140,4 +140,4 @@ namespace ResourcePath::Server
     Q_ENUM_NS(ConfigId)
 } // namespace ResourcePath::Server
 
-#endif // MIZUKI_QT_DEFS_H
+#endif // SHIRONE_QT_DEFS_H

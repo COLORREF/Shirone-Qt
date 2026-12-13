@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/12.
 //
 
-#ifndef MIZUKI_QT_SCROLLAREA_H
-#define MIZUKI_QT_SCROLLAREA_H
+#ifndef SHIRONE_QT_SCROLLAREA_H
+#define SHIRONE_QT_SCROLLAREA_H
 
 #include <QScrollArea>
 #include <QVariantAnimation>
@@ -23,4 +23,4 @@ private:
     bool _applyingWheelFrame = false;
 };
 
-#endif // MIZUKI_QT_SCROLLAREA_H
+#endif // SHIRONE_QT_SCROLLAREA_H

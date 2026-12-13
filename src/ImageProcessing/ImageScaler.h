@@ -1,5 +1,5 @@
-#ifndef MIZUKI_QT_IMAGESCALER_H
-#define MIZUKI_QT_IMAGESCALER_H
+#ifndef SHIRONE_QT_IMAGESCALER_H
+#define SHIRONE_QT_IMAGESCALER_H
 #include <QImage>
 #include <QPointF>
 
@@ -15,4 +15,4 @@ namespace ImageScaler
     QImage scale(const QImage &source, QSize target, qreal dpr, Fit fit = Fit::Cover, QPointF position = {0.5, 0.5});
 } // namespace ImageScaler
 
-#endif // MIZUKI_QT_IMAGESCALER_H
+#endif // SHIRONE_QT_IMAGESCALER_H

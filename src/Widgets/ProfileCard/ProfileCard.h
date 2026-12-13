@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/23.
 //
 
-#ifndef MIZUKI_QT_PROFILECARD_H
-#define MIZUKI_QT_PROFILECARD_H
+#ifndef SHIRONE_QT_PROFILECARD_H
+#define SHIRONE_QT_PROFILECARD_H
 
 #include <QUrl>
 #include <QWidget>
@@ -51,4 +51,4 @@ private slots:
     void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image) const;
 };
 
-#endif // MIZUKI_QT_PROFILECARD_H
+#endif // SHIRONE_QT_PROFILECARD_H

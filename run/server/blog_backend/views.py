@@ -11,7 +11,7 @@ WASM_ROOT = Path(__file__).resolve().parent.parent / "www"
 
 def index_page(request):
     """博客首页"""
-    index_path = settings.MIZUKI_WWW_ROOT / "index.html"
+    index_path = settings.SHIRONE_WWW_ROOT / "index.html"
     if not index_path.is_file():
         raise Http404("index.html not found")
     return HttpResponse(
@@ -21,7 +21,7 @@ def index_page(request):
 
 
 def static_file(request, path):
-    return serve(request, path, document_root=settings.MIZUKI_WWW_ROOT)
+    return serve(request, path, document_root=settings.SHIRONE_WWW_ROOT)
 
 
 def well_known(request, path=None):
