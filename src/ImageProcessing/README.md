@@ -12,6 +12,6 @@ Banner 首图静止、单图不轮播；多图每6秒切换，交叉淡入淡出
 
 原始图片和纹理仍占用内存；取消预缩放不代表高DPR渲染或大原图没有成本。当前适配层使用原始图片像素，不使用 sourceSize 请求尺寸缩放，不在GUI线程进行裁切或重采样。Banner 路径从解码到 Quick 始终使用 QImage，不经过 QPixmap。
 
-AppResources 统一提供 requestImage(url, requester, needPixmap=true, timeoutMs=10000)。下载后通过 QtConcurrent 后台解码为 QImage，完成时在 GUI 线程先发送 imageReady(QImage)。needPixmap=false 到此结束；默认 true 则继续转换 QPixmap 并发送 pixmapReady(QPixmap)。支持 ThreadedPixmaps 时转换作为第二个后台任务执行；不支持的平台在 GUI 线程转换。两种结果按 imageReady、pixmapReady 的顺序交付，每次请求只下载和解码一次。请求者在解码期间销毁时丢弃结果。下载或解码失败统一发送空 QImage，needPixmap=true 时再发送空 QPixmap，不提供错误原因或独立失败信号，不自动重试。普通控件照常显示收到的图片，空图清除旧图并保留显示区域背景；源码 TODO 记录后续在中央添加左键单击重载图标，此次不实现重载交互。Quick 适配通过空图结束请求，QML 据此停止轮播。头像等控件的缓存缩放仍在 GUI 线程。
+AppResources 统一提供 requestImage(url, requester, needPixmap=true, timeoutMs=10000)。网络下载始终异步。启用线程的 Qt 套件通过 QtConcurrent 在后台解码为 QImage。单线程 WASM 在下载完成的槽函数中直接解码。两条路径都在 GUI 线程先发送 imageReady(QImage)。needPixmap=false 到此结束；默认 true 则继续转换 QPixmap 并发送 pixmapReady(QPixmap)。仅当 Qt 启用线程且平台支持 ThreadedPixmaps 时，才将转换交给后台任务。单线程 WASM 和其他不满足条件的平台在 GUI 线程转换。两种结果按 imageReady、pixmapReady 的顺序交付，每次请求只下载和解码一次。请求者在解码期间销毁时丢弃结果。下载或解码失败统一发送空 QImage，needPixmap=true 时再发送空 QPixmap，不提供错误原因或独立失败信号，不自动重试。普通控件照常显示收到的图片，空图清除旧图并保留显示区域背景；源码 TODO 记录后续在中央添加左键单击重载图标，此次不实现重载交互。Quick 适配通过空图结束请求，QML 据此停止轮播。头像等控件的缓存缩放仍在 GUI 线程。
 
 ThreadedPixmaps 检测使用 Qt6::GuiPrivate 的 QPA 接口，需要与 Qt 版本配套。已核对本机 Qt 6.12.1 的 QWindowsIntegration 和 QWasmIntegration 源码，两者均固定返回 true；这不是显卡或浏览器硬件能力。多线程 WASM 本身仍要求浏览器支持 SharedArrayBuffer 和跨源隔离。

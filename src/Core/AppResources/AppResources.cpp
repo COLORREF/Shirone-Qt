@@ -4,14 +4,16 @@
 #include <QDebug>
 #include <QFontDatabase>
 #include <QFontInfo>
-#include <QFutureWatcher>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#if QT_CONFIG(thread)
+#include <QFutureWatcher>
 #include <QtConcurrent/QtConcurrentRun>
 #include <private/qguiapplication_p.h>
 #include <qpa/qplatformintegration.h>
+#endif
 
 namespace
 {
@@ -297,12 +299,17 @@ void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &
             deliverImage({}, requester, url, needPixmap);
             return;
         }
+#if QT_CONFIG(thread)
         auto *watcher = new QFutureWatcher<QImage>(this);
         connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, requester, url, needPixmap] {
             watcher->deleteLater();
             deliverImage(watcher->result(), requester, url, needPixmap);
         });
         watcher->setFuture(QtConcurrent::run([bytes] { return QImage::fromData(bytes); }));
+#else
+        // 单线程套件没有工作线程，直接在下载完成的槽中解码。
+        deliverImage(QImage::fromData(bytes), requester, url, needPixmap);
+#endif
     }
 }
 
@@ -324,6 +331,7 @@ void AppResources::convertPixmap(const QImage &image, const QPointer<QObject> &r
         emit pixmapReady(requester, url, {});
         return;
     }
+#if QT_CONFIG(thread)
     const auto *integration = QGuiApplicationPrivate::platformIntegration();
     if (!integration || !integration->hasCapability(QPlatformIntegration::ThreadedPixmaps))
     {
@@ -338,4 +346,7 @@ void AppResources::convertPixmap(const QImage &image, const QPointer<QObject> &r
             emit pixmapReady(requester, url, watcher->result());
     });
     watcher->setFuture(QtConcurrent::run([image] { return QPixmap::fromImage(image); }));
+#else
+    emit pixmapReady(requester, url, QPixmap::fromImage(image));
+#endif
 }
