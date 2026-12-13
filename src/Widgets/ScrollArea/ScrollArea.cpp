@@ -2,16 +2,14 @@
 // Created by TX on 2026/6/12.
 //
 
-#include "Core/Defs.h"
 #include "ScrollArea.h"
 
 #include "ScrollAreaStyle.h"
 #include "Widgets/ScrollBar/ScrollBar.h"
 
-#include <QApplication>
+#include <QEvent>
 #include <QScopedValueRollback>
-#include <QSignalBlocker>
-#include <QWheelEvent>
+#include <QScroller>
 
 ScrollArea::ScrollArea(QWidget *parent) :
     QScrollArea(parent)
@@ -26,67 +24,26 @@ ScrollArea::ScrollArea(QWidget *parent) :
     setVerticalScrollBar(new ScrollBar(Qt::Vertical, this));
     setHorizontalScrollBar(new ScrollBar(Qt::Horizontal, this));
 
-    auto *bar = verticalScrollBar();
-    _wheelAnimation.setDuration(UiMetrics::Scrolling::WheelDurationMs);
-    _wheelAnimation.setEasingCurve(UiMetrics::Scrolling::WheelCurve);
-    connect(&_wheelAnimation, &QVariantAnimation::valueChanged, this, [this, bar](const QVariant &frame) {
-        const QScopedValueRollback applyingFrame(_applyingWheelFrame, true);
-        bar->setValue(qRound(frame.toReal()));
+    auto *scroller = QScroller::scroller(viewport());
+    connect(verticalScrollBar(), &QScrollBar::sliderPressed, scroller, &QScroller::stop);
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this, scroller](int value) {
+        if (_applyingScroll || scroller->state() == QScroller::Inactive)
+            return;
+        // stop() 会发送最后一帧，恢复调用方指定的即时位置。
+        scroller->stop();
+        verticalScrollBar()->setValue(value);
     });
-    connect(bar, &QScrollBar::valueChanged, this, [this] {
-        if (!_applyingWheelFrame)
-            _wheelAnimation.stop();
-    });
-    connect(bar, &QScrollBar::sliderPressed, &_wheelAnimation, &QVariantAnimation::stop);
-    connect(bar, &QScrollBar::rangeChanged, &_wheelAnimation, &QVariantAnimation::stop);
 }
 
-void ScrollArea::wheelEvent(QWheelEvent *event)
+bool ScrollArea::viewportEvent(QEvent *event)
 {
-    const QPoint pixels = event->pixelDelta();
-    const QPoint delta = pixels.isNull() ? event->angleDelta() : pixels;
-    // 桌面触控板已提供逐帧像素位移；WASM 的无阶段滚轮事件也可能携带像素位移。
-#ifdef Q_OS_WASM
-    const bool interpolate = event->phase() == Qt::NoScrollPhase;
-#else
-    const bool interpolate = event->phase() == Qt::NoScrollPhase && pixels.isNull();
-#endif
-    if (!interpolate || qAbs(delta.y()) <= qAbs(delta.x()) || event->modifiers() != Qt::NoModifier)
+    // 区分 QScroller 自身的滚动帧和外部定位，滚轮和触控板仍由 Qt 处理。
+    if (event->type() == QEvent::Scroll)
     {
-        _wheelAnimation.stop();
-        QScrollArea::wheelEvent(event);
-        return;
+        const QScopedValueRollback applying(_applyingScroll, true);
+        return QScrollArea::viewportEvent(event);
     }
-
-    const auto *bar = verticalScrollBar();
-    const qreal distance = pixels.isNull() ? delta.y() / UiMetrics::Scrolling::WheelStep *
-                                                 QApplication::wheelScrollLines() * bar->singleStep()
-                                           : delta.y();
-    const bool running = _wheelAnimation.state() == QAbstractAnimation::Running;
-    const qreal pending = running ? _wheelAnimation.endValue().toReal() : bar->value();
-    // 同向累积尚未走完的距离；反向滚动立即从当前画面位置开始。
-    const qreal start = (pending - bar->value()) * distance > 0 ? bar->value() : pending;
-    const qreal target =
-        qBound(static_cast<qreal>(bar->minimum()), start - distance, static_cast<qreal>(bar->maximum()));
-    if (running && target == pending)
-    {
-        event->accept();
-        return;
-    }
-
-    _wheelAnimation.stop();
-    if (target == bar->value())
-    {
-        event->ignore();
-        return;
-    }
-    {
-        // 重设端点时 QVariantAnimation 会按旧进度发值，屏蔽这些中间值。
-        const QSignalBlocker blockFrames(&_wheelAnimation);
-        _wheelAnimation.setCurrentTime(0);
-        _wheelAnimation.setStartValue(static_cast<qreal>(bar->value()));
-        _wheelAnimation.setEndValue(target);
-    }
-    _wheelAnimation.start();
-    event->accept();
+    if (event->type() == QEvent::Wheel)
+        QScroller::scroller(viewport())->stop();
+    return QScrollArea::viewportEvent(event);
 }

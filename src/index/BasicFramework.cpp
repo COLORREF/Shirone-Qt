@@ -17,6 +17,7 @@
 #include <QPainter>
 #include <QResizeEvent>
 #include <QScrollBar>
+#include <QScroller>
 #include <QTextLayout>
 #include <QVBoxLayout>
 
@@ -157,7 +158,11 @@ void BasicFramework::initMainUI()
     _typewriterLabel = new TypewriterLabel(_bannerCarousel);
     _content = new ContentWidget(data, _scrollContent);
     _content->setScrollArea(this);
-    connect(_content, &ContentWidget::pageChanged, this, [this] { verticalScrollBar()->setValue(_content->y()); });
+    // 等新一页布局更新后再平滑回顶。
+    connect(
+        _content, &ContentWidget::pageChanged, this,
+        [this] { QScroller::scroller(viewport())->scrollTo(QPointF(), UiMetrics::Scrolling::PageDurationMs); },
+        Qt::QueuedConnection);
     _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);

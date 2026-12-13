@@ -55,6 +55,10 @@ protected:
 
     void resizeEvent(QResizeEvent *event) override;
 
+    void showEvent(QShowEvent *event) override;
+
+    void hideEvent(QHideEvent *event) override;
+
     bool event(QEvent *event) override;
 
 private:
@@ -66,13 +70,12 @@ private:
 
     void requestCover();
 
-    QUrl _coverUrl;
+    void releaseCover();
+
+    QObject *_coverRequest = nullptr;
     bool _compact = false; // 页面传入视口 md 断点，不根据卡片自身宽度推断。
     PostCardData _data;
     ImageRenderCache _cover;
-
-private slots:
-    void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 
 #endif // SHIRONE_QT_POSTCARD_H

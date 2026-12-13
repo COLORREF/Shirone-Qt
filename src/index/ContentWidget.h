@@ -4,6 +4,7 @@
 
 #ifndef SHIRONE_QT_CONTENTWIDGET_H
 #define SHIRONE_QT_CONTENTWIDGET_H
+#include <QHash>
 
 #include <QWidget>
 
@@ -66,7 +67,7 @@ private:
 
     void updateCategoryBar(const Home::HomeData &data);
 
-    void rebuildPostCards(const QVector<Home::PostSummary> &items);
+    void createPostCards(const QVector<Home::PostSummary> &posts);
 
     PostCard *createPostCard(const Home::PostSummary &post);
 
@@ -98,7 +99,10 @@ private:
     SiteStatsCard *_statsCard;
     CalendarCard *_calendarCard;
 
-    QVector<Home::PostSummary> _posts;
+    // 空键对应全部文章，分类索引复用同一批由 _postContainer 持有的卡片。
+    QHash<QString, QList<PostCard *>> _cardsByCategory;
+    QList<PostCard *> _visibleCards;
+    bool _compact = false;
     QString _selectedCategoryId;
     int _currentPage = 1;
     int _bannerOverlap = 0;

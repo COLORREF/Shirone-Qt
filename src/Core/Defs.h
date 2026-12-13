@@ -9,7 +9,6 @@
 #include <QFont>
 #include <QColor>
 #include <QPointF>
-#include <QEasingCurve>
 #include <QVariantMap>
 #include <array>
 
@@ -367,9 +366,7 @@ namespace UiMetrics
     // 以下各组按使用方独立维护。相同数值不代表需要联动。
     namespace Scrolling
     {
-        inline constexpr int WheelDurationMs = 180;                              // 滚轮滚动时长
-        inline constexpr qreal WheelStep = 120.0;                                // 滚轮每格的角度增量（1/8度）
-        inline constexpr QEasingCurve::Type WheelCurve = QEasingCurve::OutCubic; // 滚动缓动曲线
+        inline constexpr int PageDurationMs = 380; // 翻页后滚回整页顶部的时长（毫秒）
     } // namespace Scrolling
 
     namespace Sidebar

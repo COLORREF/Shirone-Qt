@@ -58,10 +58,11 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     _categoryBar(new CategoryBar(_middleBar)),
     _statsCard(new SiteStatsCard({}, _rightBar)),
     _calendarCard(new CalendarCard(_rightBar)),
-    _posts(data.posts)
+    _compact(SizeManager::manager()->metrics().compact)
 {
     buildUi();
     connectInteractions();
+    createPostCards(data.posts);
     applyHome(data);
     showPosts();
 }
@@ -76,8 +77,12 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _leftSticky->contentLayout()->setSpacing(UiMetrics::Gap);
     _leftSticky->setStickyEnabled(!metrics.stacked);
     _profileCard->setCompact(metrics.stacked);
-    for (auto *card: _postContainer->findChildren<PostCard *>(QString(), Qt::FindDirectChildrenOnly))
-        card->setCompact(metrics.compact);
+    if (_compact != metrics.compact)
+    {
+        _compact = metrics.compact;
+        for (auto *card: _visibleCards)
+            card->setCompact(_compact);
+    }
     for (const QWidget *column: {_middleBar, _rightBar})
         column->layout()->setSpacing(UiMetrics::Gap);
     _postLayout->setSpacing(UiMetrics::Gap);
@@ -252,7 +257,6 @@ void ContentWidget::applyHome(const Home::HomeData &data)
     _categoryBar->setSelectedCategory(_selectedCategoryId);
     _calendarCard->setData(data.calendarDays, data.today);
     _calendarCard->setVisible(true);
-    updatePostStatus();
 }
 
 void ContentWidget::selectCategory(const QString &id)
@@ -267,15 +271,27 @@ void ContentWidget::selectCategory(const QString &id)
 
 void ContentWidget::showPosts()
 {
-    QVector<Home::PostSummary> filtered;
-    for (const auto &post: _posts)
-        if (_selectedCategoryId.isEmpty() || post.category.id == _selectedCategoryId)
-            filtered.append(post);
-    const int pageSize = UiMetrics::Pagination::PageSize;
-    const int total = static_cast<int>((filtered.size() + pageSize - 1) / pageSize);
+    const auto &cards = _cardsByCategory.value(_selectedCategoryId);
+    constexpr int pageSize = UiMetrics::Pagination::PageSize;
+    const int total = static_cast<int>((cards.size() + pageSize - 1) / pageSize);
     _currentPage = qBound(1, _currentPage, qMax(1, total));
-    const int start = (_currentPage - 1) * pageSize;
-    rebuildPostCards(filtered.sliced(start, qMin(pageSize, filtered.size() - start)));
+    const auto current = cards.mid((_currentPage - 1) * pageSize, pageSize);
+
+    // 仅移除布局项。切换分类时仍在当前页的卡片保持显示，避免重复加载封面。
+    for (auto *card: _visibleCards)
+    {
+        _postLayout->removeWidget(card);
+        if (!current.contains(card))
+            card->hide();
+    }
+    _visibleCards = current;
+    int index = 0;
+    for (auto *card: current)
+    {
+        card->setCompact(_compact);
+        _postLayout->insertWidget(index++, card);
+        card->show();
+    }
     _pagination->setPage(_currentPage, total);
     updatePostStatus();
 }
@@ -345,19 +361,17 @@ void ContentWidget::updateCategoryBar(const Home::HomeData &data)
     _categoryBar->setCategories(categories);
 }
 
-void ContentWidget::rebuildPostCards(const QVector<Home::PostSummary> &items)
+void ContentWidget::createPostCards(const QVector<Home::PostSummary> &posts)
 {
-    // 保留分页控件和末尾伸缩项，每次只创建当前页文章。
-    while (_postLayout->count() > 2)
+    _cardsByCategory[QString()].reserve(posts.size());
+    for (const auto &post: posts)
     {
-        const auto *item = _postLayout->takeAt(0);
-        item->widget()->hide();
-        item->widget()->deleteLater();
-        delete item;
+        auto *card = createPostCard(post);
+        card->hide();
+        _cardsByCategory[QString()].append(card);
+        if (!post.category.id.isEmpty())
+            _cardsByCategory[post.category.id].append(card);
     }
-    int index = 0;
-    for (const auto &post: items)
-        _postLayout->insertWidget(index++, createPostCard(post));
 }
 
 PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
@@ -376,14 +390,12 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
     data.hasCover = !post.coverUrl.isEmpty();
     data.coverUrl = QUrl(post.coverUrl);
 
-    auto *card = new PostCard(data, _postContainer);
-    card->setCompact(SizeManager::manager()->metrics().compact);
-    return card;
+    return new PostCard(data, _postContainer);
 }
 
 void ContentWidget::updatePostStatus()
 {
-    const bool empty = _postLayout->count() <= 2;
+    const bool empty = _visibleCards.isEmpty();
     _statusLabel->setText(QStringLiteral("暂无文章"));
     _statusBar->setVisible(empty);
 }

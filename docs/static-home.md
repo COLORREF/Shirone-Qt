@@ -63,15 +63,15 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 
 - `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，脚本根据发布目录 config/ 下 JSON 文件名更新其成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
 - `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
-- `src/index/ContentWidget`：构造时接收完整配置并创建控件，保存文章索引和分类/分页展示状态，不请求或处理图片。
-- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 每页展示8篇、切分类回到第一页，BasicFramework 在切页后将滚动位置移到文章区域。分页尺寸与页容量统一位于 UiMetrics::Pagination，字体随现有视口参数变化。
+- `src/index/ContentWidget`：一次读取完整的 posts.json 列表，每篇文章只创建一张卡片。全部文章和分类索引共用卡片，切页时仅调整当前布局中的卡片，隐藏的卡片在下次显示前同步最新布局断点。
+- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 每页展示8篇、切分类回到第一页，BasicFramework 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸与页容量统一位于 UiMetrics::Pagination，字体随现有视口参数变化。
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
 - `src/Core/NetworkManager` 通过 QNetworkAccessManager 异步下载字节。每次请求独立回调，失败返回空字节，详细原因仅记入调试日志。请求句柄可主动取消，上下文销毁时中止下载并跳过回调。
 - `src/Core/AppResources` 是控件访问资源的统一入口，负责解析站点相对地址、协调初始化和转发信号。加载期间或就绪后再次调用 `initialize()` 不会重复下载。
 - `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，FontManager 注册并应用字体，ImageManager 解码图片并按需转换为 QPixmap。控件无需包含这些内部头文件。
 - 请求者仍存活时，AppResources 转发 `imageReady`，如果需要 QPixmap 还会转发 `pixmapReady`。下载或解码失败时发送空图。支持线程的套件在后台解码，单线程套件在下载回调中直接解码。
 - `src/Widgets/ProfileCard`、`MusicPlayerCard`：在原有构造函数中读取 AppResources 中的配置，自行请求头像或音乐封面。
-- `src/Widgets/PostCard`：从已有 PostCardData 中读取封面地址，自行请求；更换文章时忽略旧地址的图片结果。
+- `src/Widgets/PostCard`：卡片进入当前页并显示时请求封面，隐藏时销毁本次请求上下文并释放原图与缩放结果，再次显示时重新请求。同一张卡片在分类切换前后持续显示时保留当前图片。
 - `src/Widgets/BannerCarouselWidget`：创建后自行监听 AppResources、主题和布局变化；取得对应地址表后通过 AppResources 请求图片，独立管理播放索引、预取、取消、双图片槽位和动画。各图片控件通过槽函数接收 imageReady，只处理请求者和地址均匹配的图片。
 
 ## 启动顺序与路径

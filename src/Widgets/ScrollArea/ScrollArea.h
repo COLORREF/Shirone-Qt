@@ -6,7 +6,6 @@
 #define SHIRONE_QT_SCROLLAREA_H
 
 #include <QScrollArea>
-#include <QVariantAnimation>
 
 class ScrollArea : public QScrollArea
 {
@@ -16,11 +15,10 @@ public:
     explicit ScrollArea(QWidget *parent = nullptr);
 
 protected:
-    void wheelEvent(QWheelEvent *event) override;
+    bool viewportEvent(QEvent *event) override;
 
 private:
-    QVariantAnimation _wheelAnimation;
-    bool _applyingWheelFrame = false;
+    bool _applyingScroll = false;
 };
 
 #endif // SHIRONE_QT_SCROLLAREA_H

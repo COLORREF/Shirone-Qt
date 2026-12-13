@@ -105,8 +105,6 @@ PostCard::PostCard(const PostCardData &data, QWidget *parent) :
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMinimumWidth(0);
     setMouseTracking(true);
-    connect(&AppResources::instance(), &AppResources::pixmapReady, this, &PostCard::onPixmapReady);
-    requestCover();
     updateLayout();
 }
 
@@ -116,8 +114,9 @@ void PostCard::setData(const PostCardData &data)
     _data = data;
     if (changed)
     {
-        clearCover();
-        requestCover();
+        releaseCover();
+        if (isVisible())
+            requestCover();
     }
     updateLayout();
 }
@@ -238,6 +237,18 @@ void PostCard::resizeEvent(QResizeEvent *event)
 {
     ShironeCard::resizeEvent(event);
     updateLayout();
+}
+
+void PostCard::showEvent(QShowEvent *event)
+{
+    ShironeCard::showEvent(event);
+    requestCover();
+}
+
+void PostCard::hideEvent(QHideEvent *event)
+{
+    releaseCover();
+    ShironeCard::hideEvent(event);
 }
 
 bool PostCard::event(QEvent *event)
@@ -369,17 +380,23 @@ void PostCard::updateLayout()
 
 void PostCard::requestCover()
 {
-    _coverUrl =
-        _data.hasCover && !_data.coverUrl.isEmpty() ? AppResources::instance().resourceUrl(_data.coverUrl) : QUrl();
-    if (!_coverUrl.isEmpty())
-        AppResources::instance().requestImage(_coverUrl, this);
+    if (!_data.hasCover || _data.coverUrl.isEmpty() || _coverRequest)
+        return;
+
+    // 每次显示使用独立上下文。同一地址再次请求时，上一轮的解码结果也不会串入。
+    auto &resources = AppResources::instance();
+    _coverRequest = new QObject(this);
+    connect(&resources, &AppResources::pixmapReady, _coverRequest,
+            [this](QObject *requester, const QUrl &, const QPixmap &image) {
+                if (requester == _coverRequest)
+                    setCover(image);
+            });
+    resources.requestImage(_data.coverUrl, _coverRequest);
 }
 
-void PostCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
+void PostCard::releaseCover()
 {
-    if (requester == this && url == _coverUrl)
-    {
-        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
-        setCover(image);
-    }
+    delete _coverRequest;
+    _coverRequest = nullptr;
+    _cover.setSource({});
 }
