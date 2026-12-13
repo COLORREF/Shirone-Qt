@@ -5,7 +5,6 @@
 #ifndef MIZUKI_QT_CONTENTWIDGET_H
 #define MIZUKI_QT_CONTENTWIDGET_H
 
-#include <QUrl>
 #include <QWidget>
 
 #include "Core/Home/HomeTypes.h"
@@ -35,32 +34,42 @@ class ContentWidget : public QWidget
 {
     Q_OBJECT
 
-  public:
+public:
     explicit ContentWidget(const Home::HomeData &data, QWidget *parent = nullptr);
+
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
+
     void setScrollArea(QScrollArea *area);
 
-  signals:
+signals:
     void pageChanged();
 
-  protected:
+protected:
     void paintEvent(QPaintEvent *event) override;
 
-  private:
+private:
     void buildUi();
+
     void connectInteractions();
 
     void applyHome(const Home::HomeData &data);
+
     void selectCategory(const QString &id);
+
     void showPosts();
 
     void updateAnnouncement(const Home::Announcement &announcement);
+
     void updateDirectory(const Home::HomeData &data);
+
     void updateStats(const Home::Stats &stats);
+
     void updateCategoryBar(const Home::HomeData &data);
 
     void rebuildPostCards(const QVector<Home::PostSummary> &items);
+
     PostCard *createPostCard(const Home::PostSummary &post);
+
     void updatePostStatus();
 
     QHBoxLayout *_contentLayout;
@@ -80,11 +89,11 @@ class ContentWidget : public QWidget
     TagsCard *_tagsCard;
 
     CategoryBar *_categoryBar;
-    QWidget *_statusBar;
-    QLabel *_statusLabel;
-    QWidget *_postContainer;
-    QVBoxLayout *_postLayout;
-    Pagination *_pagination;
+    QWidget *_statusBar = nullptr;
+    QLabel *_statusLabel = nullptr;
+    QWidget *_postContainer = nullptr;
+    QVBoxLayout *_postLayout = nullptr;
+    Pagination *_pagination = nullptr;
 
     SiteStatsCard *_statsCard;
     CalendarCard *_calendarCard;

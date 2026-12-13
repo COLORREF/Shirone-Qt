@@ -28,36 +28,34 @@
 
 namespace
 {
-void logBannerFont(const char *role, const BannerTextLabel *label, const QString &sample)
-{
-    const auto font = label->font();
-    QTextLayout layout(sample, font);
-    layout.beginLayout();
-    auto line = layout.createLine();
-    if (line.isValid())
-        line.setLineWidth(10000);
-    layout.endLayout();
-    QStringList actualFonts;
-    for (const auto &run : layout.glyphRuns())
+    void logBannerFont(const char *role, const BannerTextLabel *label, const QString &sample)
     {
-        const auto actual = run.rawFont();
-        const auto description = QStringLiteral("%1 / %2 / weight=%3")
-                                     .arg(actual.familyName(), actual.styleName())
-                                     .arg(actual.weight());
-        if (!actualFonts.contains(description))
-            actualFonts.append(description);
+        const auto &font = label->font();
+        QTextLayout layout(sample, font);
+        layout.beginLayout();
+        if (auto line = layout.createLine(); line.isValid())
+            line.setLineWidth(10000);
+        layout.endLayout();
+        QStringList actualFonts;
+        for (const auto &run: layout.glyphRuns())
+        {
+            const auto actual = run.rawFont();
+            const auto description =
+                QStringLiteral("%1 / %2 / weight=%3").arg(actual.familyName(), actual.styleName()).arg(actual.weight());
+            if (!actualFonts.contains(description))
+                actualFonts.append(description);
+        }
+        qDebug() << "[BannerFont]" << role << "families=" << font.families()
+                 << "pixelSize=" << font.pointSizeF() * label->logicalDpiY() / 72.0 << "weight=" << font.weight()
+                 << "lineHeight=" << label->lineHeight() << "fontLineSpacing=" << label->fontMetrics().lineSpacing()
+                 << "letterSpacing=" << font.letterSpacing() << "sample=" << sample << "glyphFonts=" << actualFonts;
     }
-    qDebug() << "[BannerFont]" << role << "families=" << font.families()
-             << "pixelSize=" << font.pointSizeF() * label->logicalDpiY() / 72.0 << "weight=" << font.weight()
-             << "lineHeight=" << label->lineHeight()
-             << "fontLineSpacing=" << label->fontMetrics().lineSpacing()
-             << "letterSpacing=" << font.letterSpacing() << "sample=" << sample
-             << "glyphFonts=" << actualFonts;
-}
 } // namespace
 
-BasicFramework::BasicFramework(QWidget *parent)
-    : ScrollArea(parent), _scrollContent(new QWidget(this)), _vboxLayout(new QVBoxLayout(_scrollContent))
+BasicFramework::BasicFramework(QWidget *parent) :
+    ScrollArea(parent),
+    _scrollContent(new QWidget(this)),
+    _vboxLayout(new QVBoxLayout(_scrollContent))
 {
     setWidget(_scrollContent);
     setWidgetResizable(true);
@@ -78,13 +76,35 @@ BasicFramework::BasicFramework(QWidget *parent)
         AppResources::instance().initialize();
 }
 
+bool BasicFramework::eventFilter(QObject *watched, QEvent *event)
+{
+    const bool handled = ScrollArea::eventFilter(watched, event);
+    if (watched == _scrollContent && event->type() == QEvent::Resize && _bannerCarousel)
+        _bannerCarousel->resize(_scrollContent->width(), _bannerCarousel->height());
+    if (watched == viewport() || watched == _scrollContent || watched == _bannerCarousel)
+    {
+        switch (event->type())
+        {
+            case QEvent::Move:
+            case QEvent::Resize:
+            case QEvent::Show:
+            case QEvent::Hide:
+                updateBannerPlayback();
+                break;
+            default:
+                break;
+        }
+    }
+    return handled;
+}
+
 void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     if (!_content || !_wave)
         return;
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
-    _bannerSpace->changeSize(0, metrics.bannerHeight - metrics.bannerPanelOverlap,
-                             QSizePolicy::Minimum, QSizePolicy::Fixed);
+    _bannerSpace->changeSize(0, metrics.bannerHeight - metrics.bannerPanelOverlap, QSizePolicy::Minimum,
+                             QSizePolicy::Fixed);
     _vboxLayout->invalidate();
     _content->applyLayout(metrics);
     _wave->setCompact(metrics.compactPostCards);
@@ -94,15 +114,28 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
     // 选中 Outfit Regular，由 Qt 按请求的字重合成粗体。
     titleFont.setStyleName(QStringLiteral("Regular"));
     _bannerTitle->setFont(titleFont);
-    _typewriterLabel->setFont(UiFont::make(
-        metrics.subtitleSize, QFont::Weight(UiMetrics::Banner::SubtitleWeight), _typewriterLabel));
+    _typewriterLabel->setFont(
+        UiFont::make(metrics.subtitleSize, QFont::Weight(UiMetrics::Banner::SubtitleWeight), _typewriterLabel));
     _bannerTitle->setLineHeight(metrics.titleLineHeight);
     _typewriterLabel->setLineHeight(metrics.subtitleLineHeight);
     _bannerVboxLayout->setContentsMargins(metrics.bannerPaddingHorizontal, metrics.bannerPaddingTop,
                                           metrics.bannerPaddingHorizontal, metrics.bannerPaddingBottom);
-    _bannerVboxLayout->itemAt(2)->spacerItem()->changeSize(0, qRound(metrics.bannerTextGap),
-                                                           QSizePolicy::Minimum, QSizePolicy::Fixed);
+    _bannerVboxLayout->itemAt(2)->spacerItem()->changeSize(0, qRound(metrics.bannerTextGap), QSizePolicy::Minimum,
+                                                           QSizePolicy::Fixed);
     _bannerVboxLayout->invalidate();
+}
+
+void BasicFramework::updateBannerPlayback()
+{
+    if (!_wave)
+        return; // 配置和字体加载完成前，首页组件尚未创建。
+    const QRect bannerRect(_bannerCarousel->mapTo(viewport(), QPoint()), _bannerCarousel->size());
+    const auto state = QGuiApplication::applicationState();
+    const bool enabled = isVisible() && _bannerCarousel->isVisible() && viewport()->rect().intersects(bannerRect) &&
+                         state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended;
+    _bannerCarousel->setPlaybackEnabled(enabled);
+    _typewriterLabel->setPlaybackEnabled(enabled);
+    _wave->setPlaybackEnabled(enabled);
 }
 
 void BasicFramework::initMainUI()
@@ -121,9 +154,7 @@ void BasicFramework::initMainUI()
     _typewriterLabel = new TypewriterLabel(_bannerCarousel);
     _content = new ContentWidget(data, _scrollContent);
     _content->setScrollArea(this);
-    connect(_content, &ContentWidget::pageChanged, this, [this] {
-        verticalScrollBar()->setValue(_content->y());
-    });
+    connect(_content, &ContentWidget::pageChanged, this, [this] { verticalScrollBar()->setValue(_content->y()); });
     _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);
@@ -190,44 +221,8 @@ void BasicFramework::initMainUI()
     logBannerFont("subtitle", _typewriterLabel, data.homeText.subtitles.value(0));
 
     // 滚动移动内容容器，布局/窗口缩放改变视口或 Banner 的几何；均按需更新，无轮询。
-    for (QWidget *widget : {viewport(), _scrollContent, static_cast<QWidget *>(_bannerCarousel)})
+    for (QWidget *widget: {viewport(), _scrollContent, static_cast<QWidget *>(_bannerCarousel)})
         widget->installEventFilter(this);
     _bannerCarousel->show(); // Banner 在资源加载完成后创建，且不由外层布局负责显示。
     updateBannerPlayback();
-}
-
-bool BasicFramework::eventFilter(QObject *watched, QEvent *event)
-{
-    const bool handled = ScrollArea::eventFilter(watched, event);
-    if (watched == _scrollContent && event->type() == QEvent::Resize && _bannerCarousel)
-        _bannerCarousel->resize(_scrollContent->width(), _bannerCarousel->height());
-    if (watched == viewport() || watched == _scrollContent || watched == _bannerCarousel)
-    {
-        switch (event->type())
-        {
-            case QEvent::Move:
-            case QEvent::Resize:
-            case QEvent::Show:
-            case QEvent::Hide:
-                updateBannerPlayback();
-                break;
-            default:
-                break;
-        }
-    }
-    return handled;
-}
-
-void BasicFramework::updateBannerPlayback()
-{
-    if (!_wave)
-        return; // 配置和字体加载完成前，首页组件尚未创建。
-    const QRect bannerRect(_bannerCarousel->mapTo(viewport(), QPoint()), _bannerCarousel->size());
-    const auto state = QGuiApplication::applicationState();
-    const bool enabled = isVisible() && _bannerCarousel->isVisible()
-                         && viewport()->rect().intersects(bannerRect)
-                         && state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended;
-    _bannerCarousel->setPlaybackEnabled(enabled);
-    _typewriterLabel->setPlaybackEnabled(enabled);
-    _wave->setPlaybackEnabled(enabled);
 }

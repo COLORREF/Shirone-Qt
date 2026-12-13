@@ -5,10 +5,8 @@
 #ifndef MIZUKI_QT_SCROLLAREA_H
 #define MIZUKI_QT_SCROLLAREA_H
 
-
 #include <QScrollArea>
 #include <QVariantAnimation>
-
 
 class ScrollArea : public QScrollArea
 {
@@ -25,5 +23,4 @@ private:
     bool _applyingWheelFrame = false;
 };
 
-
-#endif //MIZUKI_QT_SCROLLAREA_H
+#endif // MIZUKI_QT_SCROLLAREA_H

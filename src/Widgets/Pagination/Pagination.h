@@ -13,29 +13,39 @@ class QStackedWidget;
 class Pagination : public QWidget
 {
     Q_OBJECT
-  public:
+
+public:
     explicit Pagination(QWidget *parent = nullptr);
+
     void setPage(int current, int total);
+
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
-    int currentPage() const
+
+    [[nodiscard]] int currentPage() const
     {
         return _current;
     }
-    int totalPages() const
+
+    [[nodiscard]] int totalPages() const
     {
         return _total;
     }
-  signals:
-    void pageRequested(int page);
 
-  protected:
-    void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *object, QEvent *event) override;
 
-  private:
+signals:
+    void pageRequested(int page);
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
     void updateControls();
+
     void updateMode();
+
     void cancelEdit();
+
     QAbstractButton *_previous;
     QAbstractButton *_next;
     QAbstractButton *_jump;

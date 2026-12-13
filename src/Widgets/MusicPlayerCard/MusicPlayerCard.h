@@ -20,24 +20,33 @@ struct MusicTrack
 class MusicPlayerCard : public SidebarCard
 {
     Q_OBJECT
-  public:
+
+public:
     explicit MusicPlayerCard(QWidget *parent = nullptr);
 
     // 整体替换当前曲目；空标题表示播放列表为空，控件进入不可用状态。
     void setTrack(const MusicTrack &track);
-    const MusicTrack &track() const
+
+    [[nodiscard]] const MusicTrack &track() const
     {
         return _track;
     }
+
     void setCover(const QPixmap &cover);
+
     void clearCover();
+
     void setVolumePercent(int percent);
 
-  private:
-    void updateTimeLabel(int position);
-    void updateEnabledState();
-    void rebuildCover();
+protected:
     bool event(QEvent *event) override;
+
+private:
+    void updateTimeLabel(int position);
+
+    void updateEnabledState();
+
+    void rebuildCover();
 
     TrackLabel *_titleLabel;
     TrackLabel *_artistLabel;
@@ -52,7 +61,7 @@ class MusicPlayerCard : public SidebarCard
     QPixmap _coverSource;
     QLabel *_cover;
 
-  private slots:
+private slots:
     void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 

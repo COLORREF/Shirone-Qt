@@ -26,13 +26,22 @@ public:
 
     void initialize(const QUrl &baseUrl = ResourcePath::resolveServerUrl(QString()));
 
-    [[nodiscard]] bool isReady() const { return _ready; }
+    [[nodiscard]] bool isReady() const
+    {
+        return _ready;
+    }
 
-    [[nodiscard]] const Home::HomeData &home() const { return _home; }
+    [[nodiscard]] const Home::HomeData &home() const
+    {
+        return _home;
+    }
 
     [[nodiscard]] const QList<QUrl> &bannerImages(bool mobile, bool dark) const;
 
-    [[nodiscard]] QUrl resourceUrl(const QUrl &url) const { return _baseUrl.resolved(url); }
+    [[nodiscard]] QUrl resourceUrl(const QUrl &url) const
+    {
+        return _baseUrl.resolved(url);
+    }
 
     // 始终发送 imageReady；下载/解码失败时发送空图，不区分错误原因。
     // needPixmap=true 时再发送 pixmapReady（失败时同样为空）。
@@ -62,9 +71,9 @@ private slots:
     void onResourceFinished(QNetworkReply *request, const QByteArray &bytes, const QString &error);
 
 private:
-    void deliverImage(const QImage &image, QPointer<QObject> requester, const QUrl &url, bool needPixmap);
+    void deliverImage(const QImage &image, const QPointer<QObject> &requester, const QUrl &url, bool needPixmap);
 
-    void convertPixmap(const QImage &image, QPointer<QObject> requester, const QUrl &url);
+    void convertPixmap(const QImage &image, const QPointer<QObject> &requester, const QUrl &url);
 
     struct ImageRequest
     {

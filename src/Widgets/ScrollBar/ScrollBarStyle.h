@@ -18,11 +18,12 @@ class ScrollBarStyle final : public QProxyStyle
 public:
     explicit ScrollBarStyle(QScrollBar *parent);
 
-    void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *painter, const QWidget *widget) const override;
+    void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *painter,
+                            const QWidget *widget) const override;
 
     int pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const override;
 
     static void drawArrow(QPainter *painter, const QRectF &arrowRect, Direction dir);
 };
 
-#endif //MIZUKI_QT_SCROLLBARSTYLE_H
+#endif // MIZUKI_QT_SCROLLBARSTYLE_H

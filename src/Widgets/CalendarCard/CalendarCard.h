@@ -13,17 +13,23 @@ class CalendarView;
 class CalendarCard : public SidebarCard
 {
     Q_OBJECT
-  public:
+
+public:
     explicit CalendarCard(QWidget *parent = nullptr);
 
     void setData(const QVector<Home::CalendarDay> &days, const QDate &today);
-    void setMonth(const QDate &month);
-    void setPostDates(const QSet<QDate> &dates);
-    void setDays(const QList<QDate> &days);
-    void setToday(const QDate &today);
-    QDate month() const;
 
-  private:
+    void setMonth(const QDate &month);
+
+    void setPostDates(const QSet<QDate> &dates);
+
+    void setDays(const QList<QDate> &days);
+
+    void setToday(const QDate &today);
+
+    [[nodiscard]] QDate month() const;
+
+private:
     CalendarView *_view;
 };
 

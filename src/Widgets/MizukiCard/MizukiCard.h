@@ -26,7 +26,9 @@ public:
 
     /// 圆角半径（默认 16px）
     void setCornerRadius(int radius);
-    int cornerRadius() const;
+
+    [[nodiscard]] int cornerRadius() const;
+
     void setBorderVisible(bool visible);
 
 protected:

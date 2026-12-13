@@ -35,22 +35,28 @@ public:
 
 public slots:
     void start(); // 开始/继续动画
-    void stop(); // 停止动画，保留当前显示
-    void skip(); // 立即跳到下一条文本
+    void stop();  // 停止动画，保留当前显示
+    void skip();  // 立即跳到下一条文本
 
 private slots:
     void tick(); // QTimer 回调，驱动状态机
 
+protected:
+    void updateTextHeight() override;
 
 private:
-    void updateTextHeight() override;
-    enum class State { Type, Pause, Delete };
+    enum class State
+    {
+        Type,
+        Pause,
+        Delete
+    };
 
     QTimer _timer;
     QStringList _texts;
     State _state = State::Type;
-    int _textIdx = 0;
-    int _charIdx = 0;
+    qsizetype _textIdx = 0;
+    qsizetype _charIdx = 0;
     int _typeMs = 100;
     int _deleteMs = 50;
     int _pauseMs = 2000;

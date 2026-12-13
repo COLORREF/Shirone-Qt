@@ -4,8 +4,10 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 
-StickyRegion::StickyRegion(QWidget *parent)
-    : QWidget(parent), _content(new QWidget(this)), _layout(new QVBoxLayout(_content))
+StickyRegion::StickyRegion(QWidget *parent) :
+    QWidget(parent),
+    _content(new QWidget(this)),
+    _layout(new QVBoxLayout(_content))
 {
     _layout->setContentsMargins(0, 0, 0, 0);
     _layout->setSpacing(0);
@@ -15,7 +17,10 @@ StickyRegion::StickyRegion(QWidget *parent)
     _content->installEventFilter(this);
 }
 
-QVBoxLayout *StickyRegion::contentLayout() const { return _layout; }
+QVBoxLayout *StickyRegion::contentLayout() const
+{
+    return _layout;
+}
 
 void StickyRegion::setScrollArea(QScrollArea *area)
 {
@@ -47,30 +52,34 @@ void StickyRegion::setTopOffset(int offset)
     updatePosition();
 }
 
-QSize StickyRegion::sizeHint() const { return _layout->totalSizeHint(); }
-QSize StickyRegion::minimumSizeHint() const { return _layout->totalMinimumSize(); }
+QSize StickyRegion::sizeHint() const
+{
+    return _layout->totalSizeHint();
+}
+
+QSize StickyRegion::minimumSizeHint() const
+{
+    return _layout->totalMinimumSize();
+}
 
 int StickyRegion::heightForWidth(int width) const
 {
     return _layout->hasHeightForWidth() ? _layout->totalHeightForWidth(width) : sizeHint().height();
 }
 
-void StickyRegion::updateContentGeometry()
+bool StickyRegion::eventFilter(QObject *watched, QEvent *event)
 {
-    // 自然高度与停驻位移分离，避免位移反过来撑大滚动范围。
-    _content->resize(width(), heightForWidth(width()));
-    updatePosition();
-}
-
-void StickyRegion::updatePosition()
-{
-    int offset = 0;
-    if (_stickyEnabled && _scrollArea)
+    if (watched == _content && event->type() == QEvent::LayoutRequest)
     {
-        const int naturalTop = mapTo(_scrollArea->viewport(), QPoint()).y();
-        offset = qBound(0, _topOffset - naturalTop, qMax(0, height() - _content->height()));
+        updateGeometry(); // 卡片增删、隐藏或换行后，通知外层布局重新计算自然高度。
+        updateContentGeometry();
     }
-    _content->move(0, offset);
+    else if (event->type() == QEvent::Move || event->type() == QEvent::Resize)
+    {
+        // QScrollArea 移动内容根控件后读取实际坐标，无轮询和滚动信号时序依赖。
+        updatePosition();
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 bool StickyRegion::event(QEvent *event)
@@ -92,17 +101,20 @@ bool StickyRegion::event(QEvent *event)
     return handled;
 }
 
-bool StickyRegion::eventFilter(QObject *watched, QEvent *event)
+void StickyRegion::updateContentGeometry() const
 {
-    if (watched == _content && event->type() == QEvent::LayoutRequest)
+    // 自然高度与停驻位移分离，避免位移反过来撑大滚动范围。
+    _content->resize(width(), heightForWidth(width()));
+    updatePosition();
+}
+
+void StickyRegion::updatePosition() const
+{
+    int offset = 0;
+    if (_stickyEnabled && _scrollArea)
     {
-        updateGeometry(); // 卡片增删、隐藏或换行后，通知外层布局重新计算自然高度。
-        updateContentGeometry();
+        const int naturalTop = mapTo(_scrollArea->viewport(), QPoint()).y();
+        offset = qBound(0, _topOffset - naturalTop, qMax(0, height() - _content->height()));
     }
-    else if (event->type() == QEvent::Move || event->type() == QEvent::Resize)
-    {
-        // QScrollArea 移动内容根控件后读取实际坐标，无轮询和滚动信号时序依赖。
-        updatePosition();
-    }
-    return QWidget::eventFilter(watched, event);
+    _content->move(0, offset);
 }

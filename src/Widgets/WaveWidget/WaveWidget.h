@@ -14,13 +14,16 @@ class QSvgRenderer;
 class WaveWidget : public QWidget
 {
     Q_OBJECT
+
 public:
     explicit WaveWidget(QWidget *parent);
+
     void setAnimationEnabled(bool enabled); // 同时控制显示和 SVG 原生动画。
-    void setPlaybackEnabled(bool enabled); // 仅暂停/恢复自动重绘，不改变显示及布局。
-    void setCompact(bool compact); // 768px以下使用压低波形及远层透明度的资源。
+    void setPlaybackEnabled(bool enabled);  // 仅暂停/恢复自动重绘，不改变显示及布局。
+    void setCompact(bool compact);          // 768px以下使用压低波形及远层透明度的资源。
 protected:
     void paintEvent(QPaintEvent *event) override;
+
 private:
     void loadSvg(); // 断点/主题变化时重新加载 SVG；原生动画将从起点开始。
     QSvgRenderer *_renderer;

@@ -8,17 +8,11 @@ ThemeModeController::ThemeModeController(QObject *parent) :
     QObject(parent)
 {
     _system_theme = SystemThemeMonitor::SystemTheme(); // 同步查询一次
-    _app_theme = _system_theme; // 初始应用主题 = 系统主题
+    _app_theme = _system_theme;                        // 初始应用主题 = 系统主题
     SystemThemeMonitor::monitor().setParent(this);
     SystemThemeMonitor::monitor().start(); // 启动 matchMedia 事件监听
-    connect(&SystemThemeMonitor::monitor(), &SystemThemeMonitor::systemThemeChanged, this, &ThemeModeController::onSystemThemeChanged);
-}
-
-// ── 单例 ──
-ThemeModeController &ThemeModeController::controller()
-{
-    static auto *instance = new ThemeModeController(qApp);
-    return *instance;
+    connect(&SystemThemeMonitor::monitor(), &SystemThemeMonitor::systemThemeChanged, this,
+            &ThemeModeController::onSystemThemeChanged);
 }
 
 // ── 析构：停止监听 ──
@@ -32,6 +26,39 @@ ThemeModeController::~ThemeModeController()
 #ifdef __EMSCRIPTEN__
     SystemThemeMonitor::monitor().stop();
 #endif
+}
+
+// ── 单例 ──
+ThemeModeController &ThemeModeController::controller()
+{
+    static auto *instance = new ThemeModeController(qApp);
+    return *instance;
+}
+
+// ── 查询方法 ──
+Theme ThemeModeController::appTheme() const
+{
+    return _app_theme;
+}
+
+Theme ThemeModeController::systemTheme() const
+{
+    return _system_theme;
+}
+
+bool ThemeModeController::isAppLight() const
+{
+    return _app_theme == Theme::Light;
+}
+
+bool ThemeModeController::isAppDark() const
+{
+    return _app_theme == Theme::Dark;
+}
+
+bool ThemeModeController::isFollowSystem() const
+{
+    return _is_follow_system;
 }
 
 // ── 手动设置应用主题（脱离跟随系统模式） ──
@@ -85,11 +112,3 @@ void ThemeModeController::onSystemThemeChanged(const Theme theme)
         emit appThemeChange(_app_theme);
     }
 }
-
-
-// ── 查询方法 ──
-Theme ThemeModeController::appTheme() const { return _app_theme; }
-Theme ThemeModeController::systemTheme() const { return _system_theme; }
-bool ThemeModeController::isAppLight() const { return _app_theme == Theme::Light; }
-bool ThemeModeController::isAppDark() const { return _app_theme == Theme::Dark; }
-bool ThemeModeController::isFollowSystem() const { return _is_follow_system; }

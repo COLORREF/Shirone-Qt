@@ -3,8 +3,8 @@
 //
 
 #include "ContentWidget.h"
-#include "Core/SizeManager/SizeManager.h"
 #include "Core/UiFont.h"
+#include "Core/SizeManager/SizeManager.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
 #include "Widgets/CalendarCard/CalendarCard.h"
 #include "Widgets/CategoryBar/CategoryBar.h"
@@ -22,6 +22,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QPainter>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include "Core/Paltette/Palette.h"
@@ -30,30 +31,78 @@
 
 namespace
 {
-QString displayDate(const QDateTime &value)
-{
-    return value.isValid() ? value.date().toString(QStringLiteral("yyyy-MM-dd")) : QString();
-}
-
+    QString displayDate(const QDateTime &value)
+    {
+        return value.isValid() ? value.date().toString(QStringLiteral("yyyy-MM-dd")) : QString();
+    }
 } // namespace
 
-ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent)
-    : QWidget(parent), _contentLayout(new QHBoxLayout(this)), _parcel(new QWidget(this)),
-      _parcelLayout(new QHBoxLayout(_parcel)), _leftBar(new QWidget(_parcel)),
-      _middleBar(new QWidget(_parcel)), _rightBar(new QWidget(_parcel)),
-      _leftBarLayout(new QVBoxLayout(_leftBar)), _leftSticky(new StickyRegion(_leftBar)),
-      _profileCard(new ProfileCard(_leftBar)),
-      _musicCard(new MusicPlayerCard(_leftBar)), _announcementCard(new AnnouncementCard(_leftBar)),
-      _categoriesCard(new CategoriesCard({}, _leftBar)), _seriesCard(new SeriesCard({}, _leftBar)),
-      _tagsCard(new TagsCard({}, _leftBar)), _categoryBar(new CategoryBar(_middleBar)), _statusBar(nullptr),
-      _statusLabel(nullptr), _postContainer(nullptr), _postLayout(nullptr), _pagination(nullptr),
-      _statsCard(new SiteStatsCard({}, _rightBar)), _calendarCard(new CalendarCard(_rightBar)),
-      _posts(data.posts)
+ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
+    QWidget(parent),
+    _contentLayout(new QHBoxLayout(this)),
+    _parcel(new QWidget(this)),
+    _parcelLayout(new QHBoxLayout(_parcel)),
+    _leftBar(new QWidget(_parcel)),
+    _middleBar(new QWidget(_parcel)),
+    _rightBar(new QWidget(_parcel)),
+    _leftBarLayout(new QVBoxLayout(_leftBar)),
+    _leftSticky(new StickyRegion(_leftBar)),
+    _profileCard(new ProfileCard(_leftBar)),
+    _musicCard(new MusicPlayerCard(_leftBar)),
+    _announcementCard(new AnnouncementCard(_leftBar)),
+    _categoriesCard(new CategoriesCard({}, _leftBar)),
+    _seriesCard(new SeriesCard({}, _leftBar)),
+    _tagsCard(new TagsCard({}, _leftBar)),
+    _categoryBar(new CategoryBar(_middleBar)),
+    _statsCard(new SiteStatsCard({}, _rightBar)),
+    _calendarCard(new CalendarCard(_rightBar)),
+    _posts(data.posts)
 {
     buildUi();
     connectInteractions();
     applyHome(data);
     showPosts();
+}
+
+void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
+{
+    _parcelLayout->setSpacing(metrics.gap);
+    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, metrics.gap);
+    _bannerOverlap = metrics.bannerPanelOverlap;
+    update();
+    _leftBarLayout->setSpacing(metrics.gap);
+    _leftSticky->contentLayout()->setSpacing(metrics.gap);
+    _leftSticky->setStickyEnabled(!metrics.stacked);
+    _profileCard->setCompact(metrics.stacked);
+    for (auto *card: _postContainer->findChildren<PostCard *>(QString(), Qt::FindDirectChildrenOnly))
+        card->setCompact(metrics.compactPostCards);
+    for (const QWidget *column: {_middleBar, _rightBar})
+        column->layout()->setSpacing(metrics.gap);
+    _postLayout->setSpacing(metrics.gap);
+    _pagination->applyLayout(metrics);
+    _leftBar->setVisible(metrics.leftVisible);
+    _rightBar->setVisible(metrics.rightVisible);
+    // Below lg, Shirone places the primary sidebar after the main content.
+    _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    _parcelLayout->removeWidget(_leftBar);
+    _parcelLayout->insertWidget(metrics.stacked ? 1 : 0, _leftBar);
+    _leftBar->setSizePolicy(metrics.stacked ? QSizePolicy::Expanding : QSizePolicy::Fixed, QSizePolicy::Preferred);
+    _leftBar->setMinimumWidth(metrics.stacked ? 0 : UiMetrics::SidebarWidth);
+    _leftBar->setMaximumWidth(metrics.stacked ? QWIDGETSIZE_MAX : UiMetrics::SidebarWidth);
+    _rightBar->setFixedWidth(UiMetrics::SidebarWidth);
+}
+
+void ContentWidget::setScrollArea(QScrollArea *area)
+{
+    _leftSticky->setScrollArea(area);
+}
+
+void ContentWidget::paintEvent(QPaintEvent *event)
+{
+    Q_UNUSED(event);
+    QPainter painter(this);
+    painter.setPen(Qt::PenStyle::NoPen);
+    painter.fillRect(rect().adjusted(0, _bannerOverlap, 0, 0), Palette::instance()[ColorRole::PageBg]);
 }
 
 void ContentWidget::buildUi()
@@ -171,8 +220,7 @@ void ContentWidget::connectInteractions()
     connect(_categoryBar, &CategoryBar::categorySelected, this,
             [this](const QString &categoryId) { selectCategory(categoryId); });
     connect(_categoryBar, &CategoryBar::homeRequested, this, [this] { selectCategory(QString()); });
-    connect(_categoryBar, &CategoryBar::archiveRequested, this,
-            [] { qInfo() << "归档页尚未实现，暂不跳转"; });
+    connect(_categoryBar, &CategoryBar::archiveRequested, this, [] { qInfo() << "归档页尚未实现，暂不跳转"; });
     connect(_categoriesCard, &CategoriesCard::itemActivated, this,
             [this](const QString &categoryId) { selectCategory(categoryId); });
     connect(_categoriesCard, &CategoriesCard::viewAllRequested, this,
@@ -181,8 +229,7 @@ void ContentWidget::connectInteractions()
         // 系列目标页面尚未实现。
         qInfo() << "系列筛选尚未实现:" << seriesId;
     });
-    connect(_seriesCard, &CategoriesCard::viewAllRequested, this,
-            [] { qInfo() << "系列总览页尚未实现，暂不跳转"; });
+    connect(_seriesCard, &CategoriesCard::viewAllRequested, this, [] { qInfo() << "系列总览页尚未实现，暂不跳转"; });
     connect(_tagsCard, &TagsCard::tagActivated, this, [](const QString &tagId) {
         // 标签目标页面尚未实现。
         qInfo() << "标签筛选尚未实现:" << tagId;
@@ -195,9 +242,8 @@ void ContentWidget::connectInteractions()
     });
     connect(_announcementCard, &AnnouncementCard::dismissRequested, this,
             [](const QString &announcementId) { qInfo() << "公告已在本次会话中关闭:" << announcementId; });
-    connect(_announcementCard, &AnnouncementCard::actionRequested, this, [](const QString &announcementId) {
-        qInfo() << "公告动作目标不在本阶段范围:" << announcementId;
-    });
+    connect(_announcementCard, &AnnouncementCard::actionRequested, this,
+            [](const QString &announcementId) { qInfo() << "公告动作目标不在本阶段范围:" << announcementId; });
 }
 
 void ContentWidget::applyHome(const Home::HomeData &data)
@@ -209,6 +255,31 @@ void ContentWidget::applyHome(const Home::HomeData &data)
     _categoryBar->setSelectedCategory(_selectedCategoryId);
     _calendarCard->setData(data.calendarDays, data.today);
     _calendarCard->setVisible(true);
+    updatePostStatus();
+}
+
+void ContentWidget::selectCategory(const QString &id)
+{
+    if (id == _selectedCategoryId)
+        return;
+    _selectedCategoryId = id;
+    _currentPage = 1;
+    _categoryBar->setSelectedCategory(id);
+    showPosts();
+}
+
+void ContentWidget::showPosts()
+{
+    QVector<Home::PostSummary> filtered;
+    for (const auto &post: _posts)
+        if (_selectedCategoryId.isEmpty() || post.category.id == _selectedCategoryId)
+            filtered.append(post);
+    const int pageSize = UiMetrics::Pagination::PageSize;
+    const int total = static_cast<int>((filtered.size() + pageSize - 1) / pageSize);
+    _currentPage = qBound(1, _currentPage, qMax(1, total));
+    const int start = (_currentPage - 1) * pageSize;
+    rebuildPostCards(filtered.sliced(start, qMin(pageSize, filtered.size() - start)));
+    _pagination->setPage(_currentPage, total);
     updatePostStatus();
 }
 
@@ -228,33 +299,24 @@ void ContentWidget::updateAnnouncement(const Home::Announcement &announcement)
     _announcementCard->setAnnouncement(data);
 }
 
-void ContentWidget::updateCategoryBar(const Home::HomeData &data)
-{
-    QList<CategoryItem> categories;
-    categories.reserve(data.categories.size());
-    for (const Home::TaxonomyItem &category : data.categories)
-        categories.append({category.id, category.name, category.count});
-    _categoryBar->setCategories(categories);
-}
-
 void ContentWidget::updateDirectory(const Home::HomeData &data)
 {
     QList<CategoryItem> categories;
     categories.reserve(data.categories.size());
-    for (const Home::TaxonomyItem &category : data.categories)
+    for (const Home::TaxonomyItem &category: data.categories)
         categories.append({category.id, category.name, category.count});
     _categoriesCard->setItems(categories);
 
     QList<CategoryItem> series;
     series.reserve(data.series.size());
-    for (const Home::TaxonomyItem &item : data.series)
+    for (const Home::TaxonomyItem &item: data.series)
         series.append({item.id, item.name, item.count});
     _seriesCard->setItems(series);
 
     // 标签保留稳定 id 供后续筛选使用，显示名只用于展示。
     QList<TagItem> tags;
     tags.reserve(data.tags.size());
-    for (const Home::TaxonomyItem &tag : data.tags)
+    for (const Home::TaxonomyItem &tag: data.tags)
         tags.append({tag.id, tag.name});
     _tagsCard->setTags(tags);
     _tagsCard->setVisible(!tags.isEmpty());
@@ -277,29 +339,13 @@ void ContentWidget::updateStats(const Home::Stats &stats)
     _statsCard->setVisible(true);
 }
 
-void ContentWidget::selectCategory(const QString &id)
+void ContentWidget::updateCategoryBar(const Home::HomeData &data)
 {
-    if (id == _selectedCategoryId)
-        return;
-    _selectedCategoryId = id;
-    _currentPage = 1;
-    _categoryBar->setSelectedCategory(id);
-    showPosts();
-}
-
-void ContentWidget::showPosts()
-{
-    QVector<Home::PostSummary> filtered;
-    for (const auto &post : _posts)
-        if (_selectedCategoryId.isEmpty() || post.category.id == _selectedCategoryId)
-            filtered.append(post);
-    const int pageSize = UiMetrics::Pagination::PageSize;
-    const int total = (filtered.size() + pageSize - 1) / pageSize;
-    _currentPage = qBound(1, _currentPage, qMax(1, total));
-    const int start = (_currentPage - 1) * pageSize;
-    rebuildPostCards(filtered.sliced(start, qMin(pageSize, int(filtered.size()) - start)));
-    _pagination->setPage(_currentPage, total);
-    updatePostStatus();
+    QList<CategoryItem> categories;
+    categories.reserve(data.categories.size());
+    for (const Home::TaxonomyItem &category: data.categories)
+        categories.append({category.id, category.name, category.count});
+    _categoryBar->setCategories(categories);
 }
 
 void ContentWidget::rebuildPostCards(const QVector<Home::PostSummary> &items)
@@ -307,13 +353,13 @@ void ContentWidget::rebuildPostCards(const QVector<Home::PostSummary> &items)
     // 保留分页控件和末尾伸缩项，每次只创建当前页文章。
     while (_postLayout->count() > 2)
     {
-        auto *item = _postLayout->takeAt(0);
+        const auto *item = _postLayout->takeAt(0);
         item->widget()->hide();
         item->widget()->deleteLater();
         delete item;
     }
     int index = 0;
-    for (const auto &post : items)
+    for (const auto &post: items)
         _postLayout->insertWidget(index++, createPostCard(post));
 }
 
@@ -324,10 +370,9 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
     data.title = post.title;
     data.date = displayDate(post.publishedAt);
     data.category = post.category.name;
-    data.wordCount =
-        post.wordCount >= 0 ? QStringLiteral("%1 字").arg(QLocale().toString(post.wordCount)) : QString();
+    data.wordCount = post.wordCount >= 0 ? QStringLiteral("%1 字").arg(QLocale().toString(post.wordCount)) : QString();
     data.description = post.description;
-    for (const Home::TaxonomyItem &tag : post.tags)
+    for (const Home::TaxonomyItem &tag: post.tags)
         data.tags.append(tag.name);
     data.pinned = post.pinned;
     data.encrypted = post.encrypted;
@@ -344,46 +389,4 @@ void ContentWidget::updatePostStatus()
     const bool empty = _postLayout->count() <= 2;
     _statusLabel->setText(QStringLiteral("暂无文章"));
     _statusBar->setVisible(empty);
-}
-
-void ContentWidget::paintEvent(QPaintEvent *event)
-{
-    Q_UNUSED(event);
-    QPainter painter(this);
-    painter.setPen(Qt::PenStyle::NoPen);
-    painter.fillRect(rect().adjusted(0, _bannerOverlap, 0, 0), Palette::instance()[ColorRole::PageBg]);
-}
-
-void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
-{
-    _parcelLayout->setSpacing(metrics.gap);
-    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, metrics.gap);
-    _bannerOverlap = metrics.bannerPanelOverlap;
-    update();
-    _leftBarLayout->setSpacing(metrics.gap);
-    _leftSticky->contentLayout()->setSpacing(metrics.gap);
-    _leftSticky->setStickyEnabled(!metrics.stacked);
-    _profileCard->setCompact(metrics.stacked);
-    for (auto *card : _postContainer->findChildren<PostCard *>(QString(), Qt::FindDirectChildrenOnly))
-        card->setCompact(metrics.compactPostCards);
-    for (QWidget *column : {_middleBar, _rightBar})
-        column->layout()->setSpacing(metrics.gap);
-    _postLayout->setSpacing(metrics.gap);
-    _pagination->applyLayout(metrics);
-    _leftBar->setVisible(metrics.leftVisible);
-    _rightBar->setVisible(metrics.rightVisible);
-    // Below lg, Shirone places the primary sidebar after the main content.
-    _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-    _parcelLayout->removeWidget(_leftBar);
-    _parcelLayout->insertWidget(metrics.stacked ? 1 : 0, _leftBar);
-    _leftBar->setSizePolicy(metrics.stacked ? QSizePolicy::Expanding : QSizePolicy::Fixed,
-                            QSizePolicy::Preferred);
-    _leftBar->setMinimumWidth(metrics.stacked ? 0 : UiMetrics::SidebarWidth);
-    _leftBar->setMaximumWidth(metrics.stacked ? QWIDGETSIZE_MAX : UiMetrics::SidebarWidth);
-    _rightBar->setFixedWidth(UiMetrics::SidebarWidth);
-}
-
-void ContentWidget::setScrollArea(QScrollArea *area)
-{
-    _leftSticky->setScrollArea(area);
 }

@@ -1,11 +1,9 @@
-
 //
 // Created by TX on 2026/6/19.
 //
 
 #include "TypewriterLabel.h"
 #include <QResizeEvent>
-
 
 TypewriterLabel::TypewriterLabel(QWidget *parent) :
     BannerTextLabel(parent)
@@ -42,22 +40,6 @@ void TypewriterLabel::setSpeed(const int typeMs, const int deleteMs, const int p
     _pauseMs = pauseMs;
 }
 
-void TypewriterLabel::start()
-{
-    if (_texts.isEmpty())
-        return;
-    if (_playbackEnabled)
-        _timer.start(_typeMs);
-    else
-        _resumeDelayMs = _typeMs;
-}
-
-void TypewriterLabel::stop()
-{
-    _timer.stop();
-    _resumeDelayMs = -1;
-}
-
 void TypewriterLabel::setPlaybackEnabled(bool enabled)
 {
     if (_playbackEnabled == enabled)
@@ -73,6 +55,22 @@ void TypewriterLabel::setPlaybackEnabled(bool enabled)
         _timer.start(_resumeDelayMs);
         _resumeDelayMs = -1;
     }
+}
+
+void TypewriterLabel::start()
+{
+    if (_texts.isEmpty())
+        return;
+    if (_playbackEnabled)
+        _timer.start(_typeMs);
+    else
+        _resumeDelayMs = _typeMs;
+}
+
+void TypewriterLabel::stop()
+{
+    _timer.stop();
+    _resumeDelayMs = -1;
 }
 
 void TypewriterLabel::skip()
@@ -101,7 +99,7 @@ void TypewriterLabel::tick()
 
     switch (_state)
     {
-        case State::Type :
+        case State::Type:
             if (_charIdx < cur.size())
             {
                 ++_charIdx;
@@ -120,12 +118,12 @@ void TypewriterLabel::tick()
             }
             break;
 
-        case State::Pause :
+        case State::Pause:
             _state = State::Delete;
             _timer.start(_deleteMs);
             break;
 
-        case State::Delete :
+        case State::Delete:
             if (_charIdx > 0)
             {
                 --_charIdx;
@@ -146,7 +144,7 @@ void TypewriterLabel::tick()
 void TypewriterLabel::updateTextHeight()
 {
     qreal height = textHeight(QString());
-    for (const auto &text : _texts)
+    for (const auto &text: _texts)
         height = qMax(height, textHeight(text));
     setFixedHeight(qCeil(height));
 }

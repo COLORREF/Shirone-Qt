@@ -18,7 +18,8 @@ MizukiCard::MizukiCard(QWidget *parent) :
 
     // 主题 / 色相切换 → 重绘
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&MizukiCard::update));
-    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, QOverload<>::of(&MizukiCard::update));
+    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,
+            QOverload<>::of(&MizukiCard::update));
 }
 
 void MizukiCard::setCornerRadius(const int radius)

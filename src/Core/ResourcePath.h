@@ -32,9 +32,10 @@ namespace ResourcePath
         inline QString configPath(ConfigId id)
         {
             const auto meta = QMetaEnum::fromType<ConfigId>();
-            return QStringLiteral("config/") + QString::fromLatin1(meta.valueToKey(static_cast<int>(id))) + QStringLiteral(".json");
+            return QStringLiteral("config/") + QString::fromLatin1(meta.valueToKey(static_cast<int>(id))) +
+                   QStringLiteral(".json");
         }
-    }
+    } // namespace Server
 
     // ─────────────────────────────────────────────
     // 本地 Qt 资源（qrc 编译嵌入，通过 :/ 前缀访问）
@@ -49,7 +50,7 @@ namespace ResourcePath
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";
         inline constexpr auto ShironeSchemes = ":/Profiles/Palette/ShironeSchemes.json";
-    }
+    } // namespace Local
 
     // ─────────────────────────────────────────────
     // 平台基地址
@@ -61,7 +62,10 @@ namespace ResourcePath
         return QUrl(QString::fromStdString(base)).resolved(QUrl(QStringLiteral("."))).toString();
     }
 #else
-    inline QString serverBase() { return QStringLiteral("http://localhost:8000/"); }
+    inline QString serverBase()
+    {
+        return QStringLiteral("http://localhost:8000/");
+    }
 #endif
 
     // 相对路径统一经 QUrl::resolved 拼接：避免手工字符串拼接漏掉斜杠
@@ -71,4 +75,4 @@ namespace ResourcePath
     }
 } // namespace ResourcePath
 
-#endif //MIZUKI_QT_RESOURCEPATH_H
+#endif // MIZUKI_QT_RESOURCEPATH_H

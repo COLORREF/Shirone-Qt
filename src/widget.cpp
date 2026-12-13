@@ -1,8 +1,10 @@
 #include "widget.h"
 #include "Core/SizeManager/SizeManager.h"
-#include <QResizeEvent>
 
-Widget::Widget(QWidget *parent) : BasicFramework(parent) {}
+Widget::Widget(QWidget *parent) :
+    BasicFramework(parent)
+{}
+
 Widget::~Widget() = default;
 
 void Widget::resizeEvent(QResizeEvent *event)

@@ -9,10 +9,10 @@
 // Banner 标题和副标题共用的文本绘制：按指定行高排版，不依赖字体自然行距。
 class BannerTextLabel : public QLabel
 {
-  public:
+public:
     using QLabel::QLabel;
 
-    qreal lineHeight() const
+    [[nodiscard]] qreal lineHeight() const
     {
         return _lineHeight;
     }
@@ -24,7 +24,7 @@ class BannerTextLabel : public QLabel
         update();
     }
 
-  protected:
+protected:
     qreal layoutText(QTextLayout &layout) const
     {
         QTextOption option;
@@ -47,7 +47,7 @@ class BannerTextLabel : public QLabel
         return y > 0 ? y : (_lineHeight > 0 ? _lineHeight : fontMetrics().height());
     }
 
-    qreal textHeight(const QString &text) const
+    [[nodiscard]] qreal textHeight(const QString &text) const
     {
         QTextLayout layout(text, font(), this);
         return layoutText(layout);
@@ -82,7 +82,7 @@ class BannerTextLabel : public QLabel
             updateTextHeight();
     }
 
-  private:
+private:
     qreal _lineHeight = 0;
 };
 

@@ -12,23 +12,34 @@ class QVBoxLayout;
 class StickyRegion : public QWidget
 {
     Q_OBJECT
+
 public:
     explicit StickyRegion(QWidget *parent = nullptr);
-    QVBoxLayout *contentLayout() const;
+
+    [[nodiscard]] QVBoxLayout *contentLayout() const;
+
     void setScrollArea(QScrollArea *area);
+
     void setStickyEnabled(bool enabled);
+
     void setTopOffset(int offset);
-    QSize sizeHint() const override;
-    QSize minimumSizeHint() const override;
-    int heightForWidth(int width) const override;
+
+    [[nodiscard]] QSize sizeHint() const override;
+
+    [[nodiscard]] QSize minimumSizeHint() const override;
+
+    [[nodiscard]] int heightForWidth(int width) const override;
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 protected:
     bool event(QEvent *event) override;
-    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    void updateContentGeometry();
-    void updatePosition();
+    void updateContentGeometry() const;
+
+    void updatePosition() const;
+
     QWidget *_content;
     QVBoxLayout *_layout;
     QPointer<QScrollArea> _scrollArea;

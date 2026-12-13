@@ -23,40 +23,55 @@ struct PostCardData
 class PostCard : public MizukiCard
 {
     Q_OBJECT
-  public:
+
+public:
     explicit PostCard(const PostCardData &data, QWidget *parent = nullptr);
+
     // 批量替换卡片数据；身份或封面可用性变化时清空旧封面，避免串图。
     void setData(const PostCardData &data);
-    const PostCardData &data() const
+
+    [[nodiscard]] const PostCardData &data() const
     {
         return _data;
     }
+
     void setCover(const QPixmap &cover);
+
     void clearCover();
+
     void setCompact(bool compact);
-    bool isCompact() const
+
+    [[nodiscard]] bool isCompact() const
     {
         return _compact;
     }
-    int heightForWidth(int width) const override;
-    QSize sizeHint() const override;
 
-  protected:
+    [[nodiscard]] int heightForWidth(int width) const override;
+
+    [[nodiscard]] QSize sizeHint() const override;
+
+protected:
     void paintEvent(QPaintEvent *event) override;
+
     void resizeEvent(QResizeEvent *event) override;
+
     bool event(QEvent *event) override;
 
-  private:
+private:
     struct Layout;
-    Layout calculateLayout(int width) const;
+
+    [[nodiscard]] Layout calculateLayout(int width) const;
+
     void updateLayout();
+
     void requestCover();
+
     QUrl _coverUrl;
     bool _compact = false; // 页面传入视口 md 断点，不根据卡片自身宽度推断。
     PostCardData _data;
     ImageRenderCache _cover;
 
-  private slots:
+private slots:
     void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 

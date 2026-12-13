@@ -6,7 +6,7 @@
 // ══════════════════════════════════════════════════════════════
 //  WASM-only：OpenCV 类型枚举 + EM_JS 函数声明（已弃用 OpenCV.js，保留代码以备恢复）
 // ══════════════════════════════════════════════════════════════
-#if 0 // was: #ifdef __EMSCRIPTEN__ — OpenCV.js 声明（已禁用）
+#if 0  // was: #ifdef __EMSCRIPTEN__ — OpenCV.js 声明（已禁用）
 namespace WasmCV
 {
     namespace cv
@@ -105,32 +105,42 @@ public:
     operator QImage() const;
 
     // ── 跨平台接口 ──
-    FImage &gaussianBlur(int radius = 30); // 高斯模糊
-    FImage &boxBlur(int radius = 30); // 方框模糊（cv.boxFilter / 手动 box filter）
+    FImage &gaussianBlur(int radius = 30);       // 高斯模糊
+    FImage &boxBlur(int radius = 30);            // 方框模糊（cv.boxFilter / 手动 box filter）
     FImage &approxGaussianBlur(int radius = 30); // 近似高斯模糊（3 趟 box filter 叠加）
-    FImage &impulseNoise(double noiseRatio = 0.3); // 椒盐噪声
-    FImage &greyScale(); // 8bit 单通道灰度图
 
-// #ifdef __EMSCRIPTEN__
+    // #ifdef __EMSCRIPTEN__
     // ── 方向性模糊接口（全平台使用手动实现，不依赖 OpenCV.js） ──
     FImage &horizontalGaussianBlur(int radius = 30);
+
     FImage &verticalGaussianBlur(int radius = 30);
+
     FImage &uniformBlur(int radius = 30);
+
     FImage &horizontalUniforBlur(int radius = 30);
+
     FImage &verticalUniforBlur(int radius = 30);
+
     FImage &medianBlur(int radius = 30);
-// #endif
+
+    // #endif
+
+    FImage &impulseNoise(double noiseRatio = 0.3); // 椒盐噪声
+    FImage &greyScale();                           // 8bit 单通道灰度图
 
     [[nodiscard]] QPixmap toQPixmap() const;
 
-    QImage &qImage() { return _qimage; }
+    QImage &qImage()
+    {
+        return _qimage;
+    }
 
 private:
     QImage _qimage;
 
-// #ifdef __EMSCRIPTEN__
-//     static WasmCV::cv::Type toCvType(QImage::Format fmt);
-// #endif
+    // #ifdef __EMSCRIPTEN__
+    //     static WasmCV::cv::Type toCvType(QImage::Format fmt);
+    // #endif
     bool ensureProcessable();
 };
 

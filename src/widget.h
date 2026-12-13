@@ -10,12 +10,12 @@ class Widget : public BasicFramework
 {
     Q_OBJECT
 
-  public:
+public:
     explicit Widget(QWidget *parent = nullptr);
 
     ~Widget() override;
 
-  protected:
+protected:
     void resizeEvent(QResizeEvent *event) override;
 };
 

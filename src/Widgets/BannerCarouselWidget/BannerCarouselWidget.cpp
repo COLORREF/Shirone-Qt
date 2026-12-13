@@ -1,8 +1,4 @@
 #include "BannerCarouselWidget.h"
-#include "Core/AppResources/AppResources.h"
-#include "Core/Paltette/Palette.h"
-#include "Core/SizeManager/SizeManager.h"
-#include "Core/Theme/ThemeModeController.h"
 #include <QApplication>
 #include <QDebug>
 #include <QPointer>
@@ -10,13 +6,20 @@
 #include <QQmlError>
 #include <QQuickImageProvider>
 #include <QQuickItem>
+#include <QUrl>
+#include "Core/AppResources/AppResources.h"
+#include "Core/Paltette/Palette.h"
+#include "Core/SizeManager/SizeManager.h"
+#include "Core/Theme/ThemeModeController.h"
 
 // 两个私有适配类型只实现 Qt Quick 协议，不下载字节、不解码图片。
 // Provider 由 QML 引擎拥有；Response 完成后由引擎释放，生命周期独立于 QWidget。
 class BannerCarouselWidget::ImageResponse : public QQuickImageResponse
 {
 public:
-    explicit ImageResponse(QUrl url) : _url(std::move(url)) {}
+    explicit ImageResponse(QUrl url) :
+        _url(std::move(url))
+    {}
 
     [[nodiscard]] QQuickTextureFactory *textureFactory() const override
     {
@@ -41,12 +44,15 @@ public:
 
     void cancel() override
     {
-        QMetaObject::invokeMethod(this, [this] {
-            _cancelled = true;
-            if (_reply)
-                _reply->abort();
-            // 已在解码时，等待 AppResources 完成通知后再交回引擎释放。
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                _cancelled = true;
+                if (_reply)
+                    _reply->abort();
+                // 已在解码时，等待 AppResources 完成通知后再交回引擎释放。
+            },
+            Qt::QueuedConnection);
     }
 
 private:
@@ -61,8 +67,8 @@ class BannerCarouselWidget::ImageProvider : public QQuickAsyncImageProvider
 public:
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &) override
     {
-        auto *response = new BannerCarouselWidget::ImageResponse(QUrl::fromEncoded(
-            QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding)));
+        auto *response = new BannerCarouselWidget::ImageResponse(
+            QUrl::fromEncoded(QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding)));
         // Quick 可从加载线程调用此接口；AppResources 的请求入口位于 GUI 线程。
         response->moveToThread(qApp->thread());
         QMetaObject::invokeMethod(response, [response] { response->start(); }, Qt::QueuedConnection);
@@ -70,14 +76,9 @@ public:
     }
 };
 
-QString BannerCarouselWidget::imageSourceUrl(const QUrl &url)
-{
-    const auto id = url.toEncoded().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
-    return QStringLiteral("image://banner/") + QString::fromLatin1(id);
-}
-
-BannerCarouselWidget::BannerCarouselWidget(QWidget *parent)
-    : QWidget(parent), _view(new QQuickWidget(this))
+BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
+    QWidget(parent),
+    _view(new QQuickWidget(this))
 {
     _view->setAttribute(Qt::WA_TransparentForMouseEvents);
     _view->lower();
@@ -100,11 +101,45 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent)
     _view->setResizeMode(QQuickWidget::SizeRootObjectToView);
     _view->setSource(QUrl(QStringLiteral("qrc:/qml/BannerCarousel.qml")));
     connect(&AppResources::instance(), &AppResources::ready, this, &BannerCarouselWidget::updateSources);
-    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, &BannerCarouselWidget::updateSources);
+    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,
+            &BannerCarouselWidget::updateSources);
     connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this, &BannerCarouselWidget::updateSources);
     connect(qApp, &QGuiApplication::applicationStateChanged, this, &BannerCarouselWidget::updateVisibility);
     if (AppResources::instance().isReady())
         updateSources();
+}
+
+void BannerCarouselWidget::setPlaybackEnabled(bool enabled)
+{
+    if (_playbackEnabled == enabled)
+        return;
+    _playbackEnabled = enabled;
+    qDebug() << "[BannerPlayback]" << (enabled ? "resumed" : "paused");
+    updateVisibility();
+}
+
+void BannerCarouselWidget::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    _view->setGeometry(rect());
+}
+
+void BannerCarouselWidget::hideEvent(QHideEvent *event)
+{
+    QWidget::hideEvent(event);
+    updateVisibility();
+}
+
+void BannerCarouselWidget::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    updateVisibility();
+}
+
+QString BannerCarouselWidget::imageSourceUrl(const QUrl &url)
+{
+    const auto id = url.toEncoded().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    return QStringLiteral("image://banner/") + QString::fromLatin1(id);
 }
 
 void BannerCarouselWidget::updateSources()
@@ -125,38 +160,12 @@ void BannerCarouselWidget::updateSources()
         root->setProperty("imageSources", sources);
 }
 
-void BannerCarouselWidget::setPlaybackEnabled(bool enabled)
-{
-    if (_playbackEnabled == enabled)
-        return;
-    _playbackEnabled = enabled;
-    qDebug() << "[BannerPlayback]" << (enabled ? "resumed" : "paused");
-    updateVisibility();
-}
-
 void BannerCarouselWidget::updateVisibility()
 {
     if (auto *root = _view->rootObject())
     {
         const auto state = QGuiApplication::applicationState();
-        root->setProperty("playbackEnabled", _playbackEnabled && isVisible() && state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended);
+        root->setProperty("playbackEnabled", _playbackEnabled && isVisible() && state != Qt::ApplicationHidden &&
+                                                 state != Qt::ApplicationSuspended);
     }
-}
-
-void BannerCarouselWidget::resizeEvent(QResizeEvent *event)
-{
-    QWidget::resizeEvent(event);
-    _view->setGeometry(rect());
-}
-
-void BannerCarouselWidget::hideEvent(QHideEvent *event)
-{
-    QWidget::hideEvent(event);
-    updateVisibility();
-}
-
-void BannerCarouselWidget::showEvent(QShowEvent *event)
-{
-    QWidget::showEvent(event);
-    updateVisibility();
 }

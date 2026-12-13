@@ -1,7 +1,6 @@
 #ifndef MIZUKI_QT_BANNERCAROUSELWIDGET_H
 #define MIZUKI_QT_BANNERCAROUSELWIDGET_H
 #include <QQuickWidget>
-#include <QUrl>
 
 // 容器只转发图片列表、主题和可见性；轮播与图层生命周期由 QML 管理。
 class BannerCarouselWidget : public QWidget
@@ -14,7 +13,10 @@ public:
 
     void setPlaybackEnabled(bool enabled);
 
-    [[nodiscard]] QImage grabFramebuffer() const { return _view->grabFramebuffer(); }
+    [[nodiscard]] QImage grabFramebuffer() const
+    {
+        return _view->grabFramebuffer();
+    }
 
 protected:
     void resizeEvent(QResizeEvent *event) override;

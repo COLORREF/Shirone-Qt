@@ -5,18 +5,14 @@
 
 ResourceManager &ResourceManager::manager()
 {
-    static auto inst = new ResourceManager(qApp);
+    static auto *inst = new ResourceManager(qApp);
     return *inst;
-}
-
-ResourceManager::ResourceManager(QObject *parent) : QObject(parent), _network(new QNetworkAccessManager(this))
-{
 }
 
 ResourceManager::~ResourceManager()
 {
     // AppResources 独立于窗口存活；退出应用时先断开信号连接，再取消在途下载。
-    for (auto *reply : _network->findChildren<QNetworkReply *>())
+    for (auto *reply: _network->findChildren<QNetworkReply *>())
     {
         reply->disconnect();
         reply->abort();
@@ -40,11 +36,15 @@ QNetworkReply *ResourceManager::loadResource(const QUrl &url, QObject *context, 
 void ResourceManager::onReplyFinished()
 {
     auto *reply = qobject_cast<QNetworkReply *>(sender());
-    const QString error =
-        reply->error() == QNetworkReply::NoError
-            ? QString()
-            : QStringLiteral("无法读取 %1：%2").arg(reply->url().toString(), reply->errorString());
+    const QString error = reply->error() == QNetworkReply::NoError
+                              ? QString()
+                              : QStringLiteral("无法读取 %1：%2").arg(reply->url().toString(), reply->errorString());
     const auto bytes = error.isEmpty() ? reply->readAll() : QByteArray();
     reply->deleteLater();
     emit resourceFinished(reply, bytes, error);
 }
+
+ResourceManager::ResourceManager(QObject *parent) :
+    QObject(parent),
+    _network(new QNetworkAccessManager(this))
+{}

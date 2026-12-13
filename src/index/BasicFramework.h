@@ -22,13 +22,13 @@ class BasicFramework : public ScrollArea
     Q_OBJECT
     friend class Widget;
 
-  public:
+public:
     explicit BasicFramework(QWidget *parent);
 
-  protected:
+protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-  private:
+private:
     QWidget *_scrollContent;
     QVBoxLayout *_vboxLayout;
     QSpacerItem *_bannerSpace = nullptr;
@@ -39,11 +39,11 @@ class BasicFramework : public ScrollArea
     ContentWidget *_content = nullptr;
     WaveWidget *_wave = nullptr;
 
-  private:
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
+
     void updateBannerPlayback();
 
-  private slots:
+private slots:
     void initMainUI();
 };
 

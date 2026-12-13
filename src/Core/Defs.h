@@ -16,7 +16,7 @@ enum class Theme
 enum class ColorGroups
 {
     Default, // 默认配色方案：采用 Shirone 配置的默认色相
-    Custom // 自定义配色方案：由用户指定色相（0~359°），亮度和饱和度保持默认
+    Custom   // 自定义配色方案：由用户指定色相（0~359°），亮度和饱和度保持默认
 };
 
 enum class Direction
@@ -112,32 +112,32 @@ namespace ColorRoles
     };
 
     Q_ENUM_NS(ColorRole)
-}
+} // namespace ColorRoles
 
 using ColorRoles::ColorRole;
 
 // 配置枚举成员由 run/server/generate_config_catalog.py 更新。
 namespace ResourcePath::Server
 {
-Q_NAMESPACE
+    Q_NAMESPACE
 
-enum class ConfigId
-{
-    announcement,
-    banner,
-    calendar,
-    categories,
-    fonts,
-    home_text,
-    music,
-    posts,
-    profile,
-    series,
-    stats,
-    tags,
-};
+    enum class ConfigId
+    {
+        announcement,
+        banner,
+        calendar,
+        categories,
+        fonts,
+        home_text,
+        music,
+        posts,
+        profile,
+        series,
+        stats,
+        tags,
+    };
 
-Q_ENUM_NS(ConfigId)
+    Q_ENUM_NS(ConfigId)
 } // namespace ResourcePath::Server
 
-#endif //MIZUKI_QT_DEFS_H
+#endif // MIZUKI_QT_DEFS_H

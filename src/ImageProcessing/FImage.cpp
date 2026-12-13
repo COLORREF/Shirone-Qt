@@ -1,5 +1,6 @@
 #include "FImage.h"
 
+#include <algorithm>
 #include <QDebug>
 #include <QPixmap>
 #include <QRandomGenerator>
@@ -421,8 +422,46 @@ FImage &FImage::medianBlur(int radius)
 
 #endif // was: __EMSCRIPTEN__ — OpenCV.js EM_JS（已禁用）
 
+FImage::FImage(const QString &fileName, const char *format) :
+    _qimage(fileName, format)
+{}
+
+FImage::FImage(const QImage &image) :
+    _qimage(image)
+{}
+
+FImage::FImage(QImage &&other) noexcept :
+    _qimage(std::move(other))
+{}
+
+FImage::FImage(const FImage &) = default;
+
+FImage::FImage(FImage &&) noexcept = default;
+
+FImage &FImage::operator=(const FImage &) = default;
+
+FImage &FImage::operator=(FImage &&) noexcept = default;
+
+FImage &FImage::operator=(const QImage &qimage)
+{
+    _qimage = qimage;
+    return *this;
+}
+
+FImage &FImage::operator=(QImage &&qimage) noexcept
+{
+    _qimage = std::move(qimage);
+    return *this;
+}
+
+FImage::operator QImage() const
+{
+    return _qimage;
+}
 
 #if 1 // was: #ifdef Q_OS_WIN — 手动实现，全平台通用
+
+constexpr qsizetype BytesPerPixel = 4;
 
 // ── 内部辅助：高斯模糊（横向 + 纵向分离卷积） ──
 static QImage gaussianBlurInternal(const QImage &src, const int radius)
@@ -451,7 +490,7 @@ static QImage gaussianBlurInternal(const QImage &src, const int radius)
     QImage temp(src.size(), QImage::Format_ARGB32);
     QImage dst(src.size(), QImage::Format_ARGB32);
 
-    const int bytesPerLine = static_cast<int>(src.bytesPerLine());
+    const auto bytesPerLine = src.bytesPerLine();
     const uchar *srcBits = src.constBits();
     uchar *tempBits = temp.bits();
     uchar *dstBits = dst.bits();
@@ -469,7 +508,7 @@ static QImage gaussianBlurInternal(const QImage &src, const int radius)
             for (int k = -radius; k <= radius; ++k)
             {
                 const int px = std::clamp(x + k, 0, width - 1);
-                const uchar *p = srcLine + px * 4;
+                const uchar *p = srcLine + px * BytesPerPixel;
                 const double w = kernel[k + radius];
 
                 bSum += p[0] * w;
@@ -478,7 +517,7 @@ static QImage gaussianBlurInternal(const QImage &src, const int radius)
                 aSum += p[3] * w;
             }
 
-            uchar *d = tempLine + x * 4;
+            uchar *d = tempLine + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum));
             d[1] = static_cast<uchar>(std::lround(gSum));
             d[2] = static_cast<uchar>(std::lround(rSum));
@@ -498,7 +537,7 @@ static QImage gaussianBlurInternal(const QImage &src, const int radius)
             for (int k = -radius; k <= radius; ++k)
             {
                 const int py = std::clamp(y + k, 0, height - 1);
-                const uchar *p = tempBits + py * bytesPerLine + x * 4;
+                const uchar *p = tempBits + py * bytesPerLine + x * BytesPerPixel;
                 const double w = kernel[k + radius];
 
                 bSum += p[0] * w;
@@ -507,7 +546,7 @@ static QImage gaussianBlurInternal(const QImage &src, const int radius)
                 aSum += p[3] * w;
             }
 
-            uchar *d = dstLine + x * 4;
+            uchar *d = dstLine + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum));
             d[1] = static_cast<uchar>(std::lround(gSum));
             d[2] = static_cast<uchar>(std::lround(rSum));
@@ -533,9 +572,9 @@ static QImage boxBlurInternal(const QImage &src, const int kernelSize)
     QImage temp(src.size(), QImage::Format_ARGB32);
     QImage dst(src.size(), QImage::Format_ARGB32);
 
-    const int srcBpl = static_cast<int>(src.bytesPerLine());
-    const int tempBpl = static_cast<int>(temp.bytesPerLine());
-    const int dstBpl = static_cast<int>(dst.bytesPerLine());
+    const auto srcBpl = src.bytesPerLine();
+    const auto tempBpl = temp.bytesPerLine();
+    const auto dstBpl = dst.bytesPerLine();
     const uchar *srcBits = src.constBits();
     uchar *tempBits = temp.bits();
     uchar *dstBits = dst.bits();
@@ -553,7 +592,7 @@ static QImage boxBlurInternal(const QImage &src, const int kernelSize)
         for (int k = -radius; k <= radius; ++k)
         {
             const int px = std::clamp(k, 0, width - 1);
-            const uchar *p = srcLine + px * 4;
+            const uchar *p = srcLine + px * BytesPerPixel;
             bSum += p[0];
             gSum += p[1];
             rSum += p[2];
@@ -562,7 +601,7 @@ static QImage boxBlurInternal(const QImage &src, const int kernelSize)
 
         for (int x = 0; x < width; ++x)
         {
-            uchar *d = tempLine + x * 4;
+            uchar *d = tempLine + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum * norm));
             d[1] = static_cast<uchar>(std::lround(gSum * norm));
             d[2] = static_cast<uchar>(std::lround(rSum * norm));
@@ -571,8 +610,8 @@ static QImage boxBlurInternal(const QImage &src, const int kernelSize)
             // 滑动：减去最左像素，加入最右新像素
             const int leftX = std::clamp(x - radius, 0, width - 1);
             const int rightX = std::clamp(x + radius + 1, 0, width - 1);
-            const uchar *lp = srcLine + leftX * 4;
-            const uchar *rp = srcLine + rightX * 4;
+            const uchar *lp = srcLine + leftX * BytesPerPixel;
+            const uchar *rp = srcLine + rightX * BytesPerPixel;
             bSum -= lp[0];
             bSum += rp[0];
             gSum -= lp[1];
@@ -592,7 +631,7 @@ static QImage boxBlurInternal(const QImage &src, const int kernelSize)
         for (int k = -radius; k <= radius; ++k)
         {
             const int py = std::clamp(k, 0, height - 1);
-            const uchar *p = tempBits + py * tempBpl + x * 4;
+            const uchar *p = tempBits + py * tempBpl + x * BytesPerPixel;
             bSum += p[0];
             gSum += p[1];
             rSum += p[2];
@@ -601,7 +640,7 @@ static QImage boxBlurInternal(const QImage &src, const int kernelSize)
 
         for (int y = 0; y < height; ++y)
         {
-            uchar *d = dstBits + y * dstBpl + x * 4;
+            uchar *d = dstBits + y * dstBpl + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum * norm));
             d[1] = static_cast<uchar>(std::lround(gSum * norm));
             d[2] = static_cast<uchar>(std::lround(rSum * norm));
@@ -609,8 +648,8 @@ static QImage boxBlurInternal(const QImage &src, const int kernelSize)
 
             const int topY = std::clamp(y - radius, 0, height - 1);
             const int bottomY = std::clamp(y + radius + 1, 0, height - 1);
-            const uchar *tp = tempBits + topY * tempBpl + x * 4;
-            const uchar *bp = tempBits + bottomY * tempBpl + x * 4;
+            const uchar *tp = tempBits + topY * tempBpl + x * BytesPerPixel;
+            const uchar *bp = tempBits + bottomY * tempBpl + x * BytesPerPixel;
             bSum -= tp[0];
             bSum += bp[0];
             gSum -= tp[1];
@@ -711,8 +750,8 @@ static QImage horizontalGaussianBlurInternal(const QImage &src, const int radius
         v /= sum;
 
     QImage dst(src.size(), QImage::Format_ARGB32);
-    const int srcBpl = static_cast<int>(src.bytesPerLine());
-    const int dstBpl = static_cast<int>(dst.bytesPerLine());
+    const auto srcBpl = src.bytesPerLine();
+    const auto dstBpl = dst.bytesPerLine();
     const uchar *srcBits = src.constBits();
     uchar *dstBits = dst.bits();
 
@@ -727,14 +766,14 @@ static QImage horizontalGaussianBlurInternal(const QImage &src, const int radius
             for (int k = -radius; k <= radius; ++k)
             {
                 const int px = std::clamp(x + k, 0, width - 1);
-                const uchar *p = srcLine + px * 4;
+                const uchar *p = srcLine + px * BytesPerPixel;
                 const double w = kernel[k + radius];
                 bSum += p[0] * w;
                 gSum += p[1] * w;
                 rSum += p[2] * w;
                 aSum += p[3] * w;
             }
-            uchar *d = dstLine + x * 4;
+            uchar *d = dstLine + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum));
             d[1] = static_cast<uchar>(std::lround(gSum));
             d[2] = static_cast<uchar>(std::lround(rSum));
@@ -768,8 +807,8 @@ static QImage verticalGaussianBlurInternal(const QImage &src, const int radius)
         v /= sum;
 
     QImage dst(src.size(), QImage::Format_ARGB32);
-    const int srcBpl = static_cast<int>(src.bytesPerLine());
-    const int dstBpl = static_cast<int>(dst.bytesPerLine());
+    const auto srcBpl = src.bytesPerLine();
+    const auto dstBpl = dst.bytesPerLine();
     const uchar *srcBits = src.constBits();
     uchar *dstBits = dst.bits();
 
@@ -782,14 +821,14 @@ static QImage verticalGaussianBlurInternal(const QImage &src, const int radius)
             for (int k = -radius; k <= radius; ++k)
             {
                 const int py = std::clamp(y + k, 0, height - 1);
-                const uchar *p = srcBits + py * srcBpl + x * 4;
+                const uchar *p = srcBits + py * srcBpl + x * BytesPerPixel;
                 const double w = kernel[k + radius];
                 bSum += p[0] * w;
                 gSum += p[1] * w;
                 rSum += p[2] * w;
                 aSum += p[3] * w;
             }
-            uchar *d = dstLine + x * 4;
+            uchar *d = dstLine + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum));
             d[1] = static_cast<uchar>(std::lround(gSum));
             d[2] = static_cast<uchar>(std::lround(rSum));
@@ -811,8 +850,8 @@ static QImage horizontalBoxBlurInternal(const QImage &src, const int kernelSize)
     const double norm = 1.0 / kernelSize;
 
     QImage dst(src.size(), QImage::Format_ARGB32);
-    const int srcBpl = static_cast<int>(src.bytesPerLine());
-    const int dstBpl = static_cast<int>(dst.bytesPerLine());
+    const auto srcBpl = src.bytesPerLine();
+    const auto dstBpl = dst.bytesPerLine();
     const uchar *srcBits = src.constBits();
     uchar *dstBits = dst.bits();
 
@@ -825,13 +864,16 @@ static QImage horizontalBoxBlurInternal(const QImage &src, const int kernelSize)
         for (int k = -radius; k <= radius; ++k)
         {
             const int px = std::clamp(k, 0, width - 1);
-            const uchar *p = srcLine + px * 4;
-            bSum += p[0]; gSum += p[1]; rSum += p[2]; aSum += p[3];
+            const uchar *p = srcLine + px * BytesPerPixel;
+            bSum += p[0];
+            gSum += p[1];
+            rSum += p[2];
+            aSum += p[3];
         }
 
         for (int x = 0; x < width; ++x)
         {
-            uchar *d = dstLine + x * 4;
+            uchar *d = dstLine + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum * norm));
             d[1] = static_cast<uchar>(std::lround(gSum * norm));
             d[2] = static_cast<uchar>(std::lround(rSum * norm));
@@ -839,12 +881,16 @@ static QImage horizontalBoxBlurInternal(const QImage &src, const int kernelSize)
 
             const int leftX = std::clamp(x - radius, 0, width - 1);
             const int rightX = std::clamp(x + radius + 1, 0, width - 1);
-            const uchar *lp = srcLine + leftX * 4;
-            const uchar *rp = srcLine + rightX * 4;
-            bSum -= lp[0]; bSum += rp[0];
-            gSum -= lp[1]; gSum += rp[1];
-            rSum -= lp[2]; rSum += rp[2];
-            aSum -= lp[3]; aSum += rp[3];
+            const uchar *lp = srcLine + leftX * BytesPerPixel;
+            const uchar *rp = srcLine + rightX * BytesPerPixel;
+            bSum -= lp[0];
+            bSum += rp[0];
+            gSum -= lp[1];
+            gSum += rp[1];
+            rSum -= lp[2];
+            rSum += rp[2];
+            aSum -= lp[3];
+            aSum += rp[3];
         }
     }
     return dst;
@@ -862,8 +908,8 @@ static QImage verticalBoxBlurInternal(const QImage &src, const int kernelSize)
     const double norm = 1.0 / kernelSize;
 
     QImage dst(src.size(), QImage::Format_ARGB32);
-    const int srcBpl = static_cast<int>(src.bytesPerLine());
-    const int dstBpl = static_cast<int>(dst.bytesPerLine());
+    const auto srcBpl = src.bytesPerLine();
+    const auto dstBpl = dst.bytesPerLine();
     const uchar *srcBits = src.constBits();
     uchar *dstBits = dst.bits();
 
@@ -873,13 +919,16 @@ static QImage verticalBoxBlurInternal(const QImage &src, const int kernelSize)
         for (int k = -radius; k <= radius; ++k)
         {
             const int py = std::clamp(k, 0, height - 1);
-            const uchar *p = srcBits + py * srcBpl + x * 4;
-            bSum += p[0]; gSum += p[1]; rSum += p[2]; aSum += p[3];
+            const uchar *p = srcBits + py * srcBpl + x * BytesPerPixel;
+            bSum += p[0];
+            gSum += p[1];
+            rSum += p[2];
+            aSum += p[3];
         }
 
         for (int y = 0; y < height; ++y)
         {
-            uchar *d = dstBits + y * dstBpl + x * 4;
+            uchar *d = dstBits + y * dstBpl + x * BytesPerPixel;
             d[0] = static_cast<uchar>(std::lround(bSum * norm));
             d[1] = static_cast<uchar>(std::lround(gSum * norm));
             d[2] = static_cast<uchar>(std::lround(rSum * norm));
@@ -887,12 +936,16 @@ static QImage verticalBoxBlurInternal(const QImage &src, const int kernelSize)
 
             const int topY = std::clamp(y - radius, 0, height - 1);
             const int bottomY = std::clamp(y + radius + 1, 0, height - 1);
-            const uchar *tp = srcBits + topY * srcBpl + x * 4;
-            const uchar *bp = srcBits + bottomY * srcBpl + x * 4;
-            bSum -= tp[0]; bSum += bp[0];
-            gSum -= tp[1]; gSum += bp[1];
-            rSum -= tp[2]; rSum += bp[2];
-            aSum -= tp[3]; aSum += bp[3];
+            const uchar *tp = srcBits + topY * srcBpl + x * BytesPerPixel;
+            const uchar *bp = srcBits + bottomY * srcBpl + x * BytesPerPixel;
+            bSum -= tp[0];
+            bSum += bp[0];
+            gSum -= tp[1];
+            gSum += bp[1];
+            rSum -= tp[2];
+            rSum += bp[2];
+            aSum -= tp[3];
+            aSum += bp[3];
         }
     }
     return dst;
@@ -910,8 +963,8 @@ static QImage medianBlurInternal(const QImage &src, int kernelSize)
     const int total = kernelSize * kernelSize;
 
     QImage dst(src.size(), QImage::Format_ARGB32);
-    const int srcBpl = static_cast<int>(src.bytesPerLine());
-    const int dstBpl = static_cast<int>(dst.bytesPerLine());
+    const auto srcBpl = src.bytesPerLine();
+    const auto dstBpl = dst.bytesPerLine();
     const uchar *srcBits = src.constBits();
     uchar *dstBits = dst.bits();
 
@@ -931,7 +984,7 @@ static QImage medianBlurInternal(const QImage &src, int kernelSize)
                 for (int kx = -radius; kx <= radius; ++kx)
                 {
                     const int px = std::clamp(x + kx, 0, width - 1);
-                    const uchar *p = srcLine + px * 4;
+                    const uchar *p = srcLine + px * BytesPerPixel;
                     bVals[idx] = p[0];
                     gVals[idx] = p[1];
                     rVals[idx] = p[2];
@@ -939,13 +992,13 @@ static QImage medianBlurInternal(const QImage &src, int kernelSize)
                     ++idx;
                 }
             }
-            std::sort(bVals.begin(), bVals.end());
-            std::sort(gVals.begin(), gVals.end());
-            std::sort(rVals.begin(), rVals.end());
-            std::sort(aVals.begin(), aVals.end());
+            std::ranges::sort(bVals);
+            std::ranges::sort(gVals);
+            std::ranges::sort(rVals);
+            std::ranges::sort(aVals);
 
             const int mid = total / 2;
-            uchar *d = dstLine + x * 4;
+            uchar *d = dstLine + x * BytesPerPixel;
             d[0] = bVals[mid];
             d[1] = gVals[mid];
             d[2] = rVals[mid];
@@ -1049,69 +1102,6 @@ FImage &FImage::medianBlur(int radius)
 
 #endif // was: Q_OS_WIN — 手动实现，全平台通用
 
-
-// ══════════════════════════════════════════════════════════════
-//  跨平台共享实现（构造/赋值/椒盐噪声/灰度）
-// ══════════════════════════════════════════════════════════════
-
-FImage::FImage(const QString &fileName, const char *format) :
-    _qimage(fileName, format) {}
-
-FImage::FImage(const QImage &image) :
-    _qimage(image) {}
-
-FImage::FImage(QImage &&other) noexcept :
-    _qimage(std::move(other)) {}
-
-FImage::FImage(const FImage &fimage) :
-    _qimage(fimage._qimage) {}
-
-FImage::FImage(FImage &&fimage) noexcept :
-    _qimage(std::move(fimage._qimage)) {}
-
-FImage &FImage::operator=(const FImage &fimage)
-{
-    _qimage = fimage._qimage;
-    return *this;
-}
-
-FImage &FImage::operator=(FImage &&fimage) noexcept
-{
-    _qimage = std::move(fimage._qimage);
-    return *this;
-}
-
-FImage &FImage::operator=(const QImage &qimage)
-{
-    _qimage = qimage;
-    return *this;
-}
-
-FImage &FImage::operator=(QImage &&qimage) noexcept
-{
-    _qimage = std::move(qimage);
-    return *this;
-}
-
-FImage::operator QImage() const { return _qimage; }
-
-QPixmap FImage::toQPixmap() const { return QPixmap::fromImage(_qimage); }
-
-bool FImage::ensureProcessable()
-{
-    switch (_qimage.format())
-    {
-        case QImage::Format_Mono :
-            _qimage = _qimage.convertToFormat(QImage::Format_ARGB32);
-            return true;
-        case QImage::Format_Invalid :
-            qWarning() << "FImage: invalid image, cannot process";
-            return false;
-        default :
-            return true;
-    }
-}
-
 FImage &FImage::impulseNoise(double noiseRatio)
 {
     constexpr QRgb white = qRgba(255, 255, 255, 255);
@@ -1140,4 +1130,24 @@ FImage &FImage::greyScale()
 {
     _qimage = _qimage.convertToFormat(QImage::Format_Grayscale8);
     return *this;
+}
+
+QPixmap FImage::toQPixmap() const
+{
+    return QPixmap::fromImage(_qimage);
+}
+
+bool FImage::ensureProcessable()
+{
+    switch (_qimage.format())
+    {
+        case QImage::Format_Mono:
+            _qimage = _qimage.convertToFormat(QImage::Format_ARGB32);
+            return true;
+        case QImage::Format_Invalid:
+            qWarning() << "FImage: invalid image, cannot process";
+            return false;
+        default:
+            return true;
+    }
 }

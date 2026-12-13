@@ -10,11 +10,14 @@
 //   EMSCRIPTEN_KEEPALIVE 防止链接器优化掉；extern "C" 阻止 C++ 名称修饰
 //   浏览器 matchMedia 事件回调 → 调用 monitor().onJsThemeChange()
 //   （函数名不要以 _ 开头，否则 Emscripten 导出为 Module.__xxx）
-extern "C" EMSCRIPTEN_KEEPALIVE
-void onSystemThemeChange(int isDark)
+extern "C" EMSCRIPTEN_KEEPALIVE void onSystemThemeChange(int isDark)
 {
     SystemThemeMonitor::monitor().onJsThemeChange(isDark != 0);
 }
+
+SystemThemeMonitor::SystemThemeMonitor(QObject *parent) :
+    QObject(parent)
+{}
 
 // ── 单例 ──
 SystemThemeMonitor &SystemThemeMonitor::monitor()
@@ -23,13 +26,10 @@ SystemThemeMonitor &SystemThemeMonitor::monitor()
     return *instance;
 }
 
-SystemThemeMonitor::SystemThemeMonitor(QObject *parent) :
-    QObject(parent) {}
-
 // ── 同步查询当前系统主题（通过 matchMedia 立即返回） ──
 Theme SystemThemeMonitor::SystemTheme()
 {
-    const int isDark = EM_ASM_INT({return window.matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0;});
+    const int isDark = EM_ASM_INT({ return window.matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0; });
     return isDark ? Theme::Dark : Theme::Light;
 }
 
@@ -41,14 +41,14 @@ void SystemThemeMonitor::start()
     _listening = true;
 
     EM_ASM({
-            console.log('[SystemThemeMonitor] 已注册 matchMedia 监听');
-            Module._systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-            Module._systemDarkQuery.addEventListener('change', function(e) {
+        console.log('[SystemThemeMonitor] 已注册 matchMedia 监听');
+        Module._systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        Module._systemDarkQuery.addEventListener(
+            'change', function(e) {
                 console.log('[SystemThemeMonitor] 系统主题变化: ' + (e.matches ? '深色(dark)' : '浅色(light)'));
                 Module._onSystemThemeChange(e.matches ? 1 : 0);
             });
-        }
-    );
+    });
 }
 
 // ── 停止监听（页面卸载时自动清理） ──
@@ -65,7 +65,6 @@ void SystemThemeMonitor::onJsThemeChange(bool isDark)
 
 #endif // __EMSCRIPTEN__
 
-
 // ══════════════════════════════════════════════════════════════
 //  Windows 平台实现
 // ══════════════════════════════════════════════════════════════
@@ -80,15 +79,16 @@ void SystemThemeMonitor::onJsThemeChange(bool isDark)
 #define ACCENT_PALETTE_REGEDIT_PATH TEXT("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent")
 #define ACCENT_PALETTE_KEY TEXT("AccentPalette")
 
+SystemThemeMonitor::SystemThemeMonitor(QObject *parent) :
+    QThread(parent)
+{}
+
 // ── 单例 ──
 SystemThemeMonitor &SystemThemeMonitor::monitor()
 {
     static auto *instance = new SystemThemeMonitor(qApp);
     return *instance;
 }
-
-SystemThemeMonitor::SystemThemeMonitor(QObject *parent) :
-    QThread(parent) {}
 
 // ── 同步查询当前系统主题（读注册表） ──
 Theme SystemThemeMonitor::SystemTheme()
@@ -100,8 +100,8 @@ Theme SystemThemeMonitor::SystemTheme()
     DWORD size = sizeof(DWORD);
     DWORD type = 0;
     DWORD theme = 1; // 系统设置不可用时采用浅色
-    const auto result = ::RegQueryValueEx(reg, THEME_REGEDIT_KEY, nullptr, &type,
-                                          reinterpret_cast<LPBYTE>(&theme), &size);
+    const auto result =
+        ::RegQueryValueEx(reg, THEME_REGEDIT_KEY, nullptr, &type, reinterpret_cast<LPBYTE>(&theme), &size);
     ::RegCloseKey(reg);
     if (result != ERROR_SUCCESS || type != REG_DWORD || size != sizeof(DWORD))
         return Theme::Light;
@@ -125,50 +125,37 @@ void SystemThemeMonitor::stop()
 void SystemThemeMonitor::run()
 {
     // 打开深浅主题注册表项
-    ::RegOpenKeyEx(
-        HKEY_CURRENT_USER,
-        THEME_REGEDIT_PATH,
-        0,
-        KEY_NOTIFY | KEY_READ,
-        &this->_regs[0]
-    );
+    ::RegOpenKeyEx(HKEY_CURRENT_USER, THEME_REGEDIT_PATH, 0, KEY_NOTIFY | KEY_READ, &this->_regs[0]);
 
-    //打开主题配色注册表
-    ::RegOpenKeyEx(
-        HKEY_CURRENT_USER,
-        ACCENT_PALETTE_REGEDIT_PATH,
-        0,
-        KEY_NOTIFY | KEY_READ,
-        &this->_regs[1]
-    );
+    // 打开主题配色注册表
+    ::RegOpenKeyEx(HKEY_CURRENT_USER, ACCENT_PALETTE_REGEDIT_PATH, 0, KEY_NOTIFY | KEY_READ, &this->_regs[1]);
 
     // 创建事件对象
-    this->_hEvent_array[0] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); //themeChange
-    this->_hEvent_array[1] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); //accentColorChange
-    this->_hEvent_array[2] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); //exit
+    this->_hEvent_array[0] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); // themeChange
+    this->_hEvent_array[1] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); // accentColorChange
+    this->_hEvent_array[2] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); // exit
 
     // 读取失败时保留已有状态，仅使用类型、长度均有效的注册表数据。
     const auto readTheme = [this](DWORD &theme) {
         DWORD value = 1;
         DWORD size = sizeof(value);
         DWORD type = 0;
-        const auto result = ::RegQueryValueEx(_regs[0], THEME_REGEDIT_KEY, nullptr, &type,
-                                              reinterpret_cast<LPBYTE>(&value), &size);
+        const auto result =
+            ::RegQueryValueEx(_regs[0], THEME_REGEDIT_KEY, nullptr, &type, reinterpret_cast<LPBYTE>(&value), &size);
         if (result != ERROR_SUCCESS || type != REG_DWORD || size != sizeof(value))
             return false;
         theme = value;
         return true;
     };
     const auto readAccentColors = [this](QMap<SysAccentPalette, QColor> &colors) {
-        BYTE data[32] = {};
-        DWORD size = sizeof(data);
+        std::array<BYTE, 32> data{};
+        DWORD size = static_cast<DWORD>(data.size());
         DWORD type = 0;
-        const auto result = ::RegQueryValueEx(_regs[1], ACCENT_PALETTE_KEY, nullptr, &type,
-                                              data, &size);
+        const auto result = ::RegQueryValueEx(_regs[1], ACCENT_PALETTE_KEY, nullptr, &type, data.data(), &size);
         if (result != ERROR_SUCCESS || type != REG_BINARY || size < 7 * 4)
             return false;
         // 前七项分别占四字节，只在读取成功后解析 RGB。
-        for (int i = 0; i < 7; ++i)
+        for (std::size_t i = 0; i < 7; ++i)
             colors[static_cast<SysAccentPalette>(i)] = QColor(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
         return true;
     };
@@ -185,7 +172,8 @@ void SystemThemeMonitor::run()
         ::RegNotifyChangeKeyValue(this->_regs[1], TRUE, REG_NOTIFY_CHANGE_LAST_SET, this->_hEvent_array[1], TRUE);
 
         // 阻塞等待
-        const DWORD dwWait = ::WaitForMultipleObjects(3, this->_hEvent_array, FALSE, INFINITE);
+        const DWORD dwWait =
+            ::WaitForMultipleObjects(static_cast<DWORD>(_hEvent_array.size()), _hEvent_array.data(), FALSE, INFINITE);
 
         // 深浅主题变化
         if (dwWait == WAIT_OBJECT_0)

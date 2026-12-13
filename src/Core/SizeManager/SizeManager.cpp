@@ -7,13 +7,15 @@
 #include <QWidget>
 
 SizeManager::SizeManager(QObject *parent) :
-    QObject(parent) {}
+    QObject(parent)
+{}
 
 SizeManager *SizeManager::manager()
 {
     static auto *m = new SizeManager(qApp);
     return m;
 }
+
 void SizeManager::setViewportSize(QSize size)
 {
     if (size == _viewport)

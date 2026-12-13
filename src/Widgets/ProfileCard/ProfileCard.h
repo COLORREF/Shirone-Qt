@@ -5,7 +5,6 @@
 #ifndef MIZUKI_QT_PROFILECARD_H
 #define MIZUKI_QT_PROFILECARD_H
 
-#include <QPixmap>
 #include <QUrl>
 #include <QWidget>
 
@@ -18,19 +17,25 @@ class ProfileCard : public QWidget
 {
     Q_OBJECT
 
-  public:
+public:
     explicit ProfileCard(QWidget *parent);
+
     void setProfile(const QString &name, const QString &bio);
-    void setAvatar(const QPixmap &avatar);
+
+    void setAvatar(const QPixmap &avatar) const;
+
     void setCompact(bool compact);
 
-  protected:
+protected:
     void resizeEvent(QResizeEvent *event) override;
+
     void paintEvent(QPaintEvent *event) override;
 
-  private:
+private:
     void updateAvatarSize();
+
     void applyBio();
+
     QUrl _avatarUrl;
     bool _compact = false;
     QString _bioText;
@@ -40,9 +45,10 @@ class ProfileCard : public QWidget
     QLabel *_bio;
     QWidget *_accent;
 
-  private slots:
+private slots:
     void updateColors();
-    void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
+
+    void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image) const;
 };
 
 #endif // MIZUKI_QT_PROFILECARD_H

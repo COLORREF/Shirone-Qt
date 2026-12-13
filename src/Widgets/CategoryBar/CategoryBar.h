@@ -14,18 +14,26 @@ class QWidget;
 class CategoryBar : public MizukiCard
 {
     Q_OBJECT
+
 public:
     explicit CategoryBar(QWidget *parent = nullptr);
 
     // 批量替换分类项，保留当前选中项（若仍存在）。
     void setCategories(const QList<CategoryItem> &categories);
+
     // 以编程方式同步选中项；空 id 表示“首页/全部”，不会发出信号。
     void setSelectedCategory(const QString &categoryId);
-    QString selectedCategoryId() const { return _selectedId; }
+
+    [[nodiscard]] QString selectedCategoryId() const
+    {
+        return _selectedId;
+    }
 
 signals:
     void categorySelected(const QString &categoryId);
+
     void homeRequested();
+
     void archiveRequested();
 
 private:

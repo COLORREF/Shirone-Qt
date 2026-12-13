@@ -21,9 +21,14 @@ class SiteStatsCard : public SidebarCard
 {
 public:
     explicit SiteStatsCard(const QList<SiteStatsItem> &items, QWidget *parent = nullptr);
+
     // 整体替换统计行；空列表时保留卡片外壳与标题。
     void setItems(const QList<SiteStatsItem> &items);
-    const QList<SiteStatsItem> &items() const { return _items; }
+
+    [[nodiscard]] const QList<SiteStatsItem> &items() const
+    {
+        return _items;
+    }
 
 private:
     void rebuild();

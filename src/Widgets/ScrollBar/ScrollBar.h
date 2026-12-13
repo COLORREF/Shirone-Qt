@@ -14,7 +14,8 @@ class ScrollBar final : public QScrollBar
 
 public:
     explicit ScrollBar(QWidget *parent = nullptr);
+
     explicit ScrollBar(Qt::Orientation orientation, QWidget *parent = nullptr);
 };
 
-#endif //MIZUKI_QT_SCROLLBAR_H
+#endif // MIZUKI_QT_SCROLLBAR_H

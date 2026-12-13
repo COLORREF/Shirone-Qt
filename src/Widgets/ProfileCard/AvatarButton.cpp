@@ -8,8 +8,6 @@
 #include <QPainterPath>
 #include <QPaintEvent>
 #include <QImage>
-#include <QtMath>
-
 
 constexpr qreal kCornerRadius = 12.0; // 圆角半径，对齐 Shirone shape-corner-m
 
@@ -31,13 +29,10 @@ void AvatarButton::setAvatarPixmap(const QPixmap &pixmap)
     rebuildCache();
 }
 
-void AvatarButton::recalcSizeAndPixmap()
+void AvatarButton::resizeEvent(QResizeEvent *event)
 {
-    const int wh = qMax(1, width());
-    setFixedHeight(wh);
-
-    _resizeTimer.start();
-    update();
+    QPushButton::resizeEvent(event);
+    recalcSizeAndPixmap();
 }
 
 void AvatarButton::paintEvent(QPaintEvent *event)
@@ -58,20 +53,25 @@ void AvatarButton::paintEvent(QPaintEvent *event)
         painter.drawPixmap(QRectF(rect()), pixmap, QRectF(pixmap.rect()));
 }
 
-void AvatarButton::resizeEvent(QResizeEvent *event)
+bool AvatarButton::event(QEvent *event)
 {
-    QPushButton::resizeEvent(event);
-    recalcSizeAndPixmap();
+    const bool handled = QPushButton::event(event);
+    if (event->type() == QEvent::DevicePixelRatioChange)
+        _resizeTimer.start();
+    return handled;
+}
+
+void AvatarButton::recalcSizeAndPixmap()
+{
+    const int wh = qMax(1, width());
+    setFixedHeight(wh);
+
+    _resizeTimer.start();
+    update();
 }
 
 void AvatarButton::rebuildCache()
 {
     _image.rebuild(size(), devicePixelRatioF());
     update();
-}
-bool AvatarButton::event(QEvent *event)
-{
-    const bool handled = QPushButton::event(event);
-    if (event->type() == QEvent::DevicePixelRatioChange) _resizeTimer.start();
-    return handled;
 }

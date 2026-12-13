@@ -15,25 +15,35 @@ struct AnnouncementData
     bool closable = true;
     bool enabled = false;
 
-    bool hasAction() const { return !actionLabel.isEmpty() && !actionUrl.isEmpty(); }
+    [[nodiscard]] bool hasAction() const
+    {
+        return !actionLabel.isEmpty() && !actionUrl.isEmpty();
+    }
 };
 
 // 公告只展示后端文案；关闭为会话内行为，不写回后端。
 class AnnouncementCard : public SidebarCard
 {
     Q_OBJECT
+
 public:
     explicit AnnouncementCard(QWidget *parent = nullptr);
 
     void setAnnouncement(const AnnouncementData &data);
-    QString announcementId() const { return _id; }
+
+    [[nodiscard]] QString announcementId() const
+    {
+        return _id;
+    }
 
 signals:
     void dismissRequested(const QString &announcementId);
+
     void actionRequested(const QString &url);
 
 private:
     void applyVisibility();
+
     void applyAction();
 
     QLabel *_text;

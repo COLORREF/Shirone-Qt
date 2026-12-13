@@ -5,8 +5,8 @@
 #include <QLabel>
 #include <QVBoxLayout>
 
-AnnouncementCard::AnnouncementCard(QWidget *parent)
-    : SidebarCard(QStringLiteral("公告"), parent)
+AnnouncementCard::AnnouncementCard(QWidget *parent) :
+    SidebarCard(QStringLiteral("公告"), parent)
 {
     _text = new QLabel(this);
     _text->setFont(UiFont::make(14));
@@ -59,15 +59,15 @@ void AnnouncementCard::setAnnouncement(const AnnouncementData &data)
     applyVisibility();
 }
 
-void AnnouncementCard::applyAction()
-{
-    const bool hasAction = !_actionButton->text().isEmpty();
-    _actionButton->setVisible(hasAction);
-}
-
 void AnnouncementCard::applyVisibility()
 {
     // 同一条公告被关闭后保持隐藏；公告 id 变化时重新出现。
     const bool dismissed = !_id.isEmpty() && _id == _dismissedId;
     setVisible(_enabled && !dismissed);
+}
+
+void AnnouncementCard::applyAction()
+{
+    const bool hasAction = !_actionButton->text().isEmpty();
+    _actionButton->setVisible(hasAction);
 }

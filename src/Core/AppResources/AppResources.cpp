@@ -22,8 +22,7 @@ namespace
         const auto o = json.object();
         switch (id)
         {
-            case ConfigId::home_text :
-            {
+            case ConfigId::home_text: {
                 data->homeText.title = o["title"].toString();
                 data->homeText.subtitles.clear();
                 for (const auto &text: o["subtitles"].toArray())
@@ -32,13 +31,11 @@ namespace
                 data->today = QDate::fromString(o["today"].toString(), Qt::ISODate);
                 break;
             }
-            case ConfigId::profile :
-            {
+            case ConfigId::profile: {
                 data->profile = {o["name"].toString(), o["bio"].toString(), o["avatar_url"].toString()};
                 break;
             }
-            case ConfigId::announcement :
-            {
+            case ConfigId::announcement: {
                 auto &a = data->announcement;
                 a.id = o["id"].toString();
                 a.title = o["title"].toString();
@@ -52,8 +49,7 @@ namespace
                 data->hasAnnouncement = a.enabled;
                 break;
             }
-            case ConfigId::music :
-            {
+            case ConfigId::music: {
                 auto &m = data->music;
                 m.tracks.clear();
                 m.enabled = o["enabled"].toBool();
@@ -63,25 +59,17 @@ namespace
                 for (const auto &value: o["tracks"].toArray())
                 {
                     const auto t = value.toObject();
-                    m.tracks.append({
-                        t["id"].toString(),
-                        t["title"].toString(),
-                        t["artist"].toString(),
-                        t["cover_url"].toString(),
-                        t["duration_seconds"].toInt(-1)
-                    });
+                    m.tracks.append({t["id"].toString(), t["title"].toString(), t["artist"].toString(),
+                                     t["cover_url"].toString(), t["duration_seconds"].toInt(-1)});
                 }
                 break;
             }
-            case ConfigId::categories :
-            case ConfigId::series :
-            case ConfigId::tags :
-            {
-                auto &items = id == ConfigId::categories
-                                  ? data->categories
-                                  : id == ConfigId::series
-                                        ? data->series
-                                        : data->tags;
+            case ConfigId::categories:
+            case ConfigId::series:
+            case ConfigId::tags: {
+                auto &items = id == ConfigId::categories ? data->categories
+                              : id == ConfigId::series   ? data->series
+                                                         : data->tags;
                 items.clear();
                 for (const auto &value: json.array())
                 {
@@ -90,8 +78,7 @@ namespace
                 }
                 break;
             }
-            case ConfigId::stats :
-            {
+            case ConfigId::stats: {
                 auto &s = data->stats;
                 s.posts = o["posts"].toInt();
                 s.moments = o["moments"].toInt();
@@ -103,8 +90,7 @@ namespace
                 s.lastActivity = o["last_activity"].toString(QStringLiteral("—"));
                 break;
             }
-            case ConfigId::calendar :
-            {
+            case ConfigId::calendar: {
                 data->calendarDays.clear();
                 for (const auto &value: json.array())
                 {
@@ -114,8 +100,7 @@ namespace
                 }
                 break;
             }
-            case ConfigId::posts :
-            {
+            case ConfigId::posts: {
                 data->posts.clear();
                 for (const auto &value: json.array())
                 {
@@ -138,8 +123,8 @@ namespace
                 }
                 break;
             }
-            case ConfigId::banner :
-            case ConfigId::fonts :
+            case ConfigId::banner:
+            case ConfigId::fonts:
                 break;
         }
     }
@@ -149,62 +134,6 @@ AppResources &AppResources::instance()
 {
     static AppResources resources;
     return resources;
-}
-
-AppResources::AppResources()
-{
-    connect(&ResourceManager::manager(), &ResourceManager::resourceFinished, this,
-            &AppResources::onResourceFinished);
-}
-
-const QList<QUrl> &AppResources::bannerImages(bool mobile, bool dark) const
-{
-    if (mobile)
-        return dark ? _banner.mobileDark : _banner.mobileLight;
-    return dark ? _banner.desktopDark : _banner.desktopLight;
-}
-
-void AppResources::applyConfig(ConfigId id, const QJsonDocument &json)
-{
-    if (id == ConfigId::fonts)
-    {
-        _fonts = json.array();
-        return;
-    }
-    if (id != ConfigId::banner)
-    {
-        parseHomeSection(id, json, &_home);
-        return;
-    }
-    const auto object = json.object();
-    // Media paths are relative to the site entry, not the config/ directory.
-    const auto base = _baseUrl;
-    auto urls = [&object, &base](const char *viewport, const char *theme) {
-        QList<QUrl> result;
-        for (const auto &value: object[viewport].toObject()[theme].toArray())
-            if (!value.toString().isEmpty())
-                result.append(base.resolved(QUrl(value.toString())));
-        return result;
-    };
-    _banner = {
-        urls("desktop", "light"),
-        urls("desktop", "dark"),
-        urls("mobile", "light"),
-        urls("mobile", "dark")
-    };
-}
-
-QNetworkReply *AppResources::requestImage(const QUrl &url, QObject *requester, bool needPixmap, int timeoutMs)
-{
-    const auto resolvedUrl = resourceUrl(url);
-    auto *request = ResourceManager::manager().loadResource(resolvedUrl, this, timeoutMs);
-    _imageRequests.insert(request, {requester, resolvedUrl, needPixmap});
-    connect(requester, &QObject::destroyed, request, [this, request] {
-        // 先移除请求者记录再取消，避免向析构中的控件发送图片。
-        _imageRequests.remove(request);
-        request->abort();
-    });
-    return request;
 }
 
 void AppResources::initialize(const QUrl &baseUrl)
@@ -222,9 +151,99 @@ void AppResources::initialize(const QUrl &baseUrl)
     {
         const auto id = static_cast<ConfigId>(configs.value(i));
         const auto path = ResourcePath::Server::configPath(id);
-        _configRequests.insert(ResourceManager::manager().loadResource(baseUrl.resolved(QUrl(path)), this),
-                               id);
+        _configRequests.insert(ResourceManager::manager().loadResource(baseUrl.resolved(QUrl(path)), this), id);
     }
+}
+
+const QList<QUrl> &AppResources::bannerImages(bool mobile, bool dark) const
+{
+    if (mobile)
+        return dark ? _banner.mobileDark : _banner.mobileLight;
+    return dark ? _banner.desktopDark : _banner.desktopLight;
+}
+
+QNetworkReply *AppResources::requestImage(const QUrl &url, QObject *requester, bool needPixmap, int timeoutMs)
+{
+    const auto resolvedUrl = resourceUrl(url);
+    auto *request = ResourceManager::manager().loadResource(resolvedUrl, this, timeoutMs);
+    _imageRequests.insert(request, {requester, resolvedUrl, needPixmap});
+    connect(requester, &QObject::destroyed, request, [this, request] {
+        // 先移除请求者记录再取消，避免向析构中的控件发送图片。
+        _imageRequests.remove(request);
+        request->abort();
+    });
+    return request;
+}
+
+AppResources::AppResources()
+{
+    connect(&ResourceManager::manager(), &ResourceManager::resourceFinished, this, &AppResources::onResourceFinished);
+}
+
+void AppResources::fail(const QString &error)
+{
+    // 先清除本批次记录再取消，避免 abort 触发的 finished 被当作有效结果。
+    const auto requests = _configRequests.keys() + _fontRequests.keys();
+    _configRequests.clear();
+    _fontRequests.clear();
+    _loading = false;
+    for (auto *request: requests)
+        request->abort();
+    emit failed(error);
+}
+
+void AppResources::applyConfig(ConfigId id, const QJsonDocument &json)
+{
+    if (id == ConfigId::fonts)
+    {
+        _fonts = json.array();
+        return;
+    }
+    if (id != ConfigId::banner)
+    {
+        parseHomeSection(id, json, &_home);
+        return;
+    }
+    const auto object = json.object();
+    // Media paths are relative to the site entry, not the config/ directory.
+    const auto base = _baseUrl;
+    const auto urls = [&object, &base](const char *viewport, const char *theme) {
+        QList<QUrl> result;
+        for (const auto &value: object[viewport].toObject()[theme].toArray())
+            if (!value.toString().isEmpty())
+                result.append(base.resolved(QUrl(value.toString())));
+        return result;
+    };
+    _banner = {urls("desktop", "light"), urls("desktop", "dark"), urls("mobile", "light"), urls("mobile", "dark")};
+}
+
+void AppResources::loadFonts()
+{
+    const auto base = _baseUrl;
+    for (const auto &value: _fonts)
+    {
+        const auto path = value.toString();
+        qDebug() << "[Fonts] downloading" << base.resolved(QUrl(path));
+        auto *request = ResourceManager::manager().loadResource(base.resolved(QUrl(path)), this);
+        _fontRequests.insert(request, path);
+    }
+    if (_fontRequests.isEmpty())
+        finishInitialization();
+}
+
+void AppResources::finishInitialization()
+{
+    QFont font;
+    font.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
+    font.setPixelSize(16);
+    QApplication::setFont(font);
+    const QFontInfo actual(QApplication::font());
+    qDebug() << "[Fonts] application font" << font.families() << "pixelSize=" << font.pixelSize()
+             << "weight=" << font.weight() << "resolvedFamily=" << actual.family()
+             << "resolvedStyle=" << actual.styleName() << "exactMatch=" << actual.exactMatch();
+    _loading = false;
+    _ready = true;
+    emit ready();
 }
 
 void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &bytes, const QString &error)
@@ -259,7 +278,7 @@ void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &
         }
         const int fontId = QFontDatabase::addApplicationFontFromData(bytes);
         qDebug() << "[Fonts] registered" << path << "bytes=" << bytes.size() << "id=" << fontId
-                << "families=" << QFontDatabase::applicationFontFamilies(fontId);
+                 << "families=" << QFontDatabase::applicationFontFamilies(fontId);
         if (fontId < 0)
         {
             fail(QStringLiteral("无法注册字体：%1").arg(path));
@@ -287,7 +306,8 @@ void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &
     }
 }
 
-void AppResources::deliverImage(const QImage &image, QPointer<QObject> requester, const QUrl &url, bool needPixmap)
+void AppResources::deliverImage(const QImage &image, const QPointer<QObject> &requester, const QUrl &url,
+                                bool needPixmap)
 {
     if (!requester)
         return;
@@ -297,7 +317,7 @@ void AppResources::deliverImage(const QImage &image, QPointer<QObject> requester
         convertPixmap(image, requester, url);
 }
 
-void AppResources::convertPixmap(const QImage &image, QPointer<QObject> requester, const QUrl &url)
+void AppResources::convertPixmap(const QImage &image, const QPointer<QObject> &requester, const QUrl &url)
 {
     if (image.isNull())
     {
@@ -318,45 +338,4 @@ void AppResources::convertPixmap(const QImage &image, QPointer<QObject> requeste
             emit pixmapReady(requester, url, watcher->result());
     });
     watcher->setFuture(QtConcurrent::run([image] { return QPixmap::fromImage(image); }));
-}
-
-void AppResources::loadFonts()
-{
-    const auto base = _baseUrl;
-    for (const auto &value: _fonts)
-    {
-        const auto path = value.toString();
-        qDebug() << "[Fonts] downloading" << base.resolved(QUrl(path));
-        auto *request = ResourceManager::manager().loadResource(base.resolved(QUrl(path)), this);
-        _fontRequests.insert(request, path);
-    }
-    if (_fontRequests.isEmpty())
-        finishInitialization();
-}
-
-void AppResources::finishInitialization()
-{
-    QFont font;
-    font.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
-    font.setPixelSize(16);
-    QApplication::setFont(font);
-    const QFontInfo actual(QApplication::font());
-    qDebug() << "[Fonts] application font" << font.families() << "pixelSize=" << font.pixelSize()
-            << "weight=" << font.weight() << "resolvedFamily=" << actual.family()
-            << "resolvedStyle=" << actual.styleName() << "exactMatch=" << actual.exactMatch();
-    _loading = false;
-    _ready = true;
-    emit ready();
-}
-
-void AppResources::fail(const QString &error)
-{
-    // 先清除本批次记录再取消，避免 abort 触发的 finished 被当作有效结果。
-    const auto requests = _configRequests.keys() + _fontRequests.keys();
-    _configRequests.clear();
-    _fontRequests.clear();
-    _loading = false;
-    for (auto *request: requests)
-        request->abort();
-    emit failed(error);
 }

@@ -22,7 +22,7 @@ void MizukiButton::setCornerRadius(const int radius)
 
 int MizukiButton::cornerRadius() const
 {
-    if (auto *s = qobject_cast<MizukiButtonStyle *>(style()))
+    if (const auto *s = qobject_cast<MizukiButtonStyle *>(style()))
         return s->cornerRadius();
     return 0;
 }

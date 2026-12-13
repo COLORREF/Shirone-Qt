@@ -23,7 +23,8 @@ class MizukiButtonStyle : public QProxyStyle
 public:
     explicit MizukiButtonStyle(QPushButton *parent);
 
-    void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const override;
+    void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
+                     const QWidget *widget) const override;
 
     void setCornerRadius(int radius);
 

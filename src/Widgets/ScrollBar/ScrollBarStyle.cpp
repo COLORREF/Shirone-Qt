@@ -12,9 +12,11 @@
 
 #include "Core/Defs.h"
 #include "Core/Paltette/Palette.h"
-#include "Core/Theme/ThemeModeController.h"
 
-static QColor thumbColor() { return Palette::instance()[ColorRole::ScrollbarBg]; }
+static QColor thumbColor()
+{
+    return Palette::instance()[ColorRole::ScrollbarBg];
+}
 
 // ══════════════════════════════════════════════
 //  ScrollBarStyle
@@ -28,7 +30,8 @@ ScrollBarStyle::ScrollBarStyle(QScrollBar *parent) :
     parent->setAttribute(Qt::WA_OpaquePaintEvent, false);
 }
 
-void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *painter, const QWidget *widget) const
+void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *painter,
+                                        const QWidget *widget) const
 {
     if (control != CC_ScrollBar)
     {
@@ -56,14 +59,13 @@ void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOpti
     const QRectF addArrowRect = isHorizontal
                                     ? QRectF{grooveRect.topRight(), rect.bottomRight()}.adjusted(8, 4, -3, -4)
                                     : QRectF{grooveRect.bottomLeft(), rect.bottomRight()}.adjusted(4, 6, -4, -5);
-    const QRectF subArrowRect = isHorizontal
-                                    ? QRectF{rect.topLeft(), grooveRect.bottomLeft()}.adjusted(3, 4, -8, -4)
-                                    : QRectF{rect.topLeft(), grooveRect.topRight()}.adjusted(4, 5, -4, -6);
+    const QRectF subArrowRect = isHorizontal ? QRectF{rect.topLeft(), grooveRect.bottomLeft()}.adjusted(3, 4, -8, -4)
+                                             : QRectF{rect.topLeft(), grooveRect.topRight()}.adjusted(4, 5, -4, -6);
 
     // 滑块（两端各缩 1px，增大与箭头间距）
-    const QRectF slider = isHorizontal
-                              ? QRectF(sliderRect.left() + 1, center - sliderCenterOff, sliderRect.width() - 2, sliderThick)
-                              : QRectF(center - sliderCenterOff, sliderRect.top() + 1, sliderThick, sliderRect.height() - 2);
+    const QRectF slider =
+        isHorizontal ? QRectF(sliderRect.left() + 1, center - sliderCenterOff, sliderRect.width() - 2, sliderThick)
+                     : QRectF(center - sliderCenterOff, sliderRect.top() + 1, sliderThick, sliderRect.height() - 2);
 
     const qreal sliderRadius = (isHorizontal ? slider.height() : slider.width()) / 2.0;
 
@@ -86,9 +88,7 @@ void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOpti
 
     // ── 轨道背景（直角） ──
     {
-        painter->setBrush(
-            Palette::instance()[ColorRole::PageBg]
-        );
+        painter->setBrush(Palette::instance()[ColorRole::PageBg]);
     }
     painter->drawRect(rect);
 
@@ -106,11 +106,11 @@ int ScrollBarStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, 
 {
     switch (metric)
     {
-        case PM_ScrollBarExtent :
+        case PM_ScrollBarExtent:
             return 15;
-        case PM_ScrollBarSliderMin :
+        case PM_ScrollBarSliderMin:
             return 18;
-        default :
+        default:
             break;
     }
     return QProxyStyle::pixelMetric(metric, option, widget);
@@ -123,27 +123,27 @@ void ScrollBarStyle::drawArrow(QPainter *painter, const QRectF &arrowRect, Direc
 
     switch (dir)
     {
-        case Direction::Right :
+        case Direction::Right:
             p1 = arrowRect.topLeft();
             p2 = arrowRect.bottomLeft();
             p3 = QPointF(arrowRect.right(), arrowRect.center().y());
             break;
-        case Direction::Left :
+        case Direction::Left:
             p1 = arrowRect.topRight();
             p2 = arrowRect.bottomRight();
             p3 = QPointF(arrowRect.left(), arrowRect.center().y());
             break;
-        case Direction::Down :
+        case Direction::Down:
             p1 = arrowRect.topLeft();
             p2 = arrowRect.topRight();
             p3 = QPointF(arrowRect.center().x(), arrowRect.bottom());
             break;
-        case Direction::Up :
+        case Direction::Up:
             p1 = arrowRect.bottomLeft();
             p2 = arrowRect.bottomRight();
             p3 = QPointF(arrowRect.center().x(), arrowRect.top());
             break;
-        default :
+        default:
             return;
     }
 

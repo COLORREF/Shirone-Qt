@@ -29,7 +29,10 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+
     void paintEvent(QPaintEvent *event) override;
+
+    bool event(QEvent *event) override;
 
 private slots:
     /// 保持正方形并请求重绘
@@ -38,8 +41,8 @@ private slots:
 private:
     ImageRenderCache _image;
     QTimer _resizeTimer;
+
     void rebuildCache();
-    bool event(QEvent *event) override;
 };
 
-#endif //MIZUKI_QT_AVATARBUTTON_H
+#endif // MIZUKI_QT_AVATARBUTTON_H

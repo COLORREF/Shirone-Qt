@@ -14,11 +14,12 @@ class ScrollAreaStyle : public QProxyStyle
 
 public:
     explicit ScrollAreaStyle(QScrollArea *parent);
-    
-    void drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const override;
 
-    void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const override;
+    void drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter,
+                       const QWidget *widget) const override;
+
+    void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
+                     const QWidget *widget) const override;
 };
 
-
-#endif //MIZUKI_QT_SCROLLAREASTYLE_H
+#endif // MIZUKI_QT_SCROLLAREASTYLE_H

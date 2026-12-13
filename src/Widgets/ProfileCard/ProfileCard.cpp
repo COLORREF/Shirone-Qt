@@ -7,10 +7,10 @@
 #include "AvatarButton.h"
 #include "Core/AppResources/AppResources.h"
 #include "ProfileCard.h"
+#include <array>
 #include "Widgets/CardControls/CardButton.h"
 
 #include <QLabel>
-#include <QHBoxLayout>
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
@@ -21,9 +21,13 @@
 
 constexpr int kCornerRadius = UiMetrics::CardRadius;
 
-ProfileCard::ProfileCard(QWidget *parent)
-    : QWidget(parent), _cardLayout(new QVBoxLayout(this)), _avatar(new AvatarButton(this)),
-      _name(new QLabel(this)), _bio(new QLabel(this)), _accent(new QWidget(this))
+ProfileCard::ProfileCard(QWidget *parent) :
+    QWidget(parent),
+    _cardLayout(new QVBoxLayout(this)),
+    _avatar(new AvatarButton(this)),
+    _name(new QLabel(this)),
+    _bio(new QLabel(this)),
+    _accent(new QWidget(this))
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     setAttribute(Qt::WA_TranslucentBackground, false);
@@ -64,16 +68,22 @@ ProfileCard::ProfileCard(QWidget *parent)
     links->setContentsMargins(0, 0, 0, 0);
     links->setSpacing(UiMetrics::ProfileLinks::Gap);
     links->addStretch();
-    const struct { SvgIcon::Kind icon; const char *name; } socials[] = {
-        {SvgIcon::Kind::XTwitter, "X"},
-        {SvgIcon::Kind::Steam, "Steam"},
-        {SvgIcon::Kind::GitHub, "GitHub"},
-    };
-    for (const auto &social : socials)
+    struct SocialLink
     {
-        const auto name = QString::fromLatin1(social.name);
-        auto *button = new CardButton(social.icon, name, CardButton::Style::Standard,
-                                      UiMetrics::IconButton::StandardSize, this);
+        SvgIcon::Kind icon;
+        const char *name;
+    };
+
+    constexpr std::array<SocialLink, 3> socials = {{
+        {.icon = SvgIcon::Kind::XTwitter, .name = "X"},
+        {.icon = SvgIcon::Kind::Steam, .name = "Steam"},
+        {.icon = SvgIcon::Kind::GitHub, .name = "GitHub"},
+    }};
+    for (const auto &[icon, n]: socials)
+    {
+        const auto name = QString::fromLatin1(n);
+        auto *button =
+            new CardButton(icon, name, CardButton::Style::Standard, UiMetrics::IconButton::StandardSize, this);
         button->setObjectName(QStringLiteral("profileLink%1").arg(name));
         links->addWidget(button);
     }
@@ -98,15 +108,6 @@ ProfileCard::ProfileCard(QWidget *parent)
     }
 }
 
-void ProfileCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
-{
-    if (requester == this && url == _avatarUrl)
-    {
-        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
-        setAvatar(image);
-    }
-}
-
 void ProfileCard::setProfile(const QString &name, const QString &bio)
 {
     _name->setText(name);
@@ -114,18 +115,25 @@ void ProfileCard::setProfile(const QString &name, const QString &bio)
     applyBio();
 }
 
-void ProfileCard::setAvatar(const QPixmap &avatar)
+void ProfileCard::setAvatar(const QPixmap &avatar) const
 {
     _avatar->setAvatarPixmap(avatar);
 }
 
-void ProfileCard::applyBio()
+void ProfileCard::setCompact(bool compact)
 {
-    _bio->setText(
-        QStringLiteral("<p style='line-height:%1px; margin:0'>%2</p>")
-            .arg(UiMetrics::Profile::BioLineHeight)
-            .arg(_bioText.toHtmlEscaped()));
-    updateGeometry();
+    if (_compact == compact)
+        return;
+    _compact = compact;
+    _cardLayout->setContentsMargins(UiMetrics::CardPadding, compact ? 16 : UiMetrics::CardPadding,
+                                    UiMetrics::CardPadding, UiMetrics::CardPadding);
+    updateAvatarSize();
+}
+
+void ProfileCard::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    updateAvatarSize();
 }
 
 // ── 绘制圆角卡片背景 + 边框（颜色直接从 Palette 获取） ──
@@ -144,31 +152,6 @@ void ProfileCard::paintEvent(QPaintEvent *event)
     painter.fillPath(bgPath, Palette::instance()[ColorRole::CardBg]);
 }
 
-void ProfileCard::updateColors()
-{
-
-    QPalette namePalette = _name->palette();
-    namePalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurface]);
-    _name->setPalette(namePalette);
-    QPalette bioPalette = _bio->palette();
-    bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
-    _bio->setPalette(bioPalette);
-    _accent->setStyleSheet(QStringLiteral("background-color:%1; border-radius:2px;")
-                               .arg(Palette::instance()[ColorRole::Primary].name()));
-
-    update();
-}
-
-void ProfileCard::setCompact(bool compact)
-{
-    if (_compact == compact)
-        return;
-    _compact = compact;
-    _cardLayout->setContentsMargins(UiMetrics::CardPadding, compact ? 16 : UiMetrics::CardPadding,
-                                    UiMetrics::CardPadding, UiMetrics::CardPadding);
-    updateAvatarSize();
-}
-
 void ProfileCard::updateAvatarSize()
 {
     const int available = qMax(1, width() - 2 * UiMetrics::CardPadding);
@@ -176,8 +159,33 @@ void ProfileCard::updateAvatarSize()
     updateGeometry();
 }
 
-void ProfileCard::resizeEvent(QResizeEvent *event)
+void ProfileCard::applyBio()
 {
-    QWidget::resizeEvent(event);
-    updateAvatarSize();
+    _bio->setText(QStringLiteral("<p style='line-height:%1px; margin:0'>%2</p>")
+                      .arg(UiMetrics::Profile::BioLineHeight)
+                      .arg(_bioText.toHtmlEscaped()));
+    updateGeometry();
+}
+
+void ProfileCard::updateColors()
+{
+    QPalette namePalette = _name->palette();
+    namePalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurface]);
+    _name->setPalette(namePalette);
+    QPalette bioPalette = _bio->palette();
+    bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
+    _bio->setPalette(bioPalette);
+    _accent->setStyleSheet(
+        QStringLiteral("background-color:%1; border-radius:2px;").arg(Palette::instance()[ColorRole::Primary].name()));
+
+    update();
+}
+
+void ProfileCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image) const
+{
+    if (requester == this && url == _avatarUrl)
+    {
+        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
+        setAvatar(image);
+    }
 }

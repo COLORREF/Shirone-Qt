@@ -9,7 +9,8 @@ class QPainter;
 class SvgIcon
 {
 public:
-    enum class Kind {
+    enum class Kind
+    {
         Article,
         Forum,
         Folder,
@@ -40,7 +41,9 @@ public:
         GitHub,
         Count
     };
+
     static QString resourcePath(Kind icon);
+
     static void paint(QPainter &painter, Kind icon, const QRectF &rect, QColor color);
 };
 

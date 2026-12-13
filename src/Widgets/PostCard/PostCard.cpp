@@ -5,7 +5,6 @@
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QPainter>
 #include <QPainterPath>
-#include <QResizeEvent>
 #include <QTextLayout>
 #include <QtMath>
 
@@ -20,7 +19,8 @@ namespace
     };
 
     // 测量和绘制使用同一设备的字体度量。摘要末行省略，不裁切字形。
-    TextBlock wrapText(const QString &text, const QFont &font, QRectF area, qreal lineHeight, const QPaintDevice *device, int maxLines = 0)
+    TextBlock wrapText(const QString &text, const QFont &font, QRectF area, qreal lineHeight,
+                       const QPaintDevice *device, int maxLines = 0)
     {
         TextBlock block;
         block.rect = area;
@@ -40,15 +40,15 @@ namespace
             QString value = text.mid(line.textStart(), line.textLength()).trimmed();
             if (maxLines && block.lines.size() == maxLines - 1)
             {
-                value = QFontMetricsF(font, device)
-                        .elidedText(text.mid(line.textStart()), Qt::ElideRight, area.width());
+                value =
+                    QFontMetricsF(font, device).elidedText(text.mid(line.textStart()), Qt::ElideRight, area.width());
                 block.lines.append(value);
                 break;
             }
             block.lines.append(value);
         }
         layout.endLayout();
-        block.rect.setHeight(block.lines.size() * block.lineHeight);
+        block.rect.setHeight(static_cast<qreal>(block.lines.size()) * block.lineHeight);
         return block;
     }
 
@@ -61,8 +61,7 @@ namespace
         for (const auto &line: block.lines)
         {
             painter.drawText(
-                QPointF(block.rect.left(), top + (block.lineHeight - metrics.height()) / 2 + metrics.ascent()),
-                line);
+                QPointF(block.rect.left(), top + (block.lineHeight - metrics.height()) / 2 + metrics.ascent()), line);
             top += block.lineHeight;
         }
     }
@@ -83,7 +82,7 @@ namespace
 
 struct PostCard::Layout
 {
-    int height;
+    int height{};
     QRectF cover;
     QRectF rail;
     QRectF badge;
@@ -95,7 +94,9 @@ struct PostCard::Layout
     QList<TagItem> tags;
 };
 
-PostCard::PostCard(const PostCardData &data, QWidget *parent) : MizukiCard(parent), _data(data)
+PostCard::PostCard(const PostCardData &data, QWidget *parent) :
+    MizukiCard(parent),
+    _data(data)
 {
     setBorderVisible(false);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -104,6 +105,138 @@ PostCard::PostCard(const PostCardData &data, QWidget *parent) : MizukiCard(paren
     connect(&AppResources::instance(), &AppResources::pixmapReady, this, &PostCard::onPixmapReady);
     requestCover();
     updateLayout();
+}
+
+void PostCard::setData(const PostCardData &data)
+{
+    const bool changed = data.id != _data.id || data.hasCover != _data.hasCover || data.coverUrl != _data.coverUrl;
+    _data = data;
+    if (changed)
+    {
+        clearCover();
+        requestCover();
+    }
+    updateLayout();
+}
+
+void PostCard::setCover(const QPixmap &cover)
+{
+    _cover.setSource(cover.toImage());
+    updateLayout();
+}
+
+void PostCard::clearCover()
+{
+    _cover.setSource(QImage());
+    updateLayout();
+}
+
+void PostCard::setCompact(bool compact)
+{
+    if (_compact == compact)
+        return;
+    _compact = compact;
+    updateLayout();
+}
+
+int PostCard::heightForWidth(int width) const
+{
+    return calculateLayout(width).height;
+}
+
+QSize PostCard::sizeHint() const
+{
+    return {760, heightForWidth(760)};
+}
+
+void PostCard::paintEvent(QPaintEvent *event)
+{
+    MizukiCard::paintEvent(event);
+    const auto layout = calculateLayout(width());
+    const auto &colors = Palette::instance();
+    QPainter painter(this);
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(colors[ColorRole::Primary]);
+    if (!layout.accent.isEmpty())
+        painter.drawRoundedRect(layout.accent, 2, 2);
+    if (!layout.badge.isEmpty())
+    {
+        painter.setBrush(colors[_data.pinned ? ColorRole::PrimaryContainer : ColorRole::TertiaryContainer]);
+        painter.drawRoundedRect(layout.badge, 12, 12);
+        SvgIcon::paint(painter, _data.pinned ? SvgIcon::Kind::Pin : SvgIcon::Kind::Lock,
+                       layout.badge.adjusted(5, 5, -5, -5),
+                       colors[_data.pinned ? ColorRole::OnPrimaryContainer : ColorRole::OnTertiaryContainer]);
+        if (_data.pinned && _data.encrypted)
+        {
+            const QRectF lock(layout.badge.right() - 11, layout.badge.top() - 6, 16, 16);
+            painter.setBrush(colors[ColorRole::TertiaryContainer]);
+            painter.drawEllipse(lock);
+            SvgIcon::paint(painter, SvgIcon::Kind::Lock, lock.adjusted(3, 3, -3, -3),
+                           colors[ColorRole::OnTertiaryContainer]);
+        }
+    }
+    drawTextBlock(painter, layout.title, colors[underMouse() ? ColorRole::Primary : ColorRole::OnSurface]);
+    SvgIcon::paint(painter, SvgIcon::Kind::Chevron, layout.arrow, colors[ColorRole::Primary]);
+    painter.setFont(UiFont::make(14, QFont::Medium));
+    for (const auto &item: layout.meta)
+    {
+        const QRectF badge(item.rect.left(), item.rect.top(), 32, 32);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(colors[ColorRole::BtnRegularBg]);
+        painter.drawRoundedRect(badge, 8, 8);
+        SvgIcon::paint(painter, item.icon, badge.adjusted(6, 6, -6, -6), colors[ColorRole::BtnContent]);
+        painter.setPen(colors[ColorRole::OnSurfaceVariant]);
+        const QRectF textRect = item.rect.adjusted(40, 0, 0, 0);
+        painter.drawText(textRect, Qt::AlignVCenter,
+                         QFontMetricsF(painter.font(), this).elidedText(item.text, Qt::ElideRight, textRect.width()));
+    }
+    drawTextBlock(painter, layout.description, colors[ColorRole::OnSurfaceVariant]);
+    painter.setFont(UiFont::make(12, QFont::Medium));
+    for (const auto &tag: layout.tags)
+    {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(colors[ColorRole::BtnRegularBg]);
+        painter.drawRoundedRect(tag.rect, 8, 8);
+        painter.setPen(colors[ColorRole::ContentMeta]);
+        const QRectF textRect = tag.rect.adjusted(8, 0, -8, 0);
+        painter.drawText(textRect, Qt::AlignVCenter,
+                         QFontMetricsF(painter.font(), this).elidedText(tag.text, Qt::ElideRight, textRect.width()));
+    }
+    if (!layout.cover.isEmpty())
+    {
+        QPainterPath clip;
+        clip.addRoundedRect(layout.cover, _compact ? 12 : 8, _compact ? 12 : 8);
+        painter.setClipPath(clip);
+        painter.fillRect(layout.cover, colors[ColorRole::BtnRegularBg]);
+        if (!_cover.pixmap().isNull())
+            painter.drawPixmap(layout.cover, _cover.pixmap(), QRectF(_cover.pixmap().rect()));
+    }
+    else if (!layout.rail.isEmpty())
+    {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(colors[ColorRole::BtnRegularBg]);
+        painter.drawRoundedRect(layout.rail, 12, 12);
+        SvgIcon::paint(painter, SvgIcon::Kind::Chevron, QRectF(layout.rail.center() - QPointF(18, 18), QSizeF(36, 36)),
+                       colors[ColorRole::Primary]);
+    }
+}
+
+void PostCard::resizeEvent(QResizeEvent *event)
+{
+    MizukiCard::resizeEvent(event);
+    updateLayout();
+}
+
+bool PostCard::event(QEvent *event)
+{
+    const bool handled = MizukiCard::event(event);
+    if (event->type() == QEvent::DevicePixelRatioChange || event->type() == QEvent::FontChange ||
+        event->type() == QEvent::ApplicationFontChange)
+        updateLayout();
+    if (event->type() == QEvent::Enter || event->type() == QEvent::Leave)
+        update();
+    return handled;
 }
 
 PostCard::Layout PostCard::calculateLayout(int width) const
@@ -148,10 +281,8 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     const QFont metaFont = UiFont::make(14, QFont::Medium);
     const QFontMetricsF metaMetrics(metaFont, this);
     const qreal metaRowHeight = qMax(32.0, metaMetrics.height());
-    QList<MetaItem> items = {
-        {.icon = SvgIcon::Kind::Calendar, .text = _data.date, .rect = {}},
-        {.icon = SvgIcon::Kind::Book, .text = _data.category, .rect = {}}
-    };
+    QList<MetaItem> items = {{.icon = SvgIcon::Kind::Calendar, .text = _data.date, .rect = {}},
+                             {.icon = SvgIcon::Kind::Book, .text = _data.category, .rect = {}}};
     if (!_data.wordCount.isEmpty())
         items.append({.icon = SvgIcon::Kind::Article, .text = _data.wordCount, .rect = {}});
     qreal x = padding;
@@ -171,8 +302,8 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     if (!_data.description.isEmpty())
     {
         y += 12;
-        result.description = wrapText(_data.description, UiFont::make(14), QRectF(padding, y, available, 0),
-                                      14 * 1.6, this, 2);
+        result.description =
+            wrapText(_data.description, UiFont::make(14), QRectF(padding, y, available, 0), 14 * 1.6, this, 2);
         y += result.description.rect.height();
     }
     if (!_data.tags.isEmpty())
@@ -205,67 +336,6 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     return result;
 }
 
-int PostCard::heightForWidth(int width) const
-{
-    return calculateLayout(width).height;
-}
-
-QSize PostCard::sizeHint() const
-{
-    return {760, heightForWidth(760)};
-}
-
-void PostCard::setCompact(bool compact)
-{
-    if (_compact == compact)
-        return;
-    _compact = compact;
-    updateLayout();
-}
-
-void PostCard::setData(const PostCardData &data)
-{
-    const bool changed =
-            data.id != _data.id || data.hasCover != _data.hasCover || data.coverUrl != _data.coverUrl;
-    _data = data;
-    if (changed)
-    {
-        clearCover();
-        requestCover();
-    }
-    updateLayout();
-}
-
-void PostCard::requestCover()
-{
-    _coverUrl = _data.hasCover && !_data.coverUrl.isEmpty()
-                    ? AppResources::instance().resourceUrl(_data.coverUrl)
-                    : QUrl();
-    if (!_coverUrl.isEmpty())
-        AppResources::instance().requestImage(_coverUrl, this);
-}
-
-void PostCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
-{
-    if (requester == this && url == _coverUrl)
-    {
-        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
-        setCover(image);
-    }
-}
-
-void PostCard::setCover(const QPixmap &cover)
-{
-    _cover.setSource(cover.toImage());
-    updateLayout();
-}
-
-void PostCard::clearCover()
-{
-    _cover.setSource(QImage());
-    updateLayout();
-}
-
 void PostCard::updateLayout()
 {
     const auto layout = calculateLayout(width());
@@ -276,96 +346,19 @@ void PostCard::updateLayout()
     update();
 }
 
-void PostCard::resizeEvent(QResizeEvent *event)
+void PostCard::requestCover()
 {
-    MizukiCard::resizeEvent(event);
-    updateLayout();
+    _coverUrl =
+        _data.hasCover && !_data.coverUrl.isEmpty() ? AppResources::instance().resourceUrl(_data.coverUrl) : QUrl();
+    if (!_coverUrl.isEmpty())
+        AppResources::instance().requestImage(_coverUrl, this);
 }
 
-bool PostCard::event(QEvent *event)
+void PostCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
 {
-    const bool handled = MizukiCard::event(event);
-    if (event->type() == QEvent::DevicePixelRatioChange || event->type() == QEvent::FontChange ||
-        event->type() == QEvent::ApplicationFontChange)
-        updateLayout();
-    if (event->type() == QEvent::Enter || event->type() == QEvent::Leave)
-        update();
-    return handled;
-}
-
-void PostCard::paintEvent(QPaintEvent *event)
-{
-    MizukiCard::paintEvent(event);
-    const auto layout = calculateLayout(width());
-    auto &colors = Palette::instance();
-    QPainter painter(this);
-    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing |
-                           QPainter::SmoothPixmapTransform);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(colors[ColorRole::Primary]);
-    if (!layout.accent.isEmpty())
-        painter.drawRoundedRect(layout.accent, 2, 2);
-    if (!layout.badge.isEmpty())
+    if (requester == this && url == _coverUrl)
     {
-        painter.setBrush(colors[_data.pinned ? ColorRole::PrimaryContainer : ColorRole::TertiaryContainer]);
-        painter.drawRoundedRect(layout.badge, 12, 12);
-        SvgIcon::paint(painter, _data.pinned ? SvgIcon::Kind::Pin : SvgIcon::Kind::Lock,
-                       layout.badge.adjusted(5, 5, -5, -5),
-                       colors[_data.pinned ? ColorRole::OnPrimaryContainer : ColorRole::OnTertiaryContainer]);
-        if (_data.pinned && _data.encrypted)
-        {
-            const QRectF lock(layout.badge.right() - 11, layout.badge.top() - 6, 16, 16);
-            painter.setBrush(colors[ColorRole::TertiaryContainer]);
-            painter.drawEllipse(lock);
-            SvgIcon::paint(painter, SvgIcon::Kind::Lock, lock.adjusted(3, 3, -3, -3),
-                           colors[ColorRole::OnTertiaryContainer]);
-        }
-    }
-    drawTextBlock(painter, layout.title, colors[underMouse() ? ColorRole::Primary : ColorRole::OnSurface]);
-    SvgIcon::paint(painter, SvgIcon::Kind::Chevron, layout.arrow, colors[ColorRole::Primary]);
-    painter.setFont(UiFont::make(14, QFont::Medium));
-    for (const auto &item: layout.meta)
-    {
-        const QRectF badge(item.rect.left(), item.rect.top(), 32, 32);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(colors[ColorRole::BtnRegularBg]);
-        painter.drawRoundedRect(badge, 8, 8);
-        SvgIcon::paint(painter, item.icon, badge.adjusted(6, 6, -6, -6), colors[ColorRole::BtnContent]);
-        painter.setPen(colors[ColorRole::OnSurfaceVariant]);
-        const QRectF textRect = item.rect.adjusted(40, 0, 0, 0);
-        painter.drawText(
-            textRect, Qt::AlignVCenter,
-            QFontMetricsF(painter.font(), this).elidedText(item.text, Qt::ElideRight, textRect.width()));
-    }
-    drawTextBlock(painter, layout.description, colors[ColorRole::OnSurfaceVariant]);
-    painter.setFont(UiFont::make(12, QFont::Medium));
-    for (const auto &tag: layout.tags)
-    {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(colors[ColorRole::BtnRegularBg]);
-        painter.drawRoundedRect(tag.rect, 8, 8);
-        painter.setPen(colors[ColorRole::ContentMeta]);
-        const QRectF textRect = tag.rect.adjusted(8, 0, -8, 0);
-        painter.drawText(
-            textRect, Qt::AlignVCenter,
-            QFontMetricsF(painter.font(), this).elidedText(tag.text, Qt::ElideRight, textRect.width()));
-    }
-    if (!layout.cover.isEmpty())
-    {
-        QPainterPath clip;
-        clip.addRoundedRect(layout.cover, _compact ? 12 : 8, _compact ? 12 : 8);
-        painter.setClipPath(clip);
-        painter.fillRect(layout.cover, colors[ColorRole::BtnRegularBg]);
-        if (!_cover.pixmap().isNull())
-            painter.drawPixmap(layout.cover, _cover.pixmap(), QRectF(_cover.pixmap().rect()));
-    }
-    else if (!layout.rail.isEmpty())
-    {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(colors[ColorRole::BtnRegularBg]);
-        painter.drawRoundedRect(layout.rail, 12, 12);
-        SvgIcon::paint(painter, SvgIcon::Kind::Chevron,
-                       QRectF(layout.rail.center() - QPointF(18, 18), QSizeF(36, 36)),
-                       colors[ColorRole::Primary]);
+        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
+        setCover(image);
     }
 }

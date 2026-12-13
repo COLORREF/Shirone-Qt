@@ -13,14 +13,14 @@
 #include "Core/Paltette/Palette.h"
 
 MizukiButtonStyle::MizukiButtonStyle(QPushButton *parent) :
-    QProxyStyle(nullptr),
-    _buttonRadius(8)
+    QProxyStyle(nullptr)
 {
     setParent(parent);
     connect(&Palette::instance(), &Palette::appColorChange, parent, QOverload<>::of(&QPushButton::update));
 }
 
-void MizukiButtonStyle::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+void MizukiButtonStyle::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
+                                    const QWidget *widget) const
 {
     if (element == CE_PushButtonBevel)
     {

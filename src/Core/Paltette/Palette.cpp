@@ -22,7 +22,8 @@ Palette::Palette(QObject *parent) :
     _groupTheme = {ColorGroups::Default, ThemeModeController::controller().appTheme()};
     loadSchemes();
 
-    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, &Palette::onAppThemeChanged);
+    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,
+            &Palette::onAppThemeChanged);
 }
 
 Palette &Palette::instance()
@@ -50,15 +51,6 @@ QColor Palette::operator[](const ColorRole role) const
 }
 
 // ─────────────────────────────────────────────
-// 主题切换（Light ↔ Dark）
-// ─────────────────────────────────────────────
-void Palette::onAppThemeChanged(const Theme theme)
-{
-    _groupTheme.second = theme;
-    emit appColorChange();
-}
-
-// ─────────────────────────────────────────────
 // 设置配色组
 // ─────────────────────────────────────────────
 void Palette::setColorGroups(const ColorGroups group, const int hue)
@@ -77,6 +69,15 @@ void Palette::setCustomColor(const int hue)
     emit appColorChange();
 }
 
+// ─────────────────────────────────────────────
+// 主题切换（Light ↔ Dark）
+// ─────────────────────────────────────────────
+void Palette::onAppThemeChanged(const Theme theme)
+{
+    _groupTheme.second = theme;
+    emit appColorChange();
+}
+
 void Palette::loadSchemes()
 {
     QFile config(ResourcePath::Local::ColorProfile);
@@ -87,9 +88,16 @@ void Palette::loadSchemes()
     _hueSchemes = QJsonDocument::fromJson(table.readAll()).object()["schemes"].toArray();
     _aliases = root["aliases"].toObject();
     _fixedColors = root["fixedColors"].toObject();
-    if (_hueSchemes.size() != 360) qFatal("Palette: expected 360 hue entries");
-    for (Theme theme : {Theme::Light, Theme::Dark})
+    if (_hueSchemes.size() != 360)
+        qFatal("Palette: expected 360 hue entries");
+    for (const Theme theme: {Theme::Light, Theme::Dark})
         _schemes[{ColorGroups::Default, theme}] = resolveColors(root["defaultHue"].toInt(), theme);
+}
+
+void Palette::generateCustomScheme(int hue)
+{
+    for (const Theme theme: {Theme::Light, Theme::Dark})
+        _schemes[{ColorGroups::Custom, theme}] = resolveColors(hue, theme);
 }
 
 Palette::ColorsHash Palette::resolveColors(int hue, Theme theme) const
@@ -98,23 +106,20 @@ Palette::ColorsHash Palette::resolveColors(int hue, Theme theme) const
     const auto material = _hueSchemes.at((hue % 360 + 360) % 360).toObject()[mode].toObject();
     ColorsHash colors;
     const auto meta = QMetaEnum::fromType<ColorRole>();
-    for (int i = 0; i < static_cast<int>(ColorRole::Last); ++i) {
+    for (int i = 0; i < static_cast<int>(ColorRole::Last); ++i)
+    {
         const QString name = QString::fromLatin1(meta.valueToKey(i));
         QString source = name;
         source[0] = source[0].toLower();
-        if (_aliases.contains(name)) source = _aliases[name].toObject()[mode].toString();
-        const QString value = _fixedColors.contains(name)
-            ? _fixedColors[name].toObject()[mode].toString() : material[source].toString();
-        if (value.isEmpty()) qFatal("Palette: unregistered role %s", qPrintable(name));
+        if (_aliases.contains(name))
+            source = _aliases[name].toObject()[mode].toString();
+        const QString value =
+            _fixedColors.contains(name) ? _fixedColors[name].toObject()[mode].toString() : material[source].toString();
+        if (value.isEmpty())
+            qFatal("Palette: unregistered role %s", qPrintable(name));
         colors[static_cast<ColorRole>(i)] = parseColorFromJsonStr(value);
     }
     return colors;
-}
-
-void Palette::generateCustomScheme(int hue)
-{
-    for (Theme theme : {Theme::Light, Theme::Dark})
-        _schemes[{ColorGroups::Custom, theme}] = resolveColors(hue, theme);
 }
 
 QColor Palette::parseColorFromJsonStr(const QString &raw)

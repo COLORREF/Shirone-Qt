@@ -58,15 +58,15 @@ void ScrollArea::wheelEvent(QWheelEvent *event)
         return;
     }
 
-    auto *bar = verticalScrollBar();
-    const qreal distance = pixels.isNull()
-        ? delta.y() / 120.0 * QApplication::wheelScrollLines() * bar->singleStep()
-        : delta.y();
+    const auto *bar = verticalScrollBar();
+    const qreal distance =
+        pixels.isNull() ? delta.y() / 120.0 * QApplication::wheelScrollLines() * bar->singleStep() : delta.y();
     const bool running = _wheelAnimation.state() == QAbstractAnimation::Running;
     const qreal pending = running ? _wheelAnimation.endValue().toReal() : bar->value();
     // 同向累积尚未走完的距离；反向滚动立即从当前画面位置开始。
     const qreal start = (pending - bar->value()) * distance > 0 ? bar->value() : pending;
-    const qreal target = qBound(qreal(bar->minimum()), start - distance, qreal(bar->maximum()));
+    const qreal target =
+        qBound(static_cast<qreal>(bar->minimum()), start - distance, static_cast<qreal>(bar->maximum()));
     if (running && target == pending)
     {
         event->accept();
@@ -83,7 +83,7 @@ void ScrollArea::wheelEvent(QWheelEvent *event)
         // 重设端点时 QVariantAnimation 会按旧进度发值，屏蔽这些中间值。
         const QSignalBlocker blockFrames(&_wheelAnimation);
         _wheelAnimation.setCurrentTime(0);
-        _wheelAnimation.setStartValue(qreal(bar->value()));
+        _wheelAnimation.setStartValue(static_cast<qreal>(bar->value()));
         _wheelAnimation.setEndValue(target);
     }
     _wheelAnimation.start();

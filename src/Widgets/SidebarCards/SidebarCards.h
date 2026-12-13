@@ -1,7 +1,6 @@
 #ifndef MIZUKI_QT_SIDEBARCARDS_H
 #define MIZUKI_QT_SIDEBARCARDS_H
 #include "Widgets/MizukiCard/MizukiCard.h"
-#include <QStringList>
 #include <QList>
 
 class QVBoxLayout;
@@ -18,12 +17,17 @@ class SidebarCard : public MizukiCard
 {
 public:
     explicit SidebarCard(const QString &title, QWidget *parent = nullptr);
+
     void setTitle(const QString &title);
+
 protected:
     void paintEvent(QPaintEvent *event) override;
+
     // 清空内容区控件（保留布局本身），供派生类整体重建内容。
     void clearContent();
+
     QVBoxLayout *contentLayout;
+
 private:
     QString _title;
 };
@@ -54,18 +58,27 @@ struct TagItem
 class CategoriesCard : public SidebarCard
 {
     Q_OBJECT
+
 public:
     explicit CategoriesCard(const QList<CategoryItem> &items, QWidget *parent = nullptr);
+
     void setItems(const QList<CategoryItem> &items);
-    const QList<CategoryItem> &items() const { return _items; }
+
+    [[nodiscard]] const QList<CategoryItem> &items() const
+    {
+        return _items;
+    }
 
 signals:
     void itemActivated(const QString &itemId);
+
     void viewAllRequested();
 
 protected:
     CategoriesCard(const QString &title, const QList<CategoryItem> &items, const QString &footerText, QWidget *parent);
+
     void rebuild();
+
     bool _hideWhenEmpty = false;
 
 private:
@@ -77,17 +90,22 @@ private:
 class TagsCard : public SidebarCard
 {
     Q_OBJECT
+
 public:
     explicit TagsCard(const QList<TagItem> &tags, QWidget *parent = nullptr);
+
     void setTags(const QList<TagItem> &tags);
-    QList<TagItem> tags() const;
+
+    [[nodiscard]] QList<TagItem> tags() const;
 
 signals:
     void tagActivated(const QString &tagId);
+
     void viewAllRequested();
 
 private:
     void rebuild();
+
     QList<TagItem> _tags;
 };
 

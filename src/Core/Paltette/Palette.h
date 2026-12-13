@@ -38,7 +38,10 @@ public:
     [[nodiscard]] QColor operator[](ColorRole role) const;
 
     /// 当前配色组
-    [[nodiscard]] ColorGroup groupTheme() const { return _groupTheme; }
+    [[nodiscard]] ColorGroup groupTheme() const
+    {
+        return _groupTheme;
+    }
 
     /**
      * @brief 设置使用的颜色组策略
@@ -65,9 +68,13 @@ private slots:
 
 private:
     void loadSchemes();
+
     void generateCustomScheme(int hue);
-    ColorsHash resolveColors(int hue, Theme theme) const;
+
+    [[nodiscard]] ColorsHash resolveColors(int hue, Theme theme) const;
+
     static QColor parseColorFromJsonStr(const QString &raw);
+
     ColorGroup _groupTheme;
     QHash<ColorGroup, ColorsHash> _schemes;
     QJsonArray _hueSchemes;

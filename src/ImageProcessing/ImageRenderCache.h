@@ -2,14 +2,26 @@
 #define MIZUKI_QT_IMAGERENDERCACHE_H
 #include "ImageScaler.h"
 #include <QPixmap>
+
 // One GUI-thread image slot. The widget owns scheduling and debounce.
-class ImageRenderCache {
+class ImageRenderCache
+{
 public:
     void setSource(const QImage &source);
-    bool hasSource() const { return !_source.isNull(); }
+
+    [[nodiscard]] bool hasSource() const
+    {
+        return !_source.isNull();
+    }
+
     void rebuild(QSize target, qreal dpr, ImageScaler::Fit fit = ImageScaler::Fit::Cover,
                  QPointF position = {0.5, 0.5});
-    const QPixmap &pixmap() const { return _pixmap; }
+
+    [[nodiscard]] const QPixmap &pixmap() const
+    {
+        return _pixmap;
+    }
+
 private:
     QImage _source;
     QPixmap _pixmap;

@@ -2,15 +2,16 @@
 #define MIZUKI_QT_RESOURCEMANAGER_H
 #include <QObject>
 #include <QUrl>
-class QNetworkAccessManager;
 #include <QNetworkReply>
+
+class QNetworkAccessManager;
 
 // 只负责异步下载字节，不解析配置、不解码图片、不持有 UI 数据。
 class ResourceManager : public QObject
 {
     Q_OBJECT
 
-  public:
+public:
     static ResourceManager &manager();
 
     ~ResourceManager() override;
@@ -22,13 +23,13 @@ class ResourceManager : public QObject
     // 返回请求句柄用于取消；下载完成统一由 resourceFinished 通知。
     QNetworkReply *loadResource(const QUrl &url, QObject *context, int timeoutMs = 10000);
 
-  signals:
+signals:
     void resourceFinished(QNetworkReply *request, const QByteArray &bytes, const QString &error);
 
-  private slots:
+private slots:
     void onReplyFinished();
 
-  private:
+private:
     explicit ResourceManager(QObject *parent = nullptr);
 
     QNetworkAccessManager *_network;

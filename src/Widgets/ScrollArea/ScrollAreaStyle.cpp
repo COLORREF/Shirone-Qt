@@ -6,19 +6,12 @@
 
 #include <QScrollArea>
 
-
 ScrollAreaStyle::ScrollAreaStyle(QScrollArea *parent) :
     QProxyStyle(nullptr)
 {
     setParent(parent);
 }
 
-void ScrollAreaStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
-{
-    return;
-}
+void ScrollAreaStyle::drawPrimitive(PrimitiveElement, const QStyleOption *, QPainter *, const QWidget *) const {}
 
-void ScrollAreaStyle::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
-{
-    return;
-}
+void ScrollAreaStyle::drawControl(ControlElement, const QStyleOption *, QPainter *, const QWidget *) const {}
