@@ -12,13 +12,6 @@ TypewriterLabel::TypewriterLabel(QWidget *parent) :
     setWordWrap(true);
     setContentsMargins(0, 0, 0, 0);
     connect(&_timer, &QTimer::timeout, this, &TypewriterLabel::tick);
-    setTexts({
-        QStringLiteral("特別なことはないけど、君がいると十分です"),
-        QStringLiteral("今でもあなたは私の光"),
-        QStringLiteral("君ってさ、知らないうちに私の毎日になってたよ"),
-        QStringLiteral("君と話すと、なんか毎日がちょっと楽しくなるんだ"),
-        QStringLiteral("今日はなんでもない日。でも、ちょっとだけいい日"),
-    });
 }
 
 void TypewriterLabel::setTexts(const QStringList &texts)
