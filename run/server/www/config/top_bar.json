@@ -1,0 +1,89 @@
+{
+  "title": "Shirone",
+  "subtitle": "A Material 3 anime blog",
+  "align": "center",
+  "search": "搜索",
+  "settings": "显示设置",
+  "theme": "主题模式",
+  "light_label": "Light",
+  "dark_label": "Dark",
+  "system_label": "System",
+  "links": [
+    {
+      "label": "主页",
+      "icon": "home-outline-rounded",
+      "url": "/"
+    },
+    {
+      "label": "归档",
+      "icon": "archive-outline-rounded",
+      "url": "/archive/"
+    },
+    {
+      "label": "友链",
+      "icon": "handshake-outline-rounded",
+      "url": "/friends/"
+    },
+    {
+      "label": "动态",
+      "icon": "auto-awesome-outline-rounded",
+      "url": "/moments/"
+    },
+    {
+      "label": "番剧",
+      "icon": "live-tv-outline-rounded",
+      "url": "/anime/"
+    },
+    {
+      "label": "站点罗盘",
+      "icon": "explore-rounded",
+      "url": "/compass/"
+    },
+    {
+      "label": "相册",
+      "icon": "photo-library-outline-rounded",
+      "url": "/albums/"
+    },
+    {
+      "label": "更多",
+      "icon": "apps-rounded",
+      "children": [
+        {
+          "label": "时间线",
+          "icon": "timeline-rounded",
+          "url": "/timeline/"
+        },
+        {
+          "label": "项目",
+          "icon": "deployed-code-outline-rounded",
+          "url": "/projects/"
+        },
+        {
+          "label": "我的设备",
+          "icon": "devices-rounded",
+          "url": "/devices/"
+        },
+        {
+          "label": "游戏",
+          "icon": "sports-esports-outline-rounded",
+          "url": "/games/"
+        },
+        {
+          "label": "技能",
+          "icon": "workspaces-outline-rounded",
+          "url": "/skills/"
+        },
+        {
+          "label": "关于",
+          "icon": "info-outline-rounded",
+          "url": "/about/"
+        },
+        {
+          "label": "GitHub",
+          "icon": "github",
+          "url": "https://github.com/LyraVoid/Shirone"
+        }
+      ]
+    }
+  ]
+}

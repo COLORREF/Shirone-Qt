@@ -140,6 +140,7 @@ namespace ResourcePath::Server
         series,       // 系列列表
         stats,        // 站点统计
         tags,         // 标签列表
+        top_bar,      // 顶部导航
     };
 
     Q_ENUM_NS(ConfigId)
@@ -228,35 +229,56 @@ namespace UiMetrics
     // 控件枚举及图标映射
     enum class IconKind
     {
-        Article,       // 文章
-        Forum,         // 讨论
-        Folder,        // 分类目录
-        Tag,           // 标签
-        Book,          // 书籍
-        Stories,       // 故事
-        Edit,          // 编辑
-        Calendar,      // 日历
-        CalendarMonth, // 月历
-        Update,        // 更新时间
-        Chevron,       // 展开箭头
-        ChevronLeft,   // 向左箭头
-        Pin,           // 置顶
-        Lock,          // 加锁
-        Play,          // 播放
-        Pause,         // 暂停
-        Previous,      // 上一曲
-        Next,          // 下一曲
-        Repeat,        // 循环播放
-        Playlist,      // 播放列表
-        Volume,        // 音量
-        Muted,         // 静音
-        Close,         // 关闭
-        Outward,       // 外部链接
-        Home,          // 首页
-        XTwitter,      // X平台
-        Steam,         // Steam平台
-        GitHub,        // GitHub平台
-        Count          // 校验图标路径数量
+        Article,        // 文章
+        Forum,          // 讨论
+        Folder,         // 分类目录
+        Tag,            // 标签
+        Book,           // 书籍
+        Stories,        // 故事
+        Edit,           // 编辑
+        Calendar,       // 日历
+        CalendarMonth,  // 月历
+        Update,         // 更新时间
+        Chevron,        // 展开箭头
+        ChevronLeft,    // 向左箭头
+        Pin,            // 置顶
+        Lock,           // 加锁
+        Play,           // 播放
+        Pause,          // 暂停
+        Previous,       // 上一曲
+        Next,           // 下一曲
+        Repeat,         // 循环播放
+        Playlist,       // 播放列表
+        Volume,         // 音量
+        Muted,          // 静音
+        Close,          // 关闭
+        Outward,        // 外部链接
+        Home,           // 首页
+        XTwitter,       // X平台
+        Steam,          // Steam平台
+        GitHub,         // GitHub平台
+        HomeOutline,    // 主页
+        Archive,        // 归档
+        Friends,        // 友链
+        Moments,        // 动态
+        Anime,          // 番剧
+        Compass,        // 站点罗盘
+        Albums,         // 相册
+        Timeline,       // 时间线
+        Projects,       // 项目
+        Devices,        // 我的设备
+        Games,          // 游戏
+        Skills,         // 技能
+        About,          // 关于
+        Apps,           // 更多
+        Menu,           // 菜单
+        ArrowDown,      // 下拉
+        Search,         // 搜索
+        PaletteOutline, // 显示设置
+        Sun,            // 浅色
+        Moon,           // 深色
+        AutoTheme,      // 跟随系统
+        Count           // 校验图标路径数量
     };
 
     enum class ButtonStyle
@@ -313,6 +335,27 @@ namespace UiMetrics
         "FontAwesomeBrands/x-twitter",
         "FontAwesomeBrands/steam",
         "FontAwesomeBrands/github",
+        "MaterialSymbols/home-outline-rounded",
+        "MaterialSymbols/archive-outline-rounded",
+        "MaterialSymbols/handshake-outline-rounded",
+        "MaterialSymbols/auto-awesome-outline-rounded",
+        "MaterialSymbols/live-tv-outline-rounded",
+        "MaterialSymbols/explore-rounded",
+        "MaterialSymbols/photo-library-outline-rounded",
+        "MaterialSymbols/timeline-rounded",
+        "MaterialSymbols/deployed-code-outline-rounded",
+        "MaterialSymbols/devices-rounded",
+        "MaterialSymbols/sports-esports-outline-rounded",
+        "MaterialSymbols/workspaces-outline-rounded",
+        "MaterialSymbols/info-outline-rounded",
+        "MaterialSymbols/apps-rounded",
+        "MaterialSymbols/menu-rounded",
+        "MaterialSymbols/keyboard-arrow-down-rounded",
+        "MaterialSymbols/search",
+        "MaterialSymbols/palette-outline",
+        "MaterialSymbols/wb-sunny-outline-rounded",
+        "MaterialSymbols/dark-mode-outline-rounded",
+        "MaterialSymbols/radio-button-partial-outline",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 
@@ -351,8 +394,11 @@ namespace UiMetrics
         inline constexpr qreal PointsPerInch = 72.0;                   // 每英寸的排版点数，用于字号换算
         inline const QString RegularStyle = QStringLiteral("Regular"); // 常规字形名称
         inline const QString CalendarFamilies = QStringLiteral("'Outfit','Yozai Medium'"); // 日历字体回退顺序
-        inline QStringList families()
+        inline QStringList families(QFont::Weight weight = DefaultWeight)
         {
+            // Outfit-500.ttf 将 Medium 注册为独立字族，直接请求 Outfit 500 可能匹配到 Regular。
+            if (weight == QFont::Medium)
+                return {QStringLiteral("Outfit Medium"), QStringLiteral("Outfit"), QStringLiteral("Yozai")};
             return {QStringLiteral("Outfit"), QStringLiteral("Yozai")};
         }
     } // namespace Font
@@ -364,6 +410,66 @@ namespace UiMetrics
     } // namespace ThemeColors
 
     // 以下各组按使用方独立维护。相同数值不代表需要联动。
+    namespace TopBar
+    {
+        // 参考布局中的 rem 随根字号变化，滚动阈值则始终使用逻辑像素。
+        inline constexpr int HeightRem = 4;
+        inline constexpr int BannerInset = 64;
+        inline constexpr int ScrolledOffset = 16;
+        inline constexpr qreal CompactPaddingRem = .75;
+        inline constexpr qreal PaddingRem = 1.25;
+        inline constexpr qreal ButtonRem = 2.5;
+        inline constexpr qreal GapRem = .25;
+        inline constexpr qreal BrandFontRem = 1.125;
+        inline constexpr qreal LabelRem = .875;
+        inline constexpr qreal ActionIconRem = 1.25;
+        inline constexpr qreal LinkIconRem = 1.1;
+        inline constexpr qreal LinkPaddingRem = .75;
+        inline constexpr qreal MarkHeightRem = 1.25;
+        inline constexpr qreal MarkHoverRem = 1.75;
+        inline constexpr int Underline = 3;
+        inline constexpr qreal SurfaceOpacity = .92;
+        inline constexpr qreal ScrolledOpacity = .95;
+        inline constexpr qreal BannerVariantOpacity = .9;
+        inline constexpr qreal HoverOpacity = .08;
+        inline constexpr qreal PressedOpacity = .12;
+        inline constexpr QFont::Weight NavWeight = QFont::Bold;     // 站名与一级导航
+        inline constexpr QFont::Weight LabelWeight = QFont::Medium; // 菜单 label-large
+        inline constexpr QFont::Weight BodyWeight = QFont::Normal;  // 抽屉子项与输入框
+        inline constexpr int ThemeMinWidthRem = 7;
+        inline constexpr qreal ThemeMaxWidthRem = 17.5;
+        inline constexpr int ThemePaddingX = 4;
+        inline constexpr int ThemePaddingY = 8;
+        inline constexpr int ThemeRowRem = 3;
+        inline constexpr qreal MenuItemPaddingRem = .875;
+        inline constexpr int TransitionMs = 250; // M3 medium
+        inline constexpr int ShortMs = 150;      // M3 short
+        inline constexpr qreal ThemeClosedScale = .8;
+        inline constexpr qreal MenuClosedScale = .98;
+        inline constexpr qreal PanelOffsetRem = .25;
+        // CSS cubic-bezier 的两个控制点，起点和终点分别为 (0,0)、(1,1)。
+        inline constexpr std::array<QPointF, 2> Standard = {QPointF(.2, 0), QPointF(0, 1)};
+        inline constexpr std::array<QPointF, 2> Decelerate = {QPointF(.05, .7), QPointF(.1, 1)};
+        inline constexpr std::array<QPointF, 2> Accelerate = {QPointF(.3, 0), QPointF(.8, .15)};
+        inline constexpr std::array<QPointF, 2> Ease = {QPointF(.25, .1), QPointF(.25, 1)};
+        inline constexpr int CloseDelayMs = 160;
+        inline constexpr int MenuWidthRem = 12;
+        inline constexpr int SettingsWidthRem = 20;
+        inline constexpr int MobileSearchWidthRem = 30;
+        inline constexpr int DrawerWidth = 360;
+        inline constexpr qreal DrawerRatio = .85;
+        inline constexpr int DrawerRow = 56;
+        inline constexpr int ChildRow = 48;
+        inline constexpr qreal MenuRowRem = 2.75;
+        inline constexpr qreal MenuPaddingRem = .375;
+        inline constexpr qreal ScrimOpacity = .32;
+        inline constexpr int ShadowDepth = 6;
+        inline constexpr int HueStops = 12; // 色相滑轨按当前主题取样
+        inline constexpr qreal DrawerIconRem = 1.5;
+        inline constexpr qreal MenuIconRem = 1.2;
+        inline constexpr qreal DrawerTitleRem = 1.375;
+    } // namespace TopBar
+
     namespace Scrolling
     {
         inline constexpr int PageDurationMs = 380; // 翻页后滚回整页顶部的时长（毫秒）

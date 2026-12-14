@@ -1,0 +1,38 @@
+#pragma once
+
+#include "Core/Home/HomeTypes.h"
+#include <QAbstractButton>
+
+class TopBarButton final : public QAbstractButton
+{
+public:
+    enum class Role
+    {
+        Brand,
+        Link,
+        Action,
+        Menu,
+        ThemeItem,
+        Drawer,
+        Child
+    };
+
+    TopBarButton(Role role, const QString &label, UiMetrics::IconKind icon, QWidget *parent);
+    void setRem(int rem);
+    int preferredWidth() const;
+    void setLink(const Home::NavLink &link);
+    void setSymbol(UiMetrics::IconKind icon);
+    void setBannerRatio(qreal ratio);
+    void setSelected(bool selected);
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+
+private:
+    Role _role;
+    UiMetrics::IconKind _icon;
+    UiMetrics::IconKind _trailing = UiMetrics::IconKind::Count;
+    int _rem = UiMetrics::Viewport::NormalRem;
+    qreal _bannerRatio = 0;
+    bool _selected = false;
+};

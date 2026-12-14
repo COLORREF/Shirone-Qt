@@ -28,6 +28,27 @@
         <file>icons/MaterialSymbols/close-rounded.svg</file>
         <file>icons/MaterialSymbols/arrow-outward-rounded.svg</file>
         <file>icons/MaterialSymbols/home.svg</file>
+        <file>icons/MaterialSymbols/home-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/archive-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/handshake-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/auto-awesome-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/live-tv-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/explore-rounded.svg</file>
+        <file>icons/MaterialSymbols/photo-library-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/timeline-rounded.svg</file>
+        <file>icons/MaterialSymbols/deployed-code-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/devices-rounded.svg</file>
+        <file>icons/MaterialSymbols/sports-esports-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/workspaces-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/info-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/apps-rounded.svg</file>
+        <file>icons/MaterialSymbols/menu-rounded.svg</file>
+        <file>icons/MaterialSymbols/keyboard-arrow-down-rounded.svg</file>
+        <file>icons/MaterialSymbols/search.svg</file>
+        <file>icons/MaterialSymbols/palette-outline.svg</file>
+        <file>icons/MaterialSymbols/wb-sunny-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/dark-mode-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/radio-button-partial-outline.svg</file>
         <file>icons/FontAwesomeBrands/x-twitter.svg</file>
         <file>icons/FontAwesomeBrands/steam.svg</file>
         <file>icons/FontAwesomeBrands/github.svg</file>

@@ -4,12 +4,17 @@
 
 ## 编辑与生成
 
-在 `run/server/content/shirone/config/` 编辑四份独立配置：
+在 `run/server/content/shirone/config/` 编辑五份独立配置：
 
 - `profile.json`：姓名、简介、头像路径。
 - `music.json`：显示开关、默认曲目/音量/模式、曲目列表。
 - `announcement.json`：公告文字、关闭开关、动作按钮文字和地址。
 - `home_text.json`：首页标题、副标题列表、站点时区。
+- `top_bar.json`：站名、导航、工具按钮和抽屉副标题。
+
+顶部栏配置见 [top_bar.json](../run/server/content/shirone/config/top_bar.json)。`title` 是站名，`subtitle` 仅在抽屉显示。`align` 可选 `center` 或 `left`。`search`、`settings`、`theme` 分别指定操作按钮的名称，留空或省略即可隐藏对应按钮。`light_label`、`dark_label`、`system_label` 分别设置主题菜单中的三项文字，默认使用 Light、Dark、System。
+
+`links` 按数组顺序展示，每项含 `label`、可选的 `icon` 和 `url`。分组用一层 `children` 代替 `url`。图标名使用 `UiMetrics::IconPaths` 已注册的文件名，省略目录和扩展名。站内路径以 `/` 开头，完整外链显示外跳箭头。原型仅更新导航选中态，不执行跳转或搜索。
 
 分类、标签、系列数量及站点统计由文章原稿生成，不重复手工维护。系列名称与默认分类来自 `series/*.md`，瞬间数量来自 `moments/*.md`。
 
@@ -38,6 +43,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 | series.json | `[{id,name,count},...]` | 系列目录与数量 |
 | tags.json | `[{id,name,count},...]` | 标签目录与数量 |
 | stats.json | `{posts,moments,categories,tags,series,words,started_on,running_days,last_activity}` | 站点统计和运行天数均由脚本计算；last_activity 为日期显示文本 |
+| top_bar.json | `{title,subtitle,align,links,search,settings,theme,light_label,dark_label,system_label}` | 顶部栏与导航抽屉 |
 | home_text.json | `{title,subtitles:[...],timezone,today}` | 首页文案、站点时区与生成日 |
 | posts.json | `[{id,title,published_at,...},...]` | 全部公开文章摘要，本地分页与分类筛选 |
 | calendar.json | `[{date,count},...]` | 脚本预先统计的有文日期与文章数，按日期排序 |

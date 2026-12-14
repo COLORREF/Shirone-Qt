@@ -134,7 +134,7 @@ def generate(source: Path, output: Path, now=None):
         "last_activity": max(activity).date().isoformat() if activity else "—",
     }
     files = {
-        "home_text": home_text, "profile": profile, "announcement": announcement, "music": music,
+        "top_bar": load("top_bar"), "home_text": home_text, "profile": profile, "announcement": announcement, "music": music,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],

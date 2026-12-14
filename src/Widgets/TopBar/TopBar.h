@@ -1,0 +1,58 @@
+#pragma once
+
+#include "Core/Home/HomeTypes.h"
+#include "Core/SizeManager/ResponsiveLayout.h"
+#include <QTimer>
+#include <QVariantAnimation>
+#include <QWidget>
+
+class TopBarButton;
+class TopBarPanelEffect;
+class QVBoxLayout;
+
+class TopBar final : public QWidget
+{
+    Q_OBJECT
+public:
+    TopBar(const Home::TopBar &data, QWidget *viewport);
+    void applyLayout(const ResponsiveLayout::Metrics &metrics);
+    void setScrollPosition(int value);
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    static UiMetrics::IconKind themeIcon();
+    static void selectTheme(UiMetrics::IconKind icon);
+    static bool selected(const Home::NavLink &link, const QUrl &active);
+    void layoutButtons();
+    void setBannerRatio(qreal ratio);
+    void updateSurface(bool animate);
+    void refreshSelection();
+    void selectLink(const QUrl &url);
+    void openPanel(TopBarButton *anchor);
+    void closePanel();
+    void populateLinks(QVBoxLayout *layout, const QList<Home::NavLink> &links, bool drawer);
+    int populateTheme(QVBoxLayout *layout);
+    void populateSettings(QVBoxLayout *layout);
+
+    Home::TopBar _data;
+    ResponsiveLayout::Metrics _metrics;
+    QUrl _active{QStringLiteral("/")};
+    TopBarButton *_brand;
+    TopBarButton *_menu;
+    TopBarButton *_search;
+    TopBarButton *_settings;
+    TopBarButton *_theme;
+    QList<TopBarButton *> _links;
+    TopBarButton *_anchor = nullptr;
+    QWidget *_panel = nullptr;
+    TopBarPanelEffect *_panelEffect = nullptr;
+    QWidget *_scrim = nullptr;
+    QTimer _closeTimer;
+    QVariantAnimation _transition;
+    int _scroll = 0;
+    qreal _bannerRatio = 1;
+    bool _overBanner = true;
+};

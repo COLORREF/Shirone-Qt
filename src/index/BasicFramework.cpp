@@ -22,6 +22,7 @@
 #include <QVBoxLayout>
 
 #include "ContentWidget.h"
+#include "Widgets/TopBar/TopBar.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "Widgets/BannerCarouselWidget/BannerCarouselWidget.h"
@@ -107,6 +108,7 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     if (!_content || !_wave)
         return;
+    _topBar->applyLayout(metrics);
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
     _bannerSpace->changeSize(0, metrics.bannerHeight - metrics.bannerPanelOverlap, QSizePolicy::Minimum,
                              QSizePolicy::Fixed);
@@ -158,6 +160,11 @@ void BasicFramework::initMainUI()
     _typewriterLabel = new TypewriterLabel(_bannerCarousel);
     _content = new ContentWidget(data, _scrollContent);
     _content->setScrollArea(this);
+    // 与滚动内容同级，固定在视口顶部，不占用横幅空间。
+    _topBar = new TopBar(data.topBar, viewport());
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, _topBar, &TopBar::setScrollPosition);
+    _topBar->setScrollPosition(verticalScrollBar()->value());
+    _topBar->show();
     // 等新一页布局更新后再平滑回顶。
     connect(
         _content, &ContentWidget::pageChanged, this,

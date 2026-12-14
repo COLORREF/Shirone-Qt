@@ -91,12 +91,20 @@ void Palette::loadSchemes()
     _fixedColors = root["fixedColors"].toObject();
     if (_hueSchemes.size() != UiMetrics::ThemeColors::HueCount)
         qFatal("Palette: expected %d hue entries", UiMetrics::ThemeColors::HueCount);
+    _defaultHue = root["defaultHue"].toInt();
     for (const Theme theme: {Theme::Light, Theme::Dark})
-        _schemes[{ColorGroups::Default, theme}] = resolveColors(root["defaultHue"].toInt(), theme);
+        _schemes[{ColorGroups::Default, theme}] = resolveColors(_defaultHue, theme);
+}
+
+QColor Palette::primaryForHue(int hue) const
+{
+    const auto mode = _groupTheme.second == Theme::Light ? "light" : "dark";
+    return parseColorFromJsonStr(_hueSchemes.at(hue).toObject()[mode].toObject()["primary"].toString());
 }
 
 void Palette::generateCustomScheme(int hue)
 {
+    _hue = hue;
     for (const Theme theme: {Theme::Light, Theme::Dark})
         _schemes[{ColorGroups::Custom, theme}] = resolveColors(hue, theme);
 }

@@ -8,11 +8,48 @@ namespace
 {
     using ResourcePath::Server::ConfigId;
 
+    Home::NavLink parseLink(const QJsonObject &item)
+    {
+        Home::NavLink link;
+        link.label = item["label"].toString();
+        link.url = QUrl(item["url"].toString());
+        const auto name = item["icon"].toString();
+        for (int i = 0; i < int(UiMetrics::IconPaths.size()); ++i)
+            if (QLatin1StringView(UiMetrics::IconPaths[i]).endsWith("/" + name))
+            {
+                link.icon = static_cast<UiMetrics::IconKind>(i);
+                break;
+            }
+        return link;
+    }
+
     void parseHomeSection(ConfigId id, const QJsonDocument &json, Home::HomeData *data)
     {
         const auto o = json.object();
         switch (id)
         {
+            case ConfigId::top_bar: {
+                auto &bar = data->topBar;
+                bar.title = o["title"].toString();
+                bar.subtitle = o["subtitle"].toString();
+                bar.centered = o["align"].toString() != "left";
+                bar.search = o["search"].toString();
+                bar.settings = o["settings"].toString();
+                bar.theme = o["theme"].toString();
+                bar.lightLabel = o["light_label"].toString("Light");
+                bar.darkLabel = o["dark_label"].toString("Dark");
+                bar.systemLabel = o["system_label"].toString("System");
+                bar.links.clear();
+                for (const auto &value: o["links"].toArray())
+                {
+                    const auto item = value.toObject();
+                    auto link = parseLink(item);
+                    for (const auto &child: item["children"].toArray())
+                        link.children.append(parseLink(child.toObject()));
+                    bar.links.append(link);
+                }
+                break;
+            }
             case ConfigId::home_text: {
                 data->homeText.title = o["title"].toString();
                 data->homeText.subtitles.clear();

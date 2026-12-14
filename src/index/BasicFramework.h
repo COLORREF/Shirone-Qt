@@ -11,6 +11,7 @@
 
 #include "Widgets/ScrollArea/ScrollArea.h"
 
+class TopBar;
 class ContentWidget;
 class TypewriterLabel;
 class WaveWidget;
@@ -29,6 +30,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    TopBar *_topBar = nullptr;
     QWidget *_scrollContent;
     QVBoxLayout *_vboxLayout;
     QSpacerItem *_bannerSpace = nullptr;

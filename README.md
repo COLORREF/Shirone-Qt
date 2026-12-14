@@ -36,6 +36,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 已完成：
 
 - 首页主体框架与响应式尺寸计算
+- 固定顶部栏 UI，支持横幅透明态、桌面下拉导航、窄屏抽屉、搜索框展开、色相调整及深浅色模式切换
 - 桌面左栏分类、系列、标签分组吸顶，窄屏恢复普通滚动；实现说明见 [侧栏局部停驻](docs/sidebar-sticky.md)
 - 资料卡 X、Steam、GitHub 社交图标按钮 UI（暂不跳转）
 - 文章区类别栏 UI，含首页、归档、分类数量徽标及横向滚动
@@ -61,7 +62,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 生产托管平台的发布流程
 - 更多浏览器与移动端的 WebAssembly 兼容性验证
 
-所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。分类和分页复用卡片，布局中只放当前页的最多8篇文章。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。容器宽度不足640px时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
+所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。分类和分页复用卡片，布局中只放当前页的最多8篇文章。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。容器宽度不足640px时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
 
 音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。系列、标签、归档目标页面尚未实现。资料、音乐、公告、分类、系列、标签位于左栏，站点统计与日历位于右栏，保留原有主题与响应式布局。
 

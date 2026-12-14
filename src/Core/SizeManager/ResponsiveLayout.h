@@ -16,6 +16,8 @@ namespace ResponsiveLayout
         int margin = 0;
         qreal titleSize = 0;
         qreal subtitleSize = 0;
+        int topBarHeight = UiMetrics::TopBar::HeightRem * Viewport::NormalRem;
+        int topBarPadding = 0;
         int bannerHeight = Banner::DefaultHeight;
         int bannerPanelOverlap = 0;
         int waveHeight = 0;
@@ -42,6 +44,9 @@ namespace ResponsiveLayout
         result.rightVisible = width >= Viewport::ExtraLarge;
         result.margin = result.compact ? Viewport::CompactMargin : Viewport::Margin;
         const int rem = result.rootFontSize();
+        result.topBarHeight = UiMetrics::TopBar::HeightRem * rem;
+        result.topBarPadding = qRound(rem * (result.compact ? UiMetrics::TopBar::CompactPaddingRem
+                                                           : UiMetrics::TopBar::PaddingRem));
         result.titleSize = (result.stacked ? Banner::SmallTitleRem : Banner::TitleRem) * rem;
         result.subtitleSize = (result.stacked ? Banner::SmallSubtitleRem : Banner::SubtitleRem) * rem;
         result.titleLineHeight = result.titleSize * UiMetrics::Banner::TitleLineHeight;

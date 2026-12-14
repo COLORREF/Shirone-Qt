@@ -59,6 +59,11 @@ public:
      */
     void setCustomColor(int hue);
 
+    [[nodiscard]] int hue() const { return _groupTheme.first == ColorGroups::Default ? _defaultHue : _hue; }
+
+    // 在当前深浅模式下预览色相，不改变应用配色。
+    [[nodiscard]] QColor primaryForHue(int hue) const;
+
 signals:
     /// 主题切换、配色组变更或自定义色相更新后发射
     void appColorChange();
@@ -75,6 +80,8 @@ private:
 
     static QColor parseColorFromJsonStr(const QString &raw);
 
+    int _defaultHue = UiMetrics::ThemeColors::DefaultHue;
+    int _hue = UiMetrics::ThemeColors::DefaultHue;
     ColorGroup _groupTheme;
     QHash<ColorGroup, ColorsHash> _schemes;
     QJsonArray _hueSchemes;

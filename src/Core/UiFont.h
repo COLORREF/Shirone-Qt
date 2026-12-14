@@ -11,7 +11,7 @@ namespace UiFont
     inline QFont make(int pixels, QFont::Weight weight = UiMetrics::Font::DefaultWeight)
     {
         QFont font;
-        font.setFamilies(UiMetrics::Font::families());
+        font.setFamilies(UiMetrics::Font::families(weight));
         font.setPixelSize(pixels);
         font.setWeight(weight);
         font.setStyleStrategy(static_cast<QFont::StyleStrategy>(QFont::PreferAntialias | QFont::NoSubpixelAntialias));

@@ -54,6 +54,28 @@ namespace Home
         QString lastActivity; // 部署时生成的日期显示文本
     };
 
+    struct NavLink
+    {
+        QString label;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count; // 无图标
+        QUrl url;
+        QList<NavLink> children;
+    };
+
+    struct TopBar
+    {
+        QString title;
+        QString subtitle;
+        bool centered = true;
+        QString search;
+        QString settings;
+        QString theme;
+        QString lightLabel;
+        QString darkLabel;
+        QString systemLabel;
+        QList<NavLink> links;
+    };
+
     struct HomeText
     {
         QString title;
@@ -110,6 +132,7 @@ namespace Home
         QString timezone;
         QDate today;
         HomeText homeText;
+        TopBar topBar;
         Profile profile;
         Announcement announcement;
         bool hasAnnouncement = false;

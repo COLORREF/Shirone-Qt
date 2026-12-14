@@ -16,7 +16,7 @@
 - `font/Shirone/Yozai-Medium.ttf`：上游本地字体，用于 CJK 字形；Outfit 400/500/700 来自上游锁定的 @fontsource/outfit 包，将 WOFF 容器解压还原为 Qt 桌面支持的 TrueType 格式（字形及字体表不变），应用默认字体为 Outfit。
 - 标题和资料卡对应 siteConfig/profileConfig；打字机内容经核对与新参考一致。
 
-当前轮播清单使用的分组图片见[轮播图片来源](BANNER-ASSETS.md)。Qt 使用实际注册的字体族 Outfit / Yozai；轮播标题使用 Outfit 700，副标题使用 400 字重请求并回退到 Yozai。轮播字号、行高、间距和留白由 ResponsiveLayout / UiMetrics 管理，手机端保留小数字号。Qt 与浏览器的字体栅格化仍可能存在细微差异。
+当前轮播清单使用的分组图片见[轮播图片来源](BANNER-ASSETS.md)。Qt 按字重选择实际注册的 Outfit / Outfit Medium 字族，CJK 字形回退到 Yozai；轮播标题使用 Outfit 700，副标题使用 400 字重请求并回退到 Yozai。轮播字号、行高、间距和留白由 ResponsiveLayout / UiMetrics 管理，手机端保留小数字号。Qt 与浏览器的字体栅格化仍可能存在细微差异。
 
 Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配色与图标资源。资料源配置位于 `content/shirone/config/profile.json`，发布文件为 `www/config/profile.json`。
 
@@ -24,7 +24,8 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - 音乐封面与曲目元数据来自 `run/server/content/shirone/config/music.json`，发布为 `www/music.json`（`www/Images/Music/*.webp`），临时接口 `/api/demo/music-cover` 已删除；本轮未复制音频。
 
-- Qt内置图标位于 `resource/icons/MaterialSymbols`，从参考环境 `@iconify-json/material-symbols` 1.2.101 中提取当前用到的25项SVG，路径保持原样。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，详细映射见 `SvgIcon.cpp`。
+- Qt内置图标位于 `resource/icons/MaterialSymbols`，从参考环境 `@iconify-json/material-symbols` 1.2.101 中提取当前用到的46项SVG，路径保持原样。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，详细映射见 `src/Core/Defs.h` 的 `IconPaths`。
+- 顶部栏与抽屉使用 `TopAppBar.astro` 和 `navBarConfig.ts` 的图标，按参考项目 `pnpm-lock.yaml` 的完整性摘要校验后提取 21 个 SVG，复用现有的 GitHub 和外链图标。
 
 - CategoryBar 的首页图标提取为 `home.svg`，对应参考 `CategoryBar.astro` 中的 `material-symbols:home`。
 
