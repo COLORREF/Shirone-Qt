@@ -28,6 +28,12 @@ namespace
         const auto o = json.object();
         switch (id)
         {
+            case ConfigId::footer: {
+                data->footer = {o["copyright"].toString(), o["links"].toVariant().toStringList(),
+                                o["prefix"].toString(), o["powered_by"].toVariant().toStringList(),
+                                o["suffix"].toString(), o["version_label"].toString(), o["version"].toString()};
+                break;
+            }
             case ConfigId::top_bar: {
                 auto &bar = data->topBar;
                 bar.title = o["title"].toString();

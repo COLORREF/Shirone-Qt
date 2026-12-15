@@ -26,6 +26,7 @@ class CalendarCard;
 class CategoryBar;
 class PostCard;
 class Pagination;
+class FooterBar;
 class StickyRegion;
 class QScrollArea;
 
@@ -95,6 +96,7 @@ private:
     QWidget *_postContainer = nullptr;
     QVBoxLayout *_postLayout = nullptr;
     Pagination *_pagination = nullptr;
+    FooterBar *_footer;
 
     SiteStatsCard *_statsCard;
     CalendarCard *_calendarCard;

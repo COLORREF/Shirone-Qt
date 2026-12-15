@@ -4,13 +4,16 @@
 
 ## 编辑与生成
 
-在 `run/server/content/shirone/config/` 编辑五份独立配置：
+在 `run/server/content/shirone/config/` 编辑六份独立配置：
 
 - `profile.json`：姓名、简介、头像路径。
 - `music.json`：显示开关、默认曲目/音量/模式、曲目列表。
 - `announcement.json`：公告文字、关闭开关、动作按钮文字和地址。
 - `home_text.json`：首页标题、副标题列表、站点时区。
+- `footer.json`：版权、订阅和站点地图文字、技术支持署名与版本。
 - `top_bar.json`：站名、导航、工具按钮和抽屉副标题。
+
+[页脚配置](../run/server/content/shirone/config/footer.json) 中的 `copyright` 允许使用 `{year}` 和 `{name}`，导出时分别取站点时区的当年年份和 `profile.json` 中的姓名。`links`、`powered_by` 分别按顺序列出第一行链接与第二行技术署名，`prefix` 和 `suffix` 是署名前后的文案。`version_label`、`version` 显示参考项目版本，版本号留空即隐藏。链接仅作视觉展示。
 
 顶部栏配置见 [top_bar.json](../run/server/content/shirone/config/top_bar.json)。`title` 是站名，`subtitle` 仅在抽屉显示。`align` 可选 `center` 或 `left`。`search`、`settings`、`theme` 分别指定操作按钮的名称，留空或省略即可隐藏对应按钮。`light_label`、`dark_label`、`system_label` 分别设置主题菜单中的三项文字，默认使用 Light、Dark、System。
 
@@ -43,6 +46,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 | series.json | `[{id,name,count},...]` | 系列目录与数量 |
 | tags.json | `[{id,name,count},...]` | 标签目录与数量 |
 | stats.json | `{posts,moments,categories,tags,series,words,started_on,running_days,last_activity}` | 站点统计和运行天数均由脚本计算；last_activity 为日期显示文本 |
+| footer.json | `{copyright,links,prefix,powered_by,suffix,version_label,version}` | 页脚文案，版权占位符已替换 |
 | top_bar.json | `{title,subtitle,align,links,search,settings,theme,light_label,dark_label,system_label}` | 顶部栏与导航抽屉 |
 | home_text.json | `{title,subtitles:[...],timezone,today}` | 首页文案、站点时区与生成日 |
 | posts.json | `[{id,title,published_at,...},...]` | 全部公开文章摘要，本地分页与分类筛选 |

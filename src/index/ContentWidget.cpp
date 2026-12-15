@@ -11,6 +11,7 @@
 #include "Widgets/CategoryBar/CategoryBar.h"
 #include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
 #include "Widgets/Pagination/Pagination.h"
+#include "Widgets/FooterBar/FooterBar.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include "Widgets/SeriesCard/SeriesCard.h"
@@ -56,6 +57,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     _seriesCard(new SeriesCard({}, _leftBar)),
     _tagsCard(new TagsCard({}, _leftBar)),
     _categoryBar(new CategoryBar(_middleBar)),
+    _footer(new FooterBar(data.footer, _middleBar)),
     _statsCard(new SiteStatsCard({}, _rightBar)),
     _calendarCard(new CalendarCard(_rightBar)),
     _compact(SizeManager::manager()->metrics().compact)
@@ -70,7 +72,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
 void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     _parcelLayout->setSpacing(UiMetrics::Gap);
-    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, UiMetrics::Gap);
+    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, 0);
     _bannerOverlap = metrics.bannerPanelOverlap;
     update();
     _leftBarLayout->setSpacing(UiMetrics::Gap);
@@ -87,6 +89,20 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
         column->layout()->setSpacing(UiMetrics::Gap);
     _postLayout->setSpacing(UiMetrics::Gap);
     _pagination->applyLayout(metrics);
+
+    // 桌面端跟在文章分页之后，单列时移到侧栏下方。仅在跨越 lg 时移动同一个页脚。
+    auto *footerParent = metrics.stacked ? _parcel : _postContainer;
+    if (_footer->parentWidget() != footerParent)
+    {
+        _footer->parentWidget()->layout()->removeWidget(_footer);
+        _footer->setParent(footerParent);
+        if (metrics.stacked)
+            _parcelLayout->addWidget(_footer);
+        else
+            _postLayout->insertWidget(_postLayout->indexOf(_pagination) + 1, _footer);
+        _footer->show();
+    }
+    _footer->applyLayout(metrics);
     _rightBar->setVisible(metrics.rightVisible);
     // Below lg, Shirone places the primary sidebar after the main content.
     _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
@@ -193,6 +209,7 @@ void ContentWidget::buildUi()
     _postLayout->setSpacing(UiMetrics::Gap);
     _pagination = new Pagination(_postContainer);
     _postLayout->addWidget(_pagination);
+    _postLayout->addWidget(_footer);
     _postLayout->addStretch();
     middle->addWidget(_postContainer);
     middle->addStretch();

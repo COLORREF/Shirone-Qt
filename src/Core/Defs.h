@@ -133,6 +133,7 @@ namespace ResourcePath::Server
         calendar,     // 日历数据
         categories,   // 分类列表
         fonts,        // 字体配置
+        footer,       // 页脚信息
         home_text,    // 首页文案
         music,        // 音乐配置
         posts,        // 文章列表
@@ -186,6 +187,8 @@ namespace ResourcePath
         inline constexpr auto BannerWave = ":/waves/shirone.svg";                // 常规横幅波浪
         inline constexpr auto BannerWaveCompact = ":/waves/shirone-compact.svg"; // 紧凑横幅波浪
         inline constexpr auto BannerWaveCss = ":/waves/shirone-css.svg";         // 兼容性测试用波浪
+
+        inline constexpr auto Starlight = ":/textures/starlight.svg"; // 页脚星芒纹理蒙版
 
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";     // 颜色角色配置
@@ -469,6 +472,24 @@ namespace UiMetrics
         inline constexpr qreal MenuIconRem = 1.2;
         inline constexpr qreal DrawerTitleRem = 1.375;
     } // namespace TopBar
+
+    // FooterBar.astro 的间距以根字号为基准，分隔线和纹理使用逻辑像素。
+    namespace Footer
+    {
+        inline constexpr qreal DividerTopRem = 2.5;
+        inline constexpr qreal DividerInsetRem = 2;
+        inline constexpr int DividerWidth = 1;
+        inline constexpr qreal PaddingRem = 1.5;
+        inline constexpr qreal BottomRem = 3;
+        inline constexpr qreal RowGapRem = .375;
+        inline constexpr qreal SeparatorGapRem = .5;
+        inline constexpr qreal FontRem = .75;
+        inline constexpr qreal LineHeight = 1.7;
+        inline constexpr QFont::Weight TextWeight = QFont::Normal;
+        inline constexpr QFont::Weight LinkWeight = QFont::Medium;
+        inline constexpr qreal HoverOpacity = .8;
+        inline constexpr qreal TextureOpacity = .12;
+    } // namespace Footer
 
     namespace Scrolling
     {

@@ -1,0 +1,16 @@
+{
+  "copyright": "© {year} {name}。保留所有权利。",
+  "links": [
+    "RSS",
+    "Atom",
+    "网站地图"
+  ],
+  "prefix": "由",
+  "powered_by": [
+    "Astro",
+    "Shirone"
+  ],
+  "suffix": "提供技术支持",
+  "version_label": "版本",
+  "version": "2.0.5"
+}

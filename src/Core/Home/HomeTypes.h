@@ -76,6 +76,17 @@ namespace Home
         QList<NavLink> links;
     };
 
+    struct Footer
+    {
+        QString copyright;
+        QStringList links;
+        QString prefix;
+        QStringList poweredBy;
+        QString suffix;
+        QString versionLabel;
+        QString version;
+    };
+
     struct HomeText
     {
         QString title;
@@ -133,6 +144,7 @@ namespace Home
         QDate today;
         HomeText homeText;
         TopBar topBar;
+        Footer footer;
         Profile profile;
         Announcement announcement;
         bool hasAnnouncement = false;

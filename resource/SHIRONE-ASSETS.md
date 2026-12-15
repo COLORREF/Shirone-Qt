@@ -4,6 +4,8 @@
   `@iconify-json/fa7-brands` 1.2.4 提取，供资料卡三个社交按钮使用。
   作者、上游和 CC BY 4.0 许可链接见该目录的 README.md；保留原始路径，统一由 SvgIcon 着色。
 
+- `textures/starlight.svg`：提取自参考项目 `src/styles/textures.css` 的 Starlight 蒙版。页脚以当前主题的主色、辅助色和第三强调色合成静态纹理。
+
 - `waves/shirone-css.svg`、`waves/shirone.svg`、`waves/shirone-compact.svg`：从参考
   `src/components/molecules/BannerWaves.astro` 提取的波浪路径和动画参数；CSS 提取候选
   与 Qt SMIL 适配的差异见 `docs/banner-waves.md`。

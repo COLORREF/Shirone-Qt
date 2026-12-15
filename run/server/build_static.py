@@ -71,6 +71,8 @@ def generate(source: Path, output: Path, now=None):
     config_output = output / "config"
     config_output.mkdir(parents=True, exist_ok=True)
     profile, announcement, music = load("profile"), load("announcement"), load("music")
+    footer = load("footer")
+    footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"])
     profile["avatar_url"] = public_image(profile.get("avatar_url"), output)
     for track in music.get("tracks", []):
         track["cover_url"] = public_image(track.get("cover_url"), output)
@@ -134,7 +136,8 @@ def generate(source: Path, output: Path, now=None):
         "last_activity": max(activity).date().isoformat() if activity else "—",
     }
     files = {
-        "top_bar": load("top_bar"), "home_text": home_text, "profile": profile, "announcement": announcement, "music": music,
+        "footer": footer, "top_bar": load("top_bar"), "home_text": home_text,
+        "profile": profile, "announcement": announcement, "music": music,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],
