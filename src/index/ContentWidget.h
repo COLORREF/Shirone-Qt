@@ -5,6 +5,7 @@
 #ifndef SHIRONE_QT_CONTENTWIDGET_H
 #define SHIRONE_QT_CONTENTWIDGET_H
 #include <QHash>
+#include <QVariantAnimation>
 
 #include <QWidget>
 
@@ -27,6 +28,7 @@ class CategoryBar;
 class PostCard;
 class Pagination;
 class FooterBar;
+class PageTexture;
 class StickyRegion;
 class QScrollArea;
 
@@ -47,6 +49,7 @@ signals:
     void pageChanged();
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:
@@ -59,6 +62,10 @@ private:
     void selectCategory(const QString &id);
 
     void showPosts();
+    bool gridFits() const;
+    void layoutPosts();
+    void switchPostLayout();
+    void finishPostTransition();
 
     void updateAnnouncement(const Home::Announcement &announcement);
 
@@ -97,6 +104,16 @@ private:
     QVBoxLayout *_postLayout = nullptr;
     Pagination *_pagination = nullptr;
     FooterBar *_footer;
+    PageTexture *_texture;
+    QHBoxLayout *_grid = nullptr;
+    struct PostMove
+    {
+        PostCard *card;
+        QPoint start;
+        QPoint end;
+    };
+    QList<PostMove> _postMoves;
+    QVariantAnimation _postTransition;
 
     SiteStatsCard *_statsCard;
     CalendarCard *_calendarCard;

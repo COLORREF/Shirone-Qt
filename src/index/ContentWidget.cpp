@@ -4,6 +4,11 @@
 
 #include "Core/Defs.h"
 #include "ContentWidget.h"
+#include "Core/DisplaySettings/DisplaySettings.h"
+#include "Widgets/PageTexture/PageTexture.h"
+#include <QResizeEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include "Core/UiFont.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
@@ -26,6 +31,7 @@
 #include <QPainter>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <utility>
 
 #include "Core/Paltette/Palette.h"
 #include "Core/Theme/ThemeModeController.h"
@@ -58,6 +64,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     _tagsCard(new TagsCard({}, _leftBar)),
     _categoryBar(new CategoryBar(_middleBar)),
     _footer(new FooterBar(data.footer, _middleBar)),
+    _texture(new PageTexture(this)),
     _statsCard(new SiteStatsCard({}, _rightBar)),
     _calendarCard(new CalendarCard(_rightBar)),
     _compact(SizeManager::manager()->metrics().compact)
@@ -72,8 +79,10 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
 void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     _parcelLayout->setSpacing(UiMetrics::Gap);
-    _parcelLayout->setContentsMargins(metrics.margin, 0, metrics.margin, 0);
-    _bannerOverlap = metrics.bannerPanelOverlap;
+    const bool banner = DisplaySettings::instance().options().banner;
+    const int top = banner ? 0 : qRound(metrics.rootFontSize() * UiMetrics::Display::SolidTopRem);
+    _parcelLayout->setContentsMargins(metrics.margin, top, metrics.margin, 0);
+    _bannerOverlap = banner ? metrics.bannerPanelOverlap : 0;
     update();
     _leftBarLayout->setSpacing(UiMetrics::Gap);
     _leftSticky->contentLayout()->setSpacing(UiMetrics::Gap);
@@ -82,8 +91,7 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     if (_compact != metrics.compact)
     {
         _compact = metrics.compact;
-        for (auto *card: _visibleCards)
-            card->setCompact(_compact);
+        layoutPosts();
     }
     for (const QWidget *column: {_middleBar, _rightBar})
         column->layout()->setSpacing(UiMetrics::Gap);
@@ -117,14 +125,15 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 void ContentWidget::setScrollArea(QScrollArea *area)
 {
     _leftSticky->setScrollArea(area);
+    _texture->setViewport(area->viewport());
+    connect(area->verticalScrollBar(), &QScrollBar::valueChanged, _texture, &PageTexture::refreshBackground);
 }
 
 void ContentWidget::paintEvent(QPaintEvent *event)
 {
-    Q_UNUSED(event);
     QPainter painter(this);
-    painter.setPen(Qt::PenStyle::NoPen);
-    painter.fillRect(rect().adjusted(0, _bannerOverlap, 0, 0), Palette::instance()[ColorRole::PageBg]);
+    const auto area = rect().adjusted(0, _bannerOverlap, 0, 0).intersected(event->rect());
+    _texture->paint(painter, area);
 }
 
 void ContentWidget::buildUi()
@@ -211,6 +220,8 @@ void ContentWidget::buildUi()
     _postLayout->addWidget(_pagination);
     _postLayout->addWidget(_footer);
     _postLayout->addStretch();
+    _postContainer->installEventFilter(this);
+
     middle->addWidget(_postContainer);
     middle->addStretch();
 
@@ -236,6 +247,22 @@ void ContentWidget::buildUi()
 
 void ContentWidget::connectInteractions()
 {
+    auto &settings = DisplaySettings::instance();
+    connect(&settings, &DisplaySettings::gridChanged, this, &ContentWidget::switchPostLayout);
+    connect(&settings, &DisplaySettings::motionChanged, this, &ContentWidget::finishPostTransition);
+    const auto &curve = UiMetrics::Display::LayoutEasing;
+    QEasingCurve easing(QEasingCurve::BezierSpline);
+    easing.addCubicBezierSegment(curve[0], curve[1], {1, 1});
+    _postTransition.setEasingCurve(easing);
+    _postTransition.setDuration(UiMetrics::Display::LayoutDurationMs);
+    _postTransition.setStartValue(0.);
+    _postTransition.setEndValue(1.);
+    connect(&_postTransition, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+        for (const auto &move: std::as_const(_postMoves))
+            move.card->move(move.start + (move.end - move.start) * value.toReal());
+    });
+    connect(&_postTransition, &QVariantAnimation::finished, this, [this] { _postMoves.clear(); });
+
     connect(_categoryBar, &CategoryBar::categorySelected, this,
             [this](const QString &categoryId) { selectCategory(categoryId); });
     connect(_categoryBar, &CategoryBar::homeRequested, this, [this] { selectCategory(QString()); });
@@ -297,20 +324,134 @@ void ContentWidget::showPosts()
     // 仅移除布局项。切换分类时仍在当前页的卡片保持显示，避免重复加载封面。
     for (auto *card: _visibleCards)
     {
-        _postLayout->removeWidget(card);
         if (!current.contains(card))
+        {
+            _postLayout->removeWidget(card);
             card->hide();
+        }
     }
     _visibleCards = current;
-    int index = 0;
-    for (auto *card: current)
-    {
-        card->setCompact(_compact);
-        _postLayout->insertWidget(index++, card);
-        card->show();
-    }
+    layoutPosts();
+    // 只在换页或切换分类时更新遮挡区域的候选卡片，动画刷新成本与文章总数无关。
+    auto cardsOnPage = _leftBar->findChildren<ShironeCard *>() + _rightBar->findChildren<ShironeCard *>();
+    cardsOnPage.append(_categoryBar);
+    for (auto *card: _visibleCards)
+        cardsOnPage.append(card);
+    _texture->setCards(cardsOnPage);
     _pagination->setPage(_currentPage, total);
     updatePostStatus();
+}
+
+bool ContentWidget::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == _postContainer && event->type() == QEvent::Resize)
+    {
+        const auto *resize = static_cast<QResizeEvent *>(event);
+        if (resize->oldSize().width() != resize->size().width())
+        {
+            finishPostTransition();
+            if (_grid || (DisplaySettings::instance().options().grid && gridFits()))
+                layoutPosts();
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+bool ContentWidget::gridFits() const
+{
+    return !_compact && _postContainer->width() >= 2 * UiMetrics::Display::GridMinWidth + UiMetrics::Gap;
+}
+
+void ContentWidget::finishPostTransition()
+{
+    _postTransition.stop();
+    for (const auto &move: std::as_const(_postMoves))
+        move.card->move(move.end);
+    _postMoves.clear();
+}
+
+void ContentWidget::switchPostLayout()
+{
+    if (!gridFits() || !isVisible() || DisplaySettings::instance().options().reduceMotion)
+    {
+        layoutPosts();
+        return;
+    }
+
+    // 与 Shirone flipToMode 一致，先完成布局再单独插值位置，动画期间不缩放文字和封面。
+    QList<QPoint> origins;
+    for (auto *card: _visibleCards)
+        origins.append(card->pos());
+    layoutPosts();
+    _postLayout->activate();
+    // 第一次排版会改变卡宽，PostCard 在 resizeEvent 中更新固定高度。
+    _postLayout->activate();
+    for (int i = 0; i < _visibleCards.size(); ++i)
+    {
+        auto *card = _visibleCards[i];
+        if (card->pos() != origins[i])
+        {
+            _postMoves.append({card, origins[i], card->pos()});
+            card->move(origins[i]);
+        }
+    }
+    if (!_postMoves.isEmpty())
+        _postTransition.start();
+}
+
+void ContentWidget::layoutPosts()
+{
+    finishPostTransition();
+    // 删除布局不会删除子控件，文章始终由同一容器持有。
+    if (_grid)
+    {
+        _postLayout->removeItem(_grid);
+        delete _grid;
+        _grid = nullptr;
+    }
+    else
+        for (auto *card: _visibleCards)
+            _postLayout->removeWidget(card);
+
+    const int columnWidth = (_postContainer->width() - UiMetrics::Gap) / 2;
+    QVBoxLayout *columns[2] = {};
+    if (DisplaySettings::instance().options().grid && gridFits() && !_visibleCards.isEmpty())
+    {
+        _grid = new QHBoxLayout;
+        _grid->setSpacing(UiMetrics::Gap);
+        _postLayout->insertLayout(0, _grid);
+        for (auto &column: columns)
+        {
+            column = new QVBoxLayout;
+            column->setSpacing(0);
+            column->setAlignment(Qt::AlignTop);
+            _grid->addLayout(column, 1);
+        }
+    }
+
+    int heights[2] = {};
+    int gaps[2] = {};
+    int index = 0;
+    for (auto *card: _visibleCards)
+    {
+        card->setCompact(_compact || _grid);
+        if (_grid)
+        {
+            // 按参考项目的行高向上取整，下一篇放入较短的一列。
+            constexpr int unit = UiMetrics::Display::GridRowUnit;
+            const int column = heights[0] <= heights[1] ? 0 : 1;
+            const int height = card->heightForWidth(columnWidth);
+            const int span = ((height + unit - 1) / unit) * unit + UiMetrics::Gap;
+            if (gaps[column])
+                columns[column]->addSpacing(gaps[column]);
+            columns[column]->addWidget(card);
+            gaps[column] = span - height;
+            heights[column] += span;
+        }
+        else
+            _postLayout->insertWidget(index++, card);
+        card->show();
+    }
 }
 
 void ContentWidget::updateAnnouncement(const Home::Announcement &announcement)

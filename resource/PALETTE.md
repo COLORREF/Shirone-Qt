@@ -1,13 +1,19 @@
 # 颜色管理
 
-Palette 是所有控件的取色入口。ThemeModeController 管理明暗状态；Palette 解析 ColorRole 并发送 appColorChange；控件更新 QPalette、样式或绘制缓存。
+`ThemeModeController` 管理明暗模式。`DisplaySettings` 从 [display.json](../run/server/content/shirone/config/display.json) 接收本次浏览的显示默认值，只有色相、风格或规范变化时才通知 `Palette` 更新配色。`Palette` 发送 `appColorChange`，控件通过 `ColorRole` 更新绘制缓存或样式。预览色点使用当前规范、色相和明暗模式查询目标风格，不切换全局配色。
 
-- ShironeSchemes.json：参考提交 97d6280 的 mc-utils.ts 生成的 360 个整数色相 × 明暗 HCT 色表，TonalSpot / 2025，种子 chroma=60、tone=50。
-- ColorProfile.json：默认色相315、语义角色映射和固定色。页面浅色=surfaceContainerLow、深色=surface；卡片浅色=surfaceContainerLowest、深色=surfaceContainerHigh。
-- ColorRole：公开 Material 角色和兼容现有控件的语义别名。新增应用角色时同时注册 JSON 映射，遗漏会在加载时报告。
-- 文本使用 OnSurface / OnSurfaceVariant；DeepText 对应 OnPrimary，仅供主色背景上的文字。不可用作普通正文。
-- 固定色采用 #RRGGBB 或 #RRGGBBAA。Banner 白字和阴影、滚动条透明色也集中注册。
+- `Profiles/Palette/ShironeSchemes.json` 记录风格、规范和角色的排列顺序。
+- `ShironeSchemes.rgb` 按风格、规范、整数色相、明暗、角色的顺序连续存储 sRGB 三字节值。9 种风格 × 2 套规范 × 360 个色相 × 2 种模式 × 51 个角色共 1,982,880 字节。色相 360 与 0 共用一组数据。
+- `ColorProfile.json` 保留内置默认色相、语义映射和固定色。页面浅色使用 surfaceContainerLow，深色使用 surface。卡片浅色使用 surfaceContainerLowest，深色使用 surfaceContainerHigh。固定色采用 `#RRGGBB` 或 `#RRGGBBAA`。
 
-生成入口：tools/export-shirone-colors.mjs。需要已配置的 reference/Shirone；用其 esbuild 将入口 bundle 为 ESM（保存在 tools 下以保留输出相对路径），再用其 Node 执行。运行客户端无需 Node 或参考仓库。
+新增应用角色时同步注册 JSON 映射。正文使用 OnSurface 或 OnSurfaceVariant，DeepText 对应 OnPrimary，仅供主色背景上的文字使用。
 
-当前只覆盖参考默认 TonalSpot / 2025；其他配色风格、规范和连续小数色相未接入。浏览器持久化的色相设置需与 Qt 相同才可直接比较。后续可替换为原生 HCT 计算器，保留 Palette 对外接口及语义映射。
+## 更新色表
+
+在 `reference/Shirone` 安装参考项目锁定的依赖后，从本项目根目录使用 Node.js 24 或更高版本运行以下命令。
+
+```powershell
+node resource/Profiles/Palette/export-schemes.mjs
+```
+
+脚本直接调用参考项目 `src/utils/mc-utils.ts` 的 `resolveScheme`。更新时一并替换索引与 RGB 文件。客户端构建及运行时无需 Node.js 或参考仓库。

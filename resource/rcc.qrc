@@ -3,6 +3,7 @@
         <file>qml/BannerCarousel.qml</file>
         <file>Profiles/Palette/ColorProfile.json</file>
         <file>Profiles/Palette/ShironeSchemes.json</file>
+        <file>Profiles/Palette/ShironeSchemes.rgb</file>
         <file>icons/MaterialSymbols/article-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/forum-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/folder-outline-rounded.svg</file>
@@ -52,7 +53,19 @@
         <file>icons/FontAwesomeBrands/x-twitter.svg</file>
         <file>icons/FontAwesomeBrands/steam.svg</file>
         <file>icons/FontAwesomeBrands/github.svg</file>
+        <file>icons/MaterialSymbols/block-rounded.svg</file>
+        <file>icons/MaterialSymbols/grid-view-rounded.svg</file>
+        <file>icons/MaterialSymbols/waves-rounded.svg</file>
+        <file>icons/MaterialSymbols/category-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/local-florist-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/motion-photos-off.svg</file>
+        <file>icons/MaterialSymbols/check-rounded.svg</file>
+        <file>icons/FontAwesomeSolid/arrow-rotate-left.svg</file>
         <file>textures/starlight.svg</file>
+        <file>textures/cyber-dots.svg</file>
+        <file>textures/topography.svg</file>
+        <file>textures/geometric.svg</file>
+        <file>textures/sakura.svg</file>
         <file>waves/shirone.svg</file>
         <file>waves/shirone-compact.svg</file>
         <file>waves/shirone-css.svg</file>

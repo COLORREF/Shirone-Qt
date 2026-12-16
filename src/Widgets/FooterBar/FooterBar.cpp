@@ -1,13 +1,11 @@
 #include "FooterBar.h"
 
 #include "Core/Paltette/Palette.h"
-#include "Core/ResourcePath.h"
 #include "Core/UiFont.h"
 #include "Core/SizeManager/SizeManager.h"
 #include <QMouseEvent>
 #include <QPainter>
 #include <QResizeEvent>
-#include <QSvgRenderer>
 
 namespace M = UiMetrics::Footer;
 
@@ -22,10 +20,7 @@ FooterBar::FooterBar(const Home::Footer &data, QWidget *parent) :
     option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     _text.setTextOption(option);
     _text.setCacheEnabled(true);
-    connect(&Palette::instance(), &Palette::appColorChange, this, [this] {
-        _texture = {};
-        rebuildText();
-    });
+    connect(&Palette::instance(), &Palette::appColorChange, this, [this] { rebuildText(); });
     applyLayout(SizeManager::manager()->metrics());
 }
 
@@ -38,7 +33,6 @@ void FooterBar::applyLayout(const ResponsiveLayout::Metrics &metrics)
         return;
     _rem = rem;
     _dividerY = divider;
-    _texture = {};
     rebuildText();
 }
 
@@ -133,45 +127,12 @@ void FooterBar::resizeEvent(QResizeEvent *event)
 {
     if (event->size().width() != event->oldSize().width())
         layoutText();
-    _texture = {};
-}
-
-// 复用参考项目的星芒蒙版。只在尺寸、DPR 或配色变化后重新合成。
-void FooterBar::updateTexture()
-{
-    const qreal dpr = devicePixelRatioF();
-    QSvgRenderer mask(QString::fromLatin1(ResourcePath::Local::Starlight));
-    QPixmap tile(mask.defaultSize() * dpr);
-    tile.setDevicePixelRatio(dpr);
-    tile.fill(Qt::transparent);
-    QPainter tilePainter(&tile);
-    mask.render(&tilePainter);
-    tilePainter.end();
-
-    _texture = QPixmap(size() * dpr);
-    _texture.setDevicePixelRatio(dpr);
-    _texture.fill(Qt::transparent);
-    QPainter painter(&_texture);
-    // 让分隔线穿过纹理单元的中部，避开上方的星芒。
-    painter.drawTiledPixmap(rect(), tile, QPoint(0, mask.defaultSize().height() / 2 - _dividerY));
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    const auto &colors = Palette::instance();
-    QLinearGradient gradient(rect().topLeft(), rect().bottomRight());
-    gradient.setColorAt(0, colors[ColorRole::Primary]);
-    gradient.setColorAt(.5, colors[ColorRole::Secondary]);
-    gradient.setColorAt(1, colors[ColorRole::Tertiary]);
-    painter.fillRect(rect(), gradient);
 }
 
 void FooterBar::paintEvent(QPaintEvent *)
 {
     const auto &colors = Palette::instance();
-    if (_texture.isNull() || _texture.devicePixelRatio() != devicePixelRatioF())
-        updateTexture();
     QPainter painter(this);
-    painter.setOpacity(M::TextureOpacity);
-    painter.drawPixmap(0, 0, _texture);
-    painter.setOpacity(1);
     const int inset = qRound(_rem * M::DividerInsetRem);
     painter.setPen(QPen(colors[ColorRole::OutlineVariant], M::DividerWidth, Qt::DashLine, Qt::FlatCap));
     painter.drawLine(inset, _dividerY, width() - inset, _dividerY);

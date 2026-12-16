@@ -4,7 +4,9 @@
   `@iconify-json/fa7-brands` 1.2.4 提取，供资料卡三个社交按钮使用。
   作者、上游和 CC BY 4.0 许可链接见该目录的 README.md；保留原始路径，统一由 SvgIcon 着色。
 
-- `textures/starlight.svg`：提取自参考项目 `src/styles/textures.css` 的 Starlight 蒙版。页脚以当前主题的主色、辅助色和第三强调色合成静态纹理。
+- `icons/FontAwesomeSolid/arrow-rotate-left.svg` 由参考项目依赖 `@iconify-json/fa7-solid` 1.2.5 提取，保留原始路径并由 SvgIcon 着色。[Font Awesome Free](https://fontawesome.com/) 由 Fonticons, Inc. 制作，图标使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
+
+- `textures/` 下的五种 SVG 蒙版提取自参考项目 `src/styles/textures.css`。PageTexture 将蒙版按设备像素比栅格化一次，使用主题色渐变合成固定在视口上的背景。正文与页脚共用同一份缓存。
 
 - `waves/shirone-css.svg`、`waves/shirone.svg`、`waves/shirone-compact.svg`：从参考
   `src/components/molecules/BannerWaves.astro` 提取的波浪路径和动画参数；CSS 提取候选
@@ -26,7 +28,7 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - 音乐封面与曲目元数据来自 `run/server/content/shirone/config/music.json`，发布为 `www/music.json`（`www/Images/Music/*.webp`），临时接口 `/api/demo/music-cover` 已删除；本轮未复制音频。
 
-- Qt内置图标位于 `resource/icons/MaterialSymbols`，从参考环境 `@iconify-json/material-symbols` 1.2.101 中提取当前用到的46项SVG，路径保持原样。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，详细映射见 `src/Core/Defs.h` 的 `IconPaths`。
+- Qt内置图标位于 `resource/icons/MaterialSymbols`，从参考环境 `@iconify-json/material-symbols` 1.2.101 中提取当前用到的53项SVG，路径保持原样。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，详细映射见 `src/Core/Defs.h` 的 `IconPaths`。
 - 顶部栏与抽屉使用 `TopAppBar.astro` 和 `navBarConfig.ts` 的图标，按参考项目 `pnpm-lock.yaml` 的完整性摘要校验后提取 21 个 SVG，复用现有的 GitHub 和外链图标。
 
 - CategoryBar 的首页图标提取为 `home.svg`，对应参考 `CategoryBar.astro` 中的 `material-symbols:home`。

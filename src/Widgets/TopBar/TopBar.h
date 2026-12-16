@@ -35,7 +35,6 @@ private:
     void closePanel();
     void populateLinks(QVBoxLayout *layout, const QList<Home::NavLink> &links, bool drawer);
     int populateTheme(QVBoxLayout *layout);
-    void populateSettings(QVBoxLayout *layout);
 
     Home::TopBar _data;
     ResponsiveLayout::Metrics _metrics;

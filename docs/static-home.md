@@ -4,14 +4,30 @@
 
 ## 编辑与生成
 
-在 `run/server/content/shirone/config/` 编辑六份独立配置：
+在 `run/server/content/shirone/config/` 编辑七份独立配置：
 
 - `profile.json`：姓名、简介、头像路径。
 - `music.json`：显示开关、默认曲目/音量/模式、曲目列表。
 - `announcement.json`：公告文字、关闭开关、动作按钮文字和地址。
 - `home_text.json`：首页标题、副标题列表、站点时区。
+- `display.json` 提供每次打开页面时的显示预设。
 - `footer.json`：版权、订阅和站点地图文字、技术支持署名与版本。
 - `top_bar.json`：站名、导航、工具按钮和抽屉副标题。
+
+[显示配置](../run/server/content/shirone/config/display.json) 在启动时读取一次，调色板修改仅在本次浏览中生效。恢复默认会还原这份配置中的全部选项，深浅模式由独立的主题菜单管理。
+
+| 字段 | 可选值与行为 |
+| --- | --- |
+| `hue` | 0 到 360 的整数，滑轨步长 5，360 和 0 同色 |
+| `style` | `tonalSpot`、`vibrant`、`content`、`expressive`、`rainbow`、`fruitSalad`、`monochrome`、`neutral`、`fidelity` |
+| `spec` | 字符串 `"2021"` 或 `"2025"` |
+| `background` | `banner` 显示轮播、波浪与打字机，`solid` 移除横幅并停止其图片请求 |
+| `layout` | `list` 或 `grid`。网格在文章区可容纳两列（每列 384px，间距 16px）时生效，缩窄窗口会自动回到列表。手动切换时用 400 毫秒平移到新位置 |
+| `texture` | `none`、`starlight`、`cyber-dots`、`topography`、`geometric`、`sakura` |
+| `texture_opacity` | 0 到 1 的小数，默认 0.12 |
+| `reduce_motion` | 布尔值。开启后横幅只展示静态图片和首句副标题，暂停波浪和纹理动画，弹层、列表重排与翻页回顶直接完成 |
+
+纹理尺寸、动画周期和 WASM 绘制方案的对比见[页面纹理与性能](page-textures.md)。
 
 [页脚配置](../run/server/content/shirone/config/footer.json) 中的 `copyright` 允许使用 `{year}` 和 `{name}`，导出时分别取站点时区的当年年份和 `profile.json` 中的姓名。`links`、`powered_by` 分别按顺序列出第一行链接与第二行技术署名，`prefix` 和 `suffix` 是署名前后的文案。`version_label`、`version` 显示参考项目版本，版本号留空即隐藏。链接仅作视觉展示。
 
@@ -46,6 +62,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 | series.json | `[{id,name,count},...]` | 系列目录与数量 |
 | tags.json | `[{id,name,count},...]` | 标签目录与数量 |
 | stats.json | `{posts,moments,categories,tags,series,words,started_on,running_days,last_activity}` | 站点统计和运行天数均由脚本计算；last_activity 为日期显示文本 |
+| display.json | `{hue,style,spec,background,layout,texture,texture_opacity,reduce_motion}` | 本次浏览的显示默认值 |
 | footer.json | `{copyright,links,prefix,powered_by,suffix,version_label,version}` | 页脚文案，版权占位符已替换 |
 | top_bar.json | `{title,subtitle,align,links,search,settings,theme,light_label,dark_label,system_label}` | 顶部栏与导航抽屉 |
 | home_text.json | `{title,subtitles:[...],timezone,today}` | 首页文案、站点时区与生成日 |
@@ -105,7 +122,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 ```text
 www/
 ├── index.html
-├── config/      # 全部 12 份运行时 JSON（10 份导出配置 + banner、fonts）
+├── config/      # 全部 15 份运行时 JSON（13 份导出配置 + banner、fonts）
 ├── Images/
 └── font/
 ```

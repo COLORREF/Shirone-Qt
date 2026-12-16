@@ -1,4 +1,5 @@
 #include "Core/Defs.h"
+#include "Core/DisplaySettings/DisplaySettings.h"
 #include "BannerCarouselWidget.h"
 #include <QApplication>
 #include <QDebug>
@@ -30,6 +31,11 @@ public:
 
     void start()
     {
+        if (_cancelled || !DisplaySettings::instance().options().banner)
+        {
+            emit finished();
+            return;
+        }
         auto &resources = AppResources::instance();
         connect(&resources, &AppResources::imageReady, this,
                 [this](QObject *requester, const QUrl &, const QImage &image) {
@@ -107,6 +113,9 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
             &BannerCarouselWidget::updateSources);
     connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this, &BannerCarouselWidget::updateSources);
     connect(qApp, &QGuiApplication::applicationStateChanged, this, &BannerCarouselWidget::updateVisibility);
+    auto &settings = DisplaySettings::instance();
+    connect(&settings, &DisplaySettings::bannerChanged, this, &BannerCarouselWidget::updateSources);
+    connect(&settings, &DisplaySettings::motionChanged, this, &BannerCarouselWidget::updateSources);
     if (AppResources::instance().isReady())
         updateSources();
 }
@@ -152,6 +161,14 @@ void BannerCarouselWidget::updateSources()
     auto *root = _view->rootObject();
     if (!root)
         return;
+    // 清空两层 source 会触发 ImageResponse::cancel，停止下载。隐藏时主题或尺寸变化也不能重新供图。
+    const auto &options = DisplaySettings::instance().options();
+    if (!options.banner)
+    {
+        root->setProperty("imageSources", QStringList{});
+        return;
+    }
+    root->setProperty("reducedMotion", options.reduceMotion);
     const bool dark = ThemeModeController::controller().isAppDark();
     QStringList sources;
     for (const auto &url: resources.bannerImages(SizeManager::manager()->metrics().stacked, dark))

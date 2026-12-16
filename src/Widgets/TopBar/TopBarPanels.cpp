@@ -1,14 +1,16 @@
 #include "TopBar.h"
 #include "TopBarButton.h"
+#include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
+#include "Widgets/DisplayPanel/DisplayPanel.h"
 #include "Core/UiFont.h"
 #include "Widgets/ScrollArea/ScrollArea.h"
 #include <QApplication>
 #include <QGraphicsDropShadowEffect>
 #include <QKeyEvent>
+#include <QScrollBar>
 #include <QLabel>
 #include <QLineEdit>
-#include <QSlider>
 #include <QPainter>
 #include <cmath>
 #include <QVBoxLayout>
@@ -57,7 +59,7 @@ public:
     void dismiss()
     {
         _panel->setAttribute(Qt::WA_TransparentForMouseEvents);
-        if (_motion == Motion::None)
+        if (_motion == Motion::None || DisplaySettings::instance().options().reduceMotion)
         {
             _panel->hide();
             _panel->deleteLater();
@@ -255,7 +257,9 @@ void TopBar::openPanel(TopBarButton *anchor)
         w = qMin(width() - 2 * rem, (search ? M::MobileSearchWidthRem : M::SettingsWidthRem) * rem);
         x = width() - w - qMax(0, (width() - UiMetrics::PageWidth) / 2) - (_metrics.compact || search ? rem : 0);
         y = _metrics.topBarHeight + (search ? rem : 0);
-        padding = rem;
+        padding = search ? rem : qRound(qreal(rem) * UiMetrics::Display::PanelInset / UiMetrics::Viewport::NormalRem);
+        if (!search)
+            background = ColorRole::FloatPanelBg;
     }
     else if (search)
     {
@@ -275,6 +279,8 @@ void TopBar::openPanel(TopBarButton *anchor)
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    if (anchor == _settings)
+        scroll->verticalScrollBar()->setFixedWidth(qRound(rem * .375));
     outer->addWidget(scroll);
     auto *body = new QWidget;
     auto *layout = new QVBoxLayout(body);
@@ -314,7 +320,10 @@ void TopBar::openPanel(TopBarButton *anchor)
         x = anchor->geometry().right() + 1 - w;
     }
     else
-        populateSettings(layout);
+        layout->addWidget(new DisplayPanel(rem, body));
+
+    if (DisplaySettings::instance().options().reduceMotion)
+        motion = Motion::None;
 
     _panelEffect = new TopBarPanelEffect(_panel, motion, rem);
     auto *shadow = _panelEffect;
@@ -335,7 +344,7 @@ void TopBar::openPanel(TopBarButton *anchor)
     };
     connect(&Palette::instance(), &Palette::appColorChange, _panel, restyle);
     restyle();
-    const int available = viewport->height() - y;
+    const int available = qMax(0, viewport->height() - y - (anchor == _settings ? rem : 0));
     const int h = drawer ? available : qMin(available, layout->sizeHint().height() + 2 * padding);
     _panel->setGeometry(qBound(0, x, qMax(0, width() - w)), y, w, h);
     _panelEffect->reveal();
@@ -411,48 +420,4 @@ int TopBar::populateTheme(QVBoxLayout *layout)
     add(Icon::Moon, _data.darkLabel);
     add(Icon::AutoTheme, _data.systemLabel);
     return contentWidth;
-}
-
-void TopBar::populateSettings(QVBoxLayout *layout)
-{
-    const int rem = _metrics.rootFontSize();
-    auto *body = layout->parentWidget();
-    auto *label = new QLabel(body);
-    label->setFont(UiFont::make(rem * M::BrandFontRem, M::NavWeight, label));
-    auto *slider = new QSlider(Qt::Horizontal, body);
-    slider->setAccessibleName(tr("主题色"));
-    slider->setRange(0, UiMetrics::ThemeColors::HueCount - 1);
-    slider->setFixedHeight(2 * rem);
-    auto *reset = new TopBarButton(Role::Menu, tr("恢复默认"), Icon::Repeat, body);
-    reset->setRem(rem);
-    reset->setFixedHeight(qRound(M::ButtonRem * rem));
-    layout->setSpacing(rem / 2);
-    layout->addWidget(label);
-    layout->addWidget(slider);
-    layout->addWidget(reset);
-    auto &palette = Palette::instance();
-    const auto refresh = [label, slider] {
-        const auto &colors = Palette::instance();
-        const QSignalBlocker blocker(slider);
-        slider->setValue(colors.hue());
-        label->setText(tr("主题色   %1°").arg(colors.hue()));
-        QStringList stops;
-        for (int i = 0; i <= M::HueStops; ++i)
-        {
-            const qreal t = qreal(i) / M::HueStops;
-            const int hue = qRound(t * slider->maximum());
-            stops << QStringLiteral("stop:%1 %2").arg(t).arg(colors.primaryForHue(hue).name());
-        }
-        slider->setStyleSheet(
-            QStringLiteral("QSlider::groove:horizontal {height:8px;border-radius:4px;background:qlineargradient("
-                           "x1:0,y1:0,x2:1,y2:0,%1);}"
-                           "QSlider::handle:horizontal {width:16px;margin:-6px 0;border-radius:10px;"
-                           "border:2px solid %2;background:%3;}")
-                .arg(stops.join(','), colors[ColorRole::Surface].name(), colors[ColorRole::Primary].name()));
-    };
-    refresh();
-    connect(&palette, &Palette::appColorChange, body, refresh);
-    connect(slider, &QSlider::valueChanged, body,
-            [](int hue) { Palette::instance().setColorGroups(ColorGroups::Custom, hue); });
-    connect(reset, &QAbstractButton::clicked, body, [] { Palette::instance().setColorGroups(ColorGroups::Default); });
 }

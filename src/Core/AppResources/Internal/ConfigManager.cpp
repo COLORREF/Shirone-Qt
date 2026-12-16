@@ -28,10 +28,23 @@ namespace
         const auto o = json.object();
         switch (id)
         {
+            case ConfigId::display: {
+                auto &display = data->display;
+                display.hue = qBound(0, o["hue"].toInt(display.hue), UiMetrics::ThemeColors::HueCount);
+                display.style = o["style"].toString(display.style);
+                display.spec = o["spec"].toString(display.spec);
+                display.banner = o["background"].toString() != "solid";
+                display.grid = o["layout"].toString() == "grid";
+                display.texture = o["texture"].toString(display.texture);
+                display.textureOpacity = qBound(0., o["texture_opacity"].toDouble(display.textureOpacity), 1.);
+                display.reduceMotion = o["reduce_motion"].toBool();
+                break;
+            }
             case ConfigId::footer: {
                 data->footer = {o["copyright"].toString(), o["links"].toVariant().toStringList(),
-                                o["prefix"].toString(), o["powered_by"].toVariant().toStringList(),
-                                o["suffix"].toString(), o["version_label"].toString(), o["version"].toString()};
+                                o["prefix"].toString(),    o["powered_by"].toVariant().toStringList(),
+                                o["suffix"].toString(),    o["version_label"].toString(),
+                                o["version"].toString()};
                 break;
             }
             case ConfigId::top_bar: {

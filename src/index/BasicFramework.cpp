@@ -8,6 +8,7 @@
 //
 
 #include "BasicFramework.h"
+#include "Core/DisplaySettings/DisplaySettings.h"
 
 #include <QApplication>
 #include <QDebug>
@@ -110,13 +111,14 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
         return;
     _topBar->applyLayout(metrics);
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
-    _bannerSpace->changeSize(0, metrics.bannerHeight - metrics.bannerPanelOverlap, QSizePolicy::Minimum,
-                             QSizePolicy::Fixed);
+    const auto &display = DisplaySettings::instance().options();
+    _bannerSpace->changeSize(0, display.banner ? metrics.bannerHeight - metrics.bannerPanelOverlap : 0,
+                             QSizePolicy::Minimum, QSizePolicy::Fixed);
     _vboxLayout->invalidate();
     _content->applyLayout(metrics);
     _wave->setCompact(metrics.compact);
     _wave->setFixedHeight(metrics.waveHeight);
-    _wave->setAnimationEnabled(metrics.waveHeight > 0);
+    _wave->setAnimationEnabled(display.banner && metrics.waveHeight > 0);
     auto titleFont = UiFont::make(metrics.titleSize, UiMetrics::Banner::TitleWeight, _bannerTitle);
     // 选中 Outfit Regular，由 Qt 按请求的字重合成粗体。
     titleFont.setStyleName(UiMetrics::Font::RegularStyle);
@@ -137,7 +139,8 @@ void BasicFramework::updateBannerPlayback()
         return; // 配置和字体加载完成前，首页组件尚未创建。
     const QRect bannerRect(_bannerCarousel->mapTo(viewport(), QPoint()), _bannerCarousel->size());
     const auto state = QGuiApplication::applicationState();
-    const bool enabled = isVisible() && _bannerCarousel->isVisible() && viewport()->rect().intersects(bannerRect) &&
+    const bool enabled = !DisplaySettings::instance().options().reduceMotion && isVisible() &&
+                         _bannerCarousel->isVisible() && viewport()->rect().intersects(bannerRect) &&
                          state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended;
     _bannerCarousel->setPlaybackEnabled(enabled);
     _typewriterLabel->setPlaybackEnabled(enabled);
@@ -149,6 +152,8 @@ void BasicFramework::initMainUI()
     if (_content)
         return;
     const auto &data = AppResources::instance().home();
+    auto &settings = DisplaySettings::instance();
+    settings.initialize(data.display);
     _bannerCarousel = new BannerCarouselWidget(_scrollContent);
     auto *bannerLayout = new QGridLayout(_bannerCarousel);
     bannerLayout->setContentsMargins(0, 0, 0, 0);
@@ -168,7 +173,12 @@ void BasicFramework::initMainUI()
     // 等新一页布局更新后再平滑回顶。
     connect(
         _content, &ContentWidget::pageChanged, this,
-        [this] { QScroller::scroller(viewport())->scrollTo(QPointF(), UiMetrics::Scrolling::PageDurationMs); },
+        [this] {
+            if (DisplaySettings::instance().options().reduceMotion)
+                verticalScrollBar()->setValue(0);
+            else
+                QScroller::scroller(viewport())->scrollTo(QPointF(), UiMetrics::Scrolling::PageDurationMs);
+        },
         Qt::QueuedConnection);
     _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
@@ -204,8 +214,6 @@ void BasicFramework::initMainUI()
 
     _typewriterLabel->setFont(indexFont);
     _typewriterLabel->setPalette(typewriterPal);
-    _typewriterLabel->setTexts(data.homeText.subtitles);
-    _typewriterLabel->start();
 
     _bannerTitle->setFont(indexFont);
     _bannerTitle->setPalette(titlePal);
@@ -238,6 +246,20 @@ void BasicFramework::initMainUI()
     // 滚动移动内容容器，布局/窗口缩放改变视口或 Banner 的几何；均按需更新，无轮询。
     for (QWidget *widget: {viewport(), _scrollContent, static_cast<QWidget *>(_bannerCarousel)})
         widget->installEventFilter(this);
-    _bannerCarousel->show(); // Banner 在资源加载完成后创建，且不由外层布局负责显示。
-    updateBannerPlayback();
+    connect(&settings, &DisplaySettings::bannerChanged, this, [this](bool banner) {
+        _bannerCarousel->setVisible(banner);
+        applyLayout(SizeManager::manager()->metrics());
+        updateBannerPlayback();
+    });
+    const auto motion = [this, texts = data.homeText.subtitles](bool reduced) {
+        _typewriterLabel->setTexts(texts);
+        if (reduced)
+            _typewriterLabel->setText(texts.value(0));
+        else
+            _typewriterLabel->start();
+        updateBannerPlayback();
+    };
+    connect(&settings, &DisplaySettings::motionChanged, this, motion);
+    _bannerCarousel->setVisible(settings.options().banner);
+    motion(settings.options().reduceMotion);
 }

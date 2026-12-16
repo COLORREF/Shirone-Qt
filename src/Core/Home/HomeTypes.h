@@ -76,6 +76,19 @@ namespace Home
         QList<NavLink> links;
     };
 
+    struct DisplayOptions
+    {
+        int hue = UiMetrics::ThemeColors::DefaultHue;
+        QString style = "tonalSpot";
+        QString spec = "2025";
+        bool banner = true;
+        bool grid = false;
+        QString texture = "starlight";
+        qreal textureOpacity = UiMetrics::Display::TextureOpacity;
+        bool reduceMotion = false;
+        bool operator==(const DisplayOptions &) const = default;
+    };
+
     struct Footer
     {
         QString copyright;
@@ -145,6 +158,7 @@ namespace Home
         HomeText homeText;
         TopBar topBar;
         Footer footer;
+        DisplayOptions display;
         Profile profile;
         Announcement announcement;
         bool hasAnnouncement = false;

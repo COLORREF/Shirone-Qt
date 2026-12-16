@@ -132,6 +132,7 @@ namespace ResourcePath::Server
         banner,       // 横幅配置
         calendar,     // 日历数据
         categories,   // 分类列表
+        display,      // 本次浏览的显示默认值
         fonts,        // 字体配置
         footer,       // 页脚信息
         home_text,    // 首页文案
@@ -188,7 +189,8 @@ namespace ResourcePath
         inline constexpr auto BannerWaveCompact = ":/waves/shirone-compact.svg"; // 紧凑横幅波浪
         inline constexpr auto BannerWaveCss = ":/waves/shirone-css.svg";         // 兼容性测试用波浪
 
-        inline constexpr auto Starlight = ":/textures/starlight.svg"; // 页脚星芒纹理蒙版
+        inline constexpr auto Texture = ":/textures/%1.svg"; // 全页背景纹理蒙版
+        inline constexpr auto SchemeRgb = ":/Profiles/Palette/ShironeSchemes.rgb";
 
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";     // 颜色角色配置
@@ -281,6 +283,14 @@ namespace UiMetrics
         Sun,            // 浅色
         Moon,           // 深色
         AutoTheme,      // 跟随系统
+        Block,
+        GridView,
+        Waves,
+        Geometric,
+        Flower,
+        MotionOff,
+        Check,
+        Reset,
         Count           // 校验图标路径数量
     };
 
@@ -359,6 +369,14 @@ namespace UiMetrics
         "MaterialSymbols/wb-sunny-outline-rounded",
         "MaterialSymbols/dark-mode-outline-rounded",
         "MaterialSymbols/radio-button-partial-outline",
+        "MaterialSymbols/block-rounded",
+        "MaterialSymbols/grid-view-rounded",
+        "MaterialSymbols/waves-rounded",
+        "MaterialSymbols/category-outline-rounded",
+        "MaterialSymbols/local-florist-outline-rounded",
+        "MaterialSymbols/motion-photos-off",
+        "MaterialSymbols/check-rounded",
+        "FontAwesomeSolid/arrow-rotate-left",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 
@@ -467,7 +485,6 @@ namespace UiMetrics
         inline constexpr qreal MenuPaddingRem = .375;
         inline constexpr qreal ScrimOpacity = .32;
         inline constexpr int ShadowDepth = 6;
-        inline constexpr int HueStops = 12; // 色相滑轨按当前主题取样
         inline constexpr qreal DrawerIconRem = 1.5;
         inline constexpr qreal MenuIconRem = 1.2;
         inline constexpr qreal DrawerTitleRem = 1.375;
@@ -488,8 +505,51 @@ namespace UiMetrics
         inline constexpr QFont::Weight TextWeight = QFont::Normal;
         inline constexpr QFont::Weight LinkWeight = QFont::Medium;
         inline constexpr qreal HoverOpacity = .8;
-        inline constexpr qreal TextureOpacity = .12;
     } // namespace Footer
+
+    namespace Display
+    {
+        inline constexpr qreal TextureOpacity = .12;
+        inline constexpr qreal SolidTopRem = 5.5;
+        inline constexpr int GridMinWidth = 384; // regular 24rem
+        inline constexpr int GridRowUnit = 8;
+        inline constexpr int HueStep = 5;
+        inline constexpr int PanelInset = 8;
+        inline constexpr int SectionInset = 16;
+        inline constexpr int Radius = 12;
+        inline constexpr int SectionRadius = 16;
+        inline constexpr int SectionGap = 8;
+        inline constexpr int OptionGap = 8;
+        inline constexpr int LabelHeight = 20;
+        inline constexpr int HeadingHeight = 28;
+        inline constexpr int TrackHeight = 24;
+        inline constexpr int SegmentHeight = 36;
+        inline constexpr int StyleHeight = 46;
+        inline constexpr int TextureHeight = 54;
+        inline constexpr int SwitchHeight = 32;
+        inline constexpr int SwitchWidth = 52;
+        inline constexpr int LayoutDurationMs = 400;
+        inline constexpr std::array<QPointF, 2> LayoutEasing = {QPointF(.2, 0), QPointF(0, 1)};
+        inline constexpr int StarlightMs = 16000;
+        inline constexpr int TopographyMs = 32000;
+        inline constexpr int SakuraMs = 28000;
+        inline constexpr QPointF StarlightTravel{14, -18};
+        inline constexpr int TextureFps = 30; // 最快的等高线每帧移动 0.25 逻辑像素
+        inline constexpr qreal TextureMinStep = 1. / 16; // 物理像素
+        inline constexpr int ColorSection = 372;
+        inline constexpr int PageSection = 328;
+        inline constexpr int MotionSection = 64;
+        inline constexpr int TitleFont = 18;
+        inline constexpr int LabelFont = 14;
+        inline constexpr int OptionFont = 11;
+        inline constexpr int SegmentFont = 12;
+        inline constexpr int DotSize = 10;
+        inline constexpr int SymbolSize = 18;
+        inline constexpr int HueWidth = 64;
+        // variables.styl 的 OKLCH(L, 0.10, h)，每 30 度取样并转换为 sRGB。
+        inline constexpr std::array<QRgb, 13> LightTrack = {0xf3a3bb, 0xf7a597, 0xeeae7b, 0xd7bb70, 0xb5c87d, 0x8ed09c, 0x6dd3c0, 0x66cfe1, 0x80c7f8, 0xa4bbff, 0xc7aff5, 0xe3a6dd, 0xf3a3bb};
+        inline constexpr std::array<QRgb, 13> DarkTrack = {0xd2849c, 0xd58679, 0xcc8f5c, 0xb79c51, 0x96a85e, 0x6fb07d, 0x4bb3a1, 0x43afc1, 0x60a7d6, 0x869bdd, 0xa890d4, 0xc287bc, 0xd2849c};
+    } // namespace Display
 
     namespace Scrolling
     {

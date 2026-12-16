@@ -1,4 +1,5 @@
 #include "TopBar.h"
+#include "Core/DisplaySettings/DisplaySettings.h"
 #include "TopBarButton.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/Theme/ThemeModeController.h"
@@ -94,8 +95,10 @@ void TopBar::setBannerRatio(qreal ratio)
 
 void TopBar::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
+    const bool changed = _metrics.topBarPadding != metrics.topBarPadding || _metrics.stacked != metrics.stacked;
     _metrics = metrics;
-    layoutButtons();
+    if (changed || _brand->width() == 0)
+        layoutButtons();
     updateSurface(false);
 }
 
@@ -160,13 +163,14 @@ void TopBar::setScrollPosition(int value)
 
 void TopBar::updateSurface(bool animate)
 {
-    const bool over = _scroll < _metrics.bannerHeight - M::BannerInset;
+    const auto &options = DisplaySettings::instance().options();
+    const bool over = options.banner && _scroll < _metrics.bannerHeight - M::BannerInset;
     if (animate && over == _overBanner)
         return;
     _overBanner = over;
     _transition.stop();
     const qreal target = over ? 1 : 0;
-    if (!animate)
+    if (!animate || options.reduceMotion)
     {
         setBannerRatio(target);
         return;

@@ -136,7 +136,7 @@ def generate(source: Path, output: Path, now=None):
         "last_activity": max(activity).date().isoformat() if activity else "—",
     }
     files = {
-        "footer": footer, "top_bar": load("top_bar"), "home_text": home_text,
+        "display": load("display"), "footer": footer, "top_bar": load("top_bar"), "home_text": home_text,
         "profile": profile, "announcement": announcement, "music": music,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],

@@ -55,14 +55,31 @@ public:
      * @brief 设置自定义色相
      * @param hue 色相角度（0~360°）
      *            - 仅当颜色组为 Custom 时函数生效
-     *            - 采用 Shirone TonalSpot / 2025 的整数色相色表
+     *            - 使用当前风格与规范的整数色相色表
      */
     void setCustomColor(int hue);
 
-    [[nodiscard]] int hue() const { return _groupTheme.first == ColorGroups::Default ? _defaultHue : _hue; }
+    [[nodiscard]] int hue() const
+    {
+        return _groupTheme.first == ColorGroups::Default ? _defaultHue : _hue;
+    }
 
     // 在当前深浅模式下预览色相，不改变应用配色。
     [[nodiscard]] QColor primaryForHue(int hue) const;
+    void setScheme(int hue, const QString &style, const QString &spec);
+    [[nodiscard]] QColor preview(const QString &style, ColorRole role) const;
+    [[nodiscard]] const QStringList &styles() const
+    {
+        return _styles;
+    }
+    [[nodiscard]] QString style() const
+    {
+        return _styles[_style];
+    }
+    [[nodiscard]] QString spec() const
+    {
+        return _specs[_spec];
+    }
 
 signals:
     /// 主题切换、配色组变更或自定义色相更新后发射
@@ -84,7 +101,11 @@ private:
     int _hue = UiMetrics::ThemeColors::DefaultHue;
     ColorGroup _groupTheme;
     QHash<ColorGroup, ColorsHash> _schemes;
-    QJsonArray _hueSchemes;
+    QColor material(int style, int hue, Theme theme, int role) const;
+    QStringList _styles, _specs, _roles;
+    int _style = 0;
+    int _spec = 0;
+    QByteArray _rgb;
     QJsonObject _aliases, _fixedColors;
 };
 #endif

@@ -21,13 +21,11 @@ protected:
 private:
     void rebuildText();
     void layoutText();
-    void updateTexture();
     void setHoveredLink(int index);
 
     Home::Footer _data;
     QTextLayout _text;
     QList<QTextLayout::FormatRange> _links;
-    QPixmap _texture;
     int _secondRow = 0;
     int _hovered = -1;
     int _rem = UiMetrics::Viewport::NormalRem;

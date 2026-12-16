@@ -22,12 +22,15 @@ WaveWidget::WaveWidget(QWidget *parent) :
     });
     connect(&Palette::instance(), &Palette::appColorChange, this, &WaveWidget::loadSvg);
     hide(); // 等待首页统一尺寸通知，避免尚未布局就播放动画。
-    loadSvg();
 }
 
 void WaveWidget::setAnimationEnabled(bool enabled)
 {
+    if (_animationEnabled == enabled)
+        return;
     _animationEnabled = enabled;
+    if (enabled)
+        loadSvg();
     setVisible(enabled);
     _renderer->setAnimationEnabled(enabled && _playbackEnabled);
     if (enabled)
@@ -63,6 +66,8 @@ void WaveWidget::paintEvent(QPaintEvent *)
 
 void WaveWidget::loadSvg()
 {
+    if (!_animationEnabled)
+        return;
     QFile file(_compact ? ResourcePath::Local::BannerWaveCompact : ResourcePath::Local::BannerWave);
     if (!file.open(QIODevice::ReadOnly))
     {
