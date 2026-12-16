@@ -4,11 +4,12 @@
 
 #include "Core/Defs.h"
 #include "Palette.h"
+#include "Internal/Schemes.h"
 
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonObject>
-#include <QJsonParseError>
+#include <QJsonDocument>
 #include <QMetaEnum>
 
 #include "Core/Theme/ThemeModeController.h"
@@ -18,7 +19,8 @@
 // 构造：加载 Default 方案 → 连接主题信号
 // ─────────────────────────────────────────────
 Palette::Palette(QObject *parent) :
-    QObject(parent)
+    QObject(parent),
+    _rgb(PaletteInternal::generateSchemes())
 {
     _groupTheme = {ColorGroups::Default, ThemeModeController::controller().appTheme()};
     loadSchemes();
@@ -61,8 +63,8 @@ void Palette::setColorGroups(const ColorGroups group, const int hue)
         generateCustomScheme(hue);
     else
     {
-        _style = _styles.indexOf("tonalSpot");
-        _spec = _specs.indexOf("2025");
+        _style = PaletteInternal::Styles.indexOf("tonalSpot");
+        _spec = PaletteInternal::Specs.indexOf("2025");
     }
     emit appColorChange();
 }
@@ -84,25 +86,30 @@ void Palette::onAppThemeChanged(const Theme theme)
     emit appColorChange();
 }
 
+const QStringList &Palette::styles() const
+{
+    return PaletteInternal::Styles;
+}
+
+QString Palette::style() const
+{
+    return styles()[_style];
+}
+
+QString Palette::spec() const
+{
+    return PaletteInternal::Specs[_spec];
+}
+
 void Palette::loadSchemes()
 {
     QFile config(ResourcePath::Local::ColorProfile);
-    QFile table(ResourcePath::Local::ShironeSchemes);
-    QFile rgb(ResourcePath::Local::SchemeRgb);
-    if (!config.open(QIODevice::ReadOnly) || !table.open(QIODevice::ReadOnly) || !rgb.open(QIODevice::ReadOnly))
-        qFatal("Palette: cannot open color resources");
+    if (!config.open(QIODevice::ReadOnly))
+        qFatal("Palette: cannot open color profile");
     const auto root = QJsonDocument::fromJson(config.readAll()).object();
-    const auto index = QJsonDocument::fromJson(table.readAll()).object();
-    _styles = index["styles"].toVariant().toStringList();
-    _specs = index["specs"].toVariant().toStringList();
-    _roles = index["roles"].toVariant().toStringList();
-    _spec = _specs.indexOf("2025");
-    _rgb = rgb.readAll();
+    _spec = PaletteInternal::Specs.indexOf("2025");
     _aliases = root["aliases"].toObject();
     _fixedColors = root["fixedColors"].toObject();
-    if (_spec < 0 || _rgb.isEmpty() ||
-        _rgb.size() != _styles.size() * _specs.size() * UiMetrics::ThemeColors::HueCount * 2 * _roles.size() * 3)
-        qFatal("Palette: invalid RGB table");
     _defaultHue = root["defaultHue"].toInt();
     for (const Theme theme: {Theme::Light, Theme::Dark})
         _schemes[{ColorGroups::Default, theme}] = resolveColors(_defaultHue, theme);
@@ -110,33 +117,27 @@ void Palette::loadSchemes()
 
 QColor Palette::primaryForHue(int hue) const
 {
-    return material(_style, hue, _groupTheme.second, _roles.indexOf("primary"));
+    return material(_style, hue, _groupTheme.second, int(ColorRole::Primary));
 }
 
 void Palette::setScheme(int hue, const QString &style, const QString &spec)
 {
-    _style = qMax(0, int(_styles.indexOf(style)));
-    _spec = _specs.indexOf(spec == "2021" ? "2021" : "2025");
+    _style = qMax(0, int(PaletteInternal::Styles.indexOf(style)));
+    _spec = PaletteInternal::Specs.indexOf(spec == "2021" ? "2021" : "2025");
     setColorGroups(ColorGroups::Custom, hue);
 }
 
 QColor Palette::preview(const QString &style, ColorRole role) const
 {
-    const int index = _styles.indexOf(style);
-    QString key = QString::fromLatin1(QMetaEnum::fromType<ColorRole>().valueToKey(int(role)));
-    key[0] = key[0].toLower();
-    const int slot = _roles.indexOf(key);
-    return index >= 0 && slot >= 0 ? material(index, hue(), _groupTheme.second, slot) : color(role);
+    const int index = PaletteInternal::Styles.indexOf(style);
+    return index >= 0 && int(role) >= 0 && int(role) < PaletteInternal::RoleCount
+               ? material(index, hue(), _groupTheme.second, int(role))
+               : color(role);
 }
 
-// 与 export-schemes.mjs 的遍历顺序一致，每个角色直接读取三个 RGB 字节。
 QColor Palette::material(int style, int hue, Theme theme, int role) const
 {
-    constexpr int count = UiMetrics::ThemeColors::HueCount;
-    const auto scheme = (style * _specs.size() + _spec) * count + (hue % count + count) % count;
-    const auto offset = ((scheme * 2 + int(theme == Theme::Dark)) * _roles.size() + role) * 3;
-    const auto *rgb = reinterpret_cast<const uchar *>(_rgb.constData() + offset);
-    return QColor(rgb[0], rgb[1], rgb[2]);
+    return QColor::fromRgb(_rgb[PaletteInternal::offset(style, _spec, hue, theme) + role]);
 }
 
 void Palette::generateCustomScheme(int hue)
@@ -154,17 +155,19 @@ Palette::ColorsHash Palette::resolveColors(int hue, Theme theme) const
     for (int i = 0; i < static_cast<int>(ColorRole::Last); ++i)
     {
         const QString name = QString::fromLatin1(meta.valueToKey(i));
-        QString source = name;
-        source[0] = source[0].toLower();
-        if (_aliases.contains(name))
-            source = _aliases[name].toObject()[mode].toString();
         const auto role = static_cast<ColorRole>(i);
         if (_fixedColors.contains(name))
             colors[role] = parseColorFromJsonStr(_fixedColors[name].toObject()[mode].toString());
         else
         {
-            const int index = _roles.indexOf(source);
-            if (index < 0)
+            int index = i;
+            if (_aliases.contains(name))
+            {
+                QString source = _aliases[name].toObject()[mode].toString();
+                source = source.left(1).toUpper() + source.mid(1);
+                index = meta.keyToValue(source.toLatin1().constData());
+            }
+            if (index < 0 || index >= PaletteInternal::RoleCount)
                 qFatal("Palette: unregistered role %s", qPrintable(name));
             colors[role] = material(_style, hue, theme, index);
         }

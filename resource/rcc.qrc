@@ -2,8 +2,6 @@
     <qresource prefix="/">
         <file>qml/BannerCarousel.qml</file>
         <file>Profiles/Palette/ColorProfile.json</file>
-        <file>Profiles/Palette/ShironeSchemes.json</file>
-        <file>Profiles/Palette/ShironeSchemes.rgb</file>
         <file>icons/MaterialSymbols/article-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/forum-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/folder-outline-rounded.svg</file>

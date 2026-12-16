@@ -88,7 +88,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - [ResponsiveLayout.h](src/Core/SizeManager/ResponsiveLayout.h) 根据视口计算布局，[SizeManager](src/Core/SizeManager/SizeManager.cpp) 分发变化。分页根据自身容器宽度决定展示模式
 - 固定样式直接读取常量。仅为运行时会变化或需跨事件保留的状态设置成员，例如当前页、动画进度和用户覆盖的打字速度
 - 轮播控件在加载 QML 前传入 `UiMetrics::Banner::initialProperties()`。单独复用 BannerCarousel.qml 时也需提供这些初始属性
-- [主题色表](resource/PALETTE.md)使用内置 RGB 数据与 JSON 索引，站点内容由静态 JSON 提供。配置目录变化后运行枚举更新脚本，它只更新 `ConfigId` 的成员
+- [主题色表](resource/PALETTE.md)由 `Palette` 在构造时同步生成，站点内容由静态 JSON 提供。配置目录变化后运行枚举更新脚本，它只更新 `ConfigId` 的成员
 
 ## 目录结构
 

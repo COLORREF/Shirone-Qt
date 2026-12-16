@@ -190,11 +190,9 @@ namespace ResourcePath
         inline constexpr auto BannerWaveCss = ":/waves/shirone-css.svg";         // 兼容性测试用波浪
 
         inline constexpr auto Texture = ":/textures/%1.svg"; // 全页背景纹理蒙版
-        inline constexpr auto SchemeRgb = ":/Profiles/Palette/ShironeSchemes.rgb";
 
         // 调色板 JSON 配置
-        inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";     // 颜色角色配置
-        inline constexpr auto ShironeSchemes = ":/Profiles/Palette/ShironeSchemes.json"; // 主题配色方案
+        inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json"; // 颜色角色配置
     } // namespace Local
 } // namespace ResourcePath
 
@@ -291,7 +289,7 @@ namespace UiMetrics
         MotionOff,
         Check,
         Reset,
-        Count           // 校验图标路径数量
+        Count // 校验图标路径数量
     };
 
     enum class ButtonStyle
@@ -534,7 +532,7 @@ namespace UiMetrics
         inline constexpr int TopographyMs = 32000;
         inline constexpr int SakuraMs = 28000;
         inline constexpr QPointF StarlightTravel{14, -18};
-        inline constexpr int TextureFps = 30; // 最快的等高线每帧移动 0.25 逻辑像素
+        inline constexpr int TextureFps = 30;            // 最快的等高线每帧移动 0.25 逻辑像素
         inline constexpr qreal TextureMinStep = 1. / 16; // 物理像素
         inline constexpr int ColorSection = 372;
         inline constexpr int PageSection = 328;
@@ -547,8 +545,12 @@ namespace UiMetrics
         inline constexpr int SymbolSize = 18;
         inline constexpr int HueWidth = 64;
         // variables.styl 的 OKLCH(L, 0.10, h)，每 30 度取样并转换为 sRGB。
-        inline constexpr std::array<QRgb, 13> LightTrack = {0xf3a3bb, 0xf7a597, 0xeeae7b, 0xd7bb70, 0xb5c87d, 0x8ed09c, 0x6dd3c0, 0x66cfe1, 0x80c7f8, 0xa4bbff, 0xc7aff5, 0xe3a6dd, 0xf3a3bb};
-        inline constexpr std::array<QRgb, 13> DarkTrack = {0xd2849c, 0xd58679, 0xcc8f5c, 0xb79c51, 0x96a85e, 0x6fb07d, 0x4bb3a1, 0x43afc1, 0x60a7d6, 0x869bdd, 0xa890d4, 0xc287bc, 0xd2849c};
+        inline constexpr std::array<QRgb, 13> LightTrack = {0xf3a3bb, 0xf7a597, 0xeeae7b, 0xd7bb70, 0xb5c87d,
+                                                            0x8ed09c, 0x6dd3c0, 0x66cfe1, 0x80c7f8, 0xa4bbff,
+                                                            0xc7aff5, 0xe3a6dd, 0xf3a3bb};
+        inline constexpr std::array<QRgb, 13> DarkTrack = {0xd2849c, 0xd58679, 0xcc8f5c, 0xb79c51, 0x96a85e,
+                                                           0x6fb07d, 0x4bb3a1, 0x43afc1, 0x60a7d6, 0x869bdd,
+                                                           0xa890d4, 0xc287bc, 0xd2849c};
     } // namespace Display
 
     namespace Scrolling

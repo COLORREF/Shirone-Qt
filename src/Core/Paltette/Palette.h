@@ -7,12 +7,12 @@
 
 #include <QColor>
 #include <QHash>
-#include <QJsonArray>
+#include <vector>
 #include <QJsonObject>
 
 #include "Core/Defs.h"
 
-// Semantic colors resolved from Shirone HCT tables and JSON aliases.
+// 管理 HCT 配色、语义角色与明暗主题切换。
 class Palette final : public QObject
 {
     Q_OBJECT
@@ -68,18 +68,9 @@ public:
     [[nodiscard]] QColor primaryForHue(int hue) const;
     void setScheme(int hue, const QString &style, const QString &spec);
     [[nodiscard]] QColor preview(const QString &style, ColorRole role) const;
-    [[nodiscard]] const QStringList &styles() const
-    {
-        return _styles;
-    }
-    [[nodiscard]] QString style() const
-    {
-        return _styles[_style];
-    }
-    [[nodiscard]] QString spec() const
-    {
-        return _specs[_spec];
-    }
+    [[nodiscard]] const QStringList &styles() const;
+    [[nodiscard]] QString style() const;
+    [[nodiscard]] QString spec() const;
 
 signals:
     /// 主题切换、配色组变更或自定义色相更新后发射
@@ -102,10 +93,9 @@ private:
     ColorGroup _groupTheme;
     QHash<ColorGroup, ColorsHash> _schemes;
     QColor material(int style, int hue, Theme theme, int role) const;
-    QStringList _styles, _specs, _roles;
     int _style = 0;
     int _spec = 0;
-    QByteArray _rgb;
+    const std::vector<QRgb> _rgb;
     QJsonObject _aliases, _fixedColors;
 };
 #endif
