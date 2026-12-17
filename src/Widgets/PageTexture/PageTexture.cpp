@@ -187,7 +187,8 @@ void PageTexture::refreshBackground()
     QRegion exposed = _page->visibleRegion();
     for (auto *card: std::as_const(_cards))
     {
-        if (!card->isVisible())
+        // 翻页时卡片会淡出并偏离布局位置，不能再按原矩形剔除背景。
+        if (!card->isVisible() || card->graphicsEffect())
             continue;
         const QRect bounds(card->mapTo(_page, QPoint()), card->size());
         if (!exposed.intersects(bounds))

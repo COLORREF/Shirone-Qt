@@ -26,6 +26,7 @@ class SiteStatsCard;
 class CalendarCard;
 class CategoryBar;
 class PostCard;
+class PostListWidget;
 class Pagination;
 class FooterBar;
 class PageTexture;
@@ -45,6 +46,12 @@ public:
 
     void setScrollArea(QScrollArea *area);
 
+public slots:
+    // 分类栏、侧栏和后续顶部导航共用这些入口。
+    void showHome();
+    void showArchive();
+    void selectCategory(const QString &id);
+
 signals:
     void pageChanged();
 
@@ -60,9 +67,7 @@ private:
 
     void applyHome(const Home::HomeData &data);
 
-    void selectCategory(const QString &id);
-
-    void showPosts();
+    void showPosts(const QString &categoryId, int number);
     bool gridFits() const;
     void layoutPosts();
     void switchPostLayout();
@@ -102,7 +107,7 @@ private:
     CategoryBar *_categoryBar;
     QWidget *_statusBar = nullptr;
     QLabel *_statusLabel = nullptr;
-    QWidget *_postContainer = nullptr;
+    PostListWidget *_postContainer = nullptr;
     QVBoxLayout *_postLayout = nullptr;
     Pagination *_pagination = nullptr;
     FooterBar *_footer;
@@ -116,7 +121,6 @@ private:
     };
     QList<PostMove> _postMoves;
     QVariantAnimation _postTransition;
-
     SiteStatsCard *_statsCard;
     CalendarCard *_calendarCard;
 
@@ -124,8 +128,6 @@ private:
     QHash<QString, QList<PostCard *>> _cardsByCategory;
     QList<PostCard *> _visibleCards;
     bool _compact = false;
-    QString _selectedCategoryId;
-    int _currentPage = 1;
     int _bannerOverlap = 0;
 };
 

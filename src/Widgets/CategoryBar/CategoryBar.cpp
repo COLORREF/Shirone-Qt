@@ -194,6 +194,7 @@ CategoryBar::CategoryBar(QWidget *parent) :
     auto *home = new CategoryPill(QStringLiteral("首页"), -1, true, this);
     auto *archive = new CategoryPill(QStringLiteral("归档"), -1, false, this);
     _homeButton = home;
+    _archiveButton = archive;
     _group->addButton(home);
     _group->addButton(archive);
     home->setChecked(true);
@@ -234,6 +235,12 @@ void CategoryBar::setCategories(const QList<CategoryItem> &categories)
         });
     }
     setSelectedCategory(_selectedId);
+}
+
+void CategoryBar::setArchiveSelected()
+{
+    _selectedId.clear();
+    _archiveButton->setChecked(true);
 }
 
 void CategoryBar::setSelectedCategory(const QString &categoryId)

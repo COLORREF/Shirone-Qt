@@ -25,6 +25,7 @@
 #include "Widgets/StickyRegion/StickyRegion.h"
 
 #include <QDateTime>
+#include "PostListWidget.h"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
@@ -73,7 +74,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     createPostCards(data.posts);
     applyHome(data);
     arrangeSidebar(data);
-    showPosts();
+    showPosts({}, 1);
 }
 
 void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
@@ -100,7 +101,7 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _pagination->applyLayout(metrics);
 
     // 桌面端跟在文章分页之后，单列时移到侧栏下方。仅在跨越 lg 时移动同一个页脚。
-    auto *footerParent = metrics.stacked ? _parcel : _postContainer;
+    QWidget *footerParent = metrics.stacked ? _parcel : _postContainer;
     if (_footer->parentWidget() != footerParent)
     {
         _footer->parentWidget()->layout()->removeWidget(_footer);
@@ -203,7 +204,9 @@ void ContentWidget::buildUi()
     _statusBar->setVisible(false);
     middle->addWidget(_statusBar);
 
-    _postContainer = new QWidget(_middleBar);
+    auto *pages = new TransitionStackedWidget(_middleBar);
+    connect(pages, &TransitionStackedWidget::pageChanged, this, &ContentWidget::pageChanged);
+    _postContainer = new PostListWidget(pages);
     _postContainer->setObjectName(QStringLiteral("postContainer"));
     _postLayout = new QVBoxLayout(_postContainer);
     _postLayout->setContentsMargins(0, 0, 0, 0);
@@ -214,7 +217,8 @@ void ContentWidget::buildUi()
     _postLayout->addStretch();
     _postContainer->installEventFilter(this);
 
-    middle->addWidget(_postContainer);
+    pages->addWidget(_postContainer);
+    middle->addWidget(pages);
     middle->addStretch();
 
     auto *right = new QVBoxLayout(_rightBar);
@@ -252,12 +256,10 @@ void ContentWidget::connectInteractions()
     });
     connect(&_postTransition, &QVariantAnimation::finished, this, [this] { _postMoves.clear(); });
 
-    connect(_categoryBar, &CategoryBar::categorySelected, this,
-            [this](const QString &categoryId) { selectCategory(categoryId); });
-    connect(_categoryBar, &CategoryBar::homeRequested, this, [this] { selectCategory(QString()); });
-    connect(_categoryBar, &CategoryBar::archiveRequested, this, [] { qInfo() << "归档页尚未实现，暂不跳转"; });
-    connect(_categoriesCard, &CategoriesCard::itemActivated, this,
-            [this](const QString &categoryId) { selectCategory(categoryId); });
+    connect(_categoryBar, &CategoryBar::categorySelected, this, &ContentWidget::selectCategory);
+    connect(_categoryBar, &CategoryBar::homeRequested, this, &ContentWidget::showHome);
+    connect(_categoryBar, &CategoryBar::archiveRequested, this, &ContentWidget::showArchive);
+    connect(_categoriesCard, &CategoriesCard::itemActivated, this, &ContentWidget::selectCategory);
     connect(_categoriesCard, &CategoriesCard::viewAllRequested, this,
             [] { qInfo() << "分类总览页尚未实现，暂不跳转"; });
     connect(_seriesCard, &CategoriesCard::itemActivated, this, [](const QString &seriesId) {
@@ -270,11 +272,8 @@ void ContentWidget::connectInteractions()
         qInfo() << "标签筛选尚未实现:" << tagId;
     });
     connect(_tagsCard, &TagsCard::viewAllRequested, this, [] { qInfo() << "标签总览页尚未实现，暂不跳转"; });
-    connect(_pagination, &Pagination::pageRequested, this, [this](int page) {
-        _currentPage = page;
-        showPosts();
-        emit pageChanged();
-    });
+    connect(_pagination, &Pagination::pageRequested, _postContainer, &PostListWidget::setPageNumber);
+    connect(_postContainer, &PostListWidget::pageSelected, this, &ContentWidget::showPosts);
     connect(_announcementCard, &AnnouncementCard::dismissRequested, this,
             [](const QString &announcementId) { qInfo() << "公告已在本次会话中关闭:" << announcementId; });
     connect(_announcementCard, &AnnouncementCard::actionRequested, this,
@@ -335,28 +334,36 @@ void ContentWidget::applyHome(const Home::HomeData &data)
     updateCategoryBar(data);
     updateDirectory(data);
     updateStats(data.stats, data.sidebar.statistics);
-    _categoryBar->setSelectedCategory(_selectedCategoryId);
+    _categoryBar->setSelectedCategory({});
     _calendarCard->setData(data.calendarDays, data.today);
     _calendarCard->setVisible(true);
 }
 
-void ContentWidget::selectCategory(const QString &id)
+void ContentWidget::showHome()
 {
-    if (id == _selectedCategoryId)
-        return;
-    _selectedCategoryId = id;
-    _currentPage = 1;
-    _categoryBar->setSelectedCategory(id);
-    showPosts();
+    selectCategory({});
 }
 
-void ContentWidget::showPosts()
+void ContentWidget::showArchive()
 {
-    const auto &cards = _cardsByCategory.value(_selectedCategoryId);
+    // 原型暂借全部文章展示归档入口的选中状态和转场。
+    _categoryBar->setArchiveSelected();
+    _postContainer->setPage({{}, 1, true});
+}
+
+void ContentWidget::selectCategory(const QString &id)
+{
+    _categoryBar->setSelectedCategory(id);
+    _postContainer->setPage({id});
+}
+
+void ContentWidget::showPosts(const QString &categoryId, int number)
+{
+    const auto &cards = _cardsByCategory.value(categoryId);
     const int pageSize = _postList.pageSize;
     const int total = static_cast<int>((cards.size() + pageSize - 1) / pageSize);
-    _currentPage = qBound(1, _currentPage, qMax(1, total));
-    const auto current = cards.mid((_currentPage - 1) * pageSize, pageSize);
+    number = qBound(1, number, qMax(1, total));
+    const auto current = cards.mid((number - 1) * pageSize, pageSize);
 
     // 仅移除布局项。切换分类时仍在当前页的卡片保持显示，避免重复加载封面。
     for (auto *card: _visibleCards)
@@ -375,7 +382,8 @@ void ContentWidget::showPosts()
     for (auto *card: _visibleCards)
         cardsOnPage.append(card);
     _texture->setCards(cardsOnPage);
-    _pagination->setPage(_currentPage, total);
+    _pagination->setPage(number, total);
+    _postContainer->setItems(QList<QWidget *>(_visibleCards.begin(), _visibleCards.end()), _pagination, _footer);
     updatePostStatus();
 }
 

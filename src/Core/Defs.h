@@ -534,6 +534,17 @@ namespace UiMetrics
                                                            0xa890d4, 0xc287bc, 0xd2849c};
     } // namespace Display
 
+    namespace PageTransition
+    {
+        inline constexpr int FadeMs = 200;
+        inline constexpr int RiseMs = 300;
+        inline constexpr int StaggerMs = 50;
+        inline constexpr int FooterDelayMs = 250;
+        inline constexpr int FadeRem = 1;
+        inline constexpr int RiseRem = 2;
+        inline constexpr std::array<QPointF, 2> RiseEasing = {QPointF(.25, .1), QPointF(.25, 1)};
+    }
+
     namespace Scrolling
     {
         inline constexpr int PageDurationMs = 380; // 翻页后滚回整页顶部的时长（毫秒）

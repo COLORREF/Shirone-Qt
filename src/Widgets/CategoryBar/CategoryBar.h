@@ -23,6 +23,7 @@ public:
 
     // 以编程方式同步选中项；空 id 表示“首页/全部”，不会发出信号。
     void setSelectedCategory(const QString &categoryId);
+    void setArchiveSelected();
 
     [[nodiscard]] QString selectedCategoryId() const
     {
@@ -43,6 +44,7 @@ private:
     QWidget *_list;
     QHBoxLayout *_itemsLayout;
     QAbstractButton *_homeButton;
+    QAbstractButton *_archiveButton;
     QList<QAbstractButton *> _categoryPills;
     QString _selectedId;
 };
