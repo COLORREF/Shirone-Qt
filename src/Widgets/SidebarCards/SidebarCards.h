@@ -2,6 +2,7 @@
 #define SHIRONE_QT_SIDEBARCARDS_H
 #include "Widgets/ShironeCard/ShironeCard.h"
 #include <QList>
+#include "Core/Defs.h"
 
 class QVBoxLayout;
 
@@ -62,7 +63,7 @@ class CategoriesCard : public SidebarCard
 public:
     explicit CategoriesCard(const QList<CategoryItem> &items, QWidget *parent = nullptr);
 
-    void setItems(const QList<CategoryItem> &items);
+    void setItems(const QList<CategoryItem> &items, int limit = UiMetrics::Sidebar::CategoryLimit);
 
     [[nodiscard]] const QList<CategoryItem> &items() const
     {
@@ -83,10 +84,11 @@ protected:
 
 private:
     QString _footerText;
+    int _limit = UiMetrics::Sidebar::CategoryLimit;
     QList<CategoryItem> _items;
 };
 
-// 标签 chip 列表：最多展示 6 项，超出时显示“查看全部标签”。
+// 标签 chip 列表：按配置限制展示数量，超出时显示“查看全部标签”。
 class TagsCard : public SidebarCard
 {
     Q_OBJECT
@@ -94,7 +96,7 @@ class TagsCard : public SidebarCard
 public:
     explicit TagsCard(const QList<TagItem> &tags, QWidget *parent = nullptr);
 
-    void setTags(const QList<TagItem> &tags);
+    void setTags(const QList<TagItem> &tags, int limit = UiMetrics::Sidebar::TagLimit);
 
     [[nodiscard]] QList<TagItem> tags() const;
 
@@ -106,6 +108,7 @@ signals:
 private:
     void rebuild();
 
+    int _limit = UiMetrics::Sidebar::TagLimit;
     QList<TagItem> _tags;
 };
 

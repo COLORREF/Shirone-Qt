@@ -1,0 +1,225 @@
+"""站点配置字段。编辑器和命令行共享字段类型、选项和校验规则。"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from string import Formatter
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+BASE = Path(__file__).resolve().parent
+SOURCE = BASE / "content/shirone"
+OUTPUT = BASE / "www"
+
+
+@dataclass(frozen=True)
+class Field:
+    label: str
+    kind: str = "text"
+    choices: dict | None = None
+    item: Field | dict | None = None
+    hint: str = ""
+    required: bool = False
+
+
+def choice(label, options):
+    return Field(label, "choice", choices=options)
+
+
+def rows(label, item, hint=""):
+    return Field(label, "list", item=item, hint=hint)
+
+
+def text(label):
+    return Field(label, required=True)
+
+
+CARDS = dict(profile="个人资料", music="音乐", announcement="公告", categories="分类",
+             series="系列", tags="标签", stats="站点统计", calendar="日历")
+STATS = dict(posts="文章", moments="瞬间", categories="分类", tags="标签", series="系列",
+             words="总字数", running_days="运行天数", last_activity="最近更新")
+STYLES = dict(tonalSpot="柔和", vibrant="鲜艳", content="内容", expressive="表现力",
+              rainbow="彩虹", fruitSalad="水果沙拉", monochrome="单色", neutral="中性", fidelity="保真")
+TEXTURES = {"none": "无纹理", "starlight": "星芒光斑", "cyber-dots": "极客点阵",
+            "topography": "流光等高线", "geometric": "几何晶体", "sakura": "落樱微瓣"}
+ICONS = {
+    "": "无图标", "x-twitter": "X", "steam": "Steam", "github": "GitHub",
+    "home-outline-rounded": "主页", "archive-outline-rounded": "归档",
+    "handshake-outline-rounded": "友链", "auto-awesome-outline-rounded": "动态",
+    "live-tv-outline-rounded": "番剧", "explore-rounded": "罗盘",
+    "photo-library-outline-rounded": "相册", "apps-rounded": "更多",
+    "timeline-rounded": "时间线", "deployed-code-outline-rounded": "项目",
+    "devices-rounded": "设备", "sports-esports-outline-rounded": "游戏",
+    "workspaces-outline-rounded": "技能", "info-outline-rounded": "关于",
+}
+LINK = {"label": text("名称"), "icon": choice("图标", ICONS), "url": Field("链接", "url")}
+IMAGE = Field("图片", "asset", required=True)
+CARD = choice("组件", CARDS)
+SECTIONS = {
+    "site": ("站点基础", {
+        "name": text("站点名称"), "description": Field("站点描述"),
+        "timezone": Field("时区", "timezone", required=True),
+        "started_on": Field("建站日期", hint="YYYY-MM-DD，留空按最早公开文章计算"),
+        "icon": Field("网站图标", "asset", hint="可选，显示在浏览器标签页"),
+    }),
+    "banner": ("首页横幅", {
+        "title": Field("主标题", hint="留空使用站点名称"),
+        "subtitles": rows("打字机文案", text("副标题")),
+        "desktop_light": rows("桌面 · 浅色", IMAGE), "desktop_dark": rows("桌面 · 深色", IMAGE),
+        "mobile_light": rows("移动 · 浅色", IMAGE), "mobile_dark": rows("移动 · 深色", IMAGE),
+    }),
+    "display": ("主题与显示", {
+        "theme_mode": choice("深浅模式", dict(system="跟随系统", light="浅色", dark="深色")),
+        "hue": Field("色相", "hue"), "style": choice("配色风格", STYLES),
+        "spec": choice("配色规范", {"2021": "MD3 2021", "2025": "M3E 2025"}),
+        "background": choice("页面背景", dict(solid="纯色", banner="横幅")),
+        "layout": choice("文章布局", dict(list="列表", grid="网格（双列瀑布流）")),
+        "texture": choice("背景纹理", TEXTURES), "texture_opacity": Field("纹理不透明度", "fraction"),
+        "reduce_motion": Field("减少动效", "bool"),
+    }),
+    "top_bar": ("顶部导航", {
+        "align": choice("对齐", dict(center="居中", left="靠左")),
+        "search": Field("搜索", hint="留空隐藏"), "settings": Field("显示设置", hint="留空隐藏"),
+        "theme": Field("主题菜单", hint="留空隐藏"), "light_label": text("浅色名称"),
+        "dark_label": text("深色名称"), "system_label": text("跟随系统名称"),
+        "links": rows("导航项", {**LINK, "children": rows("子菜单", LINK)}, "可添加一级子菜单"),
+    }),
+    "post_list": ("文章列表", {
+        "page_size": Field("每页篇数", "count"),
+        **{f"show_{key}": Field("显示" + label, "bool") for key, label in
+           dict(cover="封面", date="日期", category="分类", word_count="字数", description="摘要", tags="标签").items()},
+    }),
+    "sidebar": ("侧栏", {
+        "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
+        "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
+        "right": rows("右栏", CARD, "窄屏下隐藏"),
+        "category_limit": Field("分类数量", "count"), "series_limit": Field("系列数量", "count"),
+        "tag_limit": Field("标签数量", "count"), "statistics": rows("站点统计项目", choice("项目", STATS)),
+    }),
+    "profile": ("个人资料", {
+        "name": text("名称"), "bio": Field("简介", "multiline"), "avatar_url": Field("头像", "asset"),
+        "links": rows("社交平台", LINK, "请选择已打包的图标，链接仅用于原型展示"),
+    }),
+    "announcement": ("公告", {
+        "id": text("标识"), "enabled": Field("启用", "bool"), "title": Field("标题"),
+        "text": Field("正文", "multiline"), "closable": Field("允许关闭", "bool"),
+        "action_label": Field("按钮文字"), "action_url": Field("按钮链接", "url"),
+        "action_external": Field("外部链接", "bool"),
+    }),
+    "music": ("音乐", {
+        "enabled": Field("启用", "bool"), "default_track_id": Field("默认曲目标识", hint="留空使用首曲"),
+        "default_volume": Field("默认音量", "fraction"),
+        "default_mode": choice("播放模式", {"sequence": "顺序播放"}),
+        "tracks": rows("曲目", {"id": text("标识"), "title": text("曲名"), "artist": Field("歌手"),
+                              "duration_seconds": Field("时长（秒）", "duration"), "cover_url": Field("封面", "asset")}),
+    }),
+    "footer": ("页脚", {
+        "copyright": Field("版权", hint="{year} 当前年份，{name} 个人名称，{site} 站点名称"),
+        "links": rows("链接文字", text("文字")), "prefix": Field("署名前缀"),
+        "powered_by": rows("技术署名", text("名称")), "suffix": Field("署名后缀"),
+        "version_label": Field("版本标签"), "version": Field("版本号", hint="留空隐藏"),
+    }),
+    "fonts": ("字体", {
+        "files": rows("字体文件", Field("字体", "asset", required=True)),
+        "families": rows("字体回退顺序", text("字族名"), "使用字体内部字族名，按优先级排列"),
+        "medium_family": Field("中等字重字族", hint="仅当 Medium 注册为独立字族时填写"),
+        "calendar_families": rows("日历字体", text("字族名"), "留空沿用常规字体"),
+    }),
+}
+
+BOUNDS = {"count": (1, 10000), "hue": (0, 360), "duration": (-1, 86400), "fraction": (0, 1)}
+
+
+def load_config(source=SOURCE):
+    result = {}
+    for key in SECTIONS:
+        path = source / "config" / f"{key}.json"
+        try:
+            result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path} 第 {exc.lineno} 行：{exc.msg}") from exc
+    return result
+
+
+def check_fields(data, fields, where, output):
+    if not isinstance(data, dict):
+        raise ValueError(f"{where} 应为对象")
+    unknown = data.keys() - fields.keys()
+    if unknown:
+        raise ValueError(f"{where} 未知配置项：{', '.join(sorted(unknown))}")
+    for key, field in fields.items():
+        if key not in data and key in ("children", "icon", "url") and "label" in fields:
+            continue
+        check_field(data.get(key), field, f"{where} / {field.label}", output)
+
+
+def check_field(value, field, where, output):
+    kind = field.kind
+    if kind == "list":
+        if not isinstance(value, list):
+            raise ValueError(f"{where} 应为列表")
+        for i, item in enumerate(value, 1):
+            check = check_fields if isinstance(field.item, dict) else check_field
+            check(item, field.item, f"{where} 第 {i} 项", output)
+    elif kind == "bool":
+        if not isinstance(value, bool):
+            raise ValueError(f"{where} 应为开关")
+    elif kind in BOUNDS:
+        lo, hi = BOUNDS[kind]
+        types = (int, float) if kind == "fraction" else (int,)
+        if type(value) not in types or not lo <= value <= hi:
+            raise ValueError(f"{where} 取值范围为 {lo} 至 {hi}")
+    elif not isinstance(value, str) or (field.required and not value.strip()):
+        raise ValueError(f"{where} 需要填写文本")
+    elif field.choices and value not in field.choices:
+        raise ValueError(f"{where} 不支持 {value}")
+    elif kind in ("asset", "url") and value:
+        url = urlsplit(value)
+        if url.scheme:
+            if url.scheme not in ("https", "http") or not url.hostname:
+                raise ValueError(f"{where} 仅支持 HTTP(S) 或站内路径")
+        elif kind == "asset":
+            path = (output / value.lstrip("/")).resolve()
+            if url.netloc or not path.is_relative_to(output.resolve()) or not path.is_file():
+                raise ValueError(f"{where} 公开目录中找不到资源 {value}")
+
+
+def validate(config, output):
+    for name, (label, fields) in SECTIONS.items():
+        check_fields(config[name], fields, label, output)
+    site = config["site"]
+    try:
+        ZoneInfo(site["timezone"])
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("站点基础 / 时区无效，请检查名称及 tzdata 安装") from exc
+    if site["started_on"]:
+        try:
+            date.fromisoformat(site["started_on"])
+        except ValueError as exc:
+            raise ValueError("站点基础 / 建站日期应为 YYYY-MM-DD") from exc
+    for _, key, spec, conversion in Formatter().parse(config["footer"]["copyright"]):
+        if key is not None and (key not in {"year", "site", "name"} or spec or conversion):
+            raise ValueError("页脚 / 版权仅支持 {year}、{name} 和 {site}")
+    bar = config["sidebar"]
+    for items, label in [(bar["left"] + bar["sticky"] + bar["right"], "侧栏组件"),
+                         (bar["statistics"], "统计项目")]:
+        if len(items) != len(set(items)):
+            raise ValueError(f"{label}不能重复")
+    music = config["music"]
+    ids = [t["id"] for t in music["tracks"]]
+    if len(ids) != len(set(ids)):
+        raise ValueError("音乐 / 曲目标识不能重复")
+    if music["default_track_id"] and music["default_track_id"] not in ids:
+        raise ValueError("音乐 / 默认曲目标识不存在")
+    for link in config["top_bar"]["links"]:
+        if link.get("children") and link.get("url"):
+            raise ValueError(f"顶部导航 / {link['label']} 已包含子菜单，请清空该项的链接")
+    if any(not link.get("icon") for link in config["profile"]["links"]):
+        raise ValueError("个人资料 / 社交平台需要选择图标")
+    if not config["fonts"]["families"]:
+        raise ValueError("字体 / 请至少指定一个常规字族")
+    for family in config["fonts"]["calendar_families"] + config["fonts"]["families"]:
+        if any(char in family for char in "';{}\n"):
+            raise ValueError(f"字体 / 字族名包含样式控制字符：{family}")

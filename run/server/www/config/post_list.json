@@ -1,0 +1,9 @@
+{
+  "page_size": 8,
+  "show_cover": true,
+  "show_date": true,
+  "show_category": true,
+  "show_word_count": true,
+  "show_description": true,
+  "show_tags": true
+}

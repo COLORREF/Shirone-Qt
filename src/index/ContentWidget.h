@@ -54,6 +54,7 @@ protected:
 
 private:
     void buildUi();
+    void arrangeSidebar(const Home::HomeData &data);
 
     void connectInteractions();
 
@@ -71,7 +72,7 @@ private:
 
     void updateDirectory(const Home::HomeData &data);
 
-    void updateStats(const Home::Stats &stats);
+    void updateStats(const Home::Stats &stats, const QStringList &order);
 
     void updateCategoryBar(const Home::HomeData &data);
 
@@ -90,8 +91,9 @@ private:
 
     QVBoxLayout *_leftBarLayout;
     StickyRegion *_leftSticky;
-    ProfileCard *_profileCard;
-    MusicPlayerCard *_musicCard;
+    ProfileCard *_profileCard = nullptr;
+    bool _hasRight = false;
+    Home::PostList _postList;
     AnnouncementCard *_announcementCard;
     CategoriesCard *_categoriesCard;
     SeriesCard *_seriesCard;

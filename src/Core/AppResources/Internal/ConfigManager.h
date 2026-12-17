@@ -2,6 +2,7 @@
 #define SHIRONE_QT_CONFIGMANAGER_H
 
 #include "../AppResourceTypes.h"
+#include "Core/UiFont.h"
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourcePath.h"
 #include <QJsonDocument>
@@ -28,6 +29,11 @@ public:
         return _fonts;
     }
 
+    const UiFont::Families &families() const
+    {
+        return _families;
+    }
+
 signals:
     void ready();
 
@@ -41,6 +47,7 @@ private:
     Home::HomeData _home;
     BannerSources _banner;
     QList<QUrl> _fonts;
+    UiFont::Families _families;
     int _pending = 0;
 };
 

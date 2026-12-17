@@ -1,6 +1,17 @@
-[
-  "font/Shirone/Yozai-Medium.ttf",
-  "font/Shirone/Outfit-400.ttf",
-  "font/Shirone/Outfit-500.ttf",
-  "font/Shirone/Outfit-700.ttf"
-]
+{
+  "files": [
+    "font/Shirone/Yozai-Medium.ttf",
+    "font/Shirone/Outfit-400.ttf",
+    "font/Shirone/Outfit-500.ttf",
+    "font/Shirone/Outfit-700.ttf"
+  ],
+  "families": [
+    "Outfit",
+    "Yozai"
+  ],
+  "medium_family": "Outfit Medium",
+  "calendar_families": [
+    "Outfit",
+    "Yozai Medium"
+  ]
+}

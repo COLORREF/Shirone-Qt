@@ -379,10 +379,11 @@ CategoriesCard::CategoriesCard(const QString &title, const QList<CategoryItem> &
     rebuild();
 }
 
-void CategoriesCard::setItems(const QList<CategoryItem> &items)
+void CategoriesCard::setItems(const QList<CategoryItem> &items, int limit)
 {
-    if (_items == items)
+    if (_items == items && _limit == limit)
         return;
+    _limit = limit;
     _items = items;
     rebuild();
 }
@@ -391,14 +392,13 @@ void CategoriesCard::rebuild()
 {
     clearLayout(contentLayout);
     contentLayout->setSpacing(Metrics::CategoryGap);
-    // sidebarConfig 默认分类上限5项、标签上限6项。
     if (!_items.isEmpty())
     {
         auto *list = new QWidget(this);
         auto *rows = new QVBoxLayout(list);
         rows->setContentsMargins(0, 0, 0, 0);
         rows->setSpacing(Metrics::CategoryRowGap);
-        const auto visible = qMin(Metrics::CategoryLimit, _items.size());
+        const auto visible = qMin(_limit, _items.size());
         for (int index = 0; index < visible; ++index)
         {
             const CategoryItem item = _items.at(index);
@@ -408,7 +408,7 @@ void CategoriesCard::rebuild()
         }
         contentLayout->addWidget(list);
     }
-    if (_items.size() > Metrics::CategoryLimit)
+    if (_items.size() > _limit)
     {
         auto *footer = new SidebarIndexButton(_footerText, this);
         connect(footer, &QAbstractButton::clicked, this, &CategoriesCard::viewAllRequested);
@@ -431,10 +431,11 @@ TagsCard::TagsCard(const QList<TagItem> &tags, QWidget *parent) :
     rebuild();
 }
 
-void TagsCard::setTags(const QList<TagItem> &tags)
+void TagsCard::setTags(const QList<TagItem> &tags, int limit)
 {
-    if (_tags == tags)
+    if (_tags == tags && _limit == limit)
         return;
+    _limit = limit;
     _tags = tags;
     rebuild();
 }
@@ -450,11 +451,11 @@ void TagsCard::rebuild()
     contentLayout->setSpacing(Metrics::TagsGap);
     if (!_tags.isEmpty())
     {
-        auto *wrap = new TagWrap(_tags.sliced(0, qMin(Metrics::TagLimit, _tags.size())), this);
+        auto *wrap = new TagWrap(_tags.sliced(0, qMin(_limit, _tags.size())), this);
         wrap->tagActivated = [this](const QString &tagId) { emit tagActivated(tagId); };
         contentLayout->addWidget(wrap);
     }
-    if (_tags.size() > Metrics::TagLimit)
+    if (_tags.size() > _limit)
     {
         auto *footer = new SidebarIndexButton(QStringLiteral("查看全部标签"), this);
         connect(footer, &QAbstractButton::clicked, this, &TagsCard::viewAllRequested);

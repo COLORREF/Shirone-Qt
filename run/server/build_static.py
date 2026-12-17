@@ -1,4 +1,4 @@
-"""部署前运行：python build_static.py。仅依赖 PyYAML，不依赖 Django。"""
+"""生成静态站点配置和首页元数据。使用 --check 可预览变更。"""
 from __future__ import annotations
 
 import argparse
@@ -6,16 +6,18 @@ import hashlib
 import json
 import unicodedata
 from collections import Counter
+from copy import deepcopy
 from datetime import date, datetime, time
+from html import escape
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import yaml
 
+from site_config import OUTPUT, SOURCE, load_config, validate
 from wordcount import count_words, summary_from_markdown
-
-BASE = Path(__file__).resolve().parent
 
 
 def read_post(path):
@@ -59,20 +61,25 @@ def public_image(value, output, relative_dir=None):
     return target.relative_to(output.resolve()).as_posix() + "?v=" + version
 
 
-def generate(source: Path, output: Path, now=None):
-    config = source / "config"
-    def load(name):
-        return json.loads((config / f"{name}.json").read_text(encoding="utf-8"))
-    home_text = load("home_text")
-    tz = ZoneInfo(home_text.get("timezone", "Asia/Shanghai"))
+def prepare(source: Path, output: Path, config, now=None):
+    """仅在内存中生成发布数据，编辑器预览不改动磁盘或原始配置。"""
+    if source.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(source.resolve()):
+        raise ValueError("私有内容目录和公开目录不能相同或互相包含")
+    validate(config, output)
+    data = deepcopy(config)
+    site, banner = data["site"], data["banner"]
+    tz = ZoneInfo(site["timezone"])
     now = now.astimezone(tz) if now else datetime.now(tz)
-    home_text["today"] = now.date().isoformat()
-    output.mkdir(parents=True, exist_ok=True)
-    config_output = output / "config"
-    config_output.mkdir(parents=True, exist_ok=True)
-    profile, announcement, music = load("profile"), load("announcement"), load("music")
-    footer = load("footer")
-    footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"])
+    home_text = {"title": banner["title"] or site["name"], "subtitles": banner["subtitles"],
+                 "timezone": site["timezone"], "today": now.date().isoformat()}
+    images = {device: {mode: [path.lstrip("/") for path in banner[f"{device}_{mode}"]]
+                       for mode in ("light", "dark")} for device in ("desktop", "mobile")}
+    fonts = data["fonts"]
+    fonts["files"] = [path.lstrip("/") for path in fonts["files"]]
+    profile, announcement, music = data["profile"], data["announcement"], data["music"]
+    footer = data["footer"]
+    footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"], site=site["name"])
+    top_bar = {"title": site["name"], "subtitle": site["description"], **data["top_bar"]}
     profile["avatar_url"] = public_image(profile.get("avatar_url"), output)
     for track in music.get("tracks", []):
         track["cover_url"] = public_image(track.get("cover_url"), output)
@@ -128,15 +135,19 @@ def generate(source: Path, output: Path, now=None):
     dates = [datetime.fromisoformat(p["published_at"]) for p in posts]
     activity = [max(datetime.fromisoformat(p["published_at"]), datetime.fromisoformat(p["updated_at"] or p["published_at"])) for p in posts]
     calendar = Counter(moment.date().isoformat() for moment in dates)
+    started = min(dates).date() if dates else None
+    if site["started_on"]:
+        started = date.fromisoformat(site["started_on"])
     stats = {
         "posts": len(posts), "moments": moments, "categories": len(categories),
         "tags": len(tags), "series": len(series), "words": sum(p["word_count"] or 0 for p in posts),
-        "started_on": min(dates).date().isoformat() if dates else None,
-        "running_days": max(0, (now.date() - min(dates).date()).days) if dates else 0,
+        "started_on": started.isoformat() if started else None,
+        "running_days": max(0, (now.date() - started).days) if started else 0,
         "last_activity": max(activity).date().isoformat() if activity else "—",
     }
     files = {
-        "display": load("display"), "footer": footer, "top_bar": load("top_bar"), "home_text": home_text,
+        "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],
+        "display": data["display"], "footer": footer, "top_bar": top_bar, "home_text": home_text,
         "profile": profile, "announcement": announcement, "music": music,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
@@ -144,15 +155,83 @@ def generate(source: Path, output: Path, now=None):
         "stats": stats, "posts": posts,
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
-    for name, data in files.items():
-        (config_output / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return files
+
+
+def render_index(output, site):
+    # 只更新两个带标记的区块，保留入口页加载器和 WASM 构建信息。
+    path = output / "index.html"
+    html = (path if path.exists() else OUTPUT / "index.html").read_text(encoding="utf-8")
+    name = escape(site["name"])
+    head = [f"<title>{name}</title>", f'<meta name="description" content="{escape(site["description"])}">']
+    icon = public_image(site["icon"], output) or "data:,"
+    head.append(f'<link rel="icon" href="{escape(icon)}">')
+    loader = [f'<h1 class="loader-title">{name}</h1>', f'<p class="loader-meta">Qt for WebAssembly · {name}</p>']
+    for block, lines, indent in [("head", head, "    "), ("loader", loader, "        ")]:
+        start, end = f"<!-- site:{block} -->", f"<!-- /site:{block} -->"
+        if html.count(start) != 1 or html.count(end) != 1 or html.index(start) >= html.index(end):
+            raise ValueError(f"{path} 缺少有效的 {block} 配置标记")
+        before, after = html.split(start)
+        html = before + start + ("\n" + indent).join(["", *lines, ""]) + end + after.split(end)[1]
+    return html
+
+
+def json_files(directory, objects):
+    return {directory / "config" / f"{name}.json": json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+            for name, value in objects.items()}
+
+
+def publication(output, config, files):
+    return {**json_files(output, files), output / "index.html": render_index(output, config["site"])}
+
+
+def changed_files(plan):
+    return {path: text for path, text in plan.items()
+            if not path.exists() or path.read_text(encoding="utf-8") != text}
+
+
+def write_files(plan):
+    """同目录暂存后替换，避免读到半写入的 JSON。"""
+    staged = {}
+    try:
+        for path, text in plan.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
+                staged[path] = Path(tmp.name)
+                tmp.write(text)
+        for path, tmp in staged.items():
+            if path.exists():
+                tmp.chmod(path.stat().st_mode)
+            else:
+                tmp.chmod(0o644)
+            tmp.replace(path)
+    finally:
+        for tmp in staged.values():
+            tmp.unlink(missing_ok=True)
+
+
+def generate(source: Path, output: Path, now=None):
+    config = load_config(source)
+    files = prepare(source, output, config, now)
+    write_files(changed_files(publication(output, config, files)))
     return files
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=BASE / "content/shirone")
-    parser.add_argument("--output", type=Path, default=BASE / "www")
+    parser.add_argument("--source", type=Path, default=SOURCE)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--check", action="store_true", help="校验并列出待更新文件，不写入")
     args = parser.parse_args()
-    files = generate(args.source, args.output)
-    print(f"已生成 {len(files)} 个静态配置，{len(files['posts'])} 篇公开文章 → {args.output}")
+    try:
+        config = load_config(args.source)
+        files = prepare(args.source, args.output, config)
+        changes = changed_files(publication(args.output, config, files))
+        print(f"{len(files)} 份配置，{len(files['posts'])} 篇公开文章，{len(changes)} 个文件有变化")
+        for path in changes:
+            print("  ", path)
+        if not args.check:
+            write_files(changes)
+            print(f"已更新 {args.output}")
+    except (OSError, ValueError, KeyError, yaml.YAMLError) as exc:
+        parser.exit(1, f"生成失败：{exc}\n")

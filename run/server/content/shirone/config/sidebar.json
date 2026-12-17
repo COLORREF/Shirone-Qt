@@ -1,0 +1,29 @@
+{
+  "left": [
+    "profile",
+    "music",
+    "announcement"
+  ],
+  "sticky": [
+    "categories",
+    "series",
+    "tags"
+  ],
+  "right": [
+    "stats",
+    "calendar"
+  ],
+  "category_limit": 5,
+  "series_limit": 5,
+  "tag_limit": 6,
+  "statistics": [
+    "posts",
+    "moments",
+    "categories",
+    "tags",
+    "series",
+    "words",
+    "running_days",
+    "last_activity"
+  ]
+}

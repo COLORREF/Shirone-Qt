@@ -5,6 +5,7 @@
 #ifndef SHIRONE_QT_PROFILECARD_H
 #define SHIRONE_QT_PROFILECARD_H
 
+#include "Core/Home/HomeTypes.h"
 #include <QUrl>
 #include <QWidget>
 
@@ -19,6 +20,7 @@ class ProfileCard : public QWidget
 
 public:
     explicit ProfileCard(QWidget *parent);
+    ProfileCard(const Home::Profile &profile, QWidget *parent);
 
     void setProfile(const QString &name, const QString &bio);
 
@@ -44,6 +46,9 @@ private:
     QLabel *_name;
     QLabel *_bio;
     QWidget *_accent;
+
+signals:
+    void linkRequested(const QUrl &url);
 
 private slots:
     void updateColors();

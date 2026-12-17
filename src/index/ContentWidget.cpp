@@ -56,8 +56,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     _rightBar(new QWidget(_parcel)),
     _leftBarLayout(new QVBoxLayout(_leftBar)),
     _leftSticky(new StickyRegion(_leftBar)),
-    _profileCard(new ProfileCard(_leftBar)),
-    _musicCard(new MusicPlayerCard(_leftBar)),
+    _postList(data.postList),
     _announcementCard(new AnnouncementCard(_leftBar)),
     _categoriesCard(new CategoriesCard({}, _leftBar)),
     _seriesCard(new SeriesCard({}, _leftBar)),
@@ -73,6 +72,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     connectInteractions();
     createPostCards(data.posts);
     applyHome(data);
+    arrangeSidebar(data);
     showPosts();
 }
 
@@ -87,7 +87,8 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _leftBarLayout->setSpacing(UiMetrics::Gap);
     _leftSticky->contentLayout()->setSpacing(UiMetrics::Gap);
     _leftSticky->setStickyEnabled(!metrics.stacked);
-    _profileCard->setCompact(metrics.stacked);
+    if (_profileCard)
+        _profileCard->setCompact(metrics.stacked);
     if (_compact != metrics.compact)
     {
         _compact = metrics.compact;
@@ -111,7 +112,7 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
         _footer->show();
     }
     _footer->applyLayout(metrics);
-    _rightBar->setVisible(metrics.rightVisible);
+    _rightBar->setVisible(_hasRight && metrics.rightVisible);
     // Below lg, Shirone places the primary sidebar after the main content.
     _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     _parcelLayout->removeWidget(_leftBar);
@@ -142,8 +143,6 @@ void ContentWidget::buildUi()
     _leftBar->setObjectName(QStringLiteral("leftColumn"));
     _middleBar->setObjectName(QStringLiteral("middleColumn"));
     _rightBar->setObjectName(QStringLiteral("rightColumn"));
-    _profileCard->setObjectName(QStringLiteral("profileCard"));
-    _musicCard->setObjectName(QStringLiteral("musicCard"));
     _announcementCard->setObjectName(QStringLiteral("announcementCard"));
     _categoriesCard->setObjectName(QStringLiteral("categoriesCard"));
     _seriesCard->setObjectName(QStringLiteral("seriesCard"));
@@ -178,16 +177,9 @@ void ContentWidget::buildUi()
 
     _leftBarLayout->setContentsMargins(0, 0, 0, 0);
     _leftBarLayout->setSpacing(UiMetrics::Gap);
-    _leftBarLayout->addWidget(_profileCard);
-    _leftBarLayout->addWidget(_musicCard);
-    _leftBarLayout->addWidget(_announcementCard);
     _leftSticky->setObjectName(QStringLiteral("leftStickyRegion"));
     _leftSticky->setTopOffset(UiMetrics::Sidebar::StickyTop);
     _leftSticky->contentLayout()->setSpacing(UiMetrics::Gap);
-    _leftSticky->contentLayout()->addWidget(_categoriesCard);
-    _leftSticky->contentLayout()->addWidget(_seriesCard);
-    _leftSticky->contentLayout()->addWidget(_tagsCard);
-    _leftBarLayout->addWidget(_leftSticky, 1);
 
     auto *middle = new QVBoxLayout(_middleBar);
     middle->setContentsMargins(0, 0, 0, 0);
@@ -228,9 +220,6 @@ void ContentWidget::buildUi()
     auto *right = new QVBoxLayout(_rightBar);
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(UiMetrics::Gap);
-    right->addWidget(_statsCard);
-    right->addWidget(_calendarCard);
-    right->addStretch();
     // 首次数据到达前不显示空壳卡片。
     _statsCard->setVisible(false);
     _calendarCard->setVisible(false);
@@ -292,12 +281,60 @@ void ContentWidget::connectInteractions()
             [](const QString &announcementId) { qInfo() << "公告动作目标不在本阶段范围:" << announcementId; });
 }
 
+// 卡片可在三个区域之间移动。仅在使用时构造会发起图片请求的资料卡和音乐卡。
+void ContentWidget::arrangeSidebar(const Home::HomeData &data)
+{
+    const auto &bar = data.sidebar;
+    QHash<QString, QWidget *> cards{{"announcement", _announcementCard},
+                                    {"categories", _categoriesCard},
+                                    {"series", _seriesCard},
+                                    {"tags", _tagsCard},
+                                    {"stats", _statsCard},
+                                    {"calendar", _calendarCard}};
+    auto place = [&](const QStringList &order, QLayout *layout) {
+        bool visible = false;
+        for (const auto &id: order)
+        {
+            QWidget *card = cards.take(id);
+            if (id == "profile")
+            {
+                _profileCard = new ProfileCard(data.profile, layout->parentWidget());
+                _profileCard->setObjectName("profileCard");
+                card = _profileCard;
+            }
+            if (id == "music" && data.music.enabled)
+            {
+                card = new MusicPlayerCard(layout->parentWidget());
+                card->setObjectName("musicCard");
+            }
+            if (card)
+            {
+                const bool hidden = card->isHidden() && card->testAttribute(Qt::WA_WState_ExplicitShowHide);
+                layout->addWidget(card);
+                card->setVisible(!hidden);
+                visible |= !hidden;
+            }
+        }
+        return visible;
+    };
+    const bool left = place(bar.left, _leftBarLayout);
+    const bool sticky = place(bar.sticky, _leftSticky->contentLayout());
+    _leftBarLayout->addWidget(_leftSticky, 1);
+    _leftSticky->setVisible(sticky);
+    _leftBar->setVisible(left || sticky);
+    _hasRight = place(bar.right, _rightBar->layout());
+    static_cast<QVBoxLayout *>(_rightBar->layout())->addStretch();
+    _rightBar->setVisible(_hasRight);
+    for (auto *card: cards)
+        card->hide();
+}
+
 void ContentWidget::applyHome(const Home::HomeData &data)
 {
     updateAnnouncement(data.announcement);
     updateCategoryBar(data);
     updateDirectory(data);
-    updateStats(data.stats);
+    updateStats(data.stats, data.sidebar.statistics);
     _categoryBar->setSelectedCategory(_selectedCategoryId);
     _calendarCard->setData(data.calendarDays, data.today);
     _calendarCard->setVisible(true);
@@ -316,7 +353,7 @@ void ContentWidget::selectCategory(const QString &id)
 void ContentWidget::showPosts()
 {
     const auto &cards = _cardsByCategory.value(_selectedCategoryId);
-    constexpr int pageSize = UiMetrics::Pagination::PageSize;
+    const int pageSize = _postList.pageSize;
     const int total = static_cast<int>((cards.size() + pageSize - 1) / pageSize);
     _currentPage = qBound(1, _currentPage, qMax(1, total));
     const auto current = cards.mid((_currentPage - 1) * pageSize, pageSize);
@@ -476,38 +513,42 @@ void ContentWidget::updateDirectory(const Home::HomeData &data)
     categories.reserve(data.categories.size());
     for (const Home::TaxonomyItem &category: data.categories)
         categories.append({category.id, category.name, category.count});
-    _categoriesCard->setItems(categories);
+    _categoriesCard->setItems(categories, data.sidebar.categoryLimit);
 
     QList<CategoryItem> series;
     series.reserve(data.series.size());
     for (const Home::TaxonomyItem &item: data.series)
         series.append({item.id, item.name, item.count});
-    _seriesCard->setItems(series);
+    _seriesCard->setItems(series, data.sidebar.seriesLimit);
 
     // 标签保留稳定 id 供后续筛选使用，显示名只用于展示。
     QList<TagItem> tags;
     tags.reserve(data.tags.size());
     for (const Home::TaxonomyItem &tag: data.tags)
         tags.append({tag.id, tag.name});
-    _tagsCard->setTags(tags);
+    _tagsCard->setTags(tags, data.sidebar.tagLimit);
     _tagsCard->setVisible(!tags.isEmpty());
 }
 
-void ContentWidget::updateStats(const Home::Stats &stats)
+void ContentWidget::updateStats(const Home::Stats &stats, const QStringList &order)
 {
     using Icon = SiteStatsItem::Icon;
-    const QList<SiteStatsItem> items = {
-        {QStringLiteral("文章"), QString::number(stats.posts), Icon::Article},
-        {QStringLiteral("瞬间"), QString::number(stats.moments), Icon::Forum},
-        {QStringLiteral("分类"), QString::number(stats.categories), Icon::Folder},
-        {QStringLiteral("标签"), QString::number(stats.tags), Icon::Tag},
-        {QStringLiteral("系列"), QString::number(stats.series), Icon::Stories},
-        {QStringLiteral("总字数"), QLocale().toString(stats.words), Icon::Edit},
-        {QStringLiteral("运行天数"), QString::number(stats.runningDays), Icon::CalendarMonth},
-        {QStringLiteral("最近更新"), stats.lastActivity, Icon::Update},
+    const QHash<QString, SiteStatsItem> available = {
+        {"posts", {QStringLiteral("文章"), QString::number(stats.posts), Icon::Article}},
+        {"moments", {QStringLiteral("瞬间"), QString::number(stats.moments), Icon::Forum}},
+        {"categories", {QStringLiteral("分类"), QString::number(stats.categories), Icon::Folder}},
+        {"tags", {QStringLiteral("标签"), QString::number(stats.tags), Icon::Tag}},
+        {"series", {QStringLiteral("系列"), QString::number(stats.series), Icon::Stories}},
+        {"words", {QStringLiteral("总字数"), QLocale().toString(stats.words), Icon::Edit}},
+        {"running_days", {QStringLiteral("运行天数"), QString::number(stats.runningDays), Icon::CalendarMonth}},
+        {"last_activity", {QStringLiteral("最近更新"), stats.lastActivity, Icon::Update}},
     };
+    QList<SiteStatsItem> items;
+    for (const auto &key: order)
+        if (available.contains(key))
+            items.append(available.value(key));
     _statsCard->setItems(items);
-    _statsCard->setVisible(true);
+    _statsCard->setVisible(!items.isEmpty());
 }
 
 void ContentWidget::updateCategoryBar(const Home::HomeData &data)
@@ -537,15 +578,21 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
     PostCardData data;
     data.id = post.id;
     data.title = post.title;
-    data.date = displayDate(post.publishedAt);
-    data.category = post.category.name;
-    data.wordCount = post.wordCount >= 0 ? QStringLiteral("%1 字").arg(QLocale().toString(post.wordCount)) : QString();
-    data.description = post.description;
-    for (const Home::TaxonomyItem &tag: post.tags)
-        data.tags.append(tag.name);
+    if (_postList.date)
+        data.date = displayDate(post.publishedAt);
+    if (_postList.category)
+        data.category = post.category.name;
+    data.wordCount = _postList.wordCount && post.wordCount >= 0
+                         ? QStringLiteral("%1 字").arg(QLocale().toString(post.wordCount))
+                         : QString();
+    if (_postList.description)
+        data.description = post.description;
+    if (_postList.tags)
+        for (const Home::TaxonomyItem &tag: post.tags)
+            data.tags.append(tag.name);
     data.pinned = post.pinned;
     data.encrypted = post.encrypted;
-    data.hasCover = !post.coverUrl.isEmpty();
+    data.hasCover = _postList.cover && !post.coverUrl.isEmpty();
     data.coverUrl = QUrl(post.coverUrl);
 
     return new PostCard(data, _postContainer);

@@ -1,0 +1,26 @@
+{
+  "title": "",
+  "subtitles": [
+    "特別なことはないけど、君がいると十分です",
+    "今でもあなたは私の光",
+    "君ってさ、知らないうちに私の毎日になってたよ",
+    "君と話すと、なんか毎日がちょっと楽しくなるんだ",
+    "今日はなんでもない日。でも、ちょっとだけいい日"
+  ],
+  "desktop_light": [
+    "Images/Banner/desktop/light/1.webp",
+    "Images/Banner/desktop/light/2.webp"
+  ],
+  "desktop_dark": [
+    "Images/Banner/desktop/dark/3.webp",
+    "Images/Banner/desktop/dark/4.webp"
+  ],
+  "mobile_light": [
+    "Images/Banner/mobile/light/1.webp",
+    "Images/Banner/mobile/light/2.webp"
+  ],
+  "mobile_dark": [
+    "Images/Banner/mobile/dark/3.webp",
+    "Images/Banner/mobile/dark/4.webp"
+  ]
+}

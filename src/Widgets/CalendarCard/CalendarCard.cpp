@@ -209,8 +209,7 @@ private:
                 .arg(onSurface)
                 .arg(Metrics::TitleWeight)
                 .arg(Metrics::TitleFont)
-                .arg(UiMetrics::Font::CalendarFamilies, css(ColorRole::BtnPlainBgHover),
-                     css(ColorRole::BtnPlainBgActive))
+                .arg(UiFont::calendarFamilies(), css(ColorRole::BtnPlainBgHover), css(ColorRole::BtnPlainBgActive))
                 .arg(Metrics::FocusWidth)
                 .arg(primary);
         const auto days = QStringLiteral("QLabel#weekday {color:%1; font:%2px %3;}"
@@ -219,7 +218,7 @@ private:
                                          "QPushButton#day[hasPosts=true]:hover {background:%9;}")
                               .arg(muted)
                               .arg(Metrics::WeekdayFont)
-                              .arg(UiMetrics::Font::CalendarFamilies)
+                              .arg(UiFont::calendarFamilies())
                               .arg(Metrics::DayFont)
                               .arg(Metrics::DayWeight)
                               .arg(rgba(tint), onSurface)

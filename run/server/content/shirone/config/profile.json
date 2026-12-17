@@ -1,5 +1,22 @@
 {
   "name": "Shirone",
   "bio": "The rain remembers what the sky forgot to say.",
-  "avatar_url": "/Images/Profile/avatar.webp"
+  "avatar_url": "/Images/Profile/avatar.webp",
+  "links": [
+    {
+      "label": "X",
+      "icon": "x-twitter",
+      "url": ""
+    },
+    {
+      "label": "Steam",
+      "icon": "steam",
+      "url": ""
+    },
+    {
+      "label": "GitHub",
+      "icon": "github",
+      "url": ""
+    }
+  ]
 }

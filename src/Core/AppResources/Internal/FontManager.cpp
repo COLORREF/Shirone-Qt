@@ -1,4 +1,5 @@
 #include "FontManager.h"
+#include "Core/UiFont.h"
 #include <QFontDatabase>
 #include "Core/NetworkManager/NetworkManager.h"
 #include <QApplication>
@@ -45,7 +46,8 @@ void FontManager::initialize(const QList<QUrl> &urls)
 void FontManager::applyDefaultFont()
 {
     QFont font;
-    font.setFamilies(UiMetrics::Font::families());
+    if (!UiFont::families.regular.isEmpty())
+        font.setFamilies(UiFont::families.regular);
     font.setPixelSize(UiMetrics::Font::DefaultSize);
     QApplication::setFont(font);
     emit ready();

@@ -137,9 +137,11 @@ namespace ResourcePath::Server
         footer,       // 页脚信息
         home_text,    // 首页文案
         music,        // 音乐配置
+        post_list,    // 文章展示选项
         posts,        // 文章列表
         profile,      // 个人资料
         series,       // 系列列表
+        sidebar,      // 侧栏布局
         stats,        // 站点统计
         tags,         // 标签列表
         top_bar,      // 顶部导航
@@ -378,19 +380,6 @@ namespace UiMetrics
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 
-    struct SocialLink
-    {
-        IconKind icon;
-        const char *name;
-    };
-
-    // 个人资料卡中社交平台的展示顺序及图标映射
-    inline constexpr std::array<SocialLink, 3> SocialLinks = {{
-        {.icon = IconKind::XTwitter, .name = "X"},
-        {.icon = IconKind::Steam, .name = "Steam"},
-        {.icon = IconKind::GitHub, .name = "GitHub"},
-    }};
-
     // 视口断点以窗口逻辑宽度判断，分页单独使用控件宽度。
     namespace Viewport
     {
@@ -412,14 +401,6 @@ namespace UiMetrics
         inline constexpr QFont::Weight DefaultWeight = QFont::Normal;  // 默认字重
         inline constexpr qreal PointsPerInch = 72.0;                   // 每英寸的排版点数，用于字号换算
         inline const QString RegularStyle = QStringLiteral("Regular"); // 常规字形名称
-        inline const QString CalendarFamilies = QStringLiteral("'Outfit','Yozai Medium'"); // 日历字体回退顺序
-        inline QStringList families(QFont::Weight weight = DefaultWeight)
-        {
-            // Outfit-500.ttf 将 Medium 注册为独立字族，直接请求 Outfit 500 可能匹配到 Regular。
-            if (weight == QFont::Medium)
-                return {QStringLiteral("Outfit Medium"), QStringLiteral("Outfit"), QStringLiteral("Yozai")};
-            return {QStringLiteral("Outfit"), QStringLiteral("Yozai")};
-        }
     } // namespace Font
 
     namespace ThemeColors

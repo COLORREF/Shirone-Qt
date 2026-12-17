@@ -111,6 +111,7 @@ namespace Home
         QString name;
         QString bio;
         QString avatarUrl;
+        QList<NavLink> links;
     };
 
     struct Announcement
@@ -150,6 +151,29 @@ namespace Home
         int count = 0;
     };
 
+    struct PostList
+    {
+        int pageSize = UiMetrics::Pagination::PageSize;
+        bool cover = true;
+        bool date = true;
+        bool category = true;
+        bool wordCount = true;
+        bool description = true;
+        bool tags = true;
+    };
+
+    struct Sidebar
+    {
+        QStringList left{"profile", "music", "announcement"};
+        QStringList sticky{"categories", "series", "tags"};
+        QStringList right{"stats", "calendar"};
+        QStringList statistics{"posts",  "moments", "categories",   "tags",
+                               "series", "words",   "running_days", "last_activity"};
+        int categoryLimit = UiMetrics::Sidebar::CategoryLimit;
+        int seriesLimit = UiMetrics::Sidebar::CategoryLimit;
+        int tagLimit = UiMetrics::Sidebar::TagLimit;
+    };
+
     struct HomeData
     {
         QUrl resourceBase;
@@ -159,6 +183,9 @@ namespace Home
         TopBar topBar;
         Footer footer;
         DisplayOptions display;
+        QString themeMode = "system";
+        PostList postList;
+        Sidebar sidebar;
         Profile profile;
         Announcement announcement;
         bool hasAnnouncement = false;

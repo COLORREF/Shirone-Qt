@@ -309,8 +309,11 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     const QFont metaFont = UiFont::make(Metrics::MetaFont, Metrics::MetaWeight);
     const QFontMetricsF metaMetrics(metaFont, this);
     const qreal metaRowHeight = qMax(Metrics::MinMetaHeight, metaMetrics.height());
-    QList<MetaItem> items = {{.icon = SvgIcon::Kind::Calendar, .text = _data.date, .rect = {}},
-                             {.icon = SvgIcon::Kind::Book, .text = _data.category, .rect = {}}};
+    QList<MetaItem> items;
+    if (!_data.date.isEmpty())
+        items.append({.icon = SvgIcon::Kind::Calendar, .text = _data.date, .rect = {}});
+    if (!_data.category.isEmpty())
+        items.append({.icon = SvgIcon::Kind::Book, .text = _data.category, .rect = {}});
     if (!_data.wordCount.isEmpty())
         items.append({.icon = SvgIcon::Kind::Article, .text = _data.wordCount, .rect = {}});
     qreal x = padding;
@@ -327,7 +330,8 @@ PostCard::Layout PostCard::calculateLayout(int width) const
         result.meta.append(item);
         x += itemWidth + Metrics::MetaColumnGap;
     }
-    y += metaRowHeight;
+    if (!items.isEmpty())
+        y += metaRowHeight;
     if (!_data.description.isEmpty())
     {
         y += Metrics::DescriptionGap;

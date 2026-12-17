@@ -29,6 +29,7 @@ namespace
         switch (id)
         {
             case ConfigId::display: {
+                data->themeMode = o["theme_mode"].toString("system");
                 auto &display = data->display;
                 display.hue = qBound(0, o["hue"].toInt(display.hue), UiMetrics::ThemeColors::HueCount);
                 display.style = o["style"].toString(display.style);
@@ -38,6 +39,28 @@ namespace
                 display.texture = o["texture"].toString(display.texture);
                 display.textureOpacity = qBound(0., o["texture_opacity"].toDouble(display.textureOpacity), 1.);
                 display.reduceMotion = o["reduce_motion"].toBool();
+                break;
+            }
+            case ConfigId::post_list: {
+                auto &list = data->postList;
+                list.pageSize = qMax(1, o["page_size"].toInt(list.pageSize));
+                list.cover = o["show_cover"].toBool(true);
+                list.date = o["show_date"].toBool(true);
+                list.category = o["show_category"].toBool(true);
+                list.wordCount = o["show_word_count"].toBool(true);
+                list.description = o["show_description"].toBool(true);
+                list.tags = o["show_tags"].toBool(true);
+                break;
+            }
+            case ConfigId::sidebar: {
+                auto &bar = data->sidebar;
+                bar.left = o["left"].toVariant().toStringList();
+                bar.sticky = o["sticky"].toVariant().toStringList();
+                bar.right = o["right"].toVariant().toStringList();
+                bar.statistics = o["statistics"].toVariant().toStringList();
+                bar.categoryLimit = qMax(1, o["category_limit"].toInt(bar.categoryLimit));
+                bar.seriesLimit = qMax(1, o["series_limit"].toInt(bar.seriesLimit));
+                bar.tagLimit = qMax(1, o["tag_limit"].toInt(bar.tagLimit));
                 break;
             }
             case ConfigId::footer: {
@@ -79,7 +102,13 @@ namespace
                 break;
             }
             case ConfigId::profile: {
-                data->profile = {o["name"].toString(), o["bio"].toString(), o["avatar_url"].toString()};
+                data->profile = {o["name"].toString(), o["bio"].toString(), o["avatar_url"].toString(), {}};
+                for (const auto &item: o["links"].toArray())
+                {
+                    const auto link = parseLink(item.toObject());
+                    if (link.icon != UiMetrics::IconKind::Count)
+                        data->profile.links.append(link);
+                }
                 break;
             }
             case ConfigId::announcement: {
@@ -232,7 +261,10 @@ void ConfigManager::applyConfig(ConfigId id, const QJsonDocument &json)
 {
     if (id == ConfigId::fonts)
     {
-        for (const auto &font: json.array())
+        const auto config = json.object();
+        _families = {config["families"].toVariant().toStringList(), config["medium_family"].toString(),
+                     config["calendar_families"].toVariant().toStringList()};
+        for (const auto &font: config["files"].toArray())
             _fonts.append(_home.resourceBase.resolved(QUrl(font.toString())));
         return;
     }

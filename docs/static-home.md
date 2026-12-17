@@ -1,77 +1,59 @@
 # 静态首页配置与部署
 
-首页数据由部署前的 Python 脚本生成，运行时只读取静态文件。Django 只提供 `www/` 的文件访问，不再提供 `/api/home/banner`、`/api/v1/home`、`/api/v1/posts` 或 `/api/v1/calendar`。
+## 日常更新
 
-## 编辑与生成
+人工设置只维护 [content/shirone/config/](../run/server/content/shirone/config/)。公开文件位于 `run/server/www/`，仅部署这个目录。文章、系列、瞬间原稿及其余私有文件不要放入公开目录。
 
-在 `run/server/content/shirone/config/` 编辑七份独立配置：
+首次使用在仓库根目录执行以下命令。已有虚拟环境可跳过第一行。
 
-- `profile.json`：姓名、简介、头像路径。
-- `music.json`：显示开关、默认曲目/音量/模式、曲目列表。
-- `announcement.json`：公告文字、关闭开关、动作按钮文字和地址。
-- `home_text.json`：首页标题、副标题列表、站点时区。
-- `display.json` 提供每次打开页面时的显示预设。
-- `footer.json`：版权、订阅和站点地图文字、技术支持署名与版本。
-- `top_bar.json`：站名、导航、工具按钮和抽屉副标题。
+```powershell
+python -m venv run/server/.venv
+.\run\server\.venv\Scripts\python -m pip install -r run/server/requirements-editor.txt
+.\run\edit_config.bat
+```
 
-[显示配置](../run/server/content/shirone/config/display.json) 在启动时读取一次，调色板修改仅在本次浏览中生效。恢复默认会还原这份配置中的全部选项，深浅模式由独立的主题菜单管理。
+以后在 Windows 双击 [edit_config.bat](../run/edit_config.bat) 即可。其他系统在安装依赖的环境中运行 `python run/server/config_editor.py`。编辑器无需 Django。
 
-| 字段 | 可选值与行为 |
-| --- | --- |
-| `hue` | 0 到 360 的整数，滑轨步长 5，360 和 0 同色 |
-| `style` | `tonalSpot`、`vibrant`、`content`、`expressive`、`rainbow`、`fruitSalad`、`monochrome`、`neutral`、`fidelity` |
-| `spec` | 字符串 `"2021"` 或 `"2025"` |
-| `background` | `banner` 显示轮播、波浪与打字机，`solid` 移除横幅并停止其图片请求 |
-| `layout` | `list` 或 `grid`。网格在文章区可容纳两列（每列 384px，间距 16px）时生效，缩窄窗口会自动回到列表。手动切换时用 400 毫秒平移到新位置 |
-| `texture` | `none`、`starlight`、`cyber-dots`、`topography`、`geometric`、`sakura` |
-| `texture_opacity` | 0 到 1 的小数，默认 0.12 |
-| `reduce_motion` | 布尔值。开启后横幅只展示静态图片和首句副标题，暂停波浪和纹理动画，弹层、列表重排与翻页回顶直接完成 |
+1. 将图片和字体放入 `www/Images/`、`www/font/`。本地文件选择器只引用公开目录中的文件。远程资源可直接输入 HTTP(S) 地址，需确保浏览器允许跨域加载。
+2. 在左侧选择栏目。列表可增删、编辑和上下移动，双击导航项可编辑子菜单。重载或退出时会提示放弃未保存的修改。
+3. **检查并保存配置** 只写入配置源。**预览并生成站点** 会同时保存配置并生成发布数据。可检查按首页顺序排列的公开文章、各文件差异和目标路径，返回编辑不会落盘。
+4. 生成后刷新本地页面检查效果，再上传 `www/`。编辑器不上传文件，也不编译 Qt。原稿更新后即使没有修改设置，也要重新生成。
 
-纹理尺寸、动画周期和 WASM 绘制方案的对比见[页面纹理与性能](page-textures.md)。
+## 配置分工
 
-[页脚配置](../run/server/content/shirone/config/footer.json) 中的 `copyright` 允许使用 `{year}` 和 `{name}`，导出时分别取站点时区的当年年份和 `profile.json` 中的姓名。`links`、`powered_by` 分别按顺序列出第一行链接与第二行技术署名，`prefix` 和 `suffix` 是署名前后的文案。`version_label`、`version` 显示参考项目版本，版本号留空即隐藏。链接仅作视觉展示。
+| 配置源 | 编辑内容 | 发布时的处理 |
+| --- | --- | --- |
+| site.json | 站名、描述、时区、建站日期、网站图标 | 设置 HTML 标题、描述、图标、加载页及顶部栏标题和副标题。建站日期留空时使用最早公开文章的日期 |
+| banner.json | 主标题、副标题、桌面和移动端各自的浅色与深色图片 | 标题留空沿用站名。生成轮播图清单及首页文案 |
+| display.json | 深浅模式、色相、风格、规范、背景、布局、纹理、不透明度、减少动效 | 初始模式可以跟随系统。用户在页面上的修改仅在本次浏览生效 |
+| top_bar.json | 对齐、按钮与菜单名称、导航项、子菜单 | 导航项支持一级子菜单。搜索、显示设置或主题按钮名称留空会隐藏该按钮 |
+| post_list.json | 每页篇数、封面、日期、分类、字数、摘要、标签 | 展示开关不影响索引和筛选。隐藏封面后卡片不会请求图片 |
+| sidebar.json | 左栏、左栏吸顶区、右栏、各列表上限、统计项目顺序 | 同一组件只能放入一个区域。移除即隐藏，窄屏沿用原有断点，右栏隐藏，单栏取消吸顶 |
+| profile.json | 昵称、简介、头像、社交平台图标与地址 | 平台顺序按列表，图标使用 Qt 已打包的资源。链接仅作原型展示 |
+| announcement.json | 公告标识、启用、标题、正文、关闭与操作按钮 | 启用并放入侧栏才显示 |
+| music.json | 启用、曲目、默认曲目标识、音量与顺序模式 | 默认标识留空使用首曲。当前仅展示，不播放音频 |
+| footer.json | 版权模板、链接名称、署名、版本 | 支持 `{year}`、`{name}`、`{site}`，分别取站点时区的年份、资料昵称和站名。版本留空隐藏 |
+| fonts.json | 字体文件、常规字族回退顺序、Medium 独立字族、日历字族 | 填写字体内部字族名。日历列表为空时沿用常规字族。必要字体下载或注册失败会导致初始化失败 |
 
-顶部栏配置见 [top_bar.json](../run/server/content/shirone/config/top_bar.json)。`title` 是站名，`subtitle` 仅在抽屉显示。`align` 可选 `center` 或 `left`。`search`、`settings`、`theme` 分别指定操作按钮的名称，留空或省略即可隐藏对应按钮。`light_label`、`dark_label`、`system_label` 分别设置主题菜单中的三项文字，默认使用 Light、Dark、System。
+站点配置不包含间距、字号、动画参数、轮播间隔和断点等设计参数。它们继续由 `UiMetrics` 管理。固定界面文案继续由 Qt 端维护。原稿中不公开的内容不要填入站点配置，显示开关不提供访问控制。
 
-`links` 按数组顺序展示，每项含 `label`、可选的 `icon` 和 `url`。分组用一层 `children` 代替 `url`。图标名使用 `UiMetrics::IconPaths` 已注册的文件名，省略目录和扩展名。站内路径以 `/` 开头，完整外链显示外跳箭头。原型仅更新导航选中态，不执行跳转或搜索。
+## 自动生成与迁移
 
-分类、标签、系列数量及站点统计由文章原稿生成，不重复手工维护。系列名称与默认分类来自 `series/*.md`，瞬间数量来自 `moments/*.md`。
+[site_config.py](../run/server/site_config.py) 统一定义字段与校验规则。[config_editor.py](../run/server/config_editor.py) 和 [build_static.py](../run/server/build_static.py) 共用生成流程。只使用命令行时安装 PyYAML 和 tzdata 即可。
 
 ```powershell
 cd run/server
+.\.venv\Scripts\python build_static.py --check
 .\.venv\Scripts\python build_static.py
 ```
 
-脚本只依赖 Python 和 PyYAML，无需启动或配置 Django：
+两种入口均支持 `--source content/shirone --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
-```powershell
-python -m pip install PyYAML tzdata
-python build_static.py --source content/shirone --output www
-```
-
-Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报告原稿或配置错误，修正后重新运行即可。
-
-## 发布文件
-
-| 文件（位于 www/config/） | 顶层结构 | 用途 |
-| --- | --- | --- |
-| profile.json | `{name,bio,avatar_url}` | 资料与头像 |
-| music.json | `{enabled,default_track_id,default_volume,default_mode,tracks:[...]}` | 音乐展示；每首曲目包含 id、title、artist、duration_seconds、cover_url |
-| announcement.json | `{id,enabled,title,text,closable,action_label,action_url,action_external}` | 公告与按钮，动作字段平铺 |
-| categories.json | `[{id,name,count},...]` | 分类目录与数量 |
-| series.json | `[{id,name,count},...]` | 系列目录与数量 |
-| tags.json | `[{id,name,count},...]` | 标签目录与数量 |
-| stats.json | `{posts,moments,categories,tags,series,words,started_on,running_days,last_activity}` | 站点统计和运行天数均由脚本计算；last_activity 为日期显示文本 |
-| display.json | `{hue,style,spec,background,layout,texture,texture_opacity,reduce_motion}` | 本次浏览的显示默认值 |
-| footer.json | `{copyright,links,prefix,powered_by,suffix,version_label,version}` | 页脚文案，版权占位符已替换 |
-| top_bar.json | `{title,subtitle,align,links,search,settings,theme,light_label,dark_label,system_label}` | 顶部栏与导航抽屉 |
-| home_text.json | `{title,subtitles:[...],timezone,today}` | 首页文案、站点时区与生成日 |
-| posts.json | `[{id,title,published_at,...},...]` | 全部公开文章摘要，本地分页与分类筛选 |
-| calendar.json | `[{date,count},...]` | 脚本预先统计的有文日期与文章数，按日期排序 |
-| banner.json | `{desktop:{light:[...],dark:[...]},mobile:{...}}` | 手工维护的轮播图清单 |
-| fonts.json | `["font/...",...]` | 手工维护的字体清单 |
-
-不使用 schema_version、revision、data 包装。文章摘要中的 category_id、category_name 为平铺字段，tags 是名称数组；没有正文、密码或解密材料。所有图片路径相对于发布目录，使用 `Images/...`，不要加开头的 `/`；图片内容变化会生成新的 `?v=` 参数。
+- 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
+- `www/config/` 下有 17 份运行时 JSON。除 `site` 外的 10 个设置栏目生成同名文件，`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 改用包含 `files` 和字族设置的对象。
+- `posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
+- 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
+- 本次升级新增 `post_list` 和 `sidebar`，字体清单结构也有变化。首次部署需要同步更新 Qt 程序和公开文件。以后只改配置值或原稿无需重编译，也无需执行枚举更新脚本。
 
 ## 内容规则
 
@@ -81,7 +63,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 - 标签去重，分类/标签/系列的数量来自完整公开文章集，不随客户端筛选变化。
 - 字数由 Python 统一提取 Markdown 可见文本计算，空正文为0。
 - 加密文章不导出正文和密码；隐藏首页内容时使用固定摘要、空字数和空封面。
-- 缺失图片输出 null，卡片保留已有无图/占位逻辑。
+- 缺失的文章封面输出 null，卡片保留已有无图/占位逻辑。
 - 日历由脚本按站点时区的文章发布日期聚合到 calendar.json，CalendarCard 内部切月展示对应日期，不再由页面筛选月份，也不扫描文章或统计数量。
 - 运行天数、日历“今天”标记和统计以生成日为准，发布后不会自动每日增长；重新运行脚本并部署即可更新。
 - 定时发布需在发布时间重新生成并部署。客户端不会公开提前排除的文章。
@@ -91,13 +73,13 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 - `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，脚本根据发布目录 config/ 下 JSON 文件名更新其成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
 - `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
 - `src/index/ContentWidget`：一次读取完整的 posts.json 列表，每篇文章只创建一张卡片。全部文章和分类索引共用卡片，切页时仅调整当前布局中的卡片，隐藏的卡片在下次显示前同步最新布局断点。
-- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 每页展示8篇、切分类回到第一页，BasicFramework 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸与页容量统一位于 UiMetrics::Pagination，字体随现有视口参数变化。
+- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 按 post_list.page_size 分页、切分类回到第一页，BasicFramework 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸和默认页容量位于 UiMetrics::Pagination，字体随现有视口参数变化。
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
 - `src/Core/NetworkManager` 通过 QNetworkAccessManager 异步下载字节。每次请求独立回调，失败返回空字节，详细原因仅记入调试日志。请求句柄可主动取消，上下文销毁时中止下载并跳过回调。
 - `src/Core/AppResources` 是控件访问资源的统一入口，负责解析站点相对地址、协调初始化和转发信号。加载期间或就绪后再次调用 `initialize()` 不会重复下载。
 - `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，FontManager 注册并应用字体，ImageManager 解码图片并按需转换为 QPixmap。控件无需包含这些内部头文件。
 - 请求者仍存活时，AppResources 转发 `imageReady`，如果需要 QPixmap 还会转发 `pixmapReady`。下载或解码失败时发送空图。支持线程的套件在后台解码，单线程套件在下载回调中直接解码。
-- `src/Widgets/ProfileCard`、`MusicPlayerCard`：在原有构造函数中读取 AppResources 中的配置，自行请求头像或音乐封面。
+- `src/Widgets/ProfileCard`、`MusicPlayerCard`：使用启动时加载的配置，自行请求头像或音乐封面。
 - `src/Widgets/PostCard`：卡片进入当前页并显示时请求封面，隐藏时销毁本次请求上下文并释放原图与缩放结果，再次显示时重新请求。同一张卡片在分类切换前后持续显示时保留当前图片。
 - `src/Widgets/BannerCarouselWidget`：创建后自行监听 AppResources、主题和布局变化；取得对应地址表后通过 AppResources 请求图片，独立管理播放索引、预取、取消、双图片槽位和动画。各图片控件通过槽函数接收 imageReady，只处理请求者和地址均匹配的图片。
 
@@ -122,7 +104,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 ```text
 www/
 ├── index.html
-├── config/      # 全部 15 份运行时 JSON（13 份导出配置 + banner、fonts）
+├── config/      # 17 份生成的运行时 JSON
 ├── Images/
 └── font/
 ```

@@ -153,6 +153,8 @@ void BasicFramework::initMainUI()
         return;
     const auto &data = AppResources::instance().home();
     auto &settings = DisplaySettings::instance();
+    if (data.themeMode == "light" || data.themeMode == "dark")
+        ThemeModeController::controller().setAppTheme(data.themeMode == "dark" ? Theme::Dark : Theme::Light);
     settings.initialize(data.display);
     _bannerCarousel = new BannerCarouselWidget(_scrollContent);
     auto *bannerLayout = new QGridLayout(_bannerCarousel);

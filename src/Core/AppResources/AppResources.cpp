@@ -51,7 +51,9 @@ AppResources::AppResources() :
 void AppResources::onConfigReady()
 {
     _state = InitializationState::LoadingFonts;
-    FontManager::instance().initialize(ConfigManager::instance().fonts());
+    const auto &config = ConfigManager::instance();
+    UiFont::families = config.families();
+    FontManager::instance().initialize(config.fonts());
 }
 
 void AppResources::onFontsReady()

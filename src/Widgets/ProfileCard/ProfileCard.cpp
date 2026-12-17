@@ -20,6 +20,10 @@
 namespace Metrics = UiMetrics::Profile;
 
 ProfileCard::ProfileCard(QWidget *parent) :
+    ProfileCard(AppResources::instance().home().profile, parent)
+{}
+
+ProfileCard::ProfileCard(const Home::Profile &profile, QWidget *parent) :
     QWidget(parent),
     _cardLayout(new QVBoxLayout(this)),
     _avatar(new AvatarButton(this)),
@@ -54,17 +58,24 @@ ProfileCard::ProfileCard(QWidget *parent) :
     // Rich text supplies the CSS line-height without embedding colors in the text.
     _bio->setTextFormat(Qt::RichText);
     _cardLayout->addWidget(_bio);
-    _cardLayout->addSpacing(UiMetrics::ProfileLinks::TopGap);
+    if (!profile.links.isEmpty())
+        _cardLayout->addSpacing(UiMetrics::ProfileLinks::TopGap);
     auto *links = new QHBoxLayout;
     links->setContentsMargins(0, 0, 0, 0);
     links->setSpacing(UiMetrics::ProfileLinks::Gap);
     links->addStretch();
-    for (const auto &[icon, n]: UiMetrics::SocialLinks)
+    for (const auto &link: profile.links)
     {
-        const auto name = QString::fromLatin1(n);
+        const auto &name = link.label;
+        const auto icon = link.icon;
         auto *button =
             new CardButton(icon, name, CardButton::Style::Standard, UiMetrics::IconButton::StandardSize, this);
         button->setObjectName(QStringLiteral("profileLink%1").arg(name));
+        if (!link.url.isEmpty())
+        {
+            button->setToolTip(link.url.toDisplayString());
+            connect(button, &QAbstractButton::clicked, this, [this, url = link.url] { emit linkRequested(url); });
+        }
         links->addWidget(button);
     }
     links->addStretch();
@@ -79,7 +90,6 @@ ProfileCard::ProfileCard(QWidget *parent) :
     updateColors();
     auto &resources = AppResources::instance();
     connect(&resources, &AppResources::pixmapReady, this, &ProfileCard::onPixmapReady);
-    const auto &profile = resources.home().profile;
     setProfile(profile.name, profile.bio);
     if (!profile.avatarUrl.isEmpty())
     {
