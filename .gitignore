@@ -119,4 +119,4 @@ run/server/www/wasm-build.json
 /run/test.ps1
 /run/preset-env.ps1
 /run/check-wasm.py
-/run/server/test_*.py
+/run/server/tests/

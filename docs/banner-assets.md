@@ -17,4 +17,4 @@ ConfigManager 在启动时下载并解析轮播清单。轮播控件在配置和
 
 分组示例图片的来源和许可见[轮播图片来源](../resource/BANNER-ASSETS.md)。
 
-首页其他区域也已改用独立静态 JSON；部署前运行 `python build_static.py`，见 `docs/static-home.md`。
+首页其他区域也已改用独立静态 JSON；部署前运行 `python -m generator.build`，见 `docs/static-home.md`。

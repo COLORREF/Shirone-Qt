@@ -22,11 +22,11 @@
 
 当前轮播清单使用的分组图片见[轮播图片来源](BANNER-ASSETS.md)。Qt 按字重选择实际注册的 Outfit / Outfit Medium 字族，CJK 字形回退到 Yozai；轮播标题使用 Outfit 700，副标题使用 400 字重请求并回退到 Yozai。轮播字号、行高、间距和留白由 ResponsiveLayout / UiMetrics 管理，手机端保留小数字号。Qt 与浏览器的字体栅格化仍可能存在细微差异。
 
-Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配色与图标资源。资料源配置位于 `content/shirone/config/profile.json`，发布文件为 `www/config/profile.json`。
+Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配色与图标资源。资料源配置位于 `content/config/profile.json`，发布文件为 `www/config/profile.json`。
 
-- 文章封面来自内容集：`run/server/content/shirone/posts/guide/index.md` 的 `./cover.jpeg` 由导出脚本解析为 `Images/Posts/guide/cover.jpeg?v=...`（文件位于 `run/server/www/Images/Posts/guide/cover.jpeg`），写入 `www/posts.json` 的 `cover_url`；旧的原型兼容副本 `www/Images/Posts/guide-cover.jpeg` 与临时接口 `/api/demo/post-cover` 已删除。
+- 文章封面来自内容集：`run/server/content/posts/guide/index.md` 的 `./cover.jpeg` 由导出脚本解析为 `Images/Posts/guide/cover.jpeg?v=...`（文件位于 `run/server/www/Images/Posts/guide/cover.jpeg`），写入 `www/config/posts.json` 的 `cover_url`；旧的原型兼容副本 `www/Images/Posts/guide-cover.jpeg` 与临时接口 `/api/demo/post-cover` 已删除。
 
-- 音乐封面与曲目元数据来自 `run/server/content/shirone/config/music.json`，发布为 `www/music.json`（`www/Images/Music/*.webp`），临时接口 `/api/demo/music-cover` 已删除；本轮未复制音频。
+- 音乐封面与曲目元数据来自 `run/server/content/config/music.json`，发布为 `www/config/music.json`（`www/Images/Music/*.webp`），临时接口 `/api/demo/music-cover` 已删除；本轮未复制音频。
 
 - Qt内置图标位于 `resource/icons/MaterialSymbols`，从参考环境 `@iconify-json/material-symbols` 1.2.101 中提取当前用到的53项SVG，路径保持原样。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，详细映射见 `src/Core/Defs.h` 的 `IconPaths`。
 - 顶部栏与抽屉使用 `TopAppBar.astro` 和 `navBarConfig.ts` 的图标，按参考项目 `pnpm-lock.yaml` 的完整性摘要校验后提取 21 个 SVG，复用现有的 GitHub 和外链图标。
@@ -35,6 +35,6 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 ## 首页数据接入准备（2026-12-09）
 
-已复制22篇文章、6条瞬间、2个系列和1个片段到 `run/server/content/shirone`，原稿保持非公开；文章随附图片按原目录映射至 `www/Images/Posts`，补全4首曲目的封面（保留已有 dazbee），复用现有 Banner、头像和字体。未复制音频及未实现页面的专用素材，外链也未下载。
+已复制22篇文章、6条瞬间、2个系列和1个片段到 `run/server/content`，原稿保持非公开；文章随附图片按原目录映射至 `www/Images/Posts`，补全4首曲目的封面（保留已有 dazbee），复用现有 Banner、头像和字体。未复制音频及未实现页面的专用素材，外链也未下载。
 
-逐文件来源、目标路径和 SHA-256 见 [manifest.json](../run/server/content/shirone/manifest.json)，上游 MIT 许可副本同目录保存；第三方图片版权仍归其原作者。配置来源存档与派生 `config/` 配置 的区别、兼容封面和私有目录的说明见[内容集说明](../run/server/content/shirone/README.md)。静态生成和部署见[静态首页说明](../docs/static-home.md)。
+逐文件来源、目标路径和 SHA-256 见 [manifest.json](../run/server/archive/manifest.json)，上游 MIT 许可副本见 [UPSTREAM-LICENSE](../run/server/content/UPSTREAM-LICENSE)；第三方图片版权仍归其原作者。兼容封面和私有目录的说明见[内容集说明](../run/server/content/README.md)。静态生成和部署见[静态首页说明](../docs/static-home.md)。

@@ -2,7 +2,7 @@
 
 ## 日常更新
 
-人工设置只维护 [content/shirone/config/](../run/server/content/shirone/config/)。公开文件位于 `run/server/www/`，仅部署这个目录。文章、系列、瞬间原稿及其余私有文件不要放入公开目录。
+人工设置只维护 [content/config/](../run/server/content/config/)。公开文件位于 `run/server/www/`，仅部署这个目录。文章、系列、瞬间原稿及其余私有文件不要放入公开目录。
 
 首次使用在仓库根目录执行以下命令。已有虚拟环境可跳过第一行。
 
@@ -39,21 +39,23 @@ python -m venv run/server/.venv
 
 ## 自动生成与迁移
 
-[site_config.py](../run/server/site_config.py) 统一定义字段与校验规则。[config_editor.py](../run/server/config_editor.py) 和 [build_static.py](../run/server/build_static.py) 共用生成流程。只使用命令行时安装 PyYAML 和 tzdata 即可。
+在 `run/server/` 下运行模块命令。旧版私有内容目录已上移一级，自定义脚本请将源路径改为 `content/`。资源清单移入 `archive/`，不会参与生成。
+
+[config.py](../run/server/generator/config.py) 统一定义字段与校验规则。[config_editor.py](../run/server/config_editor.py) 和 [build.py](../run/server/generator/build.py) 共用生成流程。只使用命令行时安装 PyYAML 和 tzdata 即可。
 
 ```powershell
 cd run/server
-.\.venv\Scripts\python build_static.py --check
-.\.venv\Scripts\python build_static.py
+.\.venv\Scripts\python -m generator.build --check
+.\.venv\Scripts\python -m generator.build
 ```
 
-两种入口均支持 `--source content/shirone --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
+两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
 - `www/config/` 下有 17 份运行时 JSON。除 `site` 外的 10 个设置栏目生成同名文件，`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 改用包含 `files` 和字族设置的对象。
 - `posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
-- 本次升级新增 `post_list` 和 `sidebar`，字体清单结构也有变化。首次部署需要同步更新 Qt 程序和公开文件。以后只改配置值或原稿无需重编译，也无需执行枚举更新脚本。
+- 本次升级新增 `post_list` 和 `sidebar`，字体清单结构也有变化。首次部署需要同步更新 Qt 程序和公开文件。以后只改配置值或原稿无需重编译。
 
 ## 内容规则
 
@@ -70,7 +72,7 @@ cd run/server
 
 ## Qt 代码入口
 
-- `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，脚本根据发布目录 config/ 下 JSON 文件名更新其成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
+- `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，按发布目录 config/ 下的 JSON 文件名手动维护成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
 - `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
 - `src/index/ContentWidget`：一次读取完整的 posts.json 列表，每篇文章只创建一张卡片。全部文章和分类索引共用卡片，切页时仅调整当前布局中的卡片，隐藏的卡片在下次显示前同步最新布局断点。
 - `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 按 post_list.page_size 分页、切分类回到第一页，BasicFramework 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸和默认页容量位于 UiMetrics::Pagination，字体随现有视口参数变化。
@@ -93,7 +95,7 @@ cd run/server
 
 所有请求都是异步的，不使用 QEventLoop::exec 等同步等待，也不需要 Asyncify。配置路径通过 src/Core/ResourcePath.h 中引入的枚举统一访问，使用 configPath(ConfigId::banner) 等调用从枚举名称生成路径，并统一生成 config/<名称>.json 路径。媒体路径来自 JSON，按站点入口目录解析（不是 config/ 目录）。banner.json 启动时读取一次，切换主题/断点只更换已解析的地址表；图片仍以6秒周期预取和取消，保留双槽位、1.2秒淡出与放大动画。
 
-开发时新增、删除或重命名配置文件后，在仓库根目录运行 `python run/server/generate_config_catalog.py`，再更新对应解析分支并编译。脚本按 C++ 枚举声明定位 Defs.h 中唯一的 enum class ConfigId，忽略注释和字符串中的伪声明，匹配花括号后只替换成员列表；保留其他枚举、声明和 Qt 注册。找不到、定义不完整或存在多个同名定义时不写入文件。不推导业务字段，也不生成路径或类型映射表。普通内容更新仍只需运行 build_static.py 并部署，不必生成头文件或重新编译。JSON 字段名（如 title、avatar_url）保留为文件格式中的字符串。
+新增、删除或重命名运行时 JSON 时，在 `src/Core/Defs.h` 中手动更新 `ConfigId`，同步调整 `ConfigManager` 解析分支并重新编译。普通内容更新只需重新生成静态文件。
 
 全部首页控件统一在配置和字体就绪后创建，也不保留配置加载状态、刷新/重试按钮和普通图片的请求号/队列状态。内容更新后重新打开应用或刷新浏览器页面即可读取新配置。
 
@@ -109,8 +111,7 @@ www/
 └── font/
 ```
 
-`build_static.py --output <站点目录>` 自动写入 `<站点目录>/config/`；
-`generate_config_catalog.py` 默认只扫描 `www/config/*.json`。
+`python -m generator.build --output <站点目录>` 自动写入 `<站点目录>/config/`；
 JSON 中的 `Images/...`、`font/...` 仍相对站点入口目录，兼容项目子目录部署。
 
 ```powershell

@@ -13,7 +13,9 @@ python -m venv run/server/.venv
 
 ```powershell
 # 修改文章或静态配置后单独导出内容；C++/QML 构建不会执行此步骤。
-.\run\server\.venv\Scripts\python.exe run/server/build_static.py --output run/server/www
+Push-Location run/server
+.\.venv\Scripts\python.exe -m generator.build
+Pop-Location
 .\run\serve-wasm.ps1
 ```
 

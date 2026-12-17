@@ -4,43 +4,43 @@
   "files": [
     {
       "source": "src/content/posts/admonitions.md",
-      "destination": "content/shirone/posts/admonitions.md",
+      "destination": "content/posts/admonitions.md",
       "bytes": 1768,
       "sha256": "663d4c3ac24d5d78e575989bfb8daf480872f350ed22777b453d740362dfe0df"
     },
     {
       "source": "src/content/posts/audio-reader.md",
-      "destination": "content/shirone/posts/audio-reader.md",
+      "destination": "content/posts/audio-reader.md",
       "bytes": 1386,
       "sha256": "79cb6c3faecc05992ae1a4ce656b296b9d6db357bdbfcf9edcfb4f5c3c130dfa"
     },
     {
       "source": "src/content/posts/collapse-panels.md",
-      "destination": "content/shirone/posts/collapse-panels.md",
+      "destination": "content/posts/collapse-panels.md",
       "bytes": 2061,
       "sha256": "9c804ccc6d2903ecdb9f69142026008a6528cc35f49c5c47bd03aa00c1337ee9"
     },
     {
       "source": "src/content/posts/content-annotations.md",
-      "destination": "content/shirone/posts/content-annotations.md",
+      "destination": "content/posts/content-annotations.md",
       "bytes": 2143,
       "sha256": "380a6b2ca717c9eb0b20586187f1c8c4a5a3a144d6377d1b45c749873bb47ac9"
     },
     {
       "source": "src/content/posts/draft.md",
-      "destination": "content/shirone/posts/draft.md",
+      "destination": "content/posts/draft.md",
       "bytes": 624,
       "sha256": "eea89d5adcfb00fa60d8a208fd9a458127c693b05cfe985d57e376fb5fed5d15"
     },
     {
       "source": "src/content/posts/encrypted-demo.md",
-      "destination": "content/shirone/posts/encrypted-demo.md",
+      "destination": "content/posts/encrypted-demo.md",
       "bytes": 6810,
       "sha256": "c6061b79ba9a4e329633e8f1cd31b35377a7a502119fc50c2bf6bc6c6de02455"
     },
     {
       "source": "src/content/posts/expressive-code.md",
-      "destination": "content/shirone/posts/expressive-code.md",
+      "destination": "content/posts/expressive-code.md",
       "bytes": 7818,
       "sha256": "190604280e3bd9a690136dba7a893abf85c4f4c4abcde6125a3b8fb271645de5"
     },
@@ -52,7 +52,7 @@
     },
     {
       "source": "src/content/posts/guide/index.md",
-      "destination": "content/shirone/posts/guide/index.md",
+      "destination": "content/posts/guide/index.md",
       "bytes": 7386,
       "sha256": "eb896a5d49525f158c59e2d428b6fc090485ce4f69313ae3067463eedc7dde21"
     },
@@ -130,7 +130,7 @@
     },
     {
       "source": "src/content/posts/image-grid-demo/index.md",
-      "destination": "content/shirone/posts/image-grid-demo/index.md",
+      "destination": "content/posts/image-grid-demo/index.md",
       "bytes": 17048,
       "sha256": "000b2d46603b63f807bbd62b5e708a367803f527c1093ba4f55ff434af441496"
     },
@@ -256,133 +256,133 @@
     },
     {
       "source": "src/content/posts/markdown-abbreviations.md",
-      "destination": "content/shirone/posts/markdown-abbreviations.md",
+      "destination": "content/posts/markdown-abbreviations.md",
       "bytes": 1683,
       "sha256": "67146a2e11c2c224caf078f541a4f33889a0ce53fc0f8070bfab73e3493cd31e"
     },
     {
       "source": "src/content/posts/markdown-enhancements.md",
-      "destination": "content/shirone/posts/markdown-enhancements.md",
+      "destination": "content/posts/markdown-enhancements.md",
       "bytes": 5843,
       "sha256": "209415483d875755320ee9fcf01b55cdf6289fdd3cfe2f891fda952166bc0f27"
     },
     {
       "source": "src/content/posts/markdown-extended.md",
-      "destination": "content/shirone/posts/markdown-extended.md",
+      "destination": "content/posts/markdown-extended.md",
       "bytes": 3101,
       "sha256": "3a6bcc681fb072fd8cefeb1d7cccc1ca357563cb76200eed94ca0e17594a93d8"
     },
     {
       "source": "src/content/posts/markdown-fields.md",
-      "destination": "content/shirone/posts/markdown-fields.md",
+      "destination": "content/posts/markdown-fields.md",
       "bytes": 2491,
       "sha256": "c103129ca27d41826924ecbf7082469762bcb4f5392381756f245b532f19edb9"
     },
     {
       "source": "src/content/posts/markdown-includes.md",
-      "destination": "content/shirone/posts/markdown-includes.md",
+      "destination": "content/posts/markdown-includes.md",
       "bytes": 714,
       "sha256": "12e738f9fa1f26d79246d32626e3aadeb8687b0bf2033f64c72eb267556a8be0"
     },
     {
       "source": "src/content/posts/markdown-mermaid.md",
-      "destination": "content/shirone/posts/markdown-mermaid.md",
+      "destination": "content/posts/markdown-mermaid.md",
       "bytes": 9036,
       "sha256": "5f521caf2886ebb3d7b72e818479960fa39f474d6dd7a4f543ad7e774b4175da"
     },
     {
       "source": "src/content/posts/markdown.md",
-      "destination": "content/shirone/posts/markdown.md",
+      "destination": "content/posts/markdown.md",
       "bytes": 3741,
       "sha256": "6f63b266d5b50c5ab847e9125655b3d2da44b250a7dac8a87ed8a4033f5ead19"
     },
     {
       "source": "src/content/posts/marker-highlights.md",
-      "destination": "content/shirone/posts/marker-highlights.md",
+      "destination": "content/posts/marker-highlights.md",
       "bytes": 1585,
       "sha256": "38c5d68e159dfe73ec39b0d5c23dc06948a44edd9a9181a45183dc03114e3d25"
     },
     {
       "source": "src/content/posts/mdx-showcase.mdx",
-      "destination": "content/shirone/posts/mdx-showcase.mdx",
+      "destination": "content/posts/mdx-showcase.mdx",
       "bytes": 12878,
       "sha256": "707291e1fcf6006bd0842072f35b608d6849d508d0c84a4b850952d52ec599be"
     },
     {
       "source": "src/content/posts/option-groups.md",
-      "destination": "content/shirone/posts/option-groups.md",
+      "destination": "content/posts/option-groups.md",
       "bytes": 2230,
       "sha256": "56c80249a6aa48a0799dd472e9b9f88c1938a6b4caa0542f39803b196f113365"
     },
     {
       "source": "src/content/posts/spoilers.md",
-      "destination": "content/shirone/posts/spoilers.md",
+      "destination": "content/posts/spoilers.md",
       "bytes": 857,
       "sha256": "d2cae1d2141196a49a80bff4afd3ae91719c897a820afced8556d66046ee9920"
     },
     {
       "source": "src/content/posts/steps.md",
-      "destination": "content/shirone/posts/steps.md",
+      "destination": "content/posts/steps.md",
       "bytes": 2372,
       "sha256": "0169b7c4965706520396fe7b605c7cf0c06c164649955b9286e362c7ba52544d"
     },
     {
       "source": "src/content/posts/video.md",
-      "destination": "content/shirone/posts/video.md",
+      "destination": "content/posts/video.md",
       "bytes": 985,
       "sha256": "29110f487e9420e73858343d105e038735f270fd41d3aaf8fbc023c61f6ea3bf"
     },
     {
       "source": "src/content/series/markdown-syntax-guide.md",
-      "destination": "content/shirone/series/markdown-syntax-guide.md",
+      "destination": "content/series/markdown-syntax-guide.md",
       "bytes": 616,
       "sha256": "8800de5861ccb4fa654e2d11e36c3dcaf687640b537d1aed94bda966dea93f48"
     },
     {
       "source": "src/content/series/media-embeds.md",
-      "destination": "content/shirone/series/media-embeds.md",
+      "destination": "content/series/media-embeds.md",
       "bytes": 56,
       "sha256": "3ba7fb28477816d37fc8b312e25a55f2e078b9ca02a53ec9730d743f26e296e4"
     },
     {
       "source": "src/content/moments/2026-07-27-reading.md",
-      "destination": "content/shirone/moments/2026-07-27-reading.md",
+      "destination": "content/moments/2026-07-27-reading.md",
       "bytes": 401,
       "sha256": "d7a18be72496a7be697f34bf5f4388a7edbfa6cd1038eeb2b63238d476bdb550"
     },
     {
       "source": "src/content/moments/2026-07-30-desk-setup.md",
-      "destination": "content/shirone/moments/2026-07-30-desk-setup.md",
+      "destination": "content/moments/2026-07-30-desk-setup.md",
       "bytes": 672,
       "sha256": "18a5130dcfa3937a9360cb2b4fbadf50a43bc45eab564ccd928eb00c866bb63e"
     },
     {
       "source": "src/content/moments/2026-08-03-film-roll.md",
-      "destination": "content/shirone/moments/2026-08-03-film-roll.md",
+      "destination": "content/moments/2026-08-03-film-roll.md",
       "bytes": 932,
       "sha256": "0a0b9210bcbbfcd63d7f3c626a815b668e4df91f450945ee4dc96160d90df774"
     },
     {
       "source": "src/content/moments/2026-08-08-late-night-coding.md",
-      "destination": "content/shirone/moments/2026-08-08-late-night-coding.md",
+      "destination": "content/moments/2026-08-08-late-night-coding.md",
       "bytes": 558,
       "sha256": "52c1676987f1e6c12005ee596153a3d6968efd7d83f0f4b7f5f760be6652af32"
     },
     {
       "source": "src/content/moments/2026-08-12-riverside.md",
-      "destination": "content/shirone/moments/2026-08-12-riverside.md",
+      "destination": "content/moments/2026-08-12-riverside.md",
       "bytes": 570,
       "sha256": "46501790bd115f3abec005375755dc57a8cda751617f1333657b1daee3d6128a"
     },
     {
       "source": "src/content/moments/2026-08-15-welcome.md",
-      "destination": "content/shirone/moments/2026-08-15-welcome.md",
+      "destination": "content/moments/2026-08-15-welcome.md",
       "bytes": 358,
       "sha256": "58a8840d129f44e9db9cead20db087003f6778620e89a53ac517ec2eea490783"
     },
     {
       "source": "src/content/snippets/include-example.md",
-      "destination": "content/shirone/snippets/include-example.md",
+      "destination": "content/snippets/include-example.md",
       "bytes": 268,
       "sha256": "ebd7ac5ccc63d8748ac7b106ea58878e396dcf91f393690fda1b03c80cbb8d24"
     },
@@ -429,56 +429,8 @@
       "sha256": "fc33c51b9180a41acec31abdbbfaa78282f6e4ffd78c7f74cd3332a6414a0571"
     },
     {
-      "source": "src/config/siteConfig.ts",
-      "destination": "content/shirone/upstream-config/siteConfig.ts",
-      "bytes": 8055,
-      "sha256": "73c79820396cfaf16988e59fb12d4f21bd9f10077f33700fdd7ee4eaa36ff374"
-    },
-    {
-      "source": "src/config/profileConfig.ts",
-      "destination": "content/shirone/upstream-config/profileConfig.ts",
-      "bytes": 1072,
-      "sha256": "91318946b8b176d7c38d4124b7b9ca873688c73d7048d4c81dcbdc293ecd8f31"
-    },
-    {
-      "source": "src/config/announcementConfig.ts",
-      "destination": "content/shirone/upstream-config/announcementConfig.ts",
-      "bytes": 690,
-      "sha256": "6d5064b75c19a7af3634b67d5758b395bec523bdb5320388489d6c0c08129a4b"
-    },
-    {
-      "source": "src/config/musicConfig.ts",
-      "destination": "content/shirone/upstream-config/musicConfig.ts",
-      "bytes": 6968,
-      "sha256": "669824b28253b14f3bb6df2c338ac85200fdaf3e76d845e0f6ad9a4961d83ea2"
-    },
-    {
-      "source": "src/config/sidebarConfig.ts",
-      "destination": "content/shirone/upstream-config/sidebarConfig.ts",
-      "bytes": 3105,
-      "sha256": "6f1dc6cd7f429186b03cd5d773c1573880c8a4c712c9237e47a0124c4df3c8fc"
-    },
-    {
-      "source": "src/config/seriesConfig.ts",
-      "destination": "content/shirone/upstream-config/seriesConfig.ts",
-      "bytes": 353,
-      "sha256": "76f0069e03b8fa236d3aa11659eb8d38caac940798c714f93bbe118b105e22bb"
-    },
-    {
-      "source": "src/config/postListConfig.ts",
-      "destination": "content/shirone/upstream-config/postListConfig.ts",
-      "bytes": 1678,
-      "sha256": "3a25b54c74d435fc9674cb67b78dccb2dcf21ee10a8dedc26fc7c52971d91327"
-    },
-    {
-      "source": "src/data/music.ts",
-      "destination": "content/shirone/upstream-config/music.ts",
-      "bytes": 1368,
-      "sha256": "65ec239d1729dc8780bfba7c47986dec9b3b588777a42d5247711db2f55a371e"
-    },
-    {
       "source": "LICENSE",
-      "destination": "content/shirone/UPSTREAM-LICENSE",
+      "destination": "content/UPSTREAM-LICENSE",
       "bytes": 1120,
       "sha256": "5a9baeb8cc28257c6de12ba17fb8bb146a45f564985674be14f8345ebdb791e4"
     }

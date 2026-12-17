@@ -18,8 +18,8 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QHeaderView,
 )
 
-from build_static import changed_files, json_files, prepare, publication, write_files
-from site_config import BOUNDS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
+from generator.build import changed_files, json_files, prepare, publication, write_files
+from generator.config import BOUNDS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
 
 
 def button(label, action):

@@ -16,8 +16,8 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from site_config import OUTPUT, SOURCE, load_config, validate
-from wordcount import count_words, summary_from_markdown
+from .config import OUTPUT, SOURCE, load_config, validate
+from .markdown_text import count_words, summary_from_markdown
 
 
 def read_post(path):

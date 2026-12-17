@@ -2,7 +2,7 @@
 
 ## 对照参数
 
-参考 Shirone 的 `src/styles/textures.css`。蒙版取自参考项目，纹理相对视口固定。以下尺寸使用逻辑像素，手机、平板和桌面共用。修改 [display.json](../run/server/content/shirone/config/display.json) 中的 `texture` 和 `texture_opacity` 可以改变默认纹理及不透明度。
+参考 Shirone 的 `src/styles/textures.css`。蒙版取自参考项目，纹理相对视口固定。以下尺寸使用逻辑像素，手机、平板和桌面共用。修改 [display.json](../run/server/content/config/display.json) 中的 `texture` 和 `texture_opacity` 可以改变默认纹理及不透明度。
 
 | 纹理 | 单块边长 | 渐变 | 完整周期与位移 |
 | --- | ---: | --- | --- |

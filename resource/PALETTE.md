@@ -1,6 +1,6 @@
 # 颜色管理
 
-`ThemeModeController` 管理明暗模式。`DisplaySettings` 从 [display.json](../run/server/content/shirone/config/display.json) 接收本次浏览的显示默认值，只有色相、风格或规范变化时才通知 `Palette` 更新配色。`Palette` 发送 `appColorChange`，控件通过 `ColorRole` 更新绘制缓存或样式。预览色点使用当前规范、色相和明暗模式查询目标风格，不切换全局配色。
+`ThemeModeController` 管理明暗模式。`DisplaySettings` 从 [display.json](../run/server/content/config/display.json) 接收本次浏览的显示默认值，只有色相、风格或规范变化时才通知 `Palette` 更新配色。`Palette` 发送 `appColorChange`，控件通过 `ColorRole` 更新绘制缓存或样式。预览色点使用当前规范、色相和明暗模式查询目标风格，不切换全局配色。
 
 ## 同步生成与查询
 

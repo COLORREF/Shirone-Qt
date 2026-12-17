@@ -9,8 +9,8 @@ from string import Formatter
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-BASE = Path(__file__).resolve().parent
-SOURCE = BASE / "content/shirone"
+BASE = Path(__file__).resolve().parents[1]
+SOURCE = BASE / "content"
 OUTPUT = BASE / "www"
 
 

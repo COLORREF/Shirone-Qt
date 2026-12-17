@@ -8,7 +8,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 
 当前资源映射见 `resource/SHIRONE-ASSETS.md`。界面图标编入 qrc，由 `src/Widgets/SvgIcon` 统一着色和缓存。
 
-内容准备与部署流程见 [静态首页说明](docs/static-home.md)，示例原稿见 [内容目录](run/server/content/shirone/README.md)。
+内容准备与部署流程见 [静态首页说明](docs/static-home.md)，示例原稿见 [内容目录](run/server/content/README.md)。
 
 项目仓库：[COLORREF/Shirone-Qt](https://github.com/COLORREF/Shirone-Qt)
 
@@ -64,7 +64,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 生产托管平台的发布流程
 - 更多浏览器与移动端的 WebAssembly 兼容性验证
 
-所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`footer.json`、`display.json`、`post_list.json`、`sidebar.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。分类和分页复用卡片，布局中只放当前页的文章（默认每页 8 篇）。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。容器宽度不足640px时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
+所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`footer.json`、`display.json`、`post_list.json`、`sidebar.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。分类和分页复用卡片，布局中只放当前页的文章（默认每页 8 篇）。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。容器宽度不足640px时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
 
 音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。系列、标签、归档目标页面尚未实现。资料、音乐、公告、分类、系列、标签位于左栏，站点统计与日历位于右栏，保留原有主题与响应式布局。
 
@@ -88,7 +88,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - [ResponsiveLayout.h](src/Core/SizeManager/ResponsiveLayout.h) 根据视口计算布局，[SizeManager](src/Core/SizeManager/SizeManager.cpp) 分发变化。分页根据自身容器宽度决定展示模式
 - 固定样式直接读取常量。仅为运行时会变化或需跨事件保留的状态设置成员，例如当前页、动画进度和用户覆盖的打字速度
 - 轮播控件在加载 QML 前传入 `UiMetrics::Banner::initialProperties()`。单独复用 BannerCarousel.qml 时也需提供这些初始属性
-- [主题色表](resource/PALETTE.md)由 `Palette` 在构造时同步生成，站点内容由静态 JSON 提供。配置目录变化后运行枚举更新脚本，它只更新 `ConfigId` 的成员
+- [主题色表](resource/PALETTE.md)由 `Palette` 在构造时同步生成，站点内容由静态 JSON 提供。运行时文件增删时同步更新 `ConfigId` 和解析分支
 
 ## 目录结构
 
@@ -101,7 +101,10 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 │   ├── start_server.bat      # Windows 下启动 Flask 静态预览
 │   └── server/
 │       ├── preview.py        # Flask 静态文件预览
-│       ├── content/shirone/  # 文章、系列、瞬间与 config/ 私有配置源
+│       ├── content/          # 文章、系列、瞬间与 config/ 私有配置源
+│       ├── generator/        # 配置校验、静态生成和 Markdown 处理
+│       ├── archive/          # 资源来源与迁移清单
+│       ├── config_editor.py  # 可视化配置入口
 │       ├── requirements.txt
 │       └── www/              # 静态入口、图片、字体等公开资源
 └── src/
@@ -121,7 +124,7 @@ python -m venv run/server/.venv
 .\run\edit_config.bat
 ```
 
-日常在编辑器中逐项修改，检查公开文章清单和文件差异后选择保存或生成。11 个栏目统一维护在 `run/server/content/shirone/config/`。文章、系列与瞬间仍编辑原稿。仅需命令行时可运行 `python run/server/build_static.py --check` 查看变化，去掉 `--check` 即可写入。详见[配置分工和更新步骤](docs/static-home.md)。
+日常在编辑器中逐项修改，检查公开文章清单和文件差异后选择保存或生成。11 个栏目统一维护在 `run/server/content/config/`。文章、系列与瞬间仍编辑原稿。仅需命令行时可在 `run/server/` 运行 `python -m generator.build --check` 查看变化，去掉 `--check` 即可写入。详见[配置分工和更新步骤](docs/static-home.md)。
 
 发布时只上传完整的 `run/server/www/`。本次配置结构升级需要同步更新 Qt 客户端，后续只改站点设置或内容无需重编译。定时发布请在发布时间重新生成并部署。
 
@@ -192,7 +195,9 @@ cmake --build build/desktop-msvc -j 4
 ```powershell
 # 在 CLion 中选择 wasm-singlethread 或 wasm-multithread profile，重新加载 CMake 并构建。
 # 修改文章等内容后，单独更新静态内容：
-.\run\server\.venv\Scripts\python.exe run/server/build_static.py --output run/server/www
+Push-Location run/server
+.\.venv\Scripts\python.exe -m generator.build
+Pop-Location
 .\run\serve-wasm.ps1  # http://127.0.0.1:8000/，桌面端和 WASM 共用
 ```
 

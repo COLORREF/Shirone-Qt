@@ -121,7 +121,7 @@ namespace ColorRoles
 
 using ColorRoles::ColorRole;
 
-// 配置枚举成员由 run/server/generate_config_catalog.py 更新。
+// 手动维护运行时配置清单，成员名对应 www/config/ 下的 JSON 文件名。
 namespace ResourcePath::Server
 {
     Q_NAMESPACE
