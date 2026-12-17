@@ -12,7 +12,7 @@ python -m venv run/server/.venv
 .\run\edit_config.bat
 ```
 
-以后在 Windows 双击 [edit_config.bat](../run/edit_config.bat) 即可。其他系统在安装依赖的环境中运行 `python run/server/config_editor.py`。编辑器无需 Django。
+以后在 Windows 双击 [edit_config.bat](../run/edit_config.bat) 即可。其他系统在安装依赖的环境中运行 `python run/server/config_editor.py`。编辑器可独立于预览服务运行。
 
 1. 将图片和字体放入 `www/Images/`、`www/font/`。本地文件选择器只引用公开目录中的文件。远程资源可直接输入 HTTP(S) 地址，需确保浏览器允许跨域加载。
 2. 在左侧选择栏目。列表可增删、编辑和上下移动，双击导航项可编辑子菜单。重载或退出时会提示放弃未保存的修改。
@@ -114,14 +114,15 @@ www/
 JSON 中的 `Images/...`、`font/...` 仍相对站点入口目录，兼容项目子目录部署。
 
 ```powershell
-python -m http.server 8000 --directory www
-# 或 python manage.py runserver 0.0.0.0:8000
+cd run/server
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python preview.py
 ```
 
 本机统一使用 `run/server/www/` 和8000端口。在 CLion 中选择 WASM profile 并构建，
 CMake 自动将 JS、WASM、qtloader 复制到 `www/`，覆盖上次产物。
-执行 `run/serve-wasm.ps1` 启动 Django 静态预览，桌面端也从该服务读取资源。
-完整步骤见 [WASM 说明](wasm.md)。发布时上传 `www/`，不上传 Django 或原稿目录。
+执行 `run/serve-wasm.ps1` 启动 Flask 静态预览，桌面端也从该服务读取资源。
+完整步骤见 [WASM 说明](wasm.md)。发布时上传 `www/`，不上传预览服务 或原稿目录。
 
 WASM 以入口页面所在目录为资源基址，支持 GitHub Pages 的 `/仓库名/` 子目录。桌面开发默认访问 `http://localhost:8000/`。音乐目前仍只展示信息和本地 UI 状态；文章正文渲染、音频播放和目标页面导航待后续开发。
 
@@ -129,4 +130,4 @@ WASM 以入口页面所在目录为资源基址，支持 GitHub Pages 的 `/仓�
 
 测试与校验脚本仅在本机保留，不随仓库发布。
 
-Qt 测试覆盖本地分类/分页/日历、静态 JSON 子目录访问、配置失败后的重试、配置和字体并行加载、控件自行请求图片、图片结果归属与旧结果过滤、请求者销毁时取消下载，以及原有控件行为。两种 WASM 套件已通过本机 Django + Edge 启动和交互检查，范围与限制见 [WASM 实测记录](wasm.md)。
+Qt 测试覆盖本地分类/分页/日历、静态 JSON 子目录访问、配置失败后的重试、配置和字体并行加载、控件自行请求图片、图片结果归属与旧结果过滤、请求者销毁时取消下载，以及原有控件行为。本次使用 Flask 和 Edge 验证了多线程 WASM 的启动、配置加载及媒体请求，范围与限制见 [WASM 实测记录](wasm.md)。

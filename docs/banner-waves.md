@@ -22,7 +22,7 @@ Qt 6.12.1 桌面测试中，CSS 提取候选虽然报告 animated=true 并持续
 和下一次更新的剩余等待时间；波浪恢复时仍使用 SVG 原生流逝时间计算相位。
 
 本机统一使用 `run/server/www/`、8000端口。在 CLion 中选择相应 WASM profile 并构建，
-CMake POST_BUILD 覆盖该目录中的 JS/WASM/qtloader；Django 仅供本机静态预览。
+CMake POST_BUILD 覆盖该目录中的 JS/WASM/qtloader；Flask 仅供本机静态预览。
 本轮 SVG 实验尚未推送到 GitHub Pages。
 
 ## 上一版贝塞尔实现的对照记录

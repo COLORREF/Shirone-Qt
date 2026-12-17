@@ -68,11 +68,7 @@ __pycache__/
 htmlcov/
 pip-wheel-metadata/
 
-# Django local state
-run/server/db.sqlite3
-run/server/*.sqlite3
-run/server/media/
-run/server/staticfiles/
+# Local preview IDE settings
 run/server/.idea/
 
 # Large or personal font assets
@@ -124,4 +120,3 @@ run/server/www/wasm-build.json
 /run/preset-env.ps1
 /run/check-wasm.py
 /run/server/test_*.py
-/run/server/blog_backend/tests.py

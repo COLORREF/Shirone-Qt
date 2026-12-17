@@ -2,7 +2,7 @@
 
 提交改动前请先阅读[提交信息规范](docs/commit-message.md)，按实际改动选择类型，并用简体中文撰写提交信息。
 
-Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 WebAssembly，界面与交互参考 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone)。站点内容由静态 JSON 和媒体文件提供，Django 仅用于本地预览。
+Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 WebAssembly，界面与交互参考 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone)。站点内容由静态 JSON 和媒体文件提供，Flask 仅用于本地预览。
 
 当前已完成首页框架、轮播图、字体与图片加载，以及资料、音乐展示、公告、分类、系列、标签、统计和文章列表的静态数据接入。部署前运行 Python 脚本生成 JSON，Qt 客户端直接加载；分类筛选、分页在客户端处理，日历数量和运行天数由脚本预先计算。
 
@@ -29,7 +29,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg
 - CMake 3.16+
 - Qt for WebAssembly
-- Python + Django
+- Python + Flask
 
 ## 当前进度
 
@@ -49,7 +49,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 波浪形视觉组件
 - 系统深浅色监听与应用主题切换基础
 - 启动时并行异步加载全部配置，再并行下载字体，应用字体后创建首页；图片异步加载
-- Django 静态文件预览；轮播图和字体从静态 JSON 清单加载
+- Flask 静态文件预览；轮播图和字体从静态 JSON 清单加载
 - Python 部署前导出首页各部分独立 JSON、公开文章摘要及统计
 - 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片，`NetworkManager` 负责异步下载。`ContentWidget` 处理分类筛选和文章分页，`CalendarCard` 直接展示完整静态日历数据
 - 首页控件由数据驱动：分类栏筛选、文章分页、日历切月、统计/分类/系列/标签/公告/音乐/资料卡动态更新
@@ -98,9 +98,9 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 ├── resource/                 # Qt 内置资源
 ├── docs/                     # 静态配置与部署说明
 ├── run/
-│   ├── start_server.bat      # Windows 下启动 Django 静态预览
+│   ├── start_server.bat      # Windows 下启动 Flask 静态预览
 │   └── server/
-│       ├── blog_backend/     # Django 静态文件预览
+│       ├── preview.py        # Flask 静态文件预览
 │       ├── content/shirone/  # 文章、系列、瞬间与 config/ 私有配置源
 │       ├── requirements.txt
 │       └── www/              # 静态入口、图片、字体等公开资源
@@ -125,7 +125,7 @@ python -m venv run/server/.venv
 
 发布时只上传完整的 `run/server/www/`。本次配置结构升级需要同步更新 Qt 客户端，后续只改站点设置或内容无需重编译。定时发布请在发布时间重新生成并部署。
 
-WASM 从入口页面目录读取相对路径，兼容 GitHub Pages 项目子目录；桌面开发默认访问 `http://localhost:8000/`。Django 不再提供首页业务 API；多线程 WASM 需要带跨源隔离响应头的托管服务。
+WASM 从入口页面目录读取相对路径，兼容 GitHub Pages 项目子目录；桌面开发默认访问 `http://localhost:8000/`。多线程 WASM 需要带跨源隔离响应头的托管服务。
 
 ## 本地开发
 
@@ -146,9 +146,9 @@ cd reference/Shirone
 
 1. 当前本机使用 Qt 6.12.1，路径为 `D:/ProgramFiles/Qt/6.12.1`，桌面套件为 `msvc2022_64`，包含 Widgets、Network、Svg 模块。
 2. 如需构建 WebAssembly 版本，安装 Qt WebAssembly kit 和 Emscripten 环境。
-3. 安装 Python，并在 `run/server` 下安装后端依赖。
+3. 安装 Python，并在 `run/server` 下安装预览与内容生成依赖。
 
-后端依赖安装示例：
+预览与内容生成依赖安装示例：
 
 ```powershell
 cd run/server
@@ -156,7 +156,9 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-启动后端：
+从旧版升级时，在已有虚拟环境中重新安装 `requirements.txt` 即可。预览服务只读取 `www/`，无需数据库或原稿。
+
+启动本机预览：
 
 ```powershell
 cd run
@@ -167,7 +169,7 @@ cd run
 
 ```powershell
 cd run/server
-python manage.py runserver 0.0.0.0:8000
+.\.venv\Scripts\python preview.py --port 8000
 ```
 
 构建规则与本机依赖分别存放：
@@ -194,7 +196,7 @@ cmake --build build/desktop-msvc -j 4
 .\run\serve-wasm.ps1  # http://127.0.0.1:8000/，桌面端和 WASM 共用
 ```
 
-两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Django 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。桌面使用 MSVC，WASM 提供单线程和多线程两种构建。当前仓库不会提交 Python 运行时、CMake 构建目录、本地数据库和 WebAssembly 生成产物。
+两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Flask 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。桌面使用 MSVC，WASM 提供单线程和多线程两种构建。当前仓库不会提交 Python 运行时、CMake 构建目录和 WebAssembly 生成产物。
 
 测试目录、截图工具和校验脚本仅在本机保留，不纳入 Git 版本管理，也不参与主项目构建。
 
@@ -208,9 +210,9 @@ cmake --build build/desktop-msvc -j 4
 
 素材来源与许可见[资源映射](resource/SHIRONE-ASSETS.md)和[轮播图片来源](resource/BANNER-ASSETS.md)。
 
-仓库代码采用 MIT License 发布。项目中使用的字体、图片、Qt、Django 等第三方内容遵循其各自许可证。
+仓库代码采用 MIT License 发布。项目中使用的字体、图片、Qt、Flask 等第三方内容遵循其各自许可证。
 
 ## 致谢
 
 - [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone)：视觉与体验参考来源。
-- Qt、Django 以及相关开源生态。
+- Qt、Flask 以及相关开源生态。

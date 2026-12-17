@@ -7,9 +7,9 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
 )
 echo ============================================================
-echo   Django backend starting...
+echo   Flask static preview starting...
 echo   Open: http://127.0.0.1:8000/
 echo   Press Ctrl+C to stop
 echo ============================================================
 echo.
-".venv\Scripts\python.exe" manage.py runserver 127.0.0.1:8000 --noreload --nostatic
+".venv\Scripts\python.exe" preview.py
