@@ -1,10 +1,9 @@
 #include "PostListWidget.h"
 #include "Core/Defs.h"
-#include <utility>
 
-void PostListWidget::setPage(Page target)
+void PostListWidget::setPageNumber(int number)
 {
-    _target = std::move(target);
+    _target = number;
     emit contentRequested();
 }
 
@@ -13,7 +12,7 @@ void PostListWidget::commitContent()
     if (!hasPendingContent())
         return;
     _current = _target;
-    emit pageSelected(_current.categoryId, _current.number);
+    emit pageSelected(_current);
 }
 
 void PostListWidget::setItems(const QList<QWidget *> &cards, QWidget *pagination, QWidget *footer)

@@ -52,8 +52,8 @@ cd run/server
 两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
-- `www/config/` 下有 17 份运行时 JSON。除 `site` 外的 10 个设置栏目生成同名文件，`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 改用包含 `files` 和字族设置的对象。
-- `posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
+- `www/config/` 下有 18 份运行时 JSON。除 `site` 外的 10 个设置栏目生成同名文件，`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 改用包含 `files` 和字族设置的对象。
+- `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
 - 本次升级新增 `post_list` 和 `sidebar`，字体清单结构也有变化。首次部署需要同步更新 Qt 程序和公开文件。以后只改配置值或原稿无需重编译。
 
@@ -74,8 +74,11 @@ cd run/server
 
 - `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，按发布目录 config/ 下的 JSON 文件名手动维护成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
 - `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
-- `src/index/ContentWidget`：一次读取完整的 posts.json 列表，每篇文章只创建一张卡片。全部文章和分类索引共用卡片，切页时仅调整当前布局中的卡片，隐藏的卡片在下次显示前同步最新布局断点。
-- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 按 post_list.page_size 分页、切分类回到第一页，BasicFramework 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸和默认页容量位于 UiMetrics::Pagination，字体随现有视口参数变化。
+- `src/index/ContentWidget`：一次读取完整的 posts.json 列表，每篇文章只创建一张卡片。首页分页复用卡片，隐藏的卡片在下次显示前同步最新布局断点。
+- `src/Widgets/ArchivePage`：归档、分类和标签总览共享一个独立页面。分类栏和侧栏按分类或标签进入筛选后的年份时间轴，面包屑返回对应总览。分组折叠状态在当前会话中按视图保留。折叠只改变可见区域的高度，文章行按完整高度排版。
+- 导航入口指定滚动策略。正文顶部的分类栏、归档分组和面包屑保留当前滚动位置，侧栏、站点顶部工具栏和首页分页在目标页就绪后请求回顶。页面容器只管理转场。
+- `archive.json` 由生成器从公开文章派生。year、category、tag 三个数组分别保存分组名称 name 和文章 ID 列表 posts。年按站点时区倒序，组内按发布时间倒序，不受首页置顶影响。标题、日期和标签从 posts.json 读取。部署时请同步生成和发布这两份文件及其余配置。
+- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 按 post_list.page_size 分页，BasicFramework 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸和默认页容量位于 UiMetrics::Pagination，字体随现有视口参数变化。
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
 - `src/Core/NetworkManager` 通过 QNetworkAccessManager 异步下载字节。每次请求独立回调，失败返回空字节，详细原因仅记入调试日志。请求句柄可主动取消，上下文销毁时中止下载并跳过回调。
 - `src/Core/AppResources` 是控件访问资源的统一入口，负责解析站点相对地址、协调初始化和转发信号。加载期间或就绪后再次调用 `initialize()` 不会重复下载。
@@ -106,7 +109,7 @@ cd run/server
 ```text
 www/
 ├── index.html
-├── config/      # 17 份生成的运行时 JSON
+├── config/      # 18 份生成的运行时 JSON
 ├── Images/
 └── font/
 ```

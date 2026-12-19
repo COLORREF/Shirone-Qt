@@ -1,0 +1,283 @@
+{
+  "year": [
+    {
+      "name": "2026",
+      "posts": [
+        "audio-reader",
+        "collapse-panels",
+        "markdown-abbreviations",
+        "markdown-includes",
+        "marker-highlights",
+        "option-groups",
+        "spoilers",
+        "admonitions",
+        "content-annotations",
+        "steps",
+        "guide",
+        "encrypted-demo",
+        "mdx-showcase",
+        "markdown-enhancements",
+        "image-grid-demo"
+      ]
+    },
+    {
+      "name": "2024",
+      "posts": [
+        "markdown-mermaid",
+        "markdown-extended",
+        "expressive-code"
+      ]
+    },
+    {
+      "name": "2023",
+      "posts": [
+        "markdown",
+        "video"
+      ]
+    }
+  ],
+  "category": [
+    {
+      "name": "Examples",
+      "posts": [
+        "audio-reader",
+        "encrypted-demo",
+        "image-grid-demo",
+        "markdown-mermaid",
+        "expressive-code",
+        "markdown",
+        "video"
+      ]
+    },
+    {
+      "name": "Guides",
+      "posts": [
+        "collapse-panels",
+        "markdown-abbreviations",
+        "markdown-includes",
+        "marker-highlights",
+        "option-groups",
+        "spoilers",
+        "admonitions",
+        "content-annotations",
+        "steps",
+        "guide",
+        "mdx-showcase",
+        "markdown-enhancements",
+        "markdown-extended"
+      ]
+    }
+  ],
+  "tag": [
+    {
+      "name": "Accessibility",
+      "posts": [
+        "spoilers"
+      ]
+    },
+    {
+      "name": "Admonition",
+      "posts": [
+        "admonitions"
+      ]
+    },
+    {
+      "name": "Annotation",
+      "posts": [
+        "content-annotations"
+      ]
+    },
+    {
+      "name": "Audio Reader",
+      "posts": [
+        "audio-reader"
+      ]
+    },
+    {
+      "name": "Blogging",
+      "posts": [
+        "guide",
+        "expressive-code",
+        "markdown"
+      ]
+    },
+    {
+      "name": "Collapse",
+      "posts": [
+        "collapse-panels"
+      ]
+    },
+    {
+      "name": "Components",
+      "posts": [
+        "mdx-showcase"
+      ]
+    },
+    {
+      "name": "Demo",
+      "posts": [
+        "collapse-panels",
+        "markdown-abbreviations",
+        "marker-highlights",
+        "option-groups",
+        "spoilers",
+        "admonitions",
+        "content-annotations",
+        "steps",
+        "encrypted-demo",
+        "mdx-showcase",
+        "markdown-enhancements",
+        "image-grid-demo",
+        "markdown-mermaid",
+        "markdown-extended",
+        "expressive-code",
+        "markdown"
+      ]
+    },
+    {
+      "name": "Encryption",
+      "posts": [
+        "encrypted-demo"
+      ]
+    },
+    {
+      "name": "Example",
+      "posts": [
+        "audio-reader",
+        "markdown-mermaid",
+        "markdown-extended",
+        "video"
+      ]
+    },
+    {
+      "name": "Extensions",
+      "posts": [
+        "markdown-enhancements"
+      ]
+    },
+    {
+      "name": "Fuwari",
+      "posts": [
+        "markdown-extended"
+      ]
+    },
+    {
+      "name": "Gallery",
+      "posts": [
+        "image-grid-demo"
+      ]
+    },
+    {
+      "name": "Guide",
+      "posts": [
+        "guide"
+      ]
+    },
+    {
+      "name": "Image Grid",
+      "posts": [
+        "image-grid-demo"
+      ]
+    },
+    {
+      "name": "M3E",
+      "posts": [
+        "guide"
+      ]
+    },
+    {
+      "name": "Markdown",
+      "posts": [
+        "collapse-panels",
+        "markdown-abbreviations",
+        "markdown-includes",
+        "marker-highlights",
+        "option-groups",
+        "spoilers",
+        "admonitions",
+        "content-annotations",
+        "steps",
+        "guide",
+        "encrypted-demo",
+        "mdx-showcase",
+        "markdown-enhancements",
+        "image-grid-demo",
+        "markdown-mermaid",
+        "markdown-extended",
+        "expressive-code",
+        "markdown"
+      ]
+    },
+    {
+      "name": "MDX",
+      "posts": [
+        "mdx-showcase"
+      ]
+    },
+    {
+      "name": "Mermaid",
+      "posts": [
+        "markdown-mermaid"
+      ]
+    },
+    {
+      "name": "Security",
+      "posts": [
+        "encrypted-demo"
+      ]
+    },
+    {
+      "name": "Shirone",
+      "posts": [
+        "collapse-panels",
+        "markdown-abbreviations",
+        "markdown-includes",
+        "marker-highlights",
+        "option-groups",
+        "spoilers",
+        "admonitions",
+        "content-annotations",
+        "steps",
+        "guide",
+        "markdown-enhancements"
+      ]
+    },
+    {
+      "name": "Steps",
+      "posts": [
+        "steps"
+      ]
+    },
+    {
+      "name": "Svelte",
+      "posts": [
+        "mdx-showcase"
+      ]
+    },
+    {
+      "name": "Tabs",
+      "posts": [
+        "option-groups"
+      ]
+    },
+    {
+      "name": "Theme",
+      "posts": [
+        "markdown-enhancements"
+      ]
+    },
+    {
+      "name": "Typography",
+      "posts": [
+        "markdown-abbreviations",
+        "marker-highlights"
+      ]
+    },
+    {
+      "name": "Video",
+      "posts": [
+        "video"
+      ]
+    }
+  ]
+}

@@ -42,6 +42,17 @@ namespace Home
         QString coverUrl; // 空表示无封面
     };
 
+    struct ArchiveGroup
+    {
+        QString name;
+        QStringList posts;
+    };
+
+    struct Archive
+    {
+        QVector<ArchiveGroup> years, categories, tags;
+    };
+
     struct Stats
     {
         int posts = 0;
@@ -195,6 +206,7 @@ namespace Home
         QVector<TaxonomyItem> series;
         Stats stats;
         QVector<PostSummary> posts;
+        Archive archive;
         QVector<CalendarDay> calendarDays;
     };
 } // namespace Home

@@ -129,6 +129,7 @@ namespace ResourcePath::Server
     enum class ConfigId
     {
         announcement, // 公告内容
+        archive,      // 归档分组索引
         banner,       // 横幅配置
         calendar,     // 日历数据
         categories,   // 分类列表
@@ -486,6 +487,12 @@ namespace UiMetrics
         inline constexpr qreal HoverOpacity = .8;
     } // namespace Footer
 
+    namespace Motion
+    {
+        inline constexpr std::array<QPointF, 2> Emphasized = {QPointF(.2, 0), QPointF(0, 1)};
+        inline constexpr std::array<QPointF, 2> Decelerate = {QPointF(.05, .7), QPointF(.1, 1)};
+    }
+
     namespace Display
     {
         inline constexpr qreal TextureOpacity = .12;
@@ -508,7 +515,7 @@ namespace UiMetrics
         inline constexpr int SwitchHeight = 32;
         inline constexpr int SwitchWidth = 52;
         inline constexpr int LayoutDurationMs = 400;
-        inline constexpr std::array<QPointF, 2> LayoutEasing = {QPointF(.2, 0), QPointF(0, 1)};
+        inline constexpr auto LayoutEasing = Motion::Emphasized;
         inline constexpr int StarlightMs = 16000;
         inline constexpr int TopographyMs = 32000;
         inline constexpr int SakuraMs = 28000;
@@ -533,6 +540,71 @@ namespace UiMetrics
                                                            0x6fb07d, 0x4bb3a1, 0x43afc1, 0x60a7d6, 0x869bdd,
                                                            0xa890d4, 0xc287bc, 0xd2849c};
     } // namespace Display
+
+    namespace Archive
+    {
+        inline constexpr int Small = 640; // 参考样式 bp-sm，与横幅 480px 断点独立
+        inline constexpr int Unit = 16;
+        inline constexpr int PanelX = 32;
+        inline constexpr int PanelY = 24;
+        inline constexpr int NarrowPadding = 16;
+        inline constexpr int GroupGap = 24;
+        inline constexpr int RowGap = 12;
+        inline constexpr int Inset = 8;
+        inline constexpr int DateWidth = 64;
+        inline constexpr int NarrowDateWidth = 56;
+        inline constexpr int CategoryLimit = 96;
+        inline constexpr int Dot = 6;
+        inline constexpr int BadgeHeight = 20;
+        inline constexpr int ChevronSize = 20;
+        inline constexpr int HoverShift = 4;
+        inline constexpr qreal NodeScale = 1.6;
+        inline constexpr int SwitchGap = 2;
+        inline constexpr int SectionGap = 16;
+        inline constexpr int Radius = 12;
+        inline constexpr int ItemRadius = 8;
+        inline constexpr int BadgeRadius = 4;
+        inline constexpr int Ring = 3;
+        inline constexpr int Focus = 2;
+        inline constexpr int CollapseMs = 240;
+        inline constexpr int ChevronMs = 150;
+        inline constexpr qreal ChevronOpenAngle = 180.;
+        inline constexpr int Heading = 22;
+        inline constexpr int Body = 14;
+        inline constexpr int Label = 12;
+        inline constexpr int Badge = 11;
+        inline constexpr qreal TagFraction = .2;
+        inline constexpr qreal Hover = .05;
+        inline constexpr qreal Pressed = .10;
+        inline constexpr qreal HeaderRem = 3.75;
+        inline constexpr qreal RowRem = 2.5;
+        inline constexpr qreal IndexRem = 3.5;
+        inline constexpr qreal SwitchRem = 2;
+        inline constexpr qreal EmptyRem = 11;
+    }
+
+    namespace BackToTop
+    {
+        inline constexpr qreal Threshold = .35;
+        inline constexpr int MobileAnchor = 80;
+        inline constexpr int DirectionDistance = 8;
+        inline constexpr int Right = 24;
+        inline constexpr int Bottom = 32;
+        inline constexpr qreal SizeRem = 3.5;
+        inline constexpr qreal IconRem = 1.5;
+        inline constexpr int Radius = 16;
+        inline constexpr int Travel = 12;
+        inline constexpr qreal InitialScale = .85;
+        inline constexpr int FadeMs = 150;
+        inline constexpr int MotionMs = 250;
+        inline constexpr auto Easing = Motion::Decelerate;
+        inline constexpr int ShadowBlur = 10;
+        inline constexpr int ShadowOffset = 3;
+        inline constexpr qreal ShadowOpacity = .22;
+        inline constexpr qreal HoverOpacity = .08;
+        inline constexpr qreal PressedOpacity = .12;
+        inline constexpr int FocusWidth = 2;
+    }
 
     namespace PageTransition
     {

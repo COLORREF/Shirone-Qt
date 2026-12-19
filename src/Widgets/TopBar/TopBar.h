@@ -17,6 +17,10 @@ public:
     TopBar(const Home::TopBar &data, QWidget *viewport);
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
     void setScrollPosition(int value);
+    void setActiveLink(const QUrl &url);
+
+signals:
+    void linkRequested(const QUrl &url);
 
 protected:
     void paintEvent(QPaintEvent *) override;

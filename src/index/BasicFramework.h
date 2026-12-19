@@ -44,6 +44,7 @@ private:
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
 
     void updateBannerPlayback();
+    void scrollToTop();
 
 private slots:
     void initMainUI();

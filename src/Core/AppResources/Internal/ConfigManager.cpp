@@ -176,6 +176,23 @@ namespace
                 }
                 break;
             }
+            case ConfigId::archive: {
+                const auto groups = [](const QJsonArray &items) {
+                    QVector<Home::ArchiveGroup> result;
+                    for (const auto &item: items)
+                    {
+                        const auto group = item.toObject();
+                        QStringList ids;
+                        for (const auto &id: group["posts"].toArray())
+                            ids.append(id.toString());
+                        result.append({group["name"].toString(), ids});
+                    }
+                    return result;
+                };
+                data->archive = {groups(o["year"].toArray()), groups(o["category"].toArray()),
+                                 groups(o["tag"].toArray())};
+                break;
+            }
             case ConfigId::posts: {
                 data->posts.clear();
                 for (const auto &value: json.array())

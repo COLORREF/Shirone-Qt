@@ -61,6 +61,22 @@ def public_image(value, output, relative_dir=None):
     return target.relative_to(output.resolve()).as_posix() + "?v=" + version
 
 
+def archive_index(posts):
+    """按发布时间建立轻量索引，首页置顶不改变归档顺序。"""
+    groups = {"year": {}, "category": {}, "tag": {}}
+    for post in sorted(posts, key=lambda p: datetime.fromisoformat(p["published_at"]), reverse=True):
+        groups["year"].setdefault(post["published_at"][:4], []).append(post["id"])
+        groups["category"].setdefault(post["category_name"], []).append(post["id"])
+        for tag in post["tags"]:
+            groups["tag"].setdefault(tag, []).append(post["id"])
+
+    return {
+        kind: [{"name": name, "posts": buckets[name]} for name in
+               sorted(buckets, key=str.casefold, reverse=kind == "year")]
+        for kind, buckets in groups.items()
+    }
+
+
 def prepare(source: Path, output: Path, config, now=None):
     """仅在内存中生成发布数据，编辑器预览不改动磁盘或原始配置。"""
     if source.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(source.resolve()):
@@ -152,7 +168,7 @@ def prepare(source: Path, output: Path, config, now=None):
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],
-        "stats": stats, "posts": posts,
+        "stats": stats, "posts": posts, "archive": archive_index(posts),
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
     return files

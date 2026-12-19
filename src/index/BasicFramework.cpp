@@ -24,6 +24,7 @@
 
 #include "ContentWidget.h"
 #include "Widgets/TopBar/TopBar.h"
+#include "Widgets/BackToTopButton/BackToTopButton.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "Widgets/BannerCarouselWidget/BannerCarouselWidget.h"
@@ -147,6 +148,14 @@ void BasicFramework::updateBannerPlayback()
     _wave->setPlaybackEnabled(enabled);
 }
 
+void BasicFramework::scrollToTop()
+{
+    if (DisplaySettings::instance().options().reduceMotion)
+        verticalScrollBar()->setValue(0);
+    else
+        QScroller::scroller(viewport())->scrollTo(QPointF(), UiMetrics::Scrolling::PageDurationMs);
+}
+
 void BasicFramework::initMainUI()
 {
     if (_content)
@@ -172,16 +181,22 @@ void BasicFramework::initMainUI()
     connect(verticalScrollBar(), &QScrollBar::valueChanged, _topBar, &TopBar::setScrollPosition);
     _topBar->setScrollPosition(verticalScrollBar()->value());
     _topBar->show();
+    const QUrl home(QStringLiteral("/"));
+    const QUrl archive(QStringLiteral("/archive/"));
+    connect(_topBar, &TopBar::linkRequested, this, [this, home, archive](const QUrl &url) {
+        if (url == home)
+            _content->showHome();
+        else if (url == archive)
+            _content->showArchive();
+    });
+    connect(_content, &ContentWidget::archiveSelectionChanged, this,
+            [this, home, archive](bool selected) { _topBar->setActiveLink(selected ? archive : home); });
+
+    auto *backToTop = new BackToTopButton(this);
+    backToTop->stackUnder(_topBar);
+    connect(backToTop, &QAbstractButton::clicked, this, &BasicFramework::scrollToTop);
     // 等新一页布局更新后再平滑回顶。
-    connect(
-        _content, &ContentWidget::pageChanged, this,
-        [this] {
-            if (DisplaySettings::instance().options().reduceMotion)
-                verticalScrollBar()->setValue(0);
-            else
-                QScroller::scroller(viewport())->scrollTo(QPointF(), UiMetrics::Scrolling::PageDurationMs);
-        },
-        Qt::QueuedConnection);
+    connect(_content, &ContentWidget::scrollToTopRequested, this, &BasicFramework::scrollToTop, Qt::QueuedConnection);
     _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);

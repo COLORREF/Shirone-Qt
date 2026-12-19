@@ -10,6 +10,7 @@
 #include <QWidget>
 
 #include "Core/Home/HomeTypes.h"
+#include "Widgets/ArchivePage/ArchivePage.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 
 class QVBoxLayout;
@@ -54,20 +55,30 @@ public slots:
 
 signals:
     void pageChanged();
+    void scrollToTopRequested();
+    void archiveSelectionChanged(bool archive);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    void buildUi();
+    void buildUi(const Home::HomeData &data);
+    enum class ScrollPolicy { Preserve, Top };
+    void navigateHome(int number, ScrollPolicy scroll);
+    void navigateArchive(ArchivePage::View view, const QString &id = {}, ScrollPolicy scroll = ScrollPolicy::Top);
+    ScrollPolicy _pendingScroll = ScrollPolicy::Preserve;
+    void placeFooter();
+    TransitionStackedWidget *_pages = nullptr;
+    ArchivePage *_archive = nullptr;
+    bool _stacked = false;
     void arrangeSidebar(const Home::HomeData &data);
 
     void connectInteractions();
 
     void applyHome(const Home::HomeData &data);
 
-    void showPosts(const QString &categoryId, int number);
+    void showPosts(int number);
     bool gridFits() const;
     void layoutPosts();
     void switchPostLayout();
@@ -124,8 +135,7 @@ private:
     SiteStatsCard *_statsCard;
     CalendarCard *_calendarCard;
 
-    // 空键对应全部文章，分类索引复用同一批由 _postContainer 持有的卡片。
-    QHash<QString, QList<PostCard *>> _cardsByCategory;
+    QList<PostCard *> _cards;
     QList<PostCard *> _visibleCards;
     bool _compact = false;
     int _bannerOverlap = 0;

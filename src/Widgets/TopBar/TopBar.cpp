@@ -212,7 +212,15 @@ void TopBar::selectLink(const QUrl &url)
     closePanel();
     if (url.isRelative())
     {
-        _active = url;
-        refreshSelection();
+        setActiveLink(url);
+        emit linkRequested(url);
     }
+}
+
+void TopBar::setActiveLink(const QUrl &url)
+{
+    if (_active == url)
+        return;
+    _active = url;
+    refreshSelection();
 }
