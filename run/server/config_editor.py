@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QHeaderView,
 )
 
+from post_editor import PostManager
 from generator.build import changed_files, json_files, prepare, publication, write_files
 from generator.config import BOUNDS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
 
@@ -240,6 +241,9 @@ class Review(QDialog):
 
         def show_file(index):
             path = ordered[index]
+            if isinstance(plan[path], bytes) or path.parent.name in ("Imported", "Diagrams"):
+                preview.setPlainText(f"{path.name}  {len(plan[path] or b'')} bytes")
+                return
             text = plan[path] or ""
             if path in changes and path.exists():
                 old = path.read_text(encoding="utf-8")
@@ -331,6 +335,8 @@ class Editor(QMainWindow):
             area.setWidgetResizable(True)
             area.setWidget(pages[key])
             self.pages.addWidget(area)
+        self.menu.addItem("文章管理")
+        self.pages.addWidget(PostManager(self.source, self.output))
         self.menu.setCurrentRow(0)
 
     def draft(self):

@@ -120,3 +120,4 @@ run/server/www/wasm-build.json
 /run/preset-env.ps1
 /run/check-wasm.py
 /run/server/tests/
+/run/server/node_modules/

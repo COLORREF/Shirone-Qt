@@ -46,6 +46,7 @@ python -m venv run/server/.venv
 ```powershell
 cd run/server
 .\.venv\Scripts\python -m pip install -r requirements-generator.txt
+npm ci --ignore-scripts
 .\.venv\Scripts\python -m generator.build --check
 .\.venv\Scripts\python -m generator.build
 ```

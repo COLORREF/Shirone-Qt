@@ -2,7 +2,17 @@
 
 ## 写作和发布
 
-在 `run/server/content/posts/` 编辑带 frontmatter 的 Markdown 文件。例如 `guide/index.md` 中的 `![预览](./cover.jpeg)` 读取 `run/server/www/Images/Posts/guide/cover.jpeg`。单文件文章 `example.md` 同样以原稿所在目录为基准，对应 `www/Images/Posts/`。生成器只读取已放入公开目录的资源，不自动复制私有文件。
+### 导入普通 Markdown
+
+1. 在 `run/server/` 执行 `.\.venv\Scripts\python.exe config_editor.py`，选择“文章管理 → 导入 Markdown…”。支持 UTF-8 的 `.md` 和 `.mdx`。已有属性会预填，缺少标题时使用第一个一级标题或文件名，日期默认为已保存的站点时区当天。
+2. 核对文章标识、标题、发布时间、分类、标签、封面和摘要。标识决定文章链接，不能覆盖同名文章。默认勾选草稿。确认清单后，外部原稿保留原位，带 YAML 属性的副本写入 `content/posts/<标识>/index.md` 或 `index.mdx`。今后编辑此副本，外部原稿不会自动同步。
+3. 可选复制正文和封面引用的相对路径图片。支持同目录及子目录内的 PNG、JPEG、WebP、GIF、AVIF。图片按相对路径保存在 `content/post-assets/<标识>/`。远程图片不下载，父目录引用及缺失文件需手动调整。只复制确认时检测到的图片，后续新增配图请按原相对路径放入对应私有目录。
+4. 双击列表中的文章编辑属性。直接放在 `content/posts/` 的普通文件标为“待补齐”，保存会就地补写属性。保存保留正文及其他 YAML 字段，重新序列化的 YAML 不保留注释和原格式。
+5. 取消草稿和隐藏，确认发布时间已到，点击“预览并生成站点”。只有公开且未加密的文章使用的导入图片会生成到 `www/Images/Imported/`，同内容图片共用一份。下架时重新生成，并同步删除远端旧文件。不要将 `content/` 上传到公开站点。
+
+### 手动管理
+
+也可以在 `run/server/content/posts/` 编辑带 frontmatter 的 Markdown 文件。例如 `guide/index.md` 中的 `![预览](./cover.jpeg)` 读取 `run/server/www/Images/Posts/guide/cover.jpeg`。单文件文章 `example.md` 同样以原稿所在目录为基准，对应 `www/Images/Posts/`。生成器优先读取对应的私有 `post-assets` 配图，再查找公开目录。
 
 在 `run/server/` 安装 `requirements-generator.txt`，运行 `python -m generator.build --check` 核对改动，再运行 `python -m generator.build`。配置编辑器的“预览并生成站点”走相同流程。预览服务仍只读取 `www/`，无需运行 Markdown 解析器。编辑原稿后需要重新生成。
 
@@ -24,7 +34,15 @@
 | 1024px 起 | 显示左侧栏和启用的文章横幅 |
 | 1280px 起 | 目录进入右栏并吸顶，窄于该断点使用浮动目录 |
 
-提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 不执行脚本或交互组件。数学表达式与 Mermaid 目前保留源码，文件树按列表或代码展示，多文件代码用选项卡展示，视频与仓库链接不加载第三方播放器或实时信息。参考项目的系列导航、评论和分享面板不属于正文组件。
+提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 不执行脚本或交互组件。文件树按列表或代码展示，多文件代码用选项卡展示，视频与仓库链接不加载第三方播放器或实时信息。参考项目的系列导航、评论和分享面板不属于正文组件。
+
+## 数学公式与 Mermaid
+
+生成包含公式或新图表的文章时，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。需要本机已安装浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。预览和发布静态站点无需 Node.js。
+
+- 用 `$E=mc^2$` 插入行内公式，独占一段的 `$$...$$` 为块公式。KaTeX 生成双倍分辨率透明蒙版，随正文 JSON 分发。Qt 按主题着色，宽块公式可横向滚动。复制行内公式时保留 LaTeX 文本。
+- 围栏语言为 `mermaid` 时，生成器按源码、依赖锁文件和渲染脚本计算缓存键，在 `www/Images/Diagrams/` 生成浅色和深色 PNG。Qt 通过正文的 `url`、`darkUrl` 按需加载，点击查看大图。发布时请同步此目录及已删除的图表。
+- 语法错误时保留对应源码并输出警告。浏览器或依赖不可用时生成中止。图片不包含 SVG 交互，放大到原始像素以上时清晰度有限。
 
 ## 嵌入其他 Qt 程序
 

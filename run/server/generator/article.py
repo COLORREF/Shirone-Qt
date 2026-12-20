@@ -92,7 +92,9 @@ class Article:
             elif kind == "footnote_ref":
                 index = node.meta["id"] + 1
                 yield {"text": f"[{index}]", "href": f"#fn-{index}"}
-            elif kind in ("code_inline", "math_inline"):
+            elif kind == "math_inline":
+                yield {**style, "text": node.content, "formula": True}
+            elif kind == "code_inline":
                 yield {**style, "text": node.content, "code": True}
             elif kind in ("softbreak", "hardbreak"):
                 yield {**style, "text": " " if kind == "softbreak" else "\n"}
@@ -141,9 +143,12 @@ class Article:
         elif kind == "hr":
             yield {"type": "rule"}
         elif kind in ("fence", "code_block"):
-            yield code_block(node.info, node.content)
+            if node.info.strip() == "mermaid":
+                yield {"type": "diagram", "mermaid": node.content}
+            else:
+                yield code_block(node.info, node.content)
         elif kind == "math_block":
-            yield {"type": "paragraph", "spans": [{"text": node.content.strip(), "code": True}]}
+            yield {"type": "equation", "text": node.content.strip(), "formula": True}
         elif kind == "blockquote":
             yield {"type": "quote", "blocks": self.blocks(node.children)}
         elif kind == "alert":

@@ -33,7 +33,7 @@ namespace Markdown
     private:
         struct Tile
         {
-            QString url, alt, title;
+            QString url, lightUrl, darkUrl, alt, title;
             QSize size;
             QRect frame, caption;
             QImage image;

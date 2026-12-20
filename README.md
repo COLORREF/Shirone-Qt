@@ -126,7 +126,7 @@ python -m venv run/server/.venv
 .\run\edit_config.bat
 ```
 
-日常在编辑器中逐项修改，检查公开文章清单和文件差异后选择保存或生成。11 个栏目统一维护在 `run/server/content/config/`。文章、系列与瞬间仍编辑原稿。仅需命令行时可在 `run/server/` 运行 `python -m generator.build --check` 查看变化，去掉 `--check` 即可写入。详见[配置分工和更新步骤](docs/static-home.md)。
+日常在编辑器中逐项修改，检查公开文章清单和文件差异后选择保存或生成。11 个栏目统一维护在 `run/server/content/config/`。可在[文章管理](docs/markdown.md)导入普通 Markdown，填写或修改文章属性。系列与瞬间仍编辑原稿。首次生成文章前，需在 `run/server/` 执行 `npm ci --ignore-scripts`，并准备[公式和图表排版所需的本机浏览器](docs/markdown.md)。仅需命令行时可在 `run/server/` 运行 `python -m generator.build --check` 查看变化，去掉 `--check` 即可写入。详见[配置分工和更新步骤](docs/static-home.md)。
 
 发布时只上传完整的 `run/server/www/`。本次配置结构升级需要同步更新 Qt 客户端，后续只改站点设置或内容无需重编译。定时发布请在发布时间重新生成并部署。
 

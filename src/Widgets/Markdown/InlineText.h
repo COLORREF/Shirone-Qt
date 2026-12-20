@@ -1,5 +1,6 @@
 #pragma once
 #include "Style.h"
+#include <QImage>
 #include <QJsonArray>
 #include <QTextLayout>
 #include <memory>
@@ -36,14 +37,24 @@ namespace Markdown
             return qCeil(_text->maximumWidth());
         }
         void reveal(int position);
+        void restoreFormulas(QString &text, int offset) const;
 
     private:
         std::shared_ptr<QTextLayout> _text;
+        struct Formula
+        {
+            int formatIndex;
+            QImage image;
+            QSizeF size;
+            QString source;
+        };
+        QList<Formula> _formulas;
         QList<Span> _spans;
         qreal _lineHeight;
         int _height = 0;
         bool _cell;
     };
 
+    QImage formulaImage(const QJsonObject &span, QColor color);
     QColor accent(const Style &style, const QString &kind);
 } // namespace Markdown

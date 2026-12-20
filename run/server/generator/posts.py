@@ -1,0 +1,110 @@
+"""私有文章原稿和导入资源。编辑器保存与站点发布分开进行。"""
+import hashlib
+import re
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import yaml
+from PIL import Image
+from markdown_it import MarkdownIt
+
+from .article import Article
+
+HEADER = re.compile(r"\A---[ \t]*\r?\n(.*?)^---[ \t]*(?:\r?\n|\Z)", re.M | re.S)
+EXTENSIONS = {".md", ".mdx"}
+IMAGE_TYPES = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp", "GIF": "gif", "AVIF": "avif"}
+
+
+def split_post(text, required=False):
+    match = HEADER.match(text)
+    if match:
+        meta = yaml.safe_load(match[1])
+        if isinstance(meta, dict) or meta is None:
+            return meta or {}, text[match.end():]
+    if required:
+        raise ValueError("缺少有效的 YAML 元数据，请在文章管理中补齐标题和发布时间")
+    return {}, text
+
+
+def suggested_title(body, path):
+    tokens = MarkdownIt().parse(body)
+    for i, token in enumerate(tokens):
+        if token.type == "heading_open" and token.tag == "h1":
+            return tokens[i + 1].content.strip()
+    return path.parent.name if path.stem == "index" else path.stem
+
+
+def post_id(path):
+    return (path.parent if path.stem == "index" else path.with_suffix("")).as_posix()
+
+
+def destination(posts, slug, suffix):
+    if not re.fullmatch(r"[\w-]+", slug) or Path(slug).is_reserved():
+        raise ValueError("文章标识请使用中文、字母、数字、下划线或短横线，不能使用系统保留名称。")
+    if (posts / slug).exists() or any(
+        p.suffix.lower() in EXTENSIONS and post_id(p).casefold() == slug.casefold()
+        for p in posts.glob("*")
+    ):
+        raise ValueError("该文章标识已经存在，请更换标识，或从列表编辑已有文章。")
+    return posts / slug / ("index" + suffix.lower())
+
+
+def relative_image(value):
+    url = urlsplit(str(value))
+    if url.scheme or url.netloc or not url.path:
+        return None
+    path = Path(unquote(url.path))
+    if path.anchor or ".." in path.parts or not path.parts or path.parts[0] == "Images":
+        return None
+    return path
+
+
+def attachments(original, body, cover, target):
+    """仅收集正文实际引用的同目录或子目录图片，不扫描整个原稿目录。"""
+    names = set()
+
+    def collect(url):
+        names.add(url)
+        return {}
+
+    Article(collect, None).parse(body)
+    if cover:
+        names.add(cover)
+    files, skipped = {}, []
+    for name in sorted(names):
+        path = relative_image(name)
+        if path is None:
+            if not name.startswith(("/", "Images/", "https://", "http://")):
+                skipped.append(name)
+            continue
+        source = (original.parent / path).resolve()
+        if not source.is_relative_to(original.parent.resolve()) or not source.is_file():
+            skipped.append(name)
+            continue
+        try:
+            with Image.open(source) as image:
+                if image.format not in IMAGE_TYPES:
+                    skipped.append(name)
+                    continue
+                image.verify()
+        except (OSError, SyntaxError):
+            skipped.append(name)
+            continue
+        files[target / path] = source.read_bytes()
+    return files, skipped
+
+
+def imported_image(value, directory, output, assets):
+    path = relative_image(value)
+    if not path:
+        return None
+    source = (directory / path).resolve()
+    if not source.is_relative_to(directory.resolve()) or not source.is_file():
+        return None
+    with Image.open(source) as image:
+        suffix = IMAGE_TYPES[image.format]
+        width, height = image.size
+    data = source.read_bytes()
+    url = f"Images/Imported/{hashlib.sha256(data).hexdigest()[:24]}.{suffix}"
+    assets[output / url] = data
+    return {"url": url, "width": width, "height": height}

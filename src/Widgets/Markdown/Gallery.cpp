@@ -134,7 +134,9 @@ namespace Markdown
         {
             const auto image = value.toObject();
             Tile tile;
-            tile.url = image["url"].toString();
+            tile.lightUrl = image["url"].toString();
+            tile.darkUrl = image["darkUrl"].toString(tile.lightUrl);
+            tile.url = tile.lightUrl;
             tile.alt = image["alt"].toString();
             tile.title = image["title"].toString();
             if (_columns && tile.title.isEmpty())
@@ -162,6 +164,13 @@ namespace Markdown
             for (int col = 0; col < columns && i < _tiles.size(); ++col, ++i)
             {
                 auto &tile = _tiles[i];
+                const auto &url = style.dark ? tile.darkUrl : tile.lightUrl;
+                if (tile.url != url)
+                {
+                    tile.url = url;
+                    tile.image = {};
+                    tile.requested = tile.loaded = false;
+                }
                 int left = qRound(col * stride);
                 int w = qMax(1, qRound((col + 1) * stride) - left - Medium);
                 double ratio = _aspect;

@@ -9,7 +9,6 @@ import unicodedata
 from collections import Counter
 from copy import deepcopy
 from datetime import date, datetime, time
-from functools import partial
 from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -20,16 +19,18 @@ import yaml
 from PIL import Image, UnidentifiedImageError
 
 from .article import Article
+from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
+from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
 from .markdown_text import count_words, strip_mdx_preamble, summary_from_markdown
 
 
 def read_post(path):
     text = path.read_text(encoding="utf-8-sig")
-    if not text.startswith("---\n") or "\n---" not in text[4:]:
-        raise ValueError(f"{path}: 缺少 Markdown frontmatter")
-    head, body = text[4:].split("\n---", 1)
-    return yaml.safe_load(head) or {}, body
+    try:
+        return split_post(text, required=True)
+    except (ValueError, yaml.YAMLError) as exc:
+        raise ValueError(f"{path}: {exc}") from exc
 
 
 def timestamp(value, tz):
@@ -111,6 +112,13 @@ def archive_index(posts):
     }
 
 
+class SiteFiles(dict):
+    """配置映射及同批发布的二进制资源。"""
+    def __init__(self, configs, images):
+        super().__init__(configs)
+        self.images = images
+
+
 def prepare(source: Path, output: Path, config, now=None):
     """仅在内存中生成发布数据，编辑器预览不改动磁盘或原始配置。"""
     if source.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(source.resolve()):
@@ -138,18 +146,16 @@ def prepare(source: Path, output: Path, config, now=None):
     for path in sorted((source / "series").glob("*.md")):
         definitions[path.stem] = read_post(path)[0]
 
-    posts, articles = [], {}
+    posts, articles, imported = [], {}, {}
     for path in sorted((source / "posts").rglob("*")):
-        if path.suffix.lower() not in (".md", ".mdx"):
+        if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
             continue
         meta, body = read_post(path)
         published = timestamp(meta.get("publishedAt", meta.get("published")), tz)
         if meta.get("draft") or meta.get("hidden") or published > now:
             continue
         relative = path.relative_to(source / "posts")
-        post_id = relative.with_suffix("").as_posix()
-        if relative.stem == "index":
-            post_id = relative.parent.as_posix()
+        post_id = article_id(relative)
         series_id = meta.get("series")
         if series_id not in definitions:
             series_id = None
@@ -163,17 +169,23 @@ def prepare(source: Path, output: Path, config, now=None):
         updated = meta.get("updatedAt", meta.get("updated"))
         body_url = None
         cover = meta.get("image") or meta.get("cover")
-        cover_url = None if hidden_body else public_image(cover, output, relative.parent)
+        def resolve(value):
+            if not encrypted:
+                directory = source / "post-assets" / relative.parent
+                image = imported_image(value, directory, output, imported)
+                if image:
+                    return image
+            return article_image(value, output, relative.parent)
+
+        cover_url = resolve(cover)["url"] or None if cover and not hidden_body else None
         if not encrypted:
-            resolve = partial(article_image, output=output, relative_dir=relative.parent)
             markdown = strip_mdx_preamble(body) if path.suffix.lower() == ".mdx" else body
             article = Article(resolve, source / "snippets").parse(markdown)
             if cover_url:
                 article["cover"] = {**resolve(cover), "alt": str(meta["title"])}
             name = "articles/" + identifier("post", post_id)
             articles[name] = article
-            version = hashlib.sha256(article_json(article).encode()).hexdigest()[:12]
-            body_url = f"config/{name}.json?v={version}"
+            body_url = name
         posts.append({
             "id": post_id, "title": str(meta["title"]), "published_at": published.isoformat(),
             "updated_at": timestamp(updated, tz).isoformat() if updated else None,
@@ -183,6 +195,12 @@ def prepare(source: Path, output: Path, config, now=None):
             "pinned": bool(meta.get("pinned")), "encrypted": encrypted,
             "cover_url": cover_url, "body_url": body_url,
         })
+    figures = render_figures(articles, output)
+    figures.update(imported)
+    for post in posts:
+        if name := post["body_url"]:
+            version = hashlib.sha256(article_json(articles[name]).encode()).hexdigest()[:12]
+            post["body_url"] = f"config/{name}.json?v={version}"
     posts.sort(key=lambda p: (not p["pinned"], -datetime.fromisoformat(p["published_at"]).timestamp(), p["id"]))
     if len({p["id"] for p in posts}) != len(posts):
         raise ValueError("文章 ID 重复，请检查 index.md 与同名文章")
@@ -218,7 +236,7 @@ def prepare(source: Path, output: Path, config, now=None):
         "stats": stats, "posts": posts, "archive": archive_index(posts),
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
-    return {**articles, **files}
+    return SiteFiles({**articles, **files}, figures)
 
 
 def render_index(output, site):
@@ -247,6 +265,19 @@ def json_files(directory, objects):
 
 def publication(output, config, files):
     plan = json_files(output, files)
+    plan.update(files.images)
+    imported = output / "Images/Imported"
+    if not imported.resolve().is_relative_to(output.resolve()):
+        raise ValueError("导入图片发布路径越界")
+    for path in imported.glob("*"):
+        if re.fullmatch(r"[a-f0-9]{24}\.(png|jpg|webp|gif|avif)", path.name):
+            plan.setdefault(path, None)
+    diagrams = output / "Images/Diagrams"
+    if not diagrams.resolve().is_relative_to(output.resolve()):
+        raise ValueError("图表发布路径越界")
+    for path in diagrams.glob("*.png"):
+        if re.fullmatch(r"[a-f0-9]{24}\.png", path.name):
+            plan.setdefault(path, None)
     # 正文下架或改为草稿、加密后，必须移除上次发布的明文。只管理生成器命名的文件。
     directory = output / "config/articles"
     if not directory.resolve().is_relative_to(output.resolve()):
@@ -259,8 +290,15 @@ def publication(output, config, files):
 
 
 def changed_files(plan):
-    return {path: text for path, text in plan.items()
-            if (path.read_text(encoding="utf-8") if path.exists() else None) != text}
+    def changed(path, value):
+        if value is None:
+            return path.exists()
+        if not path.exists():
+            return True
+        current = path.read_bytes() if isinstance(value, bytes) else path.read_text(encoding="utf-8")
+        return current != value
+
+    return {path: value for path, value in plan.items() if changed(path, value)}
 
 
 def write_files(plan):
@@ -271,9 +309,9 @@ def write_files(plan):
             if text is None:
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
-            with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
+            with NamedTemporaryFile("wb", dir=path.parent, delete=False) as tmp:
                 staged[path] = Path(tmp.name)
-                tmp.write(text)
+                tmp.write(text.encode() if isinstance(text, str) else text)
         for path, text in plan.items():
             if text is None:
                 path.unlink(missing_ok=True)

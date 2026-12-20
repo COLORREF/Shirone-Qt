@@ -3,6 +3,9 @@
 #include "Gallery.h"
 #include "Table.h"
 #include <QPainter>
+#include <QLabel>
+#include <QScrollArea>
+#include <QScrollBar>
 
 namespace Markdown
 {
@@ -22,6 +25,19 @@ namespace Markdown
                 code->setStyle(style);
                 QObject::connect(code, &CodeBlock::heightChanged, view, [this] { reflow(); });
                 node.widget = code;
+            }
+            else if (type == "equation")
+            {
+                auto *area = new QScrollArea(view);
+                area->setFrameShape(QFrame::NoFrame);
+                area->setAlignment(Qt::AlignCenter);
+                area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                area->viewport()->setAutoFillBackground(false);
+                auto *label = new QLabel;
+                area->setWidget(label);
+                label->setAutoFillBackground(false);
+                label->setAccessibleName(node.data["text"].toString());
+                node.widget = area;
             }
             else if (type == "table")
             {
@@ -78,7 +94,18 @@ namespace Markdown
     int View::Layout::embed(Node &node, int x, int y, int width)
     {
         int height;
-        if (auto *table = qobject_cast<Table *>(node.widget))
+        if (auto *area = qobject_cast<QScrollArea *>(node.widget))
+        {
+            auto *label = qobject_cast<QLabel *>(area->widget());
+            auto pixmap = QPixmap::fromImage(formulaImage(node.data, style.text));
+            pixmap.setDevicePixelRatio(32. / style.rem);
+            label->setPixmap(pixmap);
+            label->adjustSize();
+            height = label->height();
+            if (label->width() > width)
+                height += area->horizontalScrollBar()->sizeHint().height();
+        }
+        else if (auto *table = qobject_cast<Table *>(node.widget))
             height = table->arrange(width, style);
         else if (auto *gallery = qobject_cast<Gallery *>(node.widget))
             height = gallery->arrange(width, style);

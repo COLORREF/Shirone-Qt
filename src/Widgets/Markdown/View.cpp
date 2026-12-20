@@ -193,6 +193,8 @@ namespace Markdown
         if (event->matches(QKeySequence::Copy) && d.start != d.cursor)
         {
             auto text = d.plainText.mid(qMin(d.start, d.cursor), qAbs(d.cursor - d.start));
+            for (auto it = d.paragraphs.crbegin(); it != d.paragraphs.crend(); ++it)
+                it->text.restoreFormulas(text, it->offset - qMin(d.start, d.cursor));
             QApplication::clipboard()->setText(text.remove(QChar(0x202f)).replace(QChar::LineSeparator, '\n'));
         }
         else if (event->matches(QKeySequence::SelectAll))

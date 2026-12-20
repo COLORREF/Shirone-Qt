@@ -28,6 +28,19 @@ namespace Markdown
         return s.primary;
     }
 
+    QImage formulaImage(const QJsonObject &span, QColor color)
+    {
+        const auto mask = QImage::fromData(QByteArray::fromBase64(span["mask"].toString().toLatin1()), "PNG");
+        if (mask.isNull())
+            return {};
+        QImage tinted(mask.size(), QImage::Format_ARGB32_Premultiplied);
+        tinted.fill(color);
+        QPainter painter(&tinted);
+        painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+        painter.drawImage(0, 0, mask);
+        return tinted;
+    }
+
     InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header) :
         _lineHeight((cell ? 1.5 : HeadingLine[level]) * s.rem),
         _cell(cell)
@@ -45,7 +58,11 @@ namespace Markdown
             const bool code = span["code"].toBool();
             if (code)
                 text += QChar(0x202f);
-            text += span["text"].toString();
+            QImage mask;
+            if (span.contains("mask"))
+                mask = formulaImage(span, s.text);
+            // 单个占位字符让 QTextLayout 将公式作为不可拆分的整体换行。
+            text += mask.isNull() ? span["text"].toString() : QStringLiteral("M");
             if (code)
                 text += QChar(0x202f);
             const int end = text.size();
@@ -76,6 +93,12 @@ namespace Markdown
                 format.setUnderlineStyle(href.isEmpty() ? QTextCharFormat::DotLine : QTextCharFormat::DashUnderline);
                 format.setUnderlineColor(href.isEmpty() ? s.primary : s.selection);
             }
+            if (!mask.isNull())
+            {
+                const auto size = QSizeF(mask.size()) * (font.pixelSize() / 32.);
+                _formulas.append({int(formats.size()), mask, size, span["text"].toString()});
+                format.setForeground(Qt::transparent);
+            }
             formats.append({start, end - start, format});
             _spans.append({start, end, href, tooltip, mark.isEmpty() ? QColor() : accent(s, mark), code,
                            span["spoiler"].toBool()});
@@ -87,6 +110,22 @@ namespace Markdown
 
     void InlineText::layout(int width, Qt::Alignment alignment)
     {
+        if (!_formulas.isEmpty())
+        {
+            auto formats = _text->formats();
+            _lineHeight = (_cell ? 1.5 : Metrics::Line) * _text->font().pixelSize();
+            for (const auto &formula: _formulas)
+            {
+                auto &format = formats[formula.formatIndex].format;
+                auto font = format.font();
+                font.setLetterSpacing(QFont::AbsoluteSpacing, 0);
+                const auto w = qMin(formula.size.width(), qreal(qMax(1, width - 1)));
+                font.setLetterSpacing(QFont::AbsoluteSpacing, w - QFontMetricsF(font).horizontalAdvance('M'));
+                format.setFont(font);
+                _lineHeight = qMax(_lineHeight, w * formula.size.height() / formula.size.width());
+            }
+            _text->setFormats(formats);
+        }
         QTextOption options(alignment);
         options.setWrapMode(_cell ? QTextOption::NoWrap : QTextOption::WrapAtWordBoundaryOrAnywhere);
         _text->setTextOption(options);
@@ -120,6 +159,16 @@ namespace Markdown
             if (position >= span.start && position < span.end)
                 return &span;
         return nullptr;
+    }
+
+    void InlineText::restoreFormulas(QString &text, int offset) const
+    {
+        for (auto it = _formulas.crbegin(); it != _formulas.crend(); ++it)
+        {
+            const int index = offset + _spans[it->formatIndex].start;
+            if (index >= 0 && index < text.size())
+                text.replace(index, 1, it->source);
+        }
     }
 
     void InlineText::reveal(int position)
@@ -185,5 +234,23 @@ namespace Markdown
         }
         p.restore();
         _text->draw(&p, origin, selections);
+        if (_formulas.isEmpty())
+            return;
+        p.save();
+        p.translate(origin);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        for (const auto &formula: _formulas)
+        {
+            const auto &span = _spans[formula.formatIndex];
+            if (span.spoiler && (hovered < span.start || hovered >= span.end))
+                continue;
+            const auto line = _text->lineForTextPosition(span.start);
+            const auto x = line.cursorToX(span.start);
+            const auto right = line.cursorToX(span.end);
+            const auto size = formula.size * (qAbs(right - x) / formula.size.width());
+            const auto y = line.lineNumber() * _lineHeight + (_lineHeight - size.height()) / 2;
+            p.drawImage(QRectF(QPointF(qMin(x, right), y), size), formula.image);
+        }
+        p.restore();
     }
 } // namespace Markdown
