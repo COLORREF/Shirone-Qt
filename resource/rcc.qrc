@@ -59,6 +59,12 @@
         <file>icons/MaterialSymbols/motion-photos-off.svg</file>
         <file>icons/MaterialSymbols/check-rounded.svg</file>
         <file>icons/FontAwesomeSolid/arrow-rotate-left.svg</file>
+        <file>icons/MaterialSymbols/notes-rounded.svg</file>
+        <file>icons/MaterialSymbols/schedule-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/link-rounded.svg</file>
+        <file>icons/MaterialSymbols/edit-calendar-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/content-copy-rounded.svg</file>
+        <file>icons/MaterialSymbols/format-list-bulleted-rounded.svg</file>
         <file>textures/starlight.svg</file>
         <file>textures/cyber-dots.svg</file>
         <file>textures/topography.svg</file>

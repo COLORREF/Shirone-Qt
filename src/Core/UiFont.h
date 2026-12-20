@@ -12,6 +12,7 @@ namespace UiFont
         QStringList regular;
         QString medium;
         QStringList calendar;
+        QStringList mono;
     };
 
     // 由 AppResources 在字体注册前设置，控件创建后只读。

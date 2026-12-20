@@ -4,6 +4,8 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTextLayout>
@@ -104,7 +106,9 @@ PostCard::PostCard(const PostCardData &data, QWidget *parent) :
     setBorderVisible(false);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMinimumWidth(0);
-    setMouseTracking(true);
+    setCursor(Qt::PointingHandCursor);
+    setFocusPolicy(Qt::TabFocus);
+    setAccessibleName(_data.title);
     updateLayout();
 }
 
@@ -112,6 +116,7 @@ void PostCard::setData(const PostCardData &data)
 {
     const bool changed = data.id != _data.id || data.hasCover != _data.hasCover || data.coverUrl != _data.coverUrl;
     _data = data;
+    setAccessibleName(_data.title);
     if (changed)
     {
         releaseCover();
@@ -151,6 +156,31 @@ QSize PostCard::sizeHint() const
     return {Metrics::PreferredWidth, heightForWidth(Metrics::PreferredWidth)};
 }
 
+void PostCard::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton)
+        _pressed = true;
+    else
+        ShironeCard::mousePressEvent(event);
+}
+
+void PostCard::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() != Qt::LeftButton || !_pressed)
+        return ShironeCard::mouseReleaseEvent(event);
+    _pressed = false;
+    if (rect().contains(event->position().toPoint()))
+        emit activated(_data.id);
+}
+
+void PostCard::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() != Qt::Key_Return && event->key() != Qt::Key_Enter && event->key() != Qt::Key_Space)
+        return ShironeCard::keyPressEvent(event);
+    if (!event->isAutoRepeat())
+        emit activated(_data.id);
+}
+
 void PostCard::paintEvent(QPaintEvent *event)
 {
     ShironeCard::paintEvent(event);
@@ -182,7 +212,7 @@ void PostCard::paintEvent(QPaintEvent *event)
                 colors[ColorRole::OnTertiaryContainer]);
         }
     }
-    drawTextBlock(painter, layout.title, colors[underMouse() ? ColorRole::Primary : ColorRole::OnSurface]);
+    drawTextBlock(painter, layout.title, colors[underMouse() || hasFocus() ? ColorRole::Primary : ColorRole::OnSurface]);
     SvgIcon::paint(painter, SvgIcon::Kind::Chevron, layout.arrow, colors[ColorRole::Primary]);
     painter.setFont(UiFont::make(Metrics::MetaFont, Metrics::MetaWeight));
     for (const auto &item: layout.meta)
@@ -247,6 +277,7 @@ void PostCard::showEvent(QShowEvent *event)
 
 void PostCard::hideEvent(QHideEvent *event)
 {
+    _pressed = false;
     releaseCover();
     ShironeCard::hideEvent(event);
 }
@@ -257,7 +288,8 @@ bool PostCard::event(QEvent *event)
     if (event->type() == QEvent::DevicePixelRatioChange || event->type() == QEvent::FontChange ||
         event->type() == QEvent::ApplicationFontChange)
         updateLayout();
-    if (event->type() == QEvent::Enter || event->type() == QEvent::Leave)
+    if (event->type() == QEvent::Enter || event->type() == QEvent::Leave ||
+        event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut)
         update();
     return handled;
 }

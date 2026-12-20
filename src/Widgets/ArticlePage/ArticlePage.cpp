@@ -1,0 +1,275 @@
+#include "ArticlePage.h"
+#include "ArticleHeader.h"
+#include "ArticleToc.h"
+#include "Core/AppResources/AppResources.h"
+#include "Core/Paltette/Palette.h"
+#include "Core/UiFont.h"
+#include "Widgets/Markdown/View.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QDesktopServices>
+#include <QFontDatabase>
+#include <QTimer>
+#include <QUrlQuery>
+#include <QVBoxLayout>
+
+namespace
+{
+    Markdown::Style markdownStyle(const ResponsiveLayout::Metrics &metrics)
+    {
+        const auto &p = Palette::instance();
+        Markdown::Style s;
+        s.rem = metrics.rootFontSize();
+        s.compact = metrics.compact;
+        s.narrow = metrics.narrowArchive;
+        s.singleColumn = metrics.singleImageColumn;
+        s.dark = p.groupTheme().second == Theme::Dark;
+        s.font = UiFont::make(s.rem);
+        s.mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+        if (!UiFont::families.mono.isEmpty())
+            s.mono.setFamilies(UiFont::families.mono);
+        s.mono.setHintingPreference(QFont::PreferNoHinting);
+        s.text = p[ColorRole::OnSurface];
+        s.muted = p[ColorRole::OnSurfaceVariant];
+        s.primary = p[ColorRole::Primary];
+        s.secondary = p[ColorRole::Secondary];
+        s.tertiary = p[ColorRole::Tertiary];
+        s.error = p[ColorRole::Error];
+        s.surface = p[ColorRole::CardBg];
+        s.high = p[ColorRole::SurfaceContainerHigh];
+        s.highest = p[ColorRole::SurfaceContainerHighest];
+        s.outline = p[ColorRole::OutlineVariant];
+        s.secondaryContainer = p[ColorRole::SecondaryContainer];
+        s.onSecondaryContainer = p[ColorRole::OnSecondaryContainer];
+        s.selection = p[ColorRole::PrimaryContainer];
+        s.inlineCode = p[s.dark ? ColorRole::SurfaceBright : ColorRole::SurfaceContainerLow];
+        s.codeBackground = p[s.dark ? ColorRole::SurfaceDim : ColorRole::SurfaceContainerLow];
+        s.codeHeader = p[s.dark ? ColorRole::SurfaceContainerLow : ColorRole::SurfaceContainer];
+        s.icon = [](QPainter &painter, Markdown::Icon icon, const QRectF &rect, QColor color) {
+            using Kind = SvgIcon::Kind;
+            constexpr Kind icons[] = {Kind::Copy,        Kind::Check,   Kind::ArrowDown, Kind::Close,
+                                      Kind::ChevronLeft, Kind::Chevron, Kind::Link};
+            SvgIcon::paint(painter, icons[static_cast<int>(icon)], rect, color);
+        };
+        return s;
+    }
+} // namespace
+
+ArticlePage::ArticlePage(const Home::HomeData &data, QWidget *, QWidget *parent) :
+    TransitionPage(parent),
+    _card(new ShironeCard(this)),
+    _header(new ArticleHeader(_card)),
+    _toc(new ArticleToc(this)),
+    _body(new QVBoxLayout(_card))
+{
+    QHash<QString, QString> tagIds;
+    for (const auto &tag: data.tags)
+        tagIds.insert(tag.name, tag.id);
+    for (auto post: data.posts)
+    {
+        for (auto &tag: post.tags)
+            tag.id = tagIds.value(tag.name);
+        _posts.insert(post.id, post);
+    }
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(UiMetrics::Gap);
+    outer->addWidget(_card);
+    outer->addStretch();
+    _card->setBorderVisible(false);
+    _body->setSizeConstraints(QLayout::SetDefaultConstraint, QLayout::SetFixedSize);
+    _body->setSpacing(0);
+    _body->addWidget(_header);
+    connect(_toc, &ArticleToc::anchorRequested, this, &ArticlePage::scrollToAnchor);
+    connect(_header, &ArticleHeader::tagRequested, this, &ArticlePage::tagRequested);
+    connect(_header, &ArticleHeader::categoryRequested, this, &ArticlePage::categoryRequested);
+    connect(_header, &ArticleHeader::linkRequested, this, [this] {
+        auto url = AppResources::instance().resourceUrl(QUrl("."));
+        QUrlQuery query;
+        query.addQueryItem("post", _current.id);
+        url.setQuery(query);
+        QApplication::clipboard()->setText(url.toString(QUrl::FullyEncoded));
+    });
+    connect(&Palette::instance(), &Palette::appColorChange, this, &ArticlePage::refreshStyle);
+    refreshStyle();
+}
+
+QWidget *ArticlePage::toc() const
+{
+    return _toc;
+}
+
+void ArticlePage::attachToViewport(QWidget *viewport)
+{
+    _toc->attachToViewport(viewport);
+}
+
+void ArticlePage::showEvent(QShowEvent *)
+{
+    _toc->setFloating(!_metrics.rightVisible);
+}
+
+void ArticlePage::hideEvent(QHideEvent *)
+{
+    _toc->setFloating(false);
+}
+
+void ArticlePage::applyLayout(const ResponsiveLayout::Metrics &metrics)
+{
+    const bool changed = metrics.compact != _metrics.compact || metrics.narrowArchive != _metrics.narrowArchive ||
+                         metrics.singleImageColumn != _metrics.singleImageColumn;
+    _metrics = metrics;
+    _toc->setFloating(isVisible() && !_metrics.rightVisible);
+    if (changed)
+        refreshStyle();
+}
+
+void ArticlePage::refreshStyle()
+{
+    using namespace UiMetrics::Article;
+    const int rem = _metrics.rootFontSize();
+    const int side = qRound((_metrics.compact ? CompactPaddingRem : PaddingRem) * rem);
+    _body->setContentsMargins(side, qRound(1.5 * rem), side, qRound(2.5 * rem));
+    _header->setRem(rem);
+    if (_view)
+        _view->setStyle(markdownStyle(_metrics));
+}
+
+void ArticlePage::navigate(const QString &id, const QString &anchor)
+{
+    if (!_posts.contains(id))
+        return;
+    _target = id;
+    _anchor = anchor;
+    if (isVisible() && id == _current.id)
+    {
+        if (anchor.isEmpty())
+            emit scrollRequested(0);
+        else
+            scrollToAnchor(anchor);
+    }
+    emit contentRequested();
+}
+
+bool ArticlePage::hasPendingContent() const
+{
+    return _target != _current.id;
+}
+
+void ArticlePage::commitContent()
+{
+    _current = _posts.value(_target);
+    _header->setPost(_current);
+    loadBody();
+}
+
+QList<TransitionPage::Item> ArticlePage::transitionItems() const
+{
+    // 长文不能使用整页离屏贴图，避免按文档总高度分配显存。
+    return {{_header, 0}};
+}
+
+void ArticlePage::showMessage(const QString &message, bool retry)
+{
+    QJsonArray spans{QJsonObject{{"text", message}}};
+    if (retry)
+        spans.append(QJsonObject{{"text", tr("重新加载")}, {"href", "#retry"}});
+    _view->setBlocks({QJsonObject{{"type", "paragraph"}, {"spans", spans}}});
+}
+
+void ArticlePage::loadBody()
+{
+    // 正文视图同时是本次文章和插图的请求上下文，换文销毁后旧请求不会回填。
+    delete _view;
+    _imageRequests.clear();
+    _view = new Markdown::View(_card);
+    _body->addWidget(_view);
+    _view->setStyle(markdownStyle(_metrics));
+    _toc->setBlocks({});
+    _toc->setFloating(false);
+    connect(_view, &Markdown::View::linkActivated, this, &ArticlePage::openLink);
+    if (_current.encrypted)
+        return showMessage(tr("本文已加密，暂不支持解密阅读。"));
+    if (_current.bodyUrl.isEmpty())
+        return showMessage(tr("暂无正文。"));
+    showMessage(tr("正在加载正文…"));
+    auto &resources = AppResources::instance();
+    connect(_view, &Markdown::View::imageRequested, _view, [this](const QString &url) {
+        auto &resources = AppResources::instance();
+        const auto resolved = resources.resourceUrl(QUrl(url));
+        if (url.isEmpty())
+            return _view->setImage(url, {});
+        if (_imageRequests.contains(resolved))
+            return;
+        _imageRequests.insert(resolved, url);
+        resources.requestImage(resolved, _view, false);
+    });
+    connect(&resources, &AppResources::imageReady, _view,
+            [this](QObject *receiver, const QUrl &url, const QImage &image) {
+                if (receiver == _view)
+                    _view->setImage(_imageRequests.take(url), image);
+            });
+    resources.requestArticle(QUrl(_current.bodyUrl), _view, [this](const QJsonObject &doc) {
+        if (!doc["blocks"].isArray())
+            return showMessage(tr("正文加载失败。"), true);
+        auto blocks = doc["blocks"].toArray();
+        if (doc["cover"].isObject())
+        {
+            auto cover = doc["cover"].toObject();
+            cover.insert("type", "image");
+            blocks.prepend(cover);
+        }
+        _toc->setBlocks(blocks);
+        _toc->setFloating(isVisible() && !_metrics.rightVisible);
+        _view->setBlocks(blocks);
+        if (!_anchor.isEmpty())
+            QTimer::singleShot(0, _view, [this] { scrollToAnchor(_anchor); });
+    });
+}
+
+void ArticlePage::updateScroll(int localY)
+{
+    if (!_view)
+        return;
+    const int y = localY - _view->mapTo(this, QPoint()).y();
+    _view->retainImagesAround(y, window()->height());
+    _toc->updateScroll(y + qRound(window()->height() * .35), _view);
+}
+
+void ArticlePage::scrollToAnchor(const QString &anchor)
+{
+    const int y = _view->anchorY(anchor);
+    if (y >= 0)
+        emit scrollRequested(_view->mapTo(this, QPoint(0, y)).y());
+}
+
+void ArticlePage::openLink(const QString &href)
+{
+    if (href == "#retry")
+    {
+        QTimer::singleShot(0, _view, [this] { loadBody(); });
+        return;
+    }
+    const QUrl url(href);
+    if (url.isRelative() && url.host().isEmpty())
+    {
+        auto path = url.path();
+        const auto anchor = url.fragment(QUrl::FullyDecoded);
+        if (path.isEmpty() && url.hasFragment())
+            return scrollToAnchor(anchor);
+        if (path.startsWith("/posts/"))
+            path.remove(0, 7);
+        else if (path.startsWith("./"))
+            path.remove(0, 2);
+        if (path.endsWith('/'))
+            path.chop(1);
+        if (path.endsWith(".md"))
+            path.chop(3);
+        if (_posts.contains(path))
+            return emit postRequested(path, anchor);
+    }
+    const auto target = AppResources::instance().resourceUrl(url);
+    if (target.scheme() == "https" || target.scheme() == "http" || target.scheme() == "mailto")
+        QDesktopServices::openUrl(target);
+}

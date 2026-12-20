@@ -1,23 +1,27 @@
-"""生成静态站点配置和首页元数据。使用 --check 可预览变更。"""
+"""生成静态站点配置、文章索引和独立正文。使用 --check 可预览变更。"""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import re
 import unicodedata
 from collections import Counter
 from copy import deepcopy
 from datetime import date, datetime, time
+from functools import partial
 from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
 import yaml
+from PIL import Image, UnidentifiedImageError
 
+from .article import Article
 from .config import OUTPUT, SOURCE, load_config, validate
-from .markdown_text import count_words, summary_from_markdown
+from .markdown_text import count_words, strip_mdx_preamble, summary_from_markdown
 
 
 def read_post(path):
@@ -46,11 +50,18 @@ def public_image(value, output, relative_dir=None):
     if not value:
         return None
     value = str(value)
-    if urlsplit(value).scheme in ("http", "https"):
+    parsed = urlsplit(value)
+    if parsed.scheme in ("http", "https"):
         return value
-    path = value.lstrip("/")
+    if parsed.scheme:
+        return None
+    if parsed.netloc:
+        return "https:" + value
+    path = unquote(parsed.path).lstrip("/")
+    if value.startswith("/images/") and (output / "Images").is_dir():
+        path = "Images/" + path[len("images/"):]
     if relative_dir is not None and not value.startswith("/") and not path.startswith("Images/"):
-        path = (Path("Images/Posts") / relative_dir / value).as_posix()
+        path = (Path("Images/Posts") / relative_dir / path).as_posix()
     target = (output / path).resolve()
     if not target.is_relative_to(output.resolve()):
         raise ValueError(f"图片路径越界: {value}")
@@ -58,7 +69,30 @@ def public_image(value, output, relative_dir=None):
         return None
     # 资源更新后可直接刷新，不依赖程序重编译或清空浏览器缓存。
     version = hashlib.sha256(target.read_bytes()).hexdigest()[:12]
-    return target.relative_to(output.resolve()).as_posix() + "?v=" + version
+    return quote(target.relative_to(output.resolve()).as_posix()) + "?v=" + version
+
+
+def article_image(value, output, relative_dir):
+    url = public_image(value, output, relative_dir)
+    width = height = 0
+    if url and not urlsplit(url).scheme:
+        try:
+            with Image.open(output / unquote(urlsplit(url).path)) as image:
+                width, height = image.size
+        except UnidentifiedImageError:
+            # SVG 等格式由客户端加载后取得实际尺寸。
+            pass
+    return {"url": url or "", "width": width, "height": height}
+
+
+def article_json(article):
+    """正文按块分行，避免代码 token 缩进占用大量下载体积，便于编辑器预览差异。"""
+    def compact(value):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+    cover = '"cover":' + compact(article["cover"]) + "," if "cover" in article else ""
+    blocks = ",\n".join(map(compact, article["blocks"]))
+    return "{" + cover + '"blocks":[\n' + blocks + "\n]}\n"
 
 
 def archive_index(posts):
@@ -104,7 +138,7 @@ def prepare(source: Path, output: Path, config, now=None):
     for path in sorted((source / "series").glob("*.md")):
         definitions[path.stem] = read_post(path)[0]
 
-    posts = []
+    posts, articles = [], {}
     for path in sorted((source / "posts").rglob("*")):
         if path.suffix.lower() not in (".md", ".mdx"):
             continue
@@ -122,11 +156,24 @@ def prepare(source: Path, output: Path, config, now=None):
         category = str(meta.get("category") or definitions.get(series_id, {}).get("defaultCategory") or "未分类").strip()
         category = unicodedata.normalize("NFC", category)
         tags = sorted({unicodedata.normalize("NFC", str(tag).strip()) for tag in (meta.get("tags") or []) if str(tag).strip()})
-        encrypted = bool(meta.get("encrypted"))
+        encrypted = bool(meta.get("encrypted") or str(meta.get("password") or "").strip())
         hidden_body = encrypted and meta.get("hideHomeContent", False)
         description = ("该文章内容已加密，请输入密码后查看。" if hidden_body else
                        meta.get("description") or ("" if encrypted else summary_from_markdown(body, 160)))
         updated = meta.get("updatedAt", meta.get("updated"))
+        body_url = None
+        cover = meta.get("image") or meta.get("cover")
+        cover_url = None if hidden_body else public_image(cover, output, relative.parent)
+        if not encrypted:
+            resolve = partial(article_image, output=output, relative_dir=relative.parent)
+            markdown = strip_mdx_preamble(body) if path.suffix.lower() == ".mdx" else body
+            article = Article(resolve, source / "snippets").parse(markdown)
+            if cover_url:
+                article["cover"] = {**resolve(cover), "alt": str(meta["title"])}
+            name = "articles/" + identifier("post", post_id)
+            articles[name] = article
+            version = hashlib.sha256(article_json(article).encode()).hexdigest()[:12]
+            body_url = f"config/{name}.json?v={version}"
         posts.append({
             "id": post_id, "title": str(meta["title"]), "published_at": published.isoformat(),
             "updated_at": timestamp(updated, tz).isoformat() if updated else None,
@@ -134,7 +181,7 @@ def prepare(source: Path, output: Path, config, now=None):
             "category_name": category, "tags": tags, "series_id": series_id,
             "word_count": None if hidden_body else count_words(body),
             "pinned": bool(meta.get("pinned")), "encrypted": encrypted,
-            "cover_url": None if hidden_body else public_image(meta.get("image") or meta.get("cover"), output, relative.parent),
+            "cover_url": cover_url, "body_url": body_url,
         })
     posts.sort(key=lambda p: (not p["pinned"], -datetime.fromisoformat(p["published_at"]).timestamp(), p["id"]))
     if len({p["id"] for p in posts}) != len(posts):
@@ -171,7 +218,7 @@ def prepare(source: Path, output: Path, config, now=None):
         "stats": stats, "posts": posts, "archive": archive_index(posts),
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
-    return files
+    return {**articles, **files}
 
 
 def render_index(output, site):
@@ -193,17 +240,27 @@ def render_index(output, site):
 
 
 def json_files(directory, objects):
-    return {directory / "config" / f"{name}.json": json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+    return {directory / "config" / f"{name}.json": (article_json(value) if name.startswith("articles/")
+                                                     else json.dumps(value, ensure_ascii=False, indent=2) + "\n")
             for name, value in objects.items()}
 
 
 def publication(output, config, files):
-    return {**json_files(output, files), output / "index.html": render_index(output, config["site"])}
+    plan = json_files(output, files)
+    # 正文下架或改为草稿、加密后，必须移除上次发布的明文。只管理生成器命名的文件。
+    directory = output / "config/articles"
+    if not directory.resolve().is_relative_to(output.resolve()):
+        raise ValueError(f"正文发布路径越界: {directory}")
+    for path in directory.glob("post-*.json"):
+        if re.fullmatch(r"post-[0-9a-f]{16}\.json", path.name):
+            plan.setdefault(path, None)
+    plan[output / "index.html"] = render_index(output, config["site"])
+    return plan
 
 
 def changed_files(plan):
     return {path: text for path, text in plan.items()
-            if not path.exists() or path.read_text(encoding="utf-8") != text}
+            if (path.read_text(encoding="utf-8") if path.exists() else None) != text}
 
 
 def write_files(plan):
@@ -211,11 +268,17 @@ def write_files(plan):
     staged = {}
     try:
         for path, text in plan.items():
+            if text is None:
+                continue
             path.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
                 staged[path] = Path(tmp.name)
                 tmp.write(text)
-        for path, tmp in staged.items():
+        for path, text in plan.items():
+            if text is None:
+                path.unlink(missing_ok=True)
+                continue
+            tmp = staged[path]
             if path.exists():
                 tmp.chmod(path.stat().st_mode)
             else:
@@ -243,9 +306,10 @@ if __name__ == "__main__":
         config = load_config(args.source)
         files = prepare(args.source, args.output, config)
         changes = changed_files(publication(args.output, config, files))
-        print(f"{len(files)} 份配置，{len(files['posts'])} 篇公开文章，{len(changes)} 个文件有变化")
-        for path in changes:
-            print("  ", path)
+        count = sum(name.startswith("articles/") for name in files)
+        print(f"{len(files) - count} 份配置，{len(files['posts'])} 篇公开文章，{count} 份正文，{len(changes)} 个文件有变化")
+        for path, text in changes.items():
+            print("删除" if text is None else "更新", path)
         if not args.check:
             write_files(changes)
             print(f"已更新 {args.output}")

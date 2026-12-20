@@ -1,0 +1,11 @@
+{"blocks":[
+{"type":"paragraph","spans":[{"text":"Abbreviations keep technical writing compact while preserving the full term for readers who need it. A defined term renders as a native "},{"text":"abbr","code":true},{"text":" element with its meaning available on hover and to assistive technology."}]},
+{"type":"heading","level":2,"id":"in-context","spans":[{"text":"In context"}]},
+{"type":"paragraph","spans":[{"text":"SSR","tooltip":"Server-Side Rendering"},{"text":"-first output keeps the initial document visible before JavaScript runs. When measuring its reading experience, "},{"text":"LCP","tooltip":"Largest Contentful Paint"},{"text":" and "},{"text":"CLS","tooltip":"Cumulative Layout Shift"},{"text":" reveal whether the first visible content is fast and stable."}]},
+{"type":"paragraph","spans":[{"text":"An abbreviation can also appear next to ordinary Markdown such as "},{"bold":true,"text":"SSR","tooltip":"Server-Side Rendering"},{"text":" guidance, but literal code such as "},{"text":"SSR","code":true},{"text":" and links like "},{"href":"https://web.dev/articles/lcp","text":"LCP documentation"},{"text":" remain untouched."}]},
+{"type":"heading","level":2,"id":"define-terms","spans":[{"text":"Define terms"}]},
+{"type":"paragraph","spans":[{"text":"Place definitions anywhere in the same Markdown document. They do not render as visible paragraphs, and only matching terms in that article receive the semantic abbreviation treatment."}]},
+{"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"*[SSR]: Server-Side Rendering"}]},{"spans":[{"text":"*[LCP]: Largest Contentful Paint"}]},{"spans":[{"text":"*[CLS]: Cumulative Layout Shift"}]},{"spans":[]},{"spans":[{"text":"SSR makes an HTML response available before client code runs."}]}]},
+{"type":"heading","level":2,"id":"authoring-boundaries","spans":[{"text":"Authoring boundaries"}]},
+{"type":"paragraph","spans":[{"text":"Terms must begin with a letter or number and may contain letters, numbers, periods, underscores, plus signs, and hyphens. Each definition applies to the current article only; an invalid or duplicate definition remains ordinary Markdown instead of silently replacing another term."}]}
+]}

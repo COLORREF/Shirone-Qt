@@ -292,6 +292,12 @@ namespace UiMetrics
         MotionOff,
         Check,
         Reset,
+        Notes,
+        Schedule,
+        Link,
+        EditCalendar,
+        Copy,
+        Toc,
         Count // 校验图标路径数量
     };
 
@@ -378,6 +384,12 @@ namespace UiMetrics
         "MaterialSymbols/motion-photos-off",
         "MaterialSymbols/check-rounded",
         "FontAwesomeSolid/arrow-rotate-left",
+        "MaterialSymbols/notes-rounded",
+        "MaterialSymbols/schedule-outline-rounded",
+        "MaterialSymbols/link-rounded",
+        "MaterialSymbols/edit-calendar-outline-rounded",
+        "MaterialSymbols/content-copy-rounded",
+        "MaterialSymbols/format-list-bulleted-rounded",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 
@@ -395,6 +407,33 @@ namespace UiMetrics
         inline constexpr int InitialWidth = 640;  // 初始视口宽度
         inline constexpr int InitialHeight = 480; // 初始视口高度
     } // namespace Viewport
+
+    namespace Article
+    {
+        inline constexpr qreal PaddingRem = 2.25;
+        inline constexpr qreal CompactPaddingRem = 1.5;
+        inline constexpr qreal TitleRem = 2.25;
+        inline constexpr qreal CompactTitleRem = 1.875;
+        inline constexpr qreal TitleLineRem = 2.75;
+        inline constexpr qreal CompactTitleLineRem = 2.25;
+        inline constexpr int ReadingWordsPerMinute = 200;
+        inline constexpr int TocRow = 36;
+        inline constexpr int TocGap = 2;
+        inline constexpr int TocReservedHeight = 15 * Viewport::NormalRem; // 目录上、下预留空间
+        inline constexpr int TocDepth = 2;
+        inline constexpr int TocIndent[] = {0, 8, 16, 24, 36, 48, 48};
+        inline constexpr int TocMark = 20;
+        inline constexpr int TocDot = 6;
+        inline constexpr int TocActiveDot = 8;
+        inline constexpr int TocFont = 12;
+        inline constexpr int TocNumberFont = 11;
+        inline constexpr int TocLine = 16;
+        inline constexpr int TocPadding = 4;
+        inline constexpr int TocPopupRadius = 28;
+        inline constexpr int TocHeaderPadding = 12;
+        inline constexpr int TocPopupHeightRem = 28;
+        inline constexpr qreal TocPopupRatio = .65;
+    }
 
     namespace Font
     {
@@ -775,6 +814,29 @@ namespace UiMetrics
         inline constexpr qreal TitleRem = 5.0;                         // 常规主标题字号（rem）
         inline constexpr qreal SmallSubtitleRem = 1.125;               // 小屏副标题字号（rem）
         inline constexpr qreal SubtitleRem = 1.5;                      // 常规副标题字号（rem）
+
+        // BannerStage 的文章信息仅在桌面断点展示，单位为桌面逻辑像素。
+        namespace Context
+        {
+            inline constexpr int MaxWidth = 64 * Viewport::NormalRem;
+            inline constexpr int DescriptionWidth = 48 * Viewport::NormalRem;
+            inline constexpr int OuterInset = 24;
+            inline constexpr int InnerInset = 32;
+            inline constexpr int MinTitle = 36;
+            inline constexpr int DividerGap = 20;
+            inline constexpr int DividerWidth = 48;
+            inline constexpr int DividerHeight = 1;
+            inline constexpr qreal DividerOpacity = .72;
+            inline constexpr int DescriptionGap = 16;
+            inline constexpr qreal DescriptionLineHeight = 1.5;
+            inline constexpr qreal DescriptionOpacity = .9;
+            inline constexpr int DateGap = 12;
+            inline constexpr int DateFont = 14;
+            inline constexpr int DateIcon = 20;
+            inline constexpr int IconGap = 8;
+            inline constexpr qreal DateOpacity = .8;
+        } // namespace Context
+
         // QML 的启动参数。计时器允许运行时覆盖，动效曲线和幅度只在创建时传入。
         inline QVariantMap initialProperties()
         {

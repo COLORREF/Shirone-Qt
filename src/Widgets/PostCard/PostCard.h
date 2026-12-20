@@ -50,7 +50,14 @@ public:
 
     [[nodiscard]] QSize sizeHint() const override;
 
+signals:
+    void activated(const QString &id);
+
 protected:
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+
     void paintEvent(QPaintEvent *event) override;
 
     void resizeEvent(QResizeEvent *event) override;
@@ -73,6 +80,7 @@ private:
     void releaseCover();
 
     QObject *_coverRequest = nullptr;
+    bool _pressed = false;
     bool _compact = false; // 页面传入视口 md 断点，不根据卡片自身宽度推断。
     PostCardData _data;
     ImageRenderCache _cover;

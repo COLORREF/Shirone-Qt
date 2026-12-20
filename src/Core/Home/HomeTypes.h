@@ -40,6 +40,7 @@ namespace Home
         bool pinned = false;
         bool encrypted = false;
         QString coverUrl; // 空表示无封面
+        QString bodyUrl; // 公开正文按需下载，不参与启动配置加载
     };
 
     struct ArchiveGroup

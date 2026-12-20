@@ -17,6 +17,7 @@ class TypewriterLabel;
 class WaveWidget;
 class BannerCarouselWidget;
 class BannerTextLabel;
+class ArticleBanner;
 
 class BasicFramework : public ScrollArea
 {
@@ -38,13 +39,14 @@ private:
     QVBoxLayout *_bannerVboxLayout = nullptr;
     BannerTextLabel *_bannerTitle = nullptr;
     TypewriterLabel *_typewriterLabel = nullptr;
+    ArticleBanner *_articleBanner = nullptr;
     ContentWidget *_content = nullptr;
     WaveWidget *_wave = nullptr;
 
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
 
     void updateBannerPlayback();
-    void scrollToTop();
+    void scrollTo(int y);
 
 private slots:
     void initMainUI();

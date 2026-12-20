@@ -1,0 +1,12 @@
+{"blocks":[
+{"type":"paragraph","spans":[{"text":"Just copy the embed code from YouTube or other platforms, and paste it in the markdown file."}]},
+{"type":"code","language":"yaml","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"---"}]},{"spans":[{"text":"title","kind":"tag"},{"text":": Include Video in the Post"}]},{"spans":[{"text":"published","kind":"tag"},{"text":": 2023-10-19"}]},{"spans":[{"text":"// ..."}]},{"spans":[{"text":"---"}]},{"spans":[]},{"spans":[{"text":"<iframe width=\"100%\" height=\"468\" src=\"https://www.youtube.com/embed/5gIf0_xpFPI?si=N1WTorLKL0uwLsU_\" title=\"YouTube video player\" frameborder=\"0\" allowfullscreen></iframe>"}]}]},
+{"type":"heading","level":2,"id":"youtube","spans":[{"text":"YouTube"}]},
+{"type":"paragraph","spans":[{"text":"YouTube video","href":"https://www.youtube.com/watch?v=5gIf0_xpFPI"}]},
+{"type":"heading","level":2,"id":"bilibili","spans":[{"text":"Bilibili"}]},
+{"type":"paragraph","spans":[{"text":"Bilibili video","href":"https://www.bilibili.com/video/BV1fK4y1s7Qf"}]},
+{"type":"heading","level":2,"id":"acfun","spans":[{"text":"AcFun"}]},
+{"type":"paragraph","spans":[{"text":"AcFun video","href":"https://www.acfun.cn/v/ac48649632"}]},
+{"type":"heading","level":2,"id":"artplayer","spans":[{"text":"ArtPlayer"}]},
+{"type":"paragraph","spans":[{"text":"Sintel trailer","href":"https://www.pexels.com/download/video/38538991/"}]}
+]}

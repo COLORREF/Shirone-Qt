@@ -23,6 +23,7 @@ namespace ResponsiveLayout
         int waveHeight = 0;
         bool stacked = false;
         bool narrowArchive = false;
+        bool singleImageColumn = false;
         bool compact = false; // Shirone 的视口 md 断点。
         qreal titleLineHeight = 0;
         qreal subtitleLineHeight = 0;
@@ -40,6 +41,7 @@ namespace ResponsiveLayout
     [[nodiscard]] constexpr Metrics forWidth(int width)
     {
         Metrics result{};
+        result.singleImageColumn = width < Viewport::Small;
         result.narrowArchive = width < UiMetrics::Archive::Small;
         result.compact = width < Viewport::Medium;
         result.stacked = width < Viewport::Large;

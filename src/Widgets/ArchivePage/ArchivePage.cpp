@@ -329,8 +329,11 @@ void ArchivePage::addGroup(const Home::ArchiveGroup &group, bool first)
         for (const auto &id: ids)
         {
             const auto it = _posts.constFind(id);
-            if (it != _posts.cend())
-                rows->append(Controls::post(rows, s, it.value()));
+            if (it == _posts.cend())
+                continue;
+            auto *row = Controls::post(rows, s, it.value());
+            connect(row, &QAbstractButton::clicked, this, [this, id] { emit postRequested(id); });
+            rows->append(row);
         }
     };
     if (open)

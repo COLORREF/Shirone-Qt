@@ -4,6 +4,8 @@
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourcePath.h"
 #include <QImage>
+#include <QJsonObject>
+#include <functional>
 #include <QNetworkReply>
 #include <QObject>
 #include <QPixmap>
@@ -40,6 +42,8 @@ public:
     // needPixmap=true 时再发送 pixmapReady（失败时同样为空）。
     QNetworkReply *requestImage(const QUrl &url, QObject *requester, bool needPixmap = true,
                                 int timeoutMs = ResourceDefaults::TimeoutMs);
+
+    void requestArticle(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready);
 
 signals:
     void ready();

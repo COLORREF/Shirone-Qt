@@ -1,0 +1,7 @@
+{"blocks":[
+{"type":"paragraph","spans":[{"text":"Shirone can include a local Markdown file or a safe slice of one."}]},
+{"type":"code","language":"ts","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"export","kind":"keyword"},{"text":" "},{"text":"function","kind":"keyword"},{"text":" "},{"text":"greet","kind":"function"},{"text":"(name"},{"text":":","kind":"operator"},{"text":" "},{"text":"string","kind":"type"},{"text":") {"}]},{"spans":[{"text":"  "},{"text":"return","kind":"keyword"},{"text":" "},{"text":"`Hello, ${","kind":"string"},{"text":"name"},{"text":"}`","kind":"string"},{"text":";"}]},{"spans":[{"text":"}"}]}]},
+{"type":"paragraph","spans":[{"text":"The full file and line-range forms are also supported:"}]},
+{"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"<!-- @include: src/content/snippets/include-example.md -->"}]},{"spans":[{"text":"<!-- @include: src/content/snippets/include-example.md{1-4} -->"}]},{"spans":[{"text":"<!-- @include: src/content/snippets/include-example.md{5-} -->"}]},{"spans":[{"text":"<!-- @include: src/content/snippets/include-example.md{-4} -->"}]}]},
+{"type":"paragraph","spans":[{"text":"Include comments inside fenced code remain literal."}]}
+]}

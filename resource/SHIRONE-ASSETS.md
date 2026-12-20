@@ -28,7 +28,8 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - 音乐封面与曲目元数据来自 `run/server/content/config/music.json`，发布为 `www/config/music.json`（`www/Images/Music/*.webp`），临时接口 `/api/demo/music-cover` 已删除；本轮未复制音频。
 
-- Qt内置图标位于 `resource/icons/MaterialSymbols`，从参考环境 `@iconify-json/material-symbols` 1.2.101 中提取当前用到的53项SVG，路径保持原样。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，详细映射见 `src/Core/Defs.h` 的 `IconPaths`。
+- Qt 内置图标位于 `resource/icons/MaterialSymbols`，取自参考环境 `@iconify-json/material-symbols` 1.2.101。文章的字数、时间、更新、链接和目录图标沿用这套资源。代码复制图标保留参考项目 `src/plugins/expressive-code/custom-copy-button.ts` 的路径和 viewBox。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，映射见 `src/Core/Defs.h` 的 `IconPaths`。
+- 文章等宽字体沿用参考项目的 JetBrains Mono 字族。静态版 2.304 Regular 来自本机 JetBrains Runtime 的 `lib/fonts/JetBrainsMono-Regular.ttf`，未修改字形。[字体与 OFL 1.1 许可](../run/server/www/font/Shirone/JetBrainsMono-LICENSE.txt)随站点发布。
 - 顶部栏与抽屉使用 `TopAppBar.astro` 和 `navBarConfig.ts` 的图标，按参考项目 `pnpm-lock.yaml` 的完整性摘要校验后提取 21 个 SVG，复用现有的 GitHub 和外链图标。
 
 - CategoryBar 的首页图标提取为 `home.svg`，对应参考 `CategoryBar.astro` 中的 `material-symbols:home`。

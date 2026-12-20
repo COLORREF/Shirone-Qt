@@ -1,0 +1,165 @@
+#include "Layout.h"
+#include "CodeBlock.h"
+#include "Gallery.h"
+#include "Table.h"
+#include <QPainter>
+
+namespace Markdown
+{
+    using namespace Metrics;
+
+    QList<View::Layout::Node> View::Layout::parse(const QJsonArray &blocks)
+    {
+        QList<Node> nodes;
+        for (const auto &value: blocks)
+        {
+            Node node;
+            node.data = value.toObject();
+            const auto type = node.data["type"].toString();
+            if (type == "code")
+            {
+                auto *code = new CodeBlock(node.data, view);
+                code->setStyle(style);
+                QObject::connect(code, &CodeBlock::heightChanged, view, [this] { reflow(); });
+                node.widget = code;
+            }
+            else if (type == "table")
+            {
+                auto *table = new Table(node.data, view);
+                QObject::connect(table, &Table::linkActivated, view, &View::linkActivated);
+                node.widget = table;
+            }
+            else if (type == "image" || type == "grid")
+            {
+                auto *gallery = new Gallery(node.data, view);
+                QObject::connect(gallery, &Gallery::imageRequested, view, &View::imageRequested);
+                QObject::connect(gallery, &Gallery::heightChanged, view, [this] { reflow(); });
+                node.widget = gallery;
+            }
+            else if (type == "list" || type == "tabs" || type == "collapse")
+            {
+                node.children = parse(node.data["items"].toArray());
+                if (type == "tabs")
+                    for (int i = 0; i < node.children.size(); ++i)
+                        if (node.children[i].data["open"].toBool())
+                            node.selected = i;
+            }
+            else
+            {
+                node.children = parse(node.data["blocks"].toArray());
+                node.selected = node.data["open"].toBool();
+            }
+            if (node.widget)
+                node.widget->hide();
+            nodes.append(std::move(node));
+        }
+        return nodes;
+    }
+
+    void View::Layout::reflow()
+    {
+        auto previous = std::move(visible);
+        anchors.clear();
+        paragraphs.clear();
+        plainText.clear();
+        actions.clear();
+        decorations.clear();
+        hover = -1;
+        const int bottom = flow(roots, 0, 0, view->width());
+        for (auto *widget: previous)
+            if (!visible.contains(widget))
+                widget->hide();
+        if (view->height() != bottom)
+            view->setFixedHeight(bottom);
+        view->update();
+        emit view->layoutChanged();
+    }
+
+    int View::Layout::embed(Node &node, int x, int y, int width)
+    {
+        int height;
+        if (auto *table = qobject_cast<Table *>(node.widget))
+            height = table->arrange(width, style);
+        else if (auto *gallery = qobject_cast<Gallery *>(node.widget))
+            height = gallery->arrange(width, style);
+        else
+            height = node.widget->heightForWidth(width);
+        node.widget->setGeometry(x, y, width, height);
+        node.widget->show();
+        visible.insert(node.widget);
+        return y + height;
+    }
+
+    int View::Layout::paragraph(const QJsonObject &data, int x, int y, int width)
+    {
+        const auto id = data["id"].toString();
+        if (!id.isEmpty())
+            anchors.insert(id, y);
+        const int level = qBound(0, data["level"].toInt(), 6);
+        InlineText text(data["spans"].toArray(), style, level);
+        text.layout(width);
+        paragraphs.append(
+            {{x, y, width, text.height()}, text, level ? style.text : style.muted, int(plainText.size())});
+        plainText += text.string() + '\n';
+        return y + text.height();
+    }
+
+    int View::Layout::flow(QList<Node> &nodes, int x, int y, int width, bool compact)
+    {
+        width = qMax(1, width);
+        // 相邻块只保留较大外边距，容器首尾不额外留白。
+        int previous = -1;
+        for (auto &node: nodes)
+        {
+            const auto &data = node.data;
+            const auto type = data["type"].toString();
+            int before = Gap, after = Gap;
+            if (type == "paragraph" || type == "list")
+                before = after = compact ? Medium : qRound(ParagraphGap * style.rem);
+            if (type == "heading")
+                after = Small;
+            if (type == "grid" || type == "admonition" || type == "collapse" || data["steps"].toBool())
+                before = after = Large;
+            if (type == "quote")
+                before = after = qRound(1.6 * style.rem);
+            if (type == "image")
+                before = after = data["title"].toString().isEmpty() ? 2 * style.rem : Large;
+            if (type == "rule")
+                before = after = 3 * style.rem;
+            if (previous >= 0)
+                y += qMax(previous, before);
+            previous = after;
+
+            if (node.widget)
+                y = embed(node, x, y, width);
+            else if (type == "paragraph" || type == "heading")
+                y = paragraph(data, x, y, width);
+            else if (type == "list")
+                y = list(node, x, y, width);
+            else if (type == "tabs")
+                y = tabs(node, x, y, width);
+            else if (type == "collapse")
+                y = collapse(node, x, y, width);
+            else if (type == "admonition")
+                y = admonition(node, x, y, width);
+            else if (type == "rule")
+            {
+                const QRect line(x, y++, width, 1);
+                decorations.append({line, [this, line](QPainter &p) { p.fillRect(line, style.outline); }});
+            }
+            else if (type == "quote")
+            {
+                const int indent = qRound(1.25 * style.rem) + Bar;
+                const int bottom = flow(node.children, x + indent, y, width - indent);
+                const QRect bar(x, y, Bar, bottom - y);
+                decorations.append({bar, [this, bar](QPainter &p) {
+                                        p.setPen(Qt::NoPen);
+                                        p.setBrush(style.primary);
+                                        p.drawRoundedRect(bar, Bar / 2, Bar / 2);
+                                    }});
+                y = bottom;
+            }
+        }
+        return y;
+    }
+} // namespace Markdown

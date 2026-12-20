@@ -212,6 +212,7 @@ namespace
                     p.pinned = t["pinned"].toBool();
                     p.encrypted = t["encrypted"].toBool();
                     p.coverUrl = t["cover_url"].toString();
+                    p.bodyUrl = t["body_url"].toString();
                     data->posts.append(p);
                 }
                 break;
@@ -280,7 +281,8 @@ void ConfigManager::applyConfig(ConfigId id, const QJsonDocument &json)
     {
         const auto config = json.object();
         _families = {config["families"].toVariant().toStringList(), config["medium_family"].toString(),
-                     config["calendar_families"].toVariant().toStringList()};
+                     config["calendar_families"].toVariant().toStringList(),
+                     config["mono_families"].toVariant().toStringList()};
         for (const auto &font: config["files"].toArray())
             _fonts.append(_home.resourceBase.resolved(QUrl(font.toString())));
         return;

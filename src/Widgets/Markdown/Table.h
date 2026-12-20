@@ -1,0 +1,39 @@
+#pragma once
+
+#include "InlineText.h"
+#include <QWidget>
+
+class QScrollBar;
+namespace Markdown
+{
+    class Table final : public QWidget
+    {
+        Q_OBJECT
+    public:
+        explicit Table(const QJsonObject &block, QWidget *parent);
+        int arrange(int width, const Style &style);
+
+    signals:
+        void linkActivated(const QString &href);
+
+    protected:
+        void paintEvent(QPaintEvent *) override;
+        void mouseMoveEvent(QMouseEvent *event) override;
+        void mouseReleaseEvent(QMouseEvent *event) override;
+        void wheelEvent(QWheelEvent *event) override;
+
+    private:
+        struct Cell
+        {
+            QPoint position;
+            InlineText text;
+        };
+        const InlineText::Span *hit(QPoint position) const;
+        QJsonArray _rows, _align;
+        QList<Cell> _cells;
+        QList<int> _edges;
+        Style _style;
+        QScrollBar *_scroll;
+        int _tableWidth = 0;
+    };
+} // namespace Markdown

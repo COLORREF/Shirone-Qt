@@ -34,6 +34,7 @@ public:
 
 signals:
     void navigationRequested(View view, const QString &id);
+    void postRequested(const QString &id);
 
 private:
     enum class Grouping

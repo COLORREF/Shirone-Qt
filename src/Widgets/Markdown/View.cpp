@@ -1,0 +1,207 @@
+#include "Layout.h"
+#include "CodeBlock.h"
+#include "Gallery.h"
+#include "Table.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QResizeEvent>
+
+namespace Markdown
+{
+    View::View(QWidget *parent) :
+        QWidget(parent),
+        _layout(std::make_unique<Layout>(this))
+    {
+        setMouseTracking(true);
+        setFocusPolicy(Qt::ClickFocus);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    }
+
+    View::~View() = default;
+
+    void View::setBlocks(const QJsonArray &blocks)
+    {
+        qDeleteAll(findChildren<QWidget *>(Qt::FindDirectChildrenOnly));
+        auto &d = *_layout;
+        d.visible.clear();
+        d.tabValues.clear();
+        d.start = d.cursor = 0;
+        d.roots = d.parse(blocks);
+        d.reflow();
+    }
+
+    void View::setStyle(const Style &style)
+    {
+        auto &d = *_layout;
+        d.style = style;
+        for (auto *code: findChildren<CodeBlock *>())
+            code->setStyle(style);
+        d.reflow();
+    }
+
+    void View::setImage(const QString &url, const QImage &image)
+    {
+        for (auto *gallery: findChildren<Gallery *>())
+            gallery->setImage(url, image);
+    }
+
+    int View::anchorY(const QString &id) const
+    {
+        return _layout->anchors.value(id, -1);
+    }
+
+    void View::retainImagesAround(int top, int viewportHeight)
+    {
+        // 只保留当前视口及上下各一屏，长图集滚动不会累积整篇原图。
+        const QRect region(0, top - viewportHeight, width(), viewportHeight * 3);
+        for (auto *gallery: findChildren<Gallery *>(Qt::FindDirectChildrenOnly))
+            gallery->releaseOutside(region.translated(-gallery->pos()));
+    }
+
+    void View::resizeEvent(QResizeEvent *event)
+    {
+        if (event->oldSize().width() != event->size().width())
+            _layout->reflow();
+    }
+
+    void View::paintEvent(QPaintEvent *event)
+    {
+        const auto &d = *_layout;
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        for (const auto &item: d.decorations)
+        {
+            if (!event->rect().intersects(item.bounds))
+                continue;
+            p.save();
+            item.paint(p);
+            p.restore();
+        }
+        for (const auto &line: d.paragraphs)
+        {
+            if (!event->rect().intersects(line.bounds))
+                continue;
+            p.setPen(line.color);
+            const int from = qMax(0, qMin(d.start, d.cursor) - line.offset);
+            const int to = qMin(int(line.text.string().size()), qMax(d.start, d.cursor) - line.offset);
+            line.text.paint(p, d.style, line.bounds.topLeft(), from, to, d.hover - line.offset);
+        }
+    }
+
+    int View::Layout::cursorAt(QPoint point) const
+    {
+        for (const auto &line: paragraphs)
+        {
+            if (point.y() < line.bounds.top())
+                return line.offset;
+            if (point.y() <= line.bounds.bottom())
+                return line.offset + line.text.cursor(point - line.bounds.topLeft());
+        }
+        return plainText.size();
+    }
+
+    void View::Layout::hoverAt(QPoint point)
+    {
+        hover = -1;
+        view->setToolTip({});
+        view->setCursor(Qt::ArrowCursor);
+        for (const auto &action: actions)
+            if (action.bounds.contains(point))
+            {
+                view->setCursor(Qt::PointingHandCursor);
+                return;
+            }
+        for (const auto &line: paragraphs)
+        {
+            if (!line.bounds.contains(point))
+                continue;
+            const int i = line.text.cursor(point - line.bounds.topLeft(), true);
+            if (auto span = line.text.spanAt(i))
+            {
+                hover = line.offset + i;
+                view->setCursor(span->href.isEmpty() && !span->spoiler ? Qt::IBeamCursor : Qt::PointingHandCursor);
+                view->setToolTip(span->tooltip.isEmpty() ? span->href : span->tooltip);
+            }
+            return;
+        }
+    }
+
+    void View::Layout::activate(QPoint point)
+    {
+        for (const auto &action: std::as_const(actions))
+            if (action.bounds.contains(point))
+            {
+                // 动作可能重排文档并替换当前命中区域。
+                auto run = action.run;
+                run();
+                return;
+            }
+        for (auto &line: paragraphs)
+        {
+            if (!line.bounds.contains(point))
+                continue;
+            const int i = line.text.cursor(point - line.bounds.topLeft(), true);
+            if (auto span = line.text.spanAt(i))
+            {
+                if (span->spoiler)
+                    line.text.reveal(i);
+                else if (!span->href.isEmpty())
+                    emit view->linkActivated(span->href);
+            }
+            return;
+        }
+    }
+
+    void View::mousePressEvent(QMouseEvent *event)
+    {
+        if (event->button() != Qt::LeftButton)
+            return;
+        auto &d = *_layout;
+        d.press = event->pos();
+        d.start = d.cursor = d.cursorAt(event->pos());
+        update();
+    }
+
+    void View::mouseMoveEvent(QMouseEvent *event)
+    {
+        auto &d = *_layout;
+        if (event->buttons().testFlag(Qt::LeftButton))
+            d.cursor = d.cursorAt(event->pos());
+        d.hoverAt(event->pos());
+        update();
+    }
+
+    void View::mouseReleaseEvent(QMouseEvent *event)
+    {
+        if (event->button() == Qt::LeftButton &&
+            (event->pos() - _layout->press).manhattanLength() < QApplication::startDragDistance())
+            _layout->activate(event->pos());
+    }
+
+    void View::leaveEvent(QEvent *)
+    {
+        _layout->hover = -1;
+        update();
+    }
+
+    void View::keyPressEvent(QKeyEvent *event)
+    {
+        auto &d = *_layout;
+        if (event->matches(QKeySequence::Copy) && d.start != d.cursor)
+        {
+            auto text = d.plainText.mid(qMin(d.start, d.cursor), qAbs(d.cursor - d.start));
+            QApplication::clipboard()->setText(text.remove(QChar(0x202f)).replace(QChar::LineSeparator, '\n'));
+        }
+        else if (event->matches(QKeySequence::SelectAll))
+        {
+            d.start = 0;
+            d.cursor = d.plainText.size();
+            update();
+        }
+        else
+            QWidget::keyPressEvent(event);
+    }
+} // namespace Markdown

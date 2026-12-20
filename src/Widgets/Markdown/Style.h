@@ -1,0 +1,45 @@
+#pragma once
+
+#include <QColor>
+#include <QFont>
+#include <QRectF>
+#include <functional>
+
+class QPainter;
+
+namespace Markdown
+{
+    enum class Icon
+    {
+        Copy,
+        Check,
+        Expand,
+        Close,
+        Previous,
+        Next,
+        Link
+    };
+
+    // 由宿主提供字体、主题色和视口状态。渲染层不读取全局配置。
+    struct Style
+    {
+        int rem = 16;
+        bool compact = false, singleColumn = false, narrow = false, dark = false;
+        QFont font, mono;
+        QColor text, muted, primary, secondary, tertiary, error, surface, high, highest, outline;
+        QColor secondaryContainer, onSecondaryContainer, selection, inlineCode, codeBackground, codeHeader;
+        std::function<void(QPainter &, Icon, const QRectF &, QColor)> icon;
+    };
+
+    // 参考站的 prose 随 rem 变化，M3 的空间和圆角令牌为固定逻辑像素。
+    namespace Metrics
+    {
+        inline constexpr int Gap = 16, Small = 8, Medium = 12, Large = 24;
+        inline constexpr int Radius = 12, InlineRadius = 6, Bar = 4;
+        inline constexpr qreal Line = 1.75, ParagraphGap = 1.25, ListIndent = 1.625;
+        inline constexpr qreal HeadingSize[] = {1, 1.875, 1.5, 1.25, 1, 1, 1};
+        inline constexpr qreal HeadingLine[] = {Line, 2.25, 2, 2, 1.5, Line, Line};
+        inline constexpr qreal CodeSize = 0.875, CaptionSize = 0.75;
+        inline constexpr qreal ImageRatio = 1.6;
+    } // namespace Metrics
+} // namespace Markdown

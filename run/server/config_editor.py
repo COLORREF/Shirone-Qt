@@ -228,15 +228,19 @@ class Review(QDialog):
             tabs.addTab(self.post_table(posts), "公开文章（按首页顺序）")
             tabs.addTab(split, "文件变更")
             layout.addWidget(tabs)
+        articles = {parent.output / post["body_url"].partition("?")[0]: post["title"]
+                    for post in posts or [] if post.get("body_url")}
         ordered = sorted(plan, key=lambda p: p not in changes)
         for path in ordered:
             prefix = "公开" if path.is_relative_to(parent.output) else "配置源"
-            paths.addItem(("● " if path in changes else "   ") + prefix + " / " + path.name)
+            status = "− " if plan[path] is None else "● " if path in changes else "   "
+            label = "正文 / " + articles[path] if path in articles else prefix + " / " + path.name
+            paths.addItem(status + label)
             paths.item(paths.count() - 1).setToolTip(str(path))
 
         def show_file(index):
             path = ordered[index]
-            text = plan[path]
+            text = plan[path] or ""
             if path in changes and path.exists():
                 old = path.read_text(encoding="utf-8")
                 text = "".join(difflib.unified_diff(old.splitlines(True), text.splitlines(True),
@@ -246,7 +250,7 @@ class Review(QDialog):
         paths.currentRowChanged.connect(show_file)
         paths.setCurrentRow(0)
         actions = QHBoxLayout()
-        actions.addWidget(QLabel("● 待写入    − 删除行    + 新增行"))
+        actions.addWidget(QLabel("● 待写入    − 待删除文件或行    + 新增行"))
         actions.addStretch()
         actions.addWidget(button("返回编辑", self.reject))
         apply = button(action, self.accept)
@@ -257,17 +261,18 @@ class Review(QDialog):
 
     @staticmethod
     def post_table(posts):
-        table = QTableWidget(len(posts), 4)
-        table.setHorizontalHeaderLabels(["标题", "发布日期", "分类", "封面"])
+        table = QTableWidget(len(posts), 5)
+        table.setHorizontalHeaderLabels(["标题", "发布日期", "分类", "封面", "正文"])
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.setSelectionBehavior(QAbstractItemView.SelectRows)
         table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         for i, post in enumerate(posts):
             title = ("[置顶] " if post["pinned"] else "") + post["title"]
-            cells = (title, post["published_at"][:10], post["category_name"], "有" if post["cover_url"] else "无")
+            cells = (title, post["published_at"][:10], post["category_name"],
+                     "有" if post["cover_url"] else "无", "加密，跳过" if post["encrypted"] else "发布")
             for j, value in enumerate(cells):
                 cell = QTableWidgetItem(value)
-                cell.setToolTip(post["cover_url"] if j == 3 and post["cover_url"] else value)
+                cell.setToolTip({3: post["cover_url"], 4: post["body_url"]}.get(j) or value)
                 table.setItem(i, j, cell)
         return table
 

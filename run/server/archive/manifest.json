@@ -433,6 +433,24 @@
       "destination": "content/UPSTREAM-LICENSE",
       "bytes": 1120,
       "sha256": "5a9baeb8cc28257c6de12ba17fb8bb146a45f564985674be14f8345ebdb791e4"
+    },
+    {
+      "source": "public/images/albums/AcgExample/07.webp",
+      "destination": "www/Images/albums/AcgExample/07.webp",
+      "bytes": 581286,
+      "sha256": "870348bd6c7e9f37789e3a40c5b96fc2eadcdefc4d278540184b24c6099067a4"
+    },
+    {
+      "source": "public/images/albums/AcgExample/08.webp",
+      "destination": "www/Images/albums/AcgExample/08.webp",
+      "bytes": 138788,
+      "sha256": "1eb8a98191264c3755b58f04cf0ecfd81c437fd09479fc64ff23bdda0b5f5dc1"
+    },
+    {
+      "source": "public/images/albums/AcgExample/09.webp",
+      "destination": "www/Images/albums/AcgExample/09.webp",
+      "bytes": 175264,
+      "sha256": "c3fb4e2df6eb38ef625624abe81c2ed0a69c40eed7db0dcc38d2dfb880030c3d"
     }
   ]
 }

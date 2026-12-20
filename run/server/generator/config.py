@@ -125,6 +125,7 @@ SECTIONS = {
         "files": rows("字体文件", Field("字体", "asset", required=True)),
         "families": rows("字体回退顺序", text("字族名"), "使用字体内部字族名，按优先级排列"),
         "medium_family": Field("中等字重字族", hint="仅当 Medium 注册为独立字族时填写"),
+        "mono_families": rows("文章等宽字体", text("字族名"), "代码块与行内代码的字体回退顺序"),
         "calendar_families": rows("日历字体", text("字族名"), "留空沿用常规字体"),
     }),
 }
@@ -140,6 +141,7 @@ def load_config(source=SOURCE):
             result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path} 第 {exc.lineno} 行：{exc.msg}") from exc
+    result["fonts"].setdefault("mono_families", [])
     return result
 
 
@@ -220,6 +222,7 @@ def validate(config, output):
         raise ValueError("个人资料 / 社交平台需要选择图标")
     if not config["fonts"]["families"]:
         raise ValueError("字体 / 请至少指定一个常规字族")
-    for family in config["fonts"]["calendar_families"] + config["fonts"]["families"]:
+    fonts = config["fonts"]
+    for family in fonts["calendar_families"] + fonts["families"] + fonts["mono_families"]:
         if any(char in family for char in "';{}\n"):
             raise ValueError(f"字体 / 字族名包含样式控制字符：{family}")

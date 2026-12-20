@@ -21,7 +21,12 @@
 #include <QScroller>
 #include <QTextLayout>
 #include <QVBoxLayout>
+#ifdef Q_OS_WASM
+#include <QUrlQuery>
+#include <emscripten/val.h>
+#endif
 
+#include "ArticleBanner.h"
 #include "ContentWidget.h"
 #include "Widgets/TopBar/TopBar.h"
 #include "Widgets/BackToTopButton/BackToTopButton.h"
@@ -110,16 +115,22 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     if (!_content || !_wave)
         return;
-    _topBar->applyLayout(metrics);
-    _bannerCarousel->setFixedHeight(metrics.bannerHeight);
+    // 文章页在 lg 以下采用无横幅布局，顶部栏和正文必须同时切换。
+    auto page = metrics;
+    if (_content->currentArticle() && metrics.stacked)
+        page.bannerHeight = 0;
+    _topBar->applyLayout(page);
     const auto &display = DisplaySettings::instance().options();
-    _bannerSpace->changeSize(0, display.banner ? metrics.bannerHeight - metrics.bannerPanelOverlap : 0,
+    const bool banner = display.banner && page.bannerHeight > 0;
+    _bannerCarousel->setFixedHeight(metrics.bannerHeight);
+    _bannerCarousel->setVisible(banner);
+    _bannerSpace->changeSize(0, banner ? page.bannerHeight - page.bannerPanelOverlap : 0,
                              QSizePolicy::Minimum, QSizePolicy::Fixed);
     _vboxLayout->invalidate();
-    _content->applyLayout(metrics);
+    _content->applyLayout(page);
     _wave->setCompact(metrics.compact);
     _wave->setFixedHeight(metrics.waveHeight);
-    _wave->setAnimationEnabled(display.banner && metrics.waveHeight > 0);
+    _wave->setAnimationEnabled(banner && metrics.waveHeight > 0);
     auto titleFont = UiFont::make(metrics.titleSize, UiMetrics::Banner::TitleWeight, _bannerTitle);
     // 选中 Outfit Regular，由 Qt 按请求的字重合成粗体。
     titleFont.setStyleName(UiMetrics::Font::RegularStyle);
@@ -144,16 +155,16 @@ void BasicFramework::updateBannerPlayback()
                          _bannerCarousel->isVisible() && viewport()->rect().intersects(bannerRect) &&
                          state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended;
     _bannerCarousel->setPlaybackEnabled(enabled);
-    _typewriterLabel->setPlaybackEnabled(enabled);
+    _typewriterLabel->setPlaybackEnabled(enabled && !_typewriterLabel->isHidden());
     _wave->setPlaybackEnabled(enabled);
 }
 
-void BasicFramework::scrollToTop()
+void BasicFramework::scrollTo(int y)
 {
     if (DisplaySettings::instance().options().reduceMotion)
-        verticalScrollBar()->setValue(0);
+        verticalScrollBar()->setValue(y);
     else
-        QScroller::scroller(viewport())->scrollTo(QPointF(), UiMetrics::Scrolling::PageDurationMs);
+        QScroller::scroller(viewport())->scrollTo(QPointF(0, y), UiMetrics::Scrolling::PageDurationMs);
 }
 
 void BasicFramework::initMainUI()
@@ -174,6 +185,9 @@ void BasicFramework::initMainUI()
     _bannerTitle = new BannerTextLabel(_bannerCarousel);
     _bannerTitle->setObjectName(QStringLiteral("bannerTitle"));
     _typewriterLabel = new TypewriterLabel(_bannerCarousel);
+    _articleBanner = new ArticleBanner(_bannerCarousel);
+    _articleBanner->hide();
+    bannerLayout->addWidget(_articleBanner, 0, 0);
     _content = new ContentWidget(data, _scrollContent);
     _content->setScrollArea(this);
     // 与滚动内容同级，固定在视口顶部，不占用横幅空间。
@@ -189,14 +203,25 @@ void BasicFramework::initMainUI()
         else if (url == archive)
             _content->showArchive();
     });
-    connect(_content, &ContentWidget::archiveSelectionChanged, this,
-            [this, home, archive](bool selected) { _topBar->setActiveLink(selected ? archive : home); });
+    connect(_content, &ContentWidget::activeLinkChanged, _topBar, &TopBar::setActiveLink);
+    connect(_content, &ContentWidget::pageChanged, this, [this] {
+        const auto *post = _content->currentArticle();
+        if (post)
+            _articleBanner->setPost(*post);
+        if (bool(post) == !_articleBanner->isHidden())
+            return;
+        _bannerTitle->setVisible(!post);
+        _typewriterLabel->setVisible(!post);
+        _articleBanner->setVisible(post != nullptr);
+        applyLayout(SizeManager::manager()->metrics());
+        updateBannerPlayback();
+    });
 
     auto *backToTop = new BackToTopButton(this);
     backToTop->stackUnder(_topBar);
-    connect(backToTop, &QAbstractButton::clicked, this, &BasicFramework::scrollToTop);
-    // 等新一页布局更新后再平滑回顶。
-    connect(_content, &ContentWidget::scrollToTopRequested, this, &BasicFramework::scrollToTop, Qt::QueuedConnection);
+    connect(backToTop, &QAbstractButton::clicked, this, [this] { scrollTo(0); });
+    // 等新一页布局更新后再平滑定位。
+    connect(_content, &ContentWidget::scrollRequested, this, &BasicFramework::scrollTo, Qt::QueuedConnection);
     _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);
@@ -263,8 +288,7 @@ void BasicFramework::initMainUI()
     // 滚动移动内容容器，布局/窗口缩放改变视口或 Banner 的几何；均按需更新，无轮询。
     for (QWidget *widget: {viewport(), _scrollContent, static_cast<QWidget *>(_bannerCarousel)})
         widget->installEventFilter(this);
-    connect(&settings, &DisplaySettings::bannerChanged, this, [this](bool banner) {
-        _bannerCarousel->setVisible(banner);
+    connect(&settings, &DisplaySettings::bannerChanged, this, [this] {
         applyLayout(SizeManager::manager()->metrics());
         updateBannerPlayback();
     });
@@ -277,6 +301,14 @@ void BasicFramework::initMainUI()
         updateBannerPlayback();
     };
     connect(&settings, &DisplaySettings::motionChanged, this, motion);
-    _bannerCarousel->setVisible(settings.options().banner);
     motion(settings.options().reduceMotion);
+
+#ifdef Q_OS_WASM
+    // 分享链接仅用于初始导航，静态资源仍相对入口文件所在的目录加载。
+    const auto uri = emscripten::val::global("document")["baseURI"].as<std::string>();
+    const QUrl url(QString::fromStdString(uri));
+    const auto post = QUrlQuery(url).queryItemValue(QStringLiteral("post"), QUrl::FullyDecoded);
+    if (!post.isEmpty())
+        _content->showPost(post, url.fragment(QUrl::FullyDecoded));
+#endif
 }

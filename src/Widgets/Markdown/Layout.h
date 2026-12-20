@@ -1,0 +1,69 @@
+#pragma once
+
+#include "View.h"
+#include "InlineText.h"
+#include <QHash>
+#include <QJsonObject>
+#include <QSet>
+
+namespace Markdown
+{
+    // 文档节点及子控件跨重排保留，文本位置、装饰和点击区域按当前宽度重新计算。
+    class View::Layout
+    {
+    public:
+        explicit Layout(View *owner) :
+            view(owner)
+        {}
+        struct Node
+        {
+            QJsonObject data;
+            QList<Node> children;
+            QWidget *widget = nullptr;
+            int selected = 0;
+        };
+        struct Paragraph
+        {
+            QRect bounds;
+            InlineText text;
+            QColor color;
+            int offset;
+        };
+        struct Action
+        {
+            QRect bounds;
+            std::function<void()> run;
+        };
+        struct Decoration
+        {
+            QRect bounds;
+            std::function<void(QPainter &)> paint;
+        };
+
+        QList<Node> parse(const QJsonArray &blocks);
+        void reflow();
+        int flow(QList<Node> &nodes, int x, int y, int width, bool compact = false);
+        int paragraph(const QJsonObject &data, int x, int y, int width);
+        int list(Node &node, int x, int y, int width);
+        int admonition(Node &node, int x, int y, int width);
+        int tabs(Node &node, int x, int y, int width);
+        int collapse(Node &node, int x, int y, int width);
+        int embed(Node &node, int x, int y, int width);
+        void hoverAt(QPoint point);
+        int cursorAt(QPoint point) const;
+        void activate(QPoint point);
+
+        View *view;
+        Style style;
+        QList<Node> roots;
+        QSet<QWidget *> visible;
+        QHash<QString, int> anchors;
+        QHash<QString, QString> tabValues;
+        QList<Paragraph> paragraphs;
+        QList<Decoration> decorations;
+        QList<Action> actions;
+        QString plainText;
+        int hover = -1, start = 0, cursor = 0;
+        QPoint press;
+    };
+} // namespace Markdown

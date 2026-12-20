@@ -12,6 +12,7 @@
 #include "Core/UiFont.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
+#include "Widgets/ArticlePage/ArticlePage.h"
 #include "Widgets/CalendarCard/CalendarCard.h"
 #include "Widgets/CategoryBar/CategoryBar.h"
 #include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
@@ -57,6 +58,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     _rightBar(new QWidget(_parcel)),
     _leftBarLayout(new QVBoxLayout(_leftBar)),
     _leftSticky(new StickyRegion(_leftBar)),
+    _tocRegion(new StickyRegion(_rightBar)),
     _postList(data.postList),
     _announcementCard(new AnnouncementCard(_leftBar)),
     _categoriesCard(new CategoriesCard({}, _leftBar)),
@@ -80,7 +82,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
 void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     _parcelLayout->setSpacing(UiMetrics::Gap);
-    const bool banner = DisplaySettings::instance().options().banner;
+    const bool banner = DisplaySettings::instance().options().banner && metrics.bannerHeight > 0;
     const int top = banner ? 0 : qRound(metrics.rootFontSize() * UiMetrics::Display::SolidTopRem);
     _parcelLayout->setContentsMargins(metrics.margin, top, metrics.margin, 0);
     _bannerOverlap = banner ? metrics.bannerPanelOverlap : 0;
@@ -101,6 +103,7 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _pagination->applyLayout(metrics);
 
     _archive->applyLayout(metrics);
+    _article->applyLayout(metrics);
     _stacked = metrics.stacked;
     placeFooter();
     _footer->applyLayout(metrics);
@@ -118,8 +121,26 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 void ContentWidget::setScrollArea(QScrollArea *area)
 {
     _leftSticky->setScrollArea(area);
+    _tocRegion->setScrollArea(area);
+    _article->attachToViewport(area->viewport());
     _texture->setViewport(area->viewport());
     connect(area->verticalScrollBar(), &QScrollBar::valueChanged, _texture, &PageTexture::refreshBackground);
+
+    // 标题定位和目录高亮使用同一条阅读基线，避开固定的顶部导航栏。
+    const auto origin = [this, area] {
+        const auto &metrics = SizeManager::manager()->metrics();
+        return _article->mapTo(area->widget(), QPoint()).y() - metrics.topBarHeight - metrics.rootFontSize();
+    };
+    connect(_article, &ArticlePage::scrollRequested, this, [this, origin](int y) {
+        if (currentArticle())
+            emit scrollRequested(origin() + y);
+    }, Qt::QueuedConnection);
+    const auto track = [this, area, origin] {
+        if (currentArticle())
+            _article->updateScroll(area->verticalScrollBar()->value() - origin());
+    };
+    connect(area->verticalScrollBar(), &QScrollBar::valueChanged, this, track);
+    connect(area->verticalScrollBar(), &QScrollBar::rangeChanged, this, track);
 }
 
 void ContentWidget::paintEvent(QPaintEvent *event)
@@ -215,10 +236,15 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _pages = new TransitionStackedWidget(_middleBar);
     connect(_pages, &TransitionStackedWidget::pageChanged, this, [this] {
         _categoryBar->setVisible(_pages->currentWidget() != _archive || !_archive->isIndex());
+        if (const auto *post = currentArticle())
+        {
+            _categoryBar->setSelectedCategory(post->category.id);
+            emit activeLinkChanged(QUrl("/posts/" + post->id + "/"));
+        }
         const auto scroll = _pendingScroll;
         emit pageChanged();
         if (scroll == ScrollPolicy::Top)
-            emit scrollToTopRequested();
+            emit scrollRequested(0);
     });
     _postContainer = new PostListWidget(_pages);
     _postContainer->setObjectName(QStringLiteral("postContainer"));
@@ -232,9 +258,29 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _postContainer->installEventFilter(this);
 
     _archive = new ArchivePage(data, _footer, _pages);
+    _article = new ArticlePage(data, _footer, _pages);
     _pages->addWidget(_postContainer);
     _pages->addWidget(_archive);
+    _pages->addWidget(_article);
     connect(_pages, &TransitionStackedWidget::currentChanged, this, [this] {
+        // 文章页保留日历，目录在其下方吸顶。恢复时尊重未启用或已关闭的侧栏卡片。
+        const bool reading = currentArticle() != nullptr;
+        _tocRegion->setVisible(reading);
+        if (reading)
+        {
+            for (auto *card: QList<QWidget *>{_statsCard, _announcementCard})
+                if (!card->isHidden())
+                {
+                    _hiddenOnArticle.append(card);
+                    card->hide();
+                }
+        }
+        else
+        {
+            for (auto *card: std::as_const(_hiddenOnArticle))
+                card->show();
+            _hiddenOnArticle.clear();
+        }
         placeFooter();
         updatePostStatus();
     });
@@ -247,6 +293,10 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     auto *right = new QVBoxLayout(_rightBar);
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(UiMetrics::Gap);
+    _tocRegion->setTopOffset(UiMetrics::Sidebar::StickyTop);
+    _tocRegion->setStickyEnabled(true);
+    _tocRegion->contentLayout()->addWidget(_article->toc());
+    _tocRegion->hide();
     // 首次数据到达前不显示空壳卡片。
     _statsCard->setVisible(false);
     _calendarCard->setVisible(false);
@@ -300,6 +350,11 @@ void ContentWidget::connectInteractions()
     connect(_pagination, &Pagination::pageRequested, this,
             [this](int number) { navigateHome(number, ScrollPolicy::Top); });
     connect(_postContainer, &PostListWidget::pageSelected, this, &ContentWidget::showPosts);
+    connect(_archive, &ArchivePage::postRequested, this, [this](const QString &id) { showPost(id); });
+    connect(_article, &ArticlePage::postRequested, this, &ContentWidget::showPost);
+    connect(_article, &ArticlePage::categoryRequested, this, &ContentWidget::selectCategory);
+    connect(_article, &ArticlePage::tagRequested, this,
+            [this](const QString &id) { navigateArchive(ArchivePage::View::Tag, id); });
     connect(_announcementCard, &AnnouncementCard::dismissRequested, this,
             [](const QString &announcementId) { qInfo() << "公告已在本次会话中关闭:" << announcementId; });
     connect(_announcementCard, &AnnouncementCard::actionRequested, this,
@@ -348,7 +403,9 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
     _leftSticky->setVisible(sticky);
     _leftBar->setVisible(left || sticky);
     _hasRight = place(bar.right, _rightBar->layout());
-    static_cast<QVBoxLayout *>(_rightBar->layout())->addStretch();
+    auto *right = static_cast<QVBoxLayout *>(_rightBar->layout());
+    right->addWidget(_tocRegion, 1);
+    right->addStretch(0);
     _rightBar->setVisible(_hasRight);
     for (auto *card: cards)
         card->hide();
@@ -374,13 +431,24 @@ void ContentWidget::navigateHome(int number, ScrollPolicy scroll)
 {
     _pendingScroll = scroll;
     _categoryBar->setSelectedCategory({});
-    emit archiveSelectionChanged(false);
+    emit activeLinkChanged(QUrl("/"));
     _postContainer->setPageNumber(number);
 }
 
 void ContentWidget::showArchive()
 {
     navigateArchive(ArchivePage::View::All);
+}
+
+const Home::PostSummary *ContentWidget::currentArticle() const
+{
+    return _pages->currentWidget() == _article ? &_article->post() : nullptr;
+}
+
+void ContentWidget::showPost(const QString &id, const QString &anchor)
+{
+    _pendingScroll = anchor.isEmpty() ? ScrollPolicy::Top : ScrollPolicy::Preserve;
+    _article->navigate(id, anchor);
 }
 
 void ContentWidget::selectCategory(const QString &id)
@@ -395,7 +463,7 @@ void ContentWidget::navigateArchive(ArchivePage::View view, const QString &id, S
         _categoryBar->setSelectedCategory(id);
     else
         _categoryBar->setArchiveSelected();
-    emit archiveSelectionChanged(true);
+    emit activeLinkChanged(QUrl("/archive/"));
     _archive->navigate(view, id);
 }
 
@@ -422,6 +490,7 @@ void ContentWidget::showPosts(int number)
     auto cardsOnPage = _leftBar->findChildren<ShironeCard *>() + _rightBar->findChildren<ShironeCard *>();
     cardsOnPage.append(_categoryBar);
     cardsOnPage.append(_archive->card());
+    cardsOnPage.append(_article->card());
     for (auto *card: _visibleCards)
         cardsOnPage.append(card);
     _texture->setCards(cardsOnPage);
@@ -644,7 +713,9 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
     data.hasCover = _postList.cover && !post.coverUrl.isEmpty();
     data.coverUrl = QUrl(post.coverUrl);
 
-    return new PostCard(data, _postContainer);
+    auto *card = new PostCard(data, _postContainer);
+    connect(card, &PostCard::activated, this, [this](const QString &id) { showPost(id); });
+    return card;
 }
 
 void ContentWidget::updatePostStatus()

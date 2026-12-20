@@ -2,6 +2,8 @@
 #include "Internal/ConfigManager.h"
 #include "Internal/FontManager.h"
 #include "Internal/ImageManager.h"
+#include "Core/NetworkManager/NetworkManager.h"
+#include <QJsonDocument>
 #include <QCoreApplication>
 
 AppResources &AppResources::instance()
@@ -32,6 +34,13 @@ const QList<QUrl> &AppResources::bannerImages(bool mobile, bool dark) const
 QNetworkReply *AppResources::requestImage(const QUrl &url, QObject *requester, bool needPixmap, int timeoutMs)
 {
     return ImageManager::instance().requestImage(resourceUrl(url), requester, needPixmap, timeoutMs);
+}
+
+void AppResources::requestArticle(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready)
+{
+    NetworkManager::instance().get(resourceUrl(url), requester, [ready = std::move(ready)](const QByteArray &bytes) {
+        ready(QJsonDocument::fromJson(bytes).object());
+    });
 }
 
 AppResources::AppResources() :

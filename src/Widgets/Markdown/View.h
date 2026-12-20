@@ -1,0 +1,40 @@
+#pragma once
+#include "Style.h"
+#include <QJsonArray>
+#include <QWidget>
+#include <memory>
+
+namespace Markdown
+{
+    // 文档只消费静态块和图片，不依赖网络、站点数据模型或主题单例。
+    class View final : public QWidget
+    {
+        Q_OBJECT
+    public:
+        explicit View(QWidget *parent = nullptr);
+        ~View() override;
+        void setBlocks(const QJsonArray &blocks);
+        void setStyle(const Style &style);
+        void setImage(const QString &url, const QImage &image);
+        void retainImagesAround(int top, int viewportHeight);
+        int anchorY(const QString &id) const;
+
+    signals:
+        void imageRequested(const QString &url);
+        void linkActivated(const QString &href);
+        void layoutChanged();
+
+    protected:
+        void paintEvent(QPaintEvent *event) override;
+        void resizeEvent(QResizeEvent *event) override;
+        void mousePressEvent(QMouseEvent *event) override;
+        void mouseMoveEvent(QMouseEvent *event) override;
+        void mouseReleaseEvent(QMouseEvent *event) override;
+        void leaveEvent(QEvent *event) override;
+        void keyPressEvent(QKeyEvent *event) override;
+
+    private:
+        class Layout;
+        std::unique_ptr<Layout> _layout;
+    };
+} // namespace Markdown

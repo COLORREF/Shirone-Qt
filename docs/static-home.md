@@ -33,7 +33,7 @@ python -m venv run/server/.venv
 | announcement.json | 公告标识、启用、标题、正文、关闭与操作按钮 | 启用并放入侧栏才显示 |
 | music.json | 启用、曲目、默认曲目标识、音量与顺序模式 | 默认标识留空使用首曲。当前仅展示，不播放音频 |
 | footer.json | 版权模板、链接名称、署名、版本 | 支持 `{year}`、`{name}`、`{site}`，分别取站点时区的年份、资料昵称和站名。版本留空隐藏 |
-| fonts.json | 字体文件、常规字族回退顺序、Medium 独立字族、日历字族 | 填写字体内部字族名。日历列表为空时沿用常规字族。必要字体下载或注册失败会导致初始化失败 |
+| fonts.json | 字体文件、常规字族回退顺序、Medium 独立字族、日历和文章等宽字族 | 填写字体内部字族名。日历列表为空时沿用常规字族，等宽列表为空时使用系统等宽字体。必要字体下载或注册失败会导致初始化失败 |
 
 站点配置不包含间距、字号、动画参数、轮播间隔和断点等设计参数。它们继续由 `UiMetrics` 管理。固定界面文案继续由 Qt 端维护。原稿中不公开的内容不要填入站点配置，显示开关不提供访问控制。
 
@@ -41,10 +41,11 @@ python -m venv run/server/.venv
 
 在 `run/server/` 下运行模块命令。旧版私有内容目录已上移一级，自定义脚本请将源路径改为 `content/`。资源清单移入 `archive/`，不会参与生成。
 
-[config.py](../run/server/generator/config.py) 统一定义字段与校验规则。[config_editor.py](../run/server/config_editor.py) 和 [build.py](../run/server/generator/build.py) 共用生成流程。只使用命令行时安装 PyYAML 和 tzdata 即可。
+[config.py](../run/server/generator/config.py) 统一定义字段与校验规则。[config_editor.py](../run/server/config_editor.py) 和 [build.py](../run/server/generator/build.py) 共用生成流程。命令行生成和编辑器均需安装正文解析、高亮、图片尺寸读取等依赖。
 
 ```powershell
 cd run/server
+.\.venv\Scripts\python -m pip install -r requirements-generator.txt
 .\.venv\Scripts\python -m generator.build --check
 .\.venv\Scripts\python -m generator.build
 ```
@@ -52,7 +53,7 @@ cd run/server
 两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
-- `www/config/` 下有 18 份运行时 JSON。除 `site` 外的 10 个设置栏目生成同名文件，`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 改用包含 `files` 和字族设置的对象。
+- `www/config/` 下有 18 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。除 `site` 外的 10 个设置栏目生成同名文件，`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
 - `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
 - 本次升级新增 `post_list` 和 `sidebar`，字体清单结构也有变化。首次部署需要同步更新 Qt 程序和公开文件。以后只改配置值或原稿无需重编译。

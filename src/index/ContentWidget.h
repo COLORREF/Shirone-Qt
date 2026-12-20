@@ -27,6 +27,7 @@ class SiteStatsCard;
 class CalendarCard;
 class CategoryBar;
 class PostCard;
+class ArticlePage;
 class PostListWidget;
 class Pagination;
 class FooterBar;
@@ -34,8 +35,7 @@ class PageTexture;
 class StickyRegion;
 class QScrollArea;
 
-// 首页视图：展示已加载的数据，直接处理分类选择和文章分页。
-// 构造时接收已加载的完整配置，图片请求和更新由各卡片自行处理。
+// 站点内容区负责页面导航、侧栏编排和分页。资源请求和内容绘制由各页面自行处理。
 class ContentWidget : public QWidget
 {
     Q_OBJECT
@@ -46,17 +46,19 @@ public:
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
 
     void setScrollArea(QScrollArea *area);
+    [[nodiscard]] const Home::PostSummary *currentArticle() const;
 
 public slots:
     // 分类栏、侧栏和后续顶部导航共用这些入口。
     void showHome();
     void showArchive();
+    void showPost(const QString &id, const QString &anchor = {});
     void selectCategory(const QString &id);
 
 signals:
     void pageChanged();
-    void scrollToTopRequested();
-    void archiveSelectionChanged(bool archive);
+    void scrollRequested(int y);
+    void activeLinkChanged(const QUrl &url);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -71,6 +73,7 @@ private:
     void placeFooter();
     TransitionStackedWidget *_pages = nullptr;
     ArchivePage *_archive = nullptr;
+    ArticlePage *_article = nullptr;
     bool _stacked = false;
     void arrangeSidebar(const Home::HomeData &data);
 
@@ -107,6 +110,8 @@ private:
 
     QVBoxLayout *_leftBarLayout;
     StickyRegion *_leftSticky;
+    StickyRegion *_tocRegion;
+    QList<QWidget *> _hiddenOnArticle;
     ProfileCard *_profileCard = nullptr;
     bool _hasRight = false;
     Home::PostList _postList;

@@ -1,0 +1,30 @@
+#pragma once
+
+#include <QTextLayout>
+#include <QWidget>
+
+namespace Home
+{
+    struct PostSummary;
+}
+
+// 文章页和首页共享轮播图。这个覆盖层只负责文章标题、简介和发布日期。
+class ArticleBanner final : public QWidget
+{
+public:
+    explicit ArticleBanner(QWidget *parent);
+    void setPost(const Home::PostSummary &post);
+
+protected:
+    void resizeEvent(QResizeEvent *) override;
+    void paintEvent(QPaintEvent *) override;
+
+private:
+    void arrange();
+
+    QTextLayout _title;
+    QTextLayout _description;
+    QString _date;
+    qreal _dividerY = 0;
+    qreal _dateY = 0;
+};

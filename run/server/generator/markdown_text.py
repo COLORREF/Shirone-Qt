@@ -108,6 +108,13 @@ def _module_statement_end(text: str, start: int) -> int:
     return length
 
 
+def strip_mdx_preamble(text: str) -> str:
+    """只略过 MDX 开头的模块声明，正文示例中的 import / export 保留原文。"""
+    while match := re.match(r"\s*(?:import|export)\b", text):
+        text = text[_module_statement_end(text, match.end()):]
+    return text
+
+
 def _strip_mdx_modules(text: str) -> str:
     """移除行首的 MDX ``import``/``export`` 语句（可跨行）。"""
 
