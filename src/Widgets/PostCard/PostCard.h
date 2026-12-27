@@ -4,6 +4,7 @@
 #include "Widgets/ShironeCard/ShironeCard.h"
 #include <QStringList>
 #include <QUrl>
+#include <memory>
 
 struct PostCardData
 {
@@ -26,6 +27,7 @@ class PostCard : public ShironeCard
 
 public:
     explicit PostCard(const PostCardData &data, QWidget *parent = nullptr);
+    ~PostCard() override;
 
     // 批量替换卡片数据；身份或封面可用性变化时清空旧封面，避免串图。
     void setData(const PostCardData &data);
@@ -52,6 +54,7 @@ public:
 
 signals:
     void activated(const QString &id);
+    void appearanceChanged();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
@@ -83,6 +86,7 @@ private:
     bool _pressed = false;
     bool _compact = false; // 页面传入视口 md 断点，不根据卡片自身宽度推断。
     PostCardData _data;
+    std::unique_ptr<Layout> _layout;
     ImageRenderCache _cover;
 };
 

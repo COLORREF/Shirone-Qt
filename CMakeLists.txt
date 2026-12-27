@@ -17,6 +17,7 @@ find_package(Qt6 REQUIRED COMPONENTS                                    # 查找
         Gui                                                             # 图形界面基础
         GuiPrivate                                                      # QPA ThreadedPixmaps 能力查询
         Widgets                                                         # 桌面控件 (按钮、文本框等)
+        WidgetsPrivate                                                  # 横幅文字使用 Qt 自带的阴影滤镜
         Network
         QuickWidgets
         Concurrent
@@ -49,7 +50,7 @@ function(shirone_add_application)
     )
 
     target_link_libraries(Shirone-Qt PRIVATE
-            Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Network
+            Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::WidgetsPrivate Qt6::Network
             Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg
     )
     if (EMSCRIPTEN)

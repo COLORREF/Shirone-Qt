@@ -143,6 +143,11 @@ void ContentWidget::setScrollArea(QScrollArea *area)
     connect(area->verticalScrollBar(), &QScrollBar::rangeChanged, this, track);
 }
 
+void ContentWidget::setScrolling(bool active)
+{
+    _texture->setScrolling(active);
+}
+
 void ContentWidget::paintEvent(QPaintEvent *event)
 {
     QPainter painter(this);
@@ -714,6 +719,7 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
     data.coverUrl = QUrl(post.coverUrl);
 
     auto *card = new PostCard(data, _postContainer);
+    connect(card, &PostCard::appearanceChanged, this, [card] { TransitionStackedWidget::invalidateSnapshot(card); });
     connect(card, &PostCard::activated, this, [this](const QString &id) { showPost(id); });
     return card;
 }

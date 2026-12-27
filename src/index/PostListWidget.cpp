@@ -29,7 +29,7 @@ QList<TransitionPage::Item> PostListWidget::transitionItems() const
     int delay = 0;
     for (auto *card: _cards)
     {
-        items.append({card, delay});
+        items.append({card, delay, true});
         delay += StaggerMs;
     }
     if (_pagination && !_pagination->isHidden())

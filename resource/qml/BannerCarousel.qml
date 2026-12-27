@@ -97,12 +97,10 @@ Item {
     }
 
     function updatePlayback() {
-        if (!playbackEnabled || loadingFailed) {
-            rotation.stop()
+        if (!playbackEnabled || loadingFailed)
             return
-        }
-        if (currentIndex >= 0 && rotating && !intervalElapsed)
-            rotation.restart()
+        if (currentIndex >= 0 && rotating && !intervalElapsed && !rotation.running)
+            rotation.start()
         advance()
     }
 
@@ -110,10 +108,12 @@ Item {
     onReducedMotionChanged: reset()
     onPlaybackEnabledChanged: updatePlayback()
 
-    Timer {
+    // 和运镜一起暂停，保留当前图片剩余的展示时间。
+    PauseAnimation {
         id: rotation
-        interval: root.intervalMs
-        onTriggered: {
+        duration: root.intervalMs
+        paused: running && !root.playbackEnabled
+        onFinished: {
             root.intervalElapsed = true
             root.advance()
         }

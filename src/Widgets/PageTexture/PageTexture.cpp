@@ -109,6 +109,15 @@ void PageTexture::setViewport(QWidget *viewport)
     _viewport = viewport;
 }
 
+void PageTexture::setScrolling(bool scrolling)
+{
+    if (_scrolling == scrolling)
+        return;
+    _scrolling = scrolling;
+    // 位置仍相对视口固定。保留动画相位，滚动结束或被打断时从原位置继续。
+    updatePlayback();
+}
+
 void PageTexture::setCards(const QList<ShironeCard *> &cards)
 {
     _cards = cards;
@@ -154,7 +163,7 @@ void PageTexture::updatePlayback()
         _frame = {};
         _page->update();
     }
-    if (_period && options.textureOpacity && !options.reduceMotion && _page->isVisible() &&
+    if (!_scrolling && _period && options.textureOpacity && !options.reduceMotion && _page->isVisible() &&
         qApp->applicationState() == Qt::ApplicationActive)
     {
         _elapsed.start();
@@ -217,8 +226,13 @@ void PageTexture::rebuild(QSize size, qreal dpr)
         _offset = {};
     }
     _colors = colorTable(options, size);
+#ifdef Q_OS_WASM
+    // WASM 窗口缓冲使用 RGBA 字节序。颜色表已合成不透明底色，只需在重建时转换一次。
+    _colors = _colors.convertToFormat(QImage::Format_RGBA8888);
+    _frame = QImage(size, QImage::Format_RGBA8888);
+#else
     _frame = QImage(size, QImage::Format_RGB32);
-    _frame.setDevicePixelRatio(dpr);
+#endif
     compose(_offset);
     if (!_period)
         _colors = {};
@@ -230,7 +244,7 @@ void PageTexture::compose(QPointF offset)
     const QImage tile = shiftedMask(_mask, offset);
     const bool vertical = DisplaySettings::instance().options().texture == "topography";
     const int w = _frame.width(), h = _frame.height();
-    _frame.fill(Palette::instance()[ColorRole::PageBg].rgb());
+    _frame.fill(Palette::instance()[ColorRole::PageBg]);
     // 先跳过蒙版中的透明像素，再复制同一覆盖率的重复点。135° 梯度坐标为 x+y。
     for (int sy = 0; sy < tile.height(); ++sy)
     {
@@ -266,6 +280,11 @@ void PageTexture::paint(QPainter &p, const QRect &area)
     if (_frame.size() != size || _dpr != dpr)
         rebuild(size, dpr);
     const QPoint origin = _page->mapFrom(_viewport, QPoint());
+    // 缓存已经是物理尺寸，抵消设备缩放以便光栅引擎直接复制像素。
+    p.save();
     p.setClipRect(area, Qt::IntersectClip);
-    p.drawImage(origin, _frame);
+    p.setCompositionMode(QPainter::CompositionMode_Source);
+    p.scale(1 / dpr, 1 / dpr);
+    p.drawImage(QPointF(origin) * dpr, _frame);
+    p.restore();
 }

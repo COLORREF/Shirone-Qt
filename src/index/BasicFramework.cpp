@@ -13,7 +13,6 @@
 #include <QApplication>
 #include <QDebug>
 #include <QGlyphRun>
-#include <QGraphicsDropShadowEffect>
 #include <QGridLayout>
 #include <QPainter>
 #include <QResizeEvent>
@@ -151,12 +150,54 @@ void BasicFramework::updateBannerPlayback()
         return; // 配置和字体加载完成前，首页组件尚未创建。
     const QRect bannerRect(_bannerCarousel->mapTo(viewport(), QPoint()), _bannerCarousel->size());
     const auto state = QGuiApplication::applicationState();
-    const bool enabled = !DisplaySettings::instance().options().reduceMotion && isVisible() &&
+    const bool enabled = !_scrolling && !DisplaySettings::instance().options().reduceMotion && isVisible() &&
                          _bannerCarousel->isVisible() && viewport()->rect().intersects(bannerRect) &&
                          state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended;
     _bannerCarousel->setPlaybackEnabled(enabled);
     _typewriterLabel->setPlaybackEnabled(enabled && !_typewriterLabel->isHidden());
     _wave->setPlaybackEnabled(enabled);
+}
+
+void BasicFramework::trackScrolling()
+{
+    auto *bar = verticalScrollBar();
+    auto *scroller = QScroller::scroller(viewport());
+    _scrollIdle.setSingleShot(true);
+    _scrollIdle.setInterval(UiMetrics::Scrolling::IdleMs);
+    const auto setScrolling = [this](bool active) {
+        if (_scrolling == active)
+            return;
+        _scrolling = active;
+        _content->setScrolling(active);
+        _articleBanner->setScrolling(active);
+        _bannerTitle->setScrolling(active);
+        _typewriterLabel->setScrolling(active);
+        updateBannerPlayback();
+    };
+    // 拖动或自动滚动时保持暂停。连续滚轮、触控板和按键滚动由最后一次位移延时收尾。
+    const auto track = [this, bar, scroller, setScrolling] {
+        // 减少动态效果时直接定位，新标题应一次性显示完整阴影。
+        if (DisplaySettings::instance().options().reduceMotion)
+        {
+            _scrollIdle.stop();
+            setScrolling(false);
+            return;
+        }
+        setScrolling(true);
+        if (bar->isSliderDown() || scroller->state() != QScroller::Inactive)
+            _scrollIdle.stop();
+        else
+            _scrollIdle.start();
+    };
+    connect(&_scrollIdle, &QTimer::timeout, this, [setScrolling] { setScrolling(false); });
+    connect(bar, &QScrollBar::valueChanged, this, track);
+    connect(bar, &QScrollBar::sliderPressed, this, track);
+    connect(bar, &QScrollBar::sliderReleased, this, track);
+    connect(scroller, &QScroller::stateChanged, this, track);
+    connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, this, [track](bool reduced) {
+        if (reduced)
+            track();
+    });
 }
 
 void BasicFramework::scrollTo(int y)
@@ -176,6 +217,16 @@ void BasicFramework::initMainUI()
     if (data.themeMode == "light" || data.themeMode == "dark")
         ThemeModeController::controller().setAppTheme(data.themeMode == "dark" ? Theme::Dark : Theme::Light);
     settings.initialize(data.display);
+    // 在转场清理布局之前取得目的地。滚动途中打开“减少动态效果”时立即完成定位。
+    connect(&settings, &DisplaySettings::motionChanged, this, [this](bool reduced) {
+        auto *scroller = QScroller::scroller(viewport());
+        if (reduced && scroller->state() == QScroller::Scrolling)
+        {
+            const int y = qRound(scroller->finalPosition().y());
+            scroller->stop();
+            verticalScrollBar()->setValue(y);
+        }
+    });
     _bannerCarousel = new BannerCarouselWidget(_scrollContent);
     auto *bannerLayout = new QGridLayout(_bannerCarousel);
     bannerLayout->setContentsMargins(0, 0, 0, 0);
@@ -247,6 +298,7 @@ void BasicFramework::initMainUI()
     _bannerTitle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     _typewriterLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     _wave->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Fixed);
+    trackScrolling();
 
     const QFont indexFont = QApplication::font();
     QPalette typewriterPal = _typewriterLabel->palette();
@@ -265,17 +317,6 @@ void BasicFramework::initMainUI()
     _typewriterLabel->setMinimumWidth(0);
     _typewriterLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
     _bannerTitle->setText(data.homeText.title);
-
-    auto *shadow = new QGraphicsDropShadowEffect(_bannerTitle);
-    shadow->setOffset(0, UiMetrics::Banner::ShadowOffsetY);
-    shadow->setBlurRadius(UiMetrics::Banner::ShadowBlur);
-    shadow->setColor(Palette::instance()[ColorRole::BannerShadow]);
-    _bannerTitle->setGraphicsEffect(shadow);
-    auto *subtitleShadow = new QGraphicsDropShadowEffect(_typewriterLabel);
-    subtitleShadow->setOffset(0, UiMetrics::Banner::ShadowOffsetY);
-    subtitleShadow->setBlurRadius(UiMetrics::Banner::ShadowBlur);
-    subtitleShadow->setColor(Palette::instance()[ColorRole::BannerShadow]);
-    _typewriterLabel->setGraphicsEffect(subtitleShadow);
 
 #ifdef Q_OS_WIN
     resize(Metrics::InitialWidth, Metrics::InitialHeight);

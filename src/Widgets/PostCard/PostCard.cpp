@@ -87,6 +87,7 @@ namespace
 
 struct PostCard::Layout
 {
+    int width{};
     int height{};
     QRectF cover;
     QRectF rail;
@@ -98,6 +99,8 @@ struct PostCard::Layout
     QList<MetaItem> meta;
     QList<TagItem> tags;
 };
+
+PostCard::~PostCard() = default;
 
 PostCard::PostCard(const PostCardData &data, QWidget *parent) :
     ShironeCard(parent),
@@ -148,6 +151,8 @@ void PostCard::setCompact(bool compact)
 
 int PostCard::heightForWidth(int width) const
 {
+    if (_layout && _layout->width == width)
+        return _layout->height;
     return calculateLayout(width).height;
 }
 
@@ -184,7 +189,9 @@ void PostCard::keyPressEvent(QKeyEvent *event)
 void PostCard::paintEvent(QPaintEvent *event)
 {
     ShironeCard::paintEvent(event);
-    const auto layout = calculateLayout(width());
+    if (!_layout)
+        _layout = std::make_unique<Layout>(calculateLayout(width()));
+    const auto &layout = *_layout;
     const auto &colors = Palette::instance();
     QPainter painter(this);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
@@ -279,6 +286,7 @@ void PostCard::hideEvent(QHideEvent *event)
 {
     _pressed = false;
     releaseCover();
+    _layout.reset();
     ShironeCard::hideEvent(event);
 }
 
@@ -290,13 +298,17 @@ bool PostCard::event(QEvent *event)
         updateLayout();
     if (event->type() == QEvent::Enter || event->type() == QEvent::Leave ||
         event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut)
+    {
+        emit appearanceChanged();
         update();
+    }
     return handled;
 }
 
 PostCard::Layout PostCard::calculateLayout(int width) const
 {
     Layout result;
+    result.width = width;
     const qreal padding = _compact ? Metrics::CompactPadding : Metrics::Padding;
     const qreal rightPadding = _compact         ? Metrics::CompactPadding
                                : _data.hasCover ? width * Metrics::CoverRatio + Metrics::Padding
@@ -406,10 +418,15 @@ PostCard::Layout PostCard::calculateLayout(int width) const
 
 void PostCard::updateLayout()
 {
-    const auto layout = calculateLayout(width());
+    // 列表保留全部文章的控件，排版结果只为当前页保留。
+    auto layout = calculateLayout(width());
+    const auto height = layout.height;
+    const auto coverSize = layout.cover.size().toSize();
+    _layout = isVisible() ? std::make_unique<Layout>(std::move(layout)) : nullptr;
+    emit appearanceChanged();
     // 滚动页面必须为完整内容分配高度，禁止列布局把卡片压缩到 sizeHint 以下。
-    setFixedHeight(layout.height);
-    _cover.rebuild(layout.cover.size().toSize(), devicePixelRatioF());
+    setFixedHeight(height);
+    _cover.rebuild(coverSize, devicePixelRatioF());
     updateGeometry();
     update();
 }

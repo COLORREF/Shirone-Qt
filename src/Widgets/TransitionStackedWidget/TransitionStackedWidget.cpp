@@ -1,6 +1,7 @@
 #include "TransitionStackedWidget.h"
 #include "Core/Defs.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
+#include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 
 #include <QGraphicsEffect>
@@ -16,8 +17,21 @@ namespace
     class PageEffect final : public QGraphicsEffect
     {
     public:
+        explicit PageEffect(bool cache) : _cache(cache)
+        {
+            if (_cache)
+                connect(&Palette::instance(), &Palette::appColorChange, this, &PageEffect::invalidate);
+        }
+
+        void invalidate()
+        {
+            _snapshot = {};
+        }
+
         void setFrame(qreal opacity, qreal offset)
         {
+            if (_opacity == opacity && _offset == offset)
+                return;
             _opacity = opacity;
             _offset = offset;
             update();
@@ -34,18 +48,32 @@ namespace
         {
             if (_opacity <= 0)
                 return;
-            QPoint origin;
-            const auto pixmap = sourcePixmap(Qt::LogicalCoordinates, &origin, NoPad);
+            // QWidget 的 sourcePixmap 会重绘控件。只为实际绘制到的静态项保留本轮快照。
+            const auto dpr = painter->device()->devicePixelRatioF();
+            if (_snapshot.isNull() || _snapshot.devicePixelRatioF() != dpr ||
+                _snapshot.size() != (sourceBoundingRect().size() * dpr).toSize())
+                _snapshot = sourcePixmap(Qt::LogicalCoordinates, &_origin, NoPad);
             painter->save();
             painter->setOpacity(_opacity);
-            painter->drawPixmap(QPointF(origin) + QPointF(0, _offset), pixmap);
+            painter->drawPixmap(QPointF(_origin) + QPointF(0, _offset), _snapshot);
             painter->restore();
+            if (!_cache)
+                invalidate();
         }
 
     private:
+        const bool _cache;
+        QPixmap _snapshot;
+        QPoint _origin;
         qreal _opacity = 1;
         qreal _offset = 0;
     };
+}
+
+void TransitionStackedWidget::invalidateSnapshot(QWidget *widget)
+{
+    if (auto *effect = dynamic_cast<PageEffect *>(widget->graphicsEffect()))
+        effect->invalidate();
 }
 
 TransitionStackedWidget::TransitionStackedWidget(QWidget *parent) : QWidget(parent)
@@ -195,7 +223,7 @@ void TransitionStackedWidget::updateFrame(int elapsed)
         {
             if (item.widget->graphicsEffect())
                 continue;
-            item.widget->setGraphicsEffect(new PageEffect);
+            item.widget->setGraphicsEffect(new PageEffect(item.cacheDuringTransition));
             _layers.append({item.widget, item.delayMs});
         }
     }
@@ -211,6 +239,13 @@ void TransitionStackedWidget::updateFrame(int elapsed)
     {
         if (!layer.widget)
             continue;
+        if (!_pending && elapsed >= layer.delayMs + Transition::RiseMs)
+        {
+            // 已到终点的项恢复普通绘制，不等待最后一个错峰动画。
+            if (dynamic_cast<PageEffect *>(layer.widget->graphicsEffect()))
+                layer.widget->setGraphicsEffect(nullptr);
+            continue;
+        }
         const qreal rise = _pending ? 1 : progress(_rise, Transition::RiseMs, layer.delayMs);
         const qreal offset = (1 - group) * Transition::FadeRem + (2 - wrapper - rise) * Transition::RiseRem;
         if (auto *effect = dynamic_cast<PageEffect *>(layer.widget->graphicsEffect()))

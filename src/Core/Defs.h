@@ -683,6 +683,7 @@ namespace UiMetrics
     namespace Scrolling
     {
         inline constexpr int PageDurationMs = 380; // 翻页后滚回整页顶部的时长（毫秒）
+        inline constexpr int IdleMs = 100;         // 连续位移停止后恢复装饰动效的等待时间（毫秒）
     } // namespace Scrolling
 
     namespace Sidebar

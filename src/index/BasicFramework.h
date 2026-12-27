@@ -7,6 +7,7 @@
 
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include <QLabel>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "Widgets/ScrollArea/ScrollArea.h"
@@ -42,10 +43,13 @@ private:
     ArticleBanner *_articleBanner = nullptr;
     ContentWidget *_content = nullptr;
     WaveWidget *_wave = nullptr;
+    QTimer _scrollIdle;
+    bool _scrolling = false;
 
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
 
     void updateBannerPlayback();
+    void trackScrolling();
     void scrollTo(int y);
 
 private slots:

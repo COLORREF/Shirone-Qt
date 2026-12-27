@@ -3,7 +3,7 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
-#include <QGraphicsDropShadowEffect>
+#include "Widgets/TypewriterLabel/BannerShadow.h"
 #include <QPainter>
 
 namespace Banner = UiMetrics::Banner;
@@ -34,19 +34,11 @@ namespace
 } // namespace
 
 ArticleBanner::ArticleBanner(QWidget *parent) :
-    QWidget(parent)
+    QWidget(parent),
+    _shadow(new BannerShadow(this))
 {
     setAttribute(Qt::WA_TransparentForMouseEvents);
-    auto *shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setOffset(0, Banner::ShadowOffsetY);
-    shadow->setBlurRadius(Banner::ShadowBlur);
-    const auto refresh = [this, shadow] {
-        shadow->setColor(Palette::instance()[ColorRole::BannerShadow]);
-        update();
-    };
-    connect(&Palette::instance(), &Palette::appColorChange, this, refresh);
-    refresh();
-    setGraphicsEffect(shadow);
+    setGraphicsEffect(_shadow);
 }
 
 void ArticleBanner::setPost(const Home::PostSummary &post)
@@ -58,6 +50,11 @@ void ArticleBanner::setPost(const Home::PostSummary &post)
     arrange();
 }
 
+void ArticleBanner::setScrolling(bool active)
+{
+    _shadow->setScrolling(active);
+}
+
 void ArticleBanner::resizeEvent(QResizeEvent *)
 {
     arrange();
@@ -67,7 +64,10 @@ void ArticleBanner::arrange()
 {
     const int w = qMin(width() - 2 * Context::OuterInset, Context::MaxWidth) - 2 * Context::InnerInset;
     if (w <= 0 || _title.text().isEmpty())
+    {
+        _shadow->setTextBounds({});
         return;
+    }
     // 优先单行缩放。小于最小字号仍不能容纳的长标题恢复原字号换行。
     constexpr int full = Banner::TitleRem * UiMetrics::Viewport::NormalRem;
     auto font = UiFont::make(full, Banner::TitleWeight);
@@ -100,7 +100,11 @@ void ArticleBanner::arrange()
                          subtitle * Context::DescriptionLineHeight);
     }
     _dateY += Context::DateGap;
-    update();
+    // 字形可能超出行框。给上下行和两侧保留余量，避免对整个横幅做模糊。
+    const qreal h = _dateY + Context::DateIcon;
+    const int pad = Context::InnerInset;
+    _shadow->setTextBounds(QRectF((width() - w) / 2., (height() - h) / 2, w, h)
+                               .adjusted(-pad, -pad, pad, pad).toAlignedRect());
 }
 
 void ArticleBanner::paintEvent(QPaintEvent *)

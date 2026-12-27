@@ -11,6 +11,7 @@ class PageTexture final : public QObject
 public:
     explicit PageTexture(QWidget *page);
     void setViewport(QWidget *viewport);
+    void setScrolling(bool scrolling);
     void refreshBackground();
     void setCards(const QList<ShironeCard *> &cards);
     void paint(QPainter &painter, const QRect &area);
@@ -35,4 +36,5 @@ private:
     QTimer _timer;
     int _period = 0;
     int _phaseMs = 0;
+    bool _scrolling = false;
 };

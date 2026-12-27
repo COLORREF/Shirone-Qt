@@ -46,6 +46,7 @@ public:
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
 
     void setScrollArea(QScrollArea *area);
+    void setScrolling(bool active);
     [[nodiscard]] const Home::PostSummary *currentArticle() const;
 
 public slots:

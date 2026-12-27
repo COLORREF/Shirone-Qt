@@ -1,6 +1,8 @@
 // Created by TX on 2026/6/17.
 #ifndef SHIRONE_QT_WAVEWIDGET_H
 #define SHIRONE_QT_WAVEWIDGET_H
+#include <QElapsedTimer>
+#include <QImage>
 #include <QWidget>
 class QSvgRenderer;
 
@@ -26,7 +28,12 @@ protected:
 
 private:
     void loadSvg(); // 断点/主题变化时重新加载 SVG；原生动画将从起点开始。
+    void restoreFrame();
     QSvgRenderer *_renderer;
+    QElapsedTimer _elapsed;
+    qint64 _playedMs = 0;
+    QImage _frame;
+    bool _dirty = true;
     bool _animationEnabled = false;
     bool _playbackEnabled = true;
     bool _compact = false;

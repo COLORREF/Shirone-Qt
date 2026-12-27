@@ -26,7 +26,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 ## 技术栈
 
 - C++20
-- Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg
+- Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg。需要同版本的 GuiPrivate 和 WidgetsPrivate 开发头文件，分别用于查询线程绘图能力和复用 Qt 的文字阴影滤镜。
 - CMake 3.16+
 - Qt for WebAssembly
 - Python + Flask

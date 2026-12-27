@@ -125,7 +125,6 @@ void BannerCarouselWidget::setPlaybackEnabled(bool enabled)
     if (_playbackEnabled == enabled)
         return;
     _playbackEnabled = enabled;
-    qDebug() << "[BannerPlayback]" << (enabled ? "resumed" : "paused");
     updateVisibility();
 }
 

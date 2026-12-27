@@ -18,6 +18,7 @@ protected:
     {
         QWidget *widget;
         int delayMs;
+        bool cacheDuringTransition = false;
     };
     virtual QList<Item> transitionItems() const = 0;
     virtual bool hasPendingContent() const = 0;
@@ -38,6 +39,7 @@ public:
     int addWidget(QWidget *page);
     QWidget *currentWidget() const;
     int currentIndex() const;
+    static void invalidateSnapshot(QWidget *widget);
 
 public slots:
     void setCurrentWidget(QWidget *page);

@@ -3,6 +3,8 @@
 #include <QTextLayout>
 #include <QWidget>
 
+class BannerShadow;
+
 namespace Home
 {
     struct PostSummary;
@@ -14,6 +16,7 @@ class ArticleBanner final : public QWidget
 public:
     explicit ArticleBanner(QWidget *parent);
     void setPost(const Home::PostSummary &post);
+    void setScrolling(bool active);
 
 protected:
     void resizeEvent(QResizeEvent *) override;
@@ -22,6 +25,7 @@ protected:
 private:
     void arrange();
 
+    BannerShadow *_shadow;
     QTextLayout _title;
     QTextLayout _description;
     QString _date;

@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_BANNERTEXTLABEL_H
 #define SHIRONE_QT_BANNERTEXTLABEL_H
+#include "BannerShadow.h"
 #include <QEvent>
 #include <QLabel>
 #include <QPainter>
@@ -10,18 +11,30 @@
 class BannerTextLabel : public QLabel
 {
 public:
-    using QLabel::QLabel;
+    explicit BannerTextLabel(QWidget *parent = nullptr) :
+        QLabel(parent),
+        _shadow(new BannerShadow(this))
+    {
+        setGraphicsEffect(_shadow);
+    }
 
     [[nodiscard]] qreal lineHeight() const
     {
         return _lineHeight;
     }
 
+    void setScrolling(bool active)
+    {
+        _shadow->setScrolling(active);
+    }
+
     void setLineHeight(qreal height)
     {
+        if (_lineHeight == height)
+            return;
         _lineHeight = height;
         updateTextHeight();
-        update();
+        _shadow->invalidate();
     }
 
 protected:
@@ -73,6 +86,7 @@ protected:
     {
         QLabel::resizeEvent(event);
         updateTextHeight();
+        _shadow->invalidate();
     }
 
     void changeEvent(QEvent *event) override
@@ -80,9 +94,11 @@ protected:
         QLabel::changeEvent(event);
         if (event->type() == QEvent::FontChange)
             updateTextHeight();
+        _shadow->invalidate();
     }
 
 private:
+    BannerShadow *_shadow;
     qreal _lineHeight = 0;
 };
 
