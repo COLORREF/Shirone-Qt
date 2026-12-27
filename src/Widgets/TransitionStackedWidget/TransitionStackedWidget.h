@@ -47,6 +47,7 @@ public slots:
 
 signals:
     void currentChanged(int index);
+    void fadingOutChanged(bool active);
     void pageChanged();
 
 private:

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QPixmap>
 #include <QTextLayout>
 #include <QWidget>
 
@@ -24,9 +25,13 @@ protected:
 
 private:
     void arrange();
+    void drawScrollingTitle(QPainter &painter, const QRect &dirty, qreal top);
 
     BannerShadow *_shadow;
     QTextLayout _title;
+    QPixmap _scrollTitle;
+    QColor _scrollTitleColor;
+    bool _scrolling = false;
     QTextLayout _description;
     QString _date;
     qreal _dividerY = 0;

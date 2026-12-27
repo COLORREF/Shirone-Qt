@@ -239,6 +239,7 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     middle->addWidget(_statusBar);
 
     _pages = new TransitionStackedWidget(_middleBar);
+    connect(_pages, &TransitionStackedWidget::fadingOutChanged, _texture, &PageTexture::setFadingOut);
     connect(_pages, &TransitionStackedWidget::pageChanged, this, [this] {
         _categoryBar->setVisible(_pages->currentWidget() != _archive || !_archive->isIndex());
         if (const auto *post = currentArticle())

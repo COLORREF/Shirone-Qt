@@ -4,6 +4,7 @@
 #include "Core/UiFont.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Widgets/TypewriterLabel/BannerShadow.h"
+#include <QPaintEvent>
 #include <QPainter>
 
 namespace Banner = UiMetrics::Banner;
@@ -52,6 +53,9 @@ void ArticleBanner::setPost(const Home::PostSummary &post)
 
 void ArticleBanner::setScrolling(bool active)
 {
+    _scrolling = active;
+    if (!active)
+        _scrollTitle = {};
     _shadow->setScrolling(active);
 }
 
@@ -62,6 +66,7 @@ void ArticleBanner::resizeEvent(QResizeEvent *)
 
 void ArticleBanner::arrange()
 {
+    _scrollTitle = {};
     const int w = qMin(width() - 2 * Context::OuterInset, Context::MaxWidth) - 2 * Context::InnerInset;
     if (w <= 0 || _title.text().isEmpty())
     {
@@ -103,17 +108,45 @@ void ArticleBanner::arrange()
     // 字形可能超出行框。给上下行和两侧保留余量，避免对整个横幅做模糊。
     const qreal h = _dateY + Context::DateIcon;
     const int pad = Context::InnerInset;
-    _shadow->setTextBounds(QRectF((width() - w) / 2., (height() - h) / 2, w, h)
-                               .adjusted(-pad, -pad, pad, pad).toAlignedRect());
+    _shadow->setTextBounds(
+        QRectF((width() - w) / 2., (height() - h) / 2, w, h).adjusted(-pad, -pad, pad, pad).toAlignedRect());
 }
 
-void ArticleBanner::paintEvent(QPaintEvent *)
+void ArticleBanner::drawScrollingTitle(QPainter &painter, const QRect &dirty, qreal top)
+{
+    // 首次进入文章时阴影要等停稳后才生成。只缓存可见的大标题，避免每帧重绘字形轮廓。
+    constexpr int pad = Context::InnerInset;
+    const QRect area =
+        _title.boundingRect().translated(0, top).adjusted(-pad, -pad, pad, pad).toAlignedRect().intersected(rect());
+    if (!dirty.intersects(area))
+        return;
+    const auto dpr = devicePixelRatioF();
+    const auto color = painter.pen().color();
+    if (_scrollTitle.isNull() || _scrollTitle.devicePixelRatioF() != dpr || _scrollTitleColor != color)
+    {
+        _scrollTitleColor = color;
+        _scrollTitle = QPixmap(area.size() * dpr);
+        _scrollTitle.setDevicePixelRatio(dpr);
+        _scrollTitle.fill(Qt::transparent);
+        QPainter cache(&_scrollTitle);
+        cache.setPen(color);
+        cache.translate(-area.left(), top - area.top());
+        _title.draw(&cache, {});
+    }
+    painter.drawPixmap(area.topLeft(), _scrollTitle);
+}
+
+void ArticleBanner::paintEvent(QPaintEvent *event)
 {
     QPainter p(this);
     const auto color = Palette::instance()[ColorRole::BannerText];
     p.setPen(color);
-    p.translate(0, (height() - _dateY - Context::DateIcon) / 2);
-    _title.draw(&p, {});
+    const qreal top = (height() - _dateY - Context::DateIcon) / 2;
+    if (_scrolling)
+        drawScrollingTitle(p, event->rect(), top);
+    p.translate(0, top);
+    if (!_scrolling)
+        _title.draw(&p, {});
     p.setOpacity(Context::DividerOpacity);
     p.fillRect(QRectF((width() - Context::DividerWidth) / 2., _dividerY, Context::DividerWidth, Context::DividerHeight),
                color);

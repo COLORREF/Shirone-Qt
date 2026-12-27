@@ -118,6 +118,15 @@ void PageTexture::setScrolling(bool scrolling)
     updatePlayback();
 }
 
+void PageTexture::setFadingOut(bool active)
+{
+    if (_fadingOut == active)
+        return;
+    _fadingOut = active;
+    // 淡出只需要更新转场区域。此时推进纹理会把两侧静止的背景也并入每帧重绘。
+    updatePlayback();
+}
+
 void PageTexture::setCards(const QList<ShironeCard *> &cards)
 {
     _cards = cards;
@@ -163,8 +172,8 @@ void PageTexture::updatePlayback()
         _frame = {};
         _page->update();
     }
-    if (!_scrolling && _period && options.textureOpacity && !options.reduceMotion && _page->isVisible() &&
-        qApp->applicationState() == Qt::ApplicationActive)
+    if (!_scrolling && !_fadingOut && _period && options.textureOpacity && !options.reduceMotion &&
+        _page->isVisible() && qApp->applicationState() == Qt::ApplicationActive)
     {
         _elapsed.start();
         _timer.start(1000 / M::TextureFps);

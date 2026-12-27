@@ -87,6 +87,10 @@ TransitionStackedWidget::TransitionStackedWidget(QWidget *parent) : QWidget(pare
     _fade.addCubicBezierSegment(fade[0], fade[1], {1, 1});
     _rise.addCubicBezierSegment(rise[0], rise[1], {1, 1});
     _animation.setStartValue(0);
+    // 旧页退出时 _pending 尚未提交。取消切换、关闭动效也会触发 Stopped。
+    connect(&_animation, &QAbstractAnimation::stateChanged, this, [this](QAbstractAnimation::State state) {
+        emit fadingOutChanged(state == QAbstractAnimation::Running && _pending);
+    });
     connect(&_animation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
         if (_animation.state() == QAbstractAnimation::Running)
             updateFrame(value.toInt());

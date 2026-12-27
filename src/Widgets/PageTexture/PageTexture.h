@@ -12,6 +12,7 @@ public:
     explicit PageTexture(QWidget *page);
     void setViewport(QWidget *viewport);
     void setScrolling(bool scrolling);
+    void setFadingOut(bool active);
     void refreshBackground();
     void setCards(const QList<ShironeCard *> &cards);
     void paint(QPainter &painter, const QRect &area);
@@ -37,4 +38,5 @@ private:
     int _period = 0;
     int _phaseMs = 0;
     bool _scrolling = false;
+    bool _fadingOut = false;
 };
