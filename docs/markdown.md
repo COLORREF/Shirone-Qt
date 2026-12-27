@@ -43,15 +43,17 @@
 生成包含公式或新图表的文章时，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。需要本机已安装浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。预览和发布静态站点无需 Node.js。
 
 - 用 `$E=mc^2$` 插入行内公式，独占一段的 `$$...$$` 为块公式。KaTeX 生成双倍分辨率透明蒙版，随正文 JSON 分发。Qt 按主题着色，宽块公式可横向滚动。复制行内公式时保留 LaTeX 文本。
-- 围栏语言为 `mermaid` 时，生成器按源码、依赖锁文件和渲染脚本计算缓存键，在 `www/Images/Diagrams/` 生成浅色和深色 PNG。Qt 通过正文的 `url`、`darkUrl` 按需加载，点击查看大图。发布时请同步此目录及已删除的图表。
-- 语法错误时保留对应源码并输出警告。浏览器或依赖不可用时生成中止。图片不包含 SVG 交互，放大到原始像素以上时清晰度有限。
+- 围栏语言为 `mermaid` 时，生成器使用与参考项目相同的 Mermaid 12.3.0、dagre 布局和 classic 外观。浏览器负责测量文字和断行，[diagram.js](../run/server/generator/diagram.js) 将 HTML 标签、样式和几何图形转换成 QtSvg 可绘制的 SVG 模板。主题角色由 [DiagramTheme.cpp](../src/Widgets/Markdown/DiagramTheme.cpp) 根据当前调色板和对比度解析。切换明暗、色相或配色风格时无需重新下载。
+- 图表右上角的省略号展开缩放、重置和全屏按钮。行内滚轮滚动文章，按住 Ctrl 或 Meta 滚轮缩放，放大后可拖动。全屏图表在独立弹窗中适配视口，可直接滚轮缩放和拖动。两处都支持双指缩放，范围为适配比例的 0.5 至 8 倍。关闭弹窗保留行内视图。
+- 图表按源码、依赖锁文件、字体和转换脚本缓存到 `www/Images/Diagrams/*.json`。升级后重新安装锁定依赖，生成站点并同步客户端、正文、文章索引及图表目录。旧版成对 PNG 会在生成时清理。
+- 语法错误时保留对应源码并输出警告。浏览器或依赖不可用时生成中止。模板保留静态矢量内容，不执行图内脚本。复杂 HTML 样式、外部嵌入资源及浏览器专用 SVG 特效可能无法保留。
 
 ## 嵌入其他 Qt 程序
 
-[Markdown](../src/Widgets/Markdown/) 只依赖 Qt Core、Gui 和 Widgets，启用 CMake AUTOMOC。宿主按以下顺序组装。
+[Markdown](../src/Widgets/Markdown/) 只依赖 Qt Core、Gui、Widgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
-2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。按需在滚动时调用 `retainImagesAround` 释放远处原图。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
+2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 将文章 JSON 的 `blocks` 数组传给 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [article.py](../run/server/generator/article.py) 和 [code_blocks.py](../run/server/generator/code_blocks.py)。
 
 站点适配集中在 [ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp)，负责将 `Palette`、`UiFont`、`SvgIcon` 和 `AppResources` 接入正文。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。

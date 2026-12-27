@@ -1,9 +1,7 @@
 """批量排版公式与图表。复用上次发布的图表，公式以透明蒙版随行内文本保存。"""
-import base64
 import hashlib
 import json
 from pathlib import Path
-import struct
 import subprocess
 import sys
 
@@ -31,28 +29,37 @@ def _render(tasks):
     return [json.loads(line) for line in process.stdout.splitlines()]
 
 
+def _diagram_version():
+    lock = _RENDER.parent.parent / "package-lock.json"
+    version = "".join(path.read_text(encoding="utf8") for path in
+                      (_RENDER, _RENDER.with_name("diagram.js"), lock)).encode()
+    # 字体影响浏览器计算的行宽和基线，更换本地字体时也要刷新缓存。
+    digest = hashlib.sha256(version)
+    fonts = _RENDER.parent.parent / "www/font/Shirone"
+    for name in ("Outfit-400", "Outfit-500", "Outfit-700", "Yozai-Medium"):
+        digest.update((fonts / f"{name}.ttf").read_bytes())
+    return digest.digest()
+
+
 def render_figures(articles, output):
     nodes = list(_nodes(articles))
     if not nodes:
         return {}
-    lock = _RENDER.parent.parent / "package-lock.json"
-    version = (_RENDER.read_text(encoding="utf8") + lock.read_text(encoding="utf8")).encode()
+    version = _diagram_version() if any("mermaid" in node for node in nodes) else None
     images, tasks = {}, {}
     for node in nodes:
         if "formula" in node:
             key = ("display" if node.get("type") == "equation" else "inline", node["text"])
             tasks.setdefault(key, None)
             continue
-        for theme, field in (("default", "url"), ("dark", "darkUrl")):
-            key = (theme, node["mermaid"])
-            digest = hashlib.sha256(version + json.dumps(key).encode()).hexdigest()[:24]
-            name = f"Images/Diagrams/{digest}.png"
-            node[field] = name
-            path = output / name
-            if path.exists():
-                images[path] = path.read_bytes()
-            else:
-                tasks[key] = path
+        key = ("diagram", node["mermaid"])
+        identifier = hashlib.sha256(version + json.dumps(key).encode()).hexdigest()[:24]
+        node["url"] = f"Images/Diagrams/{identifier}.json"
+        path = output / node["url"]
+        if path.exists():
+            images[path] = path.read_bytes()
+        else:
+            tasks[key] = path
 
     masks = {}
     if tasks:
@@ -63,7 +70,7 @@ def render_figures(articles, output):
             elif key[0] in ("inline", "display"):
                 masks[key] = result["png"]
             else:
-                images[tasks[key]] = base64.b64decode(result["png"])
+                images[tasks[key]] = (json.dumps(result, ensure_ascii=False) + "\n").encode()
 
     for node in nodes:
         if node.pop("formula", False):
@@ -76,9 +83,10 @@ def render_figures(articles, output):
                 node["code"] = True
             continue
         source = node.pop("mermaid")
-        if all(output / node[field] in images for field in ("url", "darkUrl")):
-            width, height = struct.unpack(">II", images[output / node["url"]][16:24])
-            node.update(type="image", alt="Mermaid", width=width // 2, height=height // 2)
+        path = output / node["url"]
+        if path in images:
+            diagram = json.loads(images[path])
+            node.update(width=diagram["width"], height=diagram["height"], title=diagram.get("title", ""))
         else:
             from .code_blocks import code_block
             node.clear()

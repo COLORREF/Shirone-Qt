@@ -230,7 +230,12 @@ void ArticlePage::loadBody()
                 if (receiver == _view)
                     _view->setImage(_imageRequests.take(url), image);
             });
-    resources.requestArticle(QUrl(_current.bodyUrl), _view, [this](const QJsonObject &doc) {
+    connect(_view, &Markdown::View::diagramRequested, _view, [this](const QString &url) {
+        AppResources::instance().requestJson(QUrl(url), _view, [this, url](const QJsonObject &doc) {
+            _view->setDiagram(url, doc["svg"].toString().toUtf8());
+        });
+    });
+    resources.requestJson(QUrl(_current.bodyUrl), _view, [this](const QJsonObject &doc) {
         if (!doc["blocks"].isArray())
             return showMessage(tr("正文加载失败。"), true);
         auto blocks = doc["blocks"].toArray();

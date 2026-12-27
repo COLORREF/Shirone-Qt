@@ -15,11 +15,13 @@ namespace Markdown
         ~View() override;
         void setBlocks(const QJsonArray &blocks);
         void setStyle(const Style &style);
+        void setDiagram(const QString &url, const QByteArray &svg);
         void setImage(const QString &url, const QImage &image);
         void retainImagesAround(int top, int viewportHeight);
         int anchorY(const QString &id) const;
 
     signals:
+        void diagramRequested(const QString &url);
         void imageRequested(const QString &url);
         void linkActivated(const QString &href);
         void layoutChanged();

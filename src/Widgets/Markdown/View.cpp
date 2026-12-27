@@ -2,6 +2,7 @@
 #include "Lightbox.h"
 #include "CodeBlock.h"
 #include "Gallery.h"
+#include "Diagram.h"
 #include "Table.h"
 #include <QApplication>
 #include <QClipboard>
@@ -46,6 +47,12 @@ namespace Markdown
         for (auto *code: findChildren<CodeBlock *>())
             code->setStyle(style);
         d.reflow();
+    }
+
+    void View::setDiagram(const QString &url, const QByteArray &svg)
+    {
+        for (auto *diagram: findChildren<Diagram *>())
+            diagram->setDiagram(url, svg);
     }
 
     void View::setImage(const QString &url, const QImage &image)

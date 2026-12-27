@@ -6,7 +6,7 @@
 {"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"::github{repo=\"saicaca/fuwari\"}"}]}]},
 {"type":"heading","level":2,"id":"mermaid-diagrams","spans":[{"text":"Mermaid Diagrams"}]},
 {"type":"paragraph","spans":[{"text":"Fenced "},{"text":"mermaid","code":true},{"text":" blocks are rendered as diagrams and follow the active color scheme."}]},
-{"type":"image","url":"Images/Diagrams/0ea5d4df54d25cc0e89fad7d.png","darkUrl":"Images/Diagrams/e7c8702a9b6ec901d23bf4a0.png","alt":"Mermaid","width":780,"height":78},
+{"type":"diagram","url":"Images/Diagrams/0af6407eb3c02d3807036586.json","width":886,"height":94,"title":"Markdown rendering pipeline"},
 {"type":"heading","level":2,"id":"admonitions","spans":[{"text":"Admonitions"}]},
 {"type":"paragraph","spans":[{"text":"Following types of admonitions are supported: "},{"text":"note","code":true},{"text":" "},{"text":"tip","code":true},{"text":" "},{"text":"important","code":true},{"text":" "},{"text":"warning","code":true},{"text":" "},{"text":"caution","code":true}]},
 {"type":"admonition","kind":"note","title":"","blocks":[{"type":"paragraph","spans":[{"text":"Highlights information that users should take into account, even when skimming."}]}]},

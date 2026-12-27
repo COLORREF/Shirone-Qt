@@ -1,6 +1,7 @@
 #include "Layout.h"
 #include "CodeBlock.h"
 #include "Gallery.h"
+#include "Diagram.h"
 #include "Table.h"
 #include <QPainter>
 #include <QLabel>
@@ -14,12 +15,25 @@ namespace Markdown
     QList<View::Layout::Node> View::Layout::parse(const QJsonArray &blocks)
     {
         QList<Node> nodes;
+        QString heading;
         for (const auto &value: blocks)
         {
             Node node;
             node.data = value.toObject();
             const auto type = node.data["type"].toString();
-            if (type == "code")
+            if (type == "heading")
+            {
+                heading.clear();
+                for (const auto &span: node.data["spans"].toArray())
+                    heading += span.toObject()["text"].toString();
+            }
+            else if (type == "diagram")
+            {
+                auto *diagram = new Diagram(node.data, heading, view);
+                QObject::connect(diagram, &Diagram::requested, view, &View::diagramRequested);
+                node.widget = diagram;
+            }
+            else if (type == "code")
             {
                 auto *code = new CodeBlock(node.data, view);
                 code->setStyle(style);
@@ -111,6 +125,8 @@ namespace Markdown
         }
         else if (auto *table = qobject_cast<Table *>(node.widget))
             height = table->arrange(width, style);
+        else if (auto *diagram = qobject_cast<Diagram *>(node.widget))
+            height = diagram->arrange(width, style);
         else if (auto *gallery = qobject_cast<Gallery *>(node.widget))
             height = gallery->arrange(width, style);
         else
@@ -149,7 +165,8 @@ namespace Markdown
                 before = after = compact ? Medium : qRound(ParagraphGap * style.rem);
             if (type == "heading")
                 after = Small;
-            if (type == "grid" || type == "admonition" || type == "collapse" || data["steps"].toBool())
+            if (type == "diagram" || type == "grid" || type == "admonition" || type == "collapse" ||
+                data["steps"].toBool())
                 before = after = Large;
             if (type == "quote")
                 before = after = qRound(1.6 * style.rem);

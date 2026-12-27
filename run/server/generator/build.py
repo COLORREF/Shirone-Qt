@@ -275,8 +275,8 @@ def publication(output, config, files):
     diagrams = output / "Images/Diagrams"
     if not diagrams.resolve().is_relative_to(output.resolve()):
         raise ValueError("图表发布路径越界")
-    for path in diagrams.glob("*.png"):
-        if re.fullmatch(r"[a-f0-9]{24}\.png", path.name):
+    for path in diagrams.glob("*"):
+        if re.fullmatch(r"[a-f0-9]{24}\.(png|json)", path.name):
             plan.setdefault(path, None)
     # 正文下架或改为草稿、加密后，必须移除上次发布的明文。只管理生成器命名的文件。
     directory = output / "config/articles"

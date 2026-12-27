@@ -36,7 +36,7 @@ QNetworkReply *AppResources::requestImage(const QUrl &url, QObject *requester, b
     return ImageManager::instance().requestImage(resourceUrl(url), requester, needPixmap, timeoutMs);
 }
 
-void AppResources::requestArticle(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready)
+void AppResources::requestJson(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready)
 {
     NetworkManager::instance().get(resourceUrl(url), requester, [ready = std::move(ready)](const QByteArray &bytes) {
         ready(QJsonDocument::fromJson(bytes).object());

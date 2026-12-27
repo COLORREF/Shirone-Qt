@@ -43,7 +43,7 @@ public:
     QNetworkReply *requestImage(const QUrl &url, QObject *requester, bool needPixmap = true,
                                 int timeoutMs = ResourceDefaults::TimeoutMs);
 
-    void requestArticle(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready);
+    void requestJson(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready);
 
 signals:
     void ready();
