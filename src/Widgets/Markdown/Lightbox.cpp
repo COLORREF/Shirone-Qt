@@ -1,5 +1,7 @@
 #include "Lightbox.h"
+#include "PhotoView.h"
 #include <QApplication>
+#include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -28,8 +30,30 @@ namespace Markdown
         }
     } // namespace
 
+    // 图注、计数器和缩略图独立于场景，不跟随主图的矩阵变换。
+    class Lightbox::Decorations final : public QWidget
+    {
+    public:
+        explicit Decorations(Lightbox *owner) :
+            QWidget(owner),
+            _owner(owner)
+        {
+            setMouseTracking(true);
+        }
+
+    private:
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter p(this);
+            _owner->drawDecorations(p);
+        }
+        Lightbox *_owner;
+    };
+
     Lightbox::Lightbox(QWidget *owner, const Style &style, QList<Photo> photos, int index, int preload) :
         MediaOverlay(owner),
+        _view(new PhotoView(this)),
+        _decorations(new Decorations(this)),
         _style(style),
         _photos(std::move(photos)),
         _index(index),
@@ -41,24 +65,26 @@ namespace Markdown
         setMouseTracking(true);
         grabGesture(Qt::PinchGesture);
         const auto button = [this](Icon icon, const QString &label, auto action) {
-            auto *b = new MediaButton(this, _style, icon, label, true);
+            auto *b = new MediaButton(_decorations, _style, icon, label, true);
+            // 鼠标点击工具后仍由灯箱接收方向键，同时保留 Tab 导航。
+            b->setFocusPolicy(Qt::TabFocus);
             connect(b, &QAbstractButton::clicked, this, action);
             return b;
         };
-        _tools = {button(Icon::ZoomIn, tr("放大"), [this] { zoom(ZoomStep, _viewport.center()); }),
-                  button(Icon::ZoomOut, tr("缩小"), [this] { zoom(1 / ZoomStep, _viewport.center()); }),
-                  button(Icon::ActualSize, tr("切换原始大小"), [this] { toggleSize(_viewport.center()); }),
+        _tools = {button(Icon::ZoomIn, tr("放大"), [this] { zoomCentered(ZoomStep); }),
+                  button(Icon::ZoomOut, tr("缩小"), [this] { zoomCentered(1 / ZoomStep); }),
+                  button(Icon::ActualSize, tr("切换原始大小"), [this] { toggleSize(); }),
                   button(Icon::RotateLeft, tr("逆时针旋转"), [this] { rotate(-90); }),
                   button(Icon::RotateRight, tr("顺时针旋转"), [this] { rotate(90); }),
                   button(Icon::FlipX, tr("水平镜像"),
                          [this] {
                              _flipX *= -1;
-                             update();
+                             updateFrame(true);
                          }),
                   button(Icon::FlipY, tr("垂直镜像"),
                          [this] {
                              _flipY *= -1;
-                             update();
+                             updateFrame(true);
                          }),
                   button(Icon::Restart, tr("重置视图"), [this] { reset(); })};
         _play = button(Icon::Play, tr("自动播放"), [this] { togglePlay(); });
@@ -80,24 +106,39 @@ namespace Markdown
             _actions[2]->hide();
             _actions = {_fullscreen, _actions.last()};
         }
+        connect(_view, &PhotoView::revealed, this, [this] { _decorations->setGraphicsEffect(nullptr); });
         _timer.setInterval(SlideInterval);
         connect(&_timer, &QTimer::timeout, this, [this] { select(_index + 1); });
-        _slide.setDuration(250);
-        _slide.setEasingCurve(QEasingCurve::OutCubic);
-        _slide.setStartValue(0.);
-        _slide.setEndValue(1.);
-        connect(&_slide, &QVariantAnimation::valueChanged, this, [this] { update(); });
-        connect(&_slide, &QVariantAnimation::finished, this, [this] { _previous = {}; });
         setAccessibleName(_photos[_index].caption);
+    }
+
+    void Lightbox::open(const QRectF &source)
+    {
+        // render 会派发待处理的尺寸事件，等控件和图片请求连接就绪后再截取。
+        _view->captureBackdrop();
+        MediaOverlay::open();
+        if (!_style.reduceMotion)
+        {
+            // 淡入期间仅合成纹理。控件保留输入和焦点，避免每帧重绘整个窗口。
+            QImage controls(size(), QImage::Format_ARGB32_Premultiplied);
+            controls.fill(Qt::transparent);
+            _decorations->render(&controls, {}, {}, QWidget::DrawChildren);
+            auto *effect = new QGraphicsOpacityEffect;
+            effect->setOpacity(0);
+            _decorations->setGraphicsEffect(effect);
+            _view->reveal(source, controls);
+        }
     }
 
     void Lightbox::setStyle(const Style &style)
     {
         _style = style;
+        if (style.reduceMotion)
+            _view->finishAnimations();
         arrange();
     }
 
-    void Lightbox::arrange()
+    void Lightbox::arrange(int direction)
     {
         const int count = _photos.size();
         const int margin = _style.compact ? 4 : 8;
@@ -133,9 +174,12 @@ namespace Markdown
         const int captionHeight = _photos[_index].caption.isEmpty() ? 0 : fontMetrics().height() + 2 * margin;
         _caption = QRect(2 * margin, bottom - captionHeight, width() - 4 * margin, captionHeight);
         _viewport = rect().adjusted(margin, top + size + 2 * margin, -margin, _caption.y() - height() - margin);
-        constrain();
+        _view->setGeometry(rect());
+        _decorations->setGeometry(rect());
+        _view->setPhoto(_photos[_index].image, direction);
+        updateFrame();
         fetch();
-        update();
+        _decorations->update();
     }
 
     void Lightbox::resizeEvent(QResizeEvent *)
@@ -198,9 +242,15 @@ namespace Markdown
         for (auto &photo: _photos)
             if (photo.url == url)
                 photo.image = image;
+        if (url == _photos[_index].url)
+        {
+            _view->setPhoto(image);
+            updateFrame();
+            _decorations->update(_viewport);
+        }
         QTimer::singleShot(0, this, [this] {
             fetch();
-            update();
+            _decorations->update(_strip);
         });
     }
 
@@ -210,17 +260,11 @@ namespace Markdown
         const int next = (index + count) % count;
         if (next == _index)
             return;
-        _slide.stop();
-        _direction = index > _index ? 1 : -1;
-        _previous = _photos[_index].image;
+        const int direction = index > _index ? 1 : -1;
         _index = next;
         setAccessibleName(_photos[_index].caption);
-        reset();
-        arrange();
-        if (!_style.reduceMotion && !_previous.isNull() && !_photos[_index].image.isNull())
-            _slide.start();
-        else
-            _previous = {};
+        resetTransform();
+        arrange(_style.reduceMotion ? 0 : direction);
         if (_timer.isActive())
             _timer.start();
     }
@@ -290,23 +334,32 @@ namespace Markdown
         setCursor(_zoom > 1 ? (_drag ? Qt::ClosedHandCursor : Qt::OpenHandCursor) : Qt::ArrowCursor);
     }
 
+    void Lightbox::updateFrame(bool animate)
+    {
+        constrain();
+        _view->setFrame(target(), _rotation, _flipX, _flipY, animate && !_style.reduceMotion);
+    }
+
     void Lightbox::reset()
+    {
+        resetTransform();
+        updateFrame();
+    }
+
+    void Lightbox::resetTransform()
     {
         _zoom = 1;
         _rotation = 0;
         _flipX = _flipY = 1;
         _pan = {};
-        constrain();
-        update();
     }
 
     void Lightbox::rotate(int angle)
     {
-        _rotation = (_rotation + angle + 360) % 360;
-        std::swap(_flipX, _flipY);
+        // 保留累积角度，经过 360° 时仍按用户指定的方向旋转。
+        _rotation += angle;
         _pan = {};
-        constrain();
-        update();
+        updateFrame(true);
     }
 
     qreal Lightbox::actualZoom() const
@@ -318,23 +371,29 @@ namespace Markdown
         return image.width() / (_rotation % 180 ? size.height() : size.width());
     }
 
-    void Lightbox::zoom(qreal factor, QPointF anchor)
+    void Lightbox::zoomCentered(qreal factor)
+    {
+        zoom(factor, QRectF(_viewport).center());
+    }
+
+    void Lightbox::zoom(qreal factor, QPointF anchor, bool animate)
     {
         if (fittedSize().isEmpty())
             return;
         const auto offset = anchor - QRectF(_viewport).center();
         // 高分辨率照片的原始尺寸可能超过适配尺寸的三倍。
         const auto next = qBound(1., _zoom * factor, qMax(MaxZoom, actualZoom()));
+        if (qFuzzyCompare(next, _zoom))
+            return;
         _pan = offset + (_pan - offset) * (next / _zoom);
         _zoom = next;
-        constrain();
-        update();
+        updateFrame(animate);
     }
 
-    void Lightbox::toggleSize(QPointF anchor)
+    void Lightbox::toggleSize()
     {
         const auto actual = actualZoom();
-        zoom((qFuzzyCompare(actual, _zoom) ? 1. : actual) / _zoom, anchor);
+        zoomCentered((qFuzzyCompare(actual, _zoom) ? 1. : actual) / _zoom);
     }
 
     void Lightbox::drawThumbs(QPainter &p) const
@@ -366,38 +425,15 @@ namespace Markdown
         }
     }
 
-    void Lightbox::paintEvent(QPaintEvent *)
+    void Lightbox::drawDecorations(QPainter &p) const
     {
-        QPainter p(this);
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-        p.fillRect(rect(), QColor(0, 0, 0, 224));
         p.setPen(Qt::white);
         p.setFont(font());
         const auto &photo = _photos[_index];
-        p.save();
-        if (_slide.state() == QAbstractAnimation::Running)
-        {
-            const auto t = _slide.currentValue().toReal();
-            QRectF old({}, contain(_previous.size(), _viewport.size()));
-            old.moveCenter(QRectF(_viewport).center() - QPointF(_direction * t * width(), 0));
-            p.drawImage(old, _previous);
-            p.translate(_direction * (1 - t) * width(), 0);
-        }
-        if (!photo.image.isNull())
-        {
-            const auto frame = target();
-            p.translate(frame.center());
-            p.scale(_flipX, _flipY);
-            p.rotate(_rotation);
-            auto size = frame.size();
-            if (_rotation % 180)
-                size.transpose();
-            p.drawImage(QRectF(-size.width() / 2, -size.height() / 2, size.width(), size.height()), photo.image);
-        }
-        else
+        if (photo.image.isNull())
             p.drawText(_viewport, Qt::AlignCenter,
                        _pending.contains(photo.url) ? QStringLiteral("…") : tr("图片加载失败"));
-        p.restore();
         QLinearGradient top(0, 0, 0, _viewport.y());
         top.setColorAt(0, QColor(0, 0, 0, 128));
         top.setColorAt(1, Qt::transparent);
@@ -438,15 +474,14 @@ namespace Markdown
             if (hover != _hover)
             {
                 _hover = hover;
-                update(_strip);
+                _decorations->update(_strip);
             }
             return;
         }
         if (_zoom > 1)
         {
             _pan = _origin + event->position() - _start;
-            constrain();
-            update();
+            updateFrame();
         }
     }
 
@@ -484,7 +519,7 @@ namespace Markdown
         if (_strip.contains(event->position().toPoint()))
             select(_index + (event->angleDelta().y() > 0 ? -1 : 1));
         else
-            zoom(std::pow(ZoomStep, event->angleDelta().y() / 120.), event->position());
+            zoom(std::pow(ZoomStep, event->angleDelta().y() / 120.), event->position(), false);
         event->accept();
     }
 
@@ -496,7 +531,7 @@ namespace Markdown
             if (auto *pinch = static_cast<QPinchGesture *>(gestures->gesture(Qt::PinchGesture)))
             {
                 _drag = false;
-                zoom(pinch->scaleFactor(), mapFromGlobal(pinch->centerPoint()));
+                zoom(pinch->scaleFactor(), mapFromGlobal(pinch->centerPoint()), false);
                 gestures->accept(pinch);
                 return true;
             }
@@ -525,10 +560,10 @@ namespace Markdown
                 break;
             case Qt::Key_Equal:
             case Qt::Key_Plus:
-                zoom(ZoomStep, _viewport.center());
+                zoomCentered(ZoomStep);
                 break;
             case Qt::Key_Minus:
-                zoom(1 / ZoomStep, _viewport.center());
+                zoomCentered(1 / ZoomStep);
                 break;
             case Qt::Key_0:
                 reset();

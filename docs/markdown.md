@@ -30,6 +30,10 @@
 
 查看器支持滚轮或双指缩放、拖动平移、原始尺寸、左右旋转、水平和垂直镜像、重置、自动播放、全屏和隐藏缩略图。切图时重置当前变换。单张图片隐藏轮播按钮。按 Esc、Delete、Backspace，点击空白或在适配状态下竖向滑动可关闭。
 
+[Lightbox](../src/Widgets/Markdown/Lightbox.cpp) 管理图集、输入和控件。桌面与 WASM 共用 [PhotoView](../src/Widgets/Markdown/PhotoView.cpp) 的 `QQuickWidget` 视口。背景在打开时截取一次，主图和上一张图片由 Qt Quick 场景图显示。变换时复用纹理，切换动画结束后释放上一张图的纹理。
+
+打开时从正文图片所在的位置等比展开，遮罩与控件在 350 毫秒内淡入。网格裁剪导致宽高比不匹配时，图片改为上移、略微放大并淡入。按钮、快捷键和单击图片触发的缩放具有过渡动画，滚轮和双指缩放即时响应。展开、缩放、旋转和镜像沿用参考项目 Fancybox 6.1.15 的弹簧参数，按 60 Hz 采样后按实际时间插值。开启“减少动态效果”会跳过这些动画和切图过渡。
+
 | 视口宽度 | 正文行为 |
 | --- | --- |
 | 小于 480px | 图组单列 |
@@ -52,7 +56,7 @@
 
 ## 嵌入其他 Qt 程序
 
-[Markdown](../src/Widgets/Markdown/) 只依赖 Qt Core、Gui、Widgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
+[Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
 2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。

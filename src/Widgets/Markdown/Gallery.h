@@ -25,6 +25,7 @@ namespace Markdown
             return _columns > 0;
         }
         QList<Photo> photos() const;
+        QRect previewFrame(int index) const;
         void releaseOutside(const QRect &region);
 
     signals:
@@ -48,6 +49,7 @@ namespace Markdown
             QImage image;
             bool requested = false, loaded = false;
         };
+        QRect imageFrame(int index) const;
         void request(int index);
         int hit(QPoint pos) const;
 

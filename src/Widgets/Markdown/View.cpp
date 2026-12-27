@@ -65,6 +65,7 @@ namespace Markdown
 
     void View::Layout::preview(Gallery *source, int index)
     {
+        const auto origin = source->previewFrame(index);
         QList<Photo> photos;
         if (source->isGrid())
             photos = source->photos();
@@ -80,7 +81,7 @@ namespace Markdown
         }
         lightbox = new Lightbox(view, style, std::move(photos), index, source->isGrid() ? 3 : 2);
         connect(lightbox, &Lightbox::imageRequested, view, &View::imageRequested);
-        lightbox->open();
+        lightbox->open(origin);
     }
 
     void View::hideEvent(QHideEvent *)

@@ -28,6 +28,22 @@ namespace Markdown
         return photos;
     }
 
+    QRect Gallery::imageFrame(int index) const
+    {
+        const auto &tile = _tiles.at(index);
+        auto frame = tile.frame;
+        if (_columns && index == _hover)
+            frame =
+                frame.marginsAdded({frame.width() / 80, frame.height() / 80, frame.width() / 80, frame.height() / 80});
+        return fitted(tile.image, frame, _contain);
+    }
+
+    QRect Gallery::previewFrame(int index) const
+    {
+        const auto frame = _contain ? imageFrame(index) : _tiles.at(index).frame;
+        return {mapTo(window(), frame.topLeft()), frame.size()};
+    }
+
     Gallery::Gallery(const QJsonObject &block, QWidget *parent) :
         QWidget(parent),
         _columns(block["columns"].toInt()),
@@ -166,13 +182,7 @@ namespace Markdown
             if (_columns || tile.image.isNull())
                 p.fillPath(path, _style.high);
             if (!tile.image.isNull())
-            {
-                auto target = tile.frame;
-                if (_columns && i == _hover)
-                    target = target.marginsAdded(
-                        {target.width() / 80, target.height() / 80, target.width() / 80, target.height() / 80});
-                p.drawImage(fitted(tile.image, target, _contain), tile.image);
-            }
+                p.drawImage(imageFrame(i), tile.image);
             else if (tile.loaded)
                 p.drawText(tile.frame, Qt::AlignCenter | Qt::TextWordWrap, tile.alt);
             p.restore();

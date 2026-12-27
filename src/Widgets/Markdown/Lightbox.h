@@ -2,15 +2,17 @@
 #include "Gallery.h"
 #include "MediaControls.h"
 #include <QTimer>
-#include <QVariantAnimation>
 
 namespace Markdown
 {
+    class PhotoView;
+
     class Lightbox final : public MediaOverlay
     {
         Q_OBJECT
     public:
         Lightbox(QWidget *owner, const Style &style, QList<Photo> photos, int index, int preload);
+        void open(const QRectF &source = {});
         void setImage(const QString &url, const QImage &image);
         void setStyle(const Style &style);
 
@@ -18,7 +20,8 @@ namespace Markdown
         void imageRequested(const QString &url);
 
     private:
-        void paintEvent(QPaintEvent *) override;
+        class Decorations;
+        void drawDecorations(QPainter &p) const;
         void resizeEvent(QResizeEvent *) override;
         void keyPressEvent(QKeyEvent *) override;
         void mousePressEvent(QMouseEvent *) override;
@@ -28,12 +31,15 @@ namespace Markdown
         void hideEvent(QHideEvent *) override;
         bool event(QEvent *) override;
 
-        void arrange();
+        void arrange(int direction = 0);
         void select(int index);
         void fetch();
         void reset();
-        void zoom(qreal factor, QPointF anchor);
-        void toggleSize(QPointF anchor);
+        void resetTransform();
+        void updateFrame(bool animate = false);
+        void zoomCentered(qreal factor);
+        void zoom(qreal factor, QPointF anchor, bool animate = true);
+        void toggleSize();
         void rotate(int angle);
         void constrain();
         void togglePlay();
@@ -45,6 +51,8 @@ namespace Markdown
         void drawThumbs(QPainter &p) const;
         int thumbAt(QPoint point) const;
 
+        PhotoView *_view;
+        Decorations *_decorations;
         Style _style;
         QList<Photo> _photos;
         int _index, _preload;
@@ -59,9 +67,6 @@ namespace Markdown
         int _rotation = 0, _flipX = 1, _flipY = 1;
         QPointF _pan, _start, _origin;
         QTimer _timer;
-        QVariantAnimation _slide;
-        QImage _previous;
-        int _direction = 1;
         Qt::WindowStates _initialState;
         bool _initialFullscreen;
     };
