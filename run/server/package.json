@@ -1,7 +1,11 @@
 {
   "dependencies": {
+    "@expressive-code/plugin-collapsible-sections": "0.44.4",
+    "@expressive-code/plugin-line-numbers": "0.44.4",
+    "expressive-code": "0.44.4",
     "katex": "0.19.1",
     "mermaid": "12.3.0",
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "shiki": "4.6.0"
   }
 }

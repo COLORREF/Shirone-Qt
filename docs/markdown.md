@@ -22,7 +22,9 @@
 
 ## 排版与交互
 
-正文支持标题、段落、强调、删除线、行内代码、链接、脚注、引用、分隔线、嵌套列表、任务列表、可横向滚动的表格、围栏和缩进代码。高亮器按语言产生语义片段，未知语言保留原文。代码支持标题、行号、行及片段标记、diff、ANSI、折叠、复制和软换行。示例见 [expressive-code.md](../run/server/content/posts/expressive-code.md)。
+正文支持标题、段落、强调、删除线、行内代码、链接、脚注、引用、分隔线、嵌套列表、任务列表、可横向滚动的表格、围栏和缩进代码。代码支持标题、行号、行及片段标记、diff、ANSI、折叠、复制和软换行。示例见 [expressive-code.md](../run/server/content/posts/expressive-code.md)。
+
+生成器通过 [highlight.mjs](../run/server/generator/highlight.mjs) 批量调用与参考项目同版本的 Expressive Code 和 Shiki，按 `github-light`、`github-dark` 的顺序保存前景色和背景色。标记上的文字已按背景调整对比度。未知语言以纯文本展示。Qt 根据明暗模式选择颜色，[CodeStyle.h](../src/Widgets/Markdown/CodeStyle.h) 管理标记、行号和分隔线样式，代码框背景、标题栏底色及选区沿用站点调色板。
 
 图片可用 `![示意图 w-50%](./cover.jpeg "图注")` 限制宽度。图组使用 [:::grid](../run/server/content/posts/image-grid-demo/index.md)，支持列数、比例、居中裁剪和等比完整显示。封面与正文散图按文档顺序轮播，每个网格单独分组。单击打开查看器，左右方向键、横向滑动、侧边箭头和缩略图均可切图。到达末尾后循环播放。
 
@@ -38,9 +40,9 @@
 
 提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 不执行脚本或交互组件。文件树按列表或代码展示，多文件代码用选项卡展示，视频与仓库链接不加载第三方播放器或实时信息。参考项目的系列导航、评论和分享面板不属于正文组件。
 
-## 数学公式与 Mermaid
+## 生成依赖、数学公式与 Mermaid
 
-生成包含公式或新图表的文章时，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。需要本机已安装浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。预览和发布静态站点无需 Node.js。
+生成包含代码块、公式或新图表的文章前，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。仅公式和新图表的排版需要本机浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。预览和发布静态站点无需 Node.js。
 
 - 用 `$E=mc^2$` 插入行内公式，独占一段的 `$$...$$` 为块公式。KaTeX 生成双倍分辨率透明蒙版，随正文 JSON 分发。Qt 按主题着色，宽块公式可横向滚动。复制行内公式时保留 LaTeX 文本。
 - 围栏语言为 `mermaid` 时，生成器使用与参考项目相同的 Mermaid 12.3.0、dagre 布局和 classic 外观。浏览器负责测量文字和断行，[diagram.js](../run/server/generator/diagram.js) 将 HTML 标签、样式和几何图形转换成 QtSvg 可绘制的 SVG 模板。主题角色由 [DiagramTheme.cpp](../src/Widgets/Markdown/DiagramTheme.cpp) 根据当前调色板和对比度解析。切换明暗、色相或配色风格时无需重新下载。

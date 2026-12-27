@@ -19,6 +19,7 @@ import yaml
 from PIL import Image, UnidentifiedImageError
 
 from .article import Article
+from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
@@ -196,6 +197,7 @@ def prepare(source: Path, output: Path, config, now=None):
             "cover_url": cover_url, "body_url": body_url,
         })
     figures = render_figures(articles, output)
+    highlight_code(articles)
     figures.update(imported)
     for post in posts:
         if name := post["body_url"]:

@@ -102,6 +102,18 @@ def _attributes(spec):
     )}
 
 
+def _code_tree_path(block):
+    # 标签页在批量高亮前构建。文件路径可以来自围栏标题或首行文件名注释。
+    attrs = _attributes(block["meta"])
+    if attrs.get("frame") == "none":
+        return None
+    if "title" in attrs:
+        return attrs["title"]
+    first = block["code"].partition("\n")[0]
+    if match := re.fullmatch(r"(?:<!--|//|#|/\*)\s*([\w./-]+\.\w+)\s*(?:-->|\*/)?", first):
+        return match[1]
+
+
 def _grid(attrs, images):
     columns = attrs.get("columns", "")
     aspect = attrs.get("aspect", "")
@@ -166,10 +178,13 @@ def container(info, blocks):
         if group := _tabs(blocks, spec):
             return [group]
     elif kind == "code-tree":
-        if blocks and all(block["type"] == "code" and block["title"] for block in blocks):
+        if blocks and all(block["type"] == "code" for block in blocks):
+            paths = [_code_tree_path(block) for block in blocks]
+            if not all(paths):
+                return blocks
             return [{"type": "tabs", "id": "", "items": [
-                {"title": block["title"], "value": block["title"], "blocks": [block],
-                 "open": block["title"] == attrs.get("entry")} for block in blocks
+                {"title": path, "value": path, "blocks": [block],
+                 "open": path == attrs.get("entry")} for path, block in zip(paths, blocks)
             ]}]
     elif kind == "file-tree":
         if title:

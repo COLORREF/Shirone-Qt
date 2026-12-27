@@ -70,6 +70,12 @@ namespace Markdown
 
         struct Line
         {
+            struct Highlight
+            {
+                int start, end;
+                QString kind;
+            };
+            QList<Highlight> highlights;
             QTextLayout text;
             QJsonArray spans;
             QString label, mark;
@@ -78,30 +84,33 @@ namespace Markdown
             void format(const QFont &font, const QTextOption &option, bool dark)
             {
                 QList<QTextLayout::FormatRange> formats;
+                highlights.clear();
                 int start = 0;
                 for (const QJsonValue span: std::as_const(spans))
                 {
                     const int length = span["text"].toString().size();
                     QTextCharFormat style;
-                    auto ansiColor = [dark](const QJsonValue &value) {
-                        return value.isString() ? QColor(value.toString()) : ansi(value.toInt(), dark);
-                    };
-                    auto color =
-                        span["fg"].isUndefined() ? syntax(span["kind"].toString(), dark) : ansiColor(span["fg"]);
-                    if (span["dim"].toBool())
-                        color.setAlphaF(.6);
-                    style.setForeground(color);
-                    if (!span["bg"].isUndefined())
-                        style.setBackground(ansiColor(span["bg"]));
+                    const auto fg = span["fg"][dark ? 1 : 0].toString();
+                    const auto bg = span["bg"][dark ? 1 : 0].toString();
+                    style.setForeground(fg.isEmpty() ? foreground(dark) : QColor(fg));
+                    if (!bg.isEmpty())
+                        style.setBackground(QColor(bg));
                     if (span["bold"].toBool())
                         style.setFontWeight(QFont::Bold);
                     if (span["italic"].toBool())
                         style.setFontItalic(true);
                     if (span["underline"].toBool())
                         style.setFontUnderline(true);
-                    const QString markerType = span["mark"].toString();
-                    if (!markerType.isEmpty())
-                        style.setBackground(marker(markerType, dark, 65));
+                    if (span["strikethrough"].toBool())
+                        style.setFontStrikeOut(true);
+                    const QString kind = span["mark"].toString();
+                    if (!kind.isEmpty())
+                    {
+                        if (!highlights.isEmpty() && highlights.last().end == start && highlights.last().kind == kind)
+                            highlights.last().end += length;
+                        else
+                            highlights.append({start, start + length, kind});
+                    }
                     formats.append({start, length, style});
                     start += length;
                 }
@@ -109,6 +118,31 @@ namespace Markdown
                 text.setFont(font);
                 text.setTextOption(option);
                 text.setCacheEnabled(true);
+            }
+
+            // 同一标记可能横跨多个语法片段和软换行，按实际排版位置绘制，保留选择和复制偏移。
+            void drawHighlights(QPainter &p, const Style &style, int x, int step) const
+            {
+                for (const auto &highlight: highlights)
+                {
+                    const auto colors = marker(highlight.kind, style.dark);
+                    p.setBrush(colors.fill);
+                    p.setPen(QPen(colors.border, BorderWidth));
+                    const auto radius = MarkerRadiusRem * style.rem;
+                    for (int i = text.lineForTextPosition(highlight.start).lineNumber(); i < text.lineCount(); ++i)
+                    {
+                        const auto row = text.lineAt(i);
+                        if (row.textStart() >= highlight.end)
+                            break;
+                        const int start = qMax(row.textStart(), highlight.start);
+                        const int end = qMin(row.textStart() + row.textLength(), highlight.end);
+                        const qreal left = row.cursorToX(start), right = row.cursorToX(end);
+                        const qreal pad = MarkerRem * style.rem;
+                        const QRectF rect(x + left - pad, top + i * step + BorderWidth / 2, right - left + 2 * pad,
+                                          step - BorderWidth);
+                        p.drawRoundedRect(rect, radius, radius);
+                    }
+                }
             }
         };
     } // namespace
@@ -146,7 +180,7 @@ namespace Markdown
         QHash<int, int> sectionTops;
         QFont font;
         int width = -1, height = 0, overflow = 0;
-        int header = 0, step = 0, padding = 0, textLeft = 0;
+        int header = 0, step = 0, padding = 0, textLeft = 0, numberPadding = 0;
     };
 
     CodeBlock::CodeBlock(const QJsonObject &block, QWidget *parent) :
@@ -198,11 +232,12 @@ namespace Markdown
         d.padding = qRound(PaddingRem * style.rem);
         d.font = style.mono;
         d.font.setPixelSize(qRound(FontRem * style.rem));
+        d.font.setWeight(QFont::DemiBold);
         const QFontMetricsF metrics(d.font);
-        d.textLeft = d.padding;
-        if (d.numbers)
-            d.textLeft +=
-                qCeil(metrics.horizontalAdvance(QString::number(int(d.lines.size()) + d.start - 1))) + d.padding;
+        const auto ch = metrics.horizontalAdvance('0');
+        const auto digits = qMax(MinNumberDigits, QString::number(int(d.lines.size()) + d.start - 1).size());
+        d.numberPadding = qRound(NumberPaddingChars * ch);
+        d.textLeft = d.padding + (d.numbers ? qRound((digits + 2 * NumberPaddingChars) * ch) : 0);
 
         QTextOption option;
         option.setTextDirection(Qt::LeftToRight);
@@ -354,23 +389,30 @@ namespace Markdown
         if (d.header)
         {
             painter.fillRect(0, 0, width(), d.header, _style.codeHeader);
-            painter.setPen(_style.text);
-            painter.setFont(d.font);
-            const int left = d.terminal ? rem * 4 : rem;
+            QColor titleColor = titleForeground(_style.dark);
+            painter.setPen(titleColor);
+            QFont titleFont = d.font;
+            titleFont.setPointSizeF(TitleRem * rem * 72 / logicalDpiY());
+            titleFont.setLetterSpacing(QFont::AbsoluteSpacing, (TitleRem * rem - qRound(TitleRem * rem)) * .6);
+            painter.setFont(titleFont);
+            const qreal border = qFloor(BorderWidth * devicePixelRatioF()) / devicePixelRatioF();
+            const int left = d.terminal ? rem * 4 : rem + qRound(border);
             const int right = _toggle ? _toggle->x() : _copy->x();
             const auto title = painter.fontMetrics().elidedText(d.title, Qt::ElideRight, qMax(0, right - left - rem));
-            painter.drawText(QRect(left, 0, right - left, d.header), Qt::AlignVCenter, title);
+            const QRect titleRect(left, 0, right - left, d.header);
+            painter.drawText(titleRect, d.terminal ? Qt::AlignCenter : Qt::AlignVCenter, title);
             if (d.terminal)
             {
                 painter.setPen(Qt::NoPen);
-                painter.setBrush(_style.outline);
+                titleColor.setAlphaF(.15);
+                painter.setBrush(titleColor);
                 for (int i = 0; i < 3; ++i)
                     painter.drawEllipse(QPointF(rem * (1.25 + i), d.header / 2.), rem * .3, rem * .3);
             }
             else
             {
-                painter.fillRect(0, d.header - 2, painter.fontMetrics().horizontalAdvance(title) + 2 * rem, 2,
-                                 _style.primary);
+                const qreal tabWidth = painter.fontMetrics().horizontalAdvance(title) + 2 * rem;
+                painter.fillRect(QRectF(border, d.header - border, tabWidth, border), _style.primary);
             }
         }
         else if (!_style.compact && !d.language.isEmpty() && !underMouse() && !_copy->hasFocus() &&
@@ -402,31 +444,44 @@ namespace Markdown
             if (!line.bottom || line.bottom <= clip.top() || top > clip.bottom())
                 continue;
 
-            if (!line.mark.isEmpty())
+            const auto scale = devicePixelRatioF();
+            const qreal divider = qRound((x - d.padding) * scale) / scale;
+            const int height = line.bottom - top;
+            const bool marked = !line.mark.isEmpty();
+            if (marked)
             {
-                const auto accent = marker(line.mark, _style.dark);
-                painter.fillRect(0, top, width(), line.bottom - top, marker(line.mark, _style.dark, 32));
-                painter.fillRect(0, top, Metrics::Bar, line.bottom - top, accent);
-                QString label = line.label;
-                if (label.isEmpty())
-                    label = line.mark == "ins" ? "+" : line.mark == "del" ? "−" : "";
-                painter.setPen(accent);
-                if (longLabel)
+                const auto colors = marker(line.mark, _style.dark);
+                const qreal bar = MarkerRem * _style.rem;
+                painter.fillRect(0, top, width(), height, colors.fill);
+                painter.fillRect(QRectF(divider, top, bar, height), colors.border);
+                if (!line.label.isEmpty())
                 {
-                    const int available = width() - 2 * d.padding;
-                    painter.drawText(QRect(d.padding, top, available, d.step), Qt::AlignVCenter,
-                                     painter.fontMetrics().elidedText(label, Qt::ElideRight, available));
+                    const int available = longLabel ? width() - x - d.padding : d.padding;
+                    const auto label = painter.fontMetrics().elidedText(line.label, Qt::ElideRight, available);
+                    const QRectF badge(divider, top, painter.fontMetrics().horizontalAdvance(label) + _style.rem / 2,
+                                       d.step);
+                    painter.fillRect(badge, colors.border);
+                    painter.setPen(Qt::white);
+                    painter.drawText(badge, Qt::AlignCenter, label);
                 }
-                else
-                    painter.drawText(QRect(Metrics::Bar, top, d.padding - Metrics::Bar, d.step), Qt::AlignCenter,
-                                     label);
+                else if (colors.sign.isValid())
+                {
+                    painter.setPen(colors.sign);
+                    painter.drawText(QRectF(divider, top, d.padding, d.step), Qt::AlignCenter,
+                                     line.mark == "ins" ? "+" : "-");
+                }
             }
+            else if (d.numbers)
+                painter.fillRect(QRectF(divider, top, qFloor(BorderWidth * scale) / scale, height),
+                                 separator(_style.dark));
+
             if (d.numbers)
             {
-                painter.setPen(_style.muted);
-                painter.drawText(QRect(0, line.top, x - d.padding, d.step), Qt::AlignRight | Qt::AlignVCenter,
-                                 QString::number(i + d.start));
+                painter.setPen(marked ? foreground(_style.dark) : gutter(_style.dark));
+                painter.drawText(QRectF(0, line.top, divider - d.numberPadding, d.step),
+                                 Qt::AlignRight | Qt::AlignVCenter, QString::number(i + d.start));
             }
+            line.drawHighlights(painter, _style, x, d.step);
             QList<QTextLayout::FormatRange> selections;
             const int begin = qMax(0, qMin(_anchor, _cursor) - line.offset);
             const int end = qMin(int(line.text.text().size()), qMax(_anchor, _cursor) - line.offset);
@@ -446,7 +501,7 @@ namespace Markdown
         QPainter painter(this);
         painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
         QPainterPath frame;
-        const qreal radius = RadiusRem * _style.rem;
+        const qreal radius = RadiusRem * _style.rem + BorderWidth;
         frame.addRoundedRect(rect(), radius, radius);
         painter.setClipPath(frame);
         painter.fillPath(frame, _style.codeBackground);
