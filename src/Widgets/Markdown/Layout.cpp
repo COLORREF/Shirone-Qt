@@ -48,6 +48,10 @@ namespace Markdown
             else if (type == "image" || type == "grid")
             {
                 auto *gallery = new Gallery(node.data, view);
+                if (!gallery->isGrid())
+                    articleImages.append(gallery);
+                QObject::connect(gallery, &Gallery::activated, view,
+                                 [this, gallery](int index) { preview(gallery, index); });
                 QObject::connect(gallery, &Gallery::imageRequested, view, &View::imageRequested);
                 QObject::connect(gallery, &Gallery::heightChanged, view, [this] { reflow(); });
                 node.widget = gallery;

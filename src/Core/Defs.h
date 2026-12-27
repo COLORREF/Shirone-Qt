@@ -298,6 +298,18 @@ namespace UiMetrics
         EditCalendar,
         Copy,
         Toc,
+        More,
+        ZoomIn,
+        ZoomOut,
+        FitScreen,
+        Fullscreen,
+        FullscreenExit,
+        RotateLeft,
+        RotateRight,
+        FlipX,
+        FlipY,
+        Restart,
+        ActualSize,
         Count // 校验图标路径数量
     };
 
@@ -390,6 +402,18 @@ namespace UiMetrics
         "MaterialSymbols/edit-calendar-outline-rounded",
         "MaterialSymbols/content-copy-rounded",
         "MaterialSymbols/format-list-bulleted-rounded",
+        "MaterialSymbols/more-horiz",
+        "MaterialSymbols/zoom-in-rounded",
+        "MaterialSymbols/zoom-out-rounded",
+        "MaterialSymbols/fit-screen-rounded",
+        "MaterialSymbols/fullscreen-rounded",
+        "MaterialSymbols/fullscreen-exit-rounded",
+        "MaterialSymbols/rotate-left-rounded",
+        "MaterialSymbols/rotate-right-rounded",
+        "MaterialSymbols/flip-rounded",
+        "MaterialSymbols/flip-vertical-rounded",
+        "MaterialSymbols/restart-alt-rounded",
+        "MaterialSymbols/1x-mobiledata-rounded",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 

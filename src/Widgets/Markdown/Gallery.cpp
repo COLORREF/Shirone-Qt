@@ -1,6 +1,5 @@
 #include "Gallery.h"
 #include <QJsonObject>
-#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -21,105 +20,13 @@ namespace Markdown
         }
     } // namespace
 
-    // 使用宿主窗口内的遮罩，WASM 与桌面共用，不创建新的浏览器窗口。
-    class Lightbox final : public QWidget
+    QList<Photo> Gallery::photos() const
     {
-    public:
-        Lightbox(Gallery *gallery, int index) :
-            QWidget(gallery->window()),
-            _gallery(gallery),
-            _index(index)
-        {
-            setAttribute(Qt::WA_DeleteOnClose);
-            setFocusPolicy(Qt::StrongFocus);
-            setGeometry(parentWidget()->rect());
-            parentWidget()->installEventFilter(this);
-            connect(gallery, &QObject::destroyed, this, &QObject::deleteLater);
-            show();
-            raise();
-            setFocus();
-        }
-
-    private:
-        static constexpr int Button = 44;
-
-        bool eventFilter(QObject *object, QEvent *event) override
-        {
-            if (object == parentWidget() && event->type() == QEvent::Resize)
-                setGeometry(parentWidget()->rect());
-            return false;
-        }
-        QRect control(Icon icon) const
-        {
-            if (icon == Icon::Close)
-                return {width() - Button - Small, Small, Button, Button};
-            return {icon == Icon::Previous ? Small : width() - Button - Small, (height() - Button) / 2, Button, Button};
-        }
-        void paintEvent(QPaintEvent *) override
-        {
-            if (!_gallery)
-                return;
-            QPainter p(this);
-            p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-            p.fillRect(rect(), QColor(0, 0, 0, 222));
-            const auto &tile = _gallery->_tiles.at(_index);
-            const auto &s = _gallery->_style;
-            const auto bounds = rect().adjusted(Small, Button + Gap, -Small, -Button - Gap);
-            p.setFont(s.font);
-            p.setPen(Qt::white);
-            if (!tile.image.isNull())
-                p.drawImage(fitted(tile.image, bounds, true), tile.image);
-            else
-                p.drawText(bounds, Qt::AlignCenter | Qt::TextWordWrap, tile.loaded ? tile.alt : "…");
-            p.drawText(rect().adjusted(Gap, height() - Button - Gap, -Gap, 0), Qt::AlignCenter | Qt::TextWordWrap,
-                       tile.title.isEmpty() ? tile.alt : tile.title);
-            for (auto icon: {Icon::Close, Icon::Next, Icon::Previous})
-            {
-                if (icon != Icon::Close && _gallery->_tiles.size() == 1)
-                    continue;
-                const QRect r = control(icon);
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(0, 0, 0, 130));
-                p.drawEllipse(r);
-                s.icon(p, icon, r.adjusted(Small, Small, -Small, -Small), Qt::white);
-            }
-        }
-        void advance(int delta)
-        {
-            const int count = _gallery->_tiles.size();
-            _index = (_index + count + delta) % count;
-            _gallery->request(_index);
-            update();
-        }
-        void keyPressEvent(QKeyEvent *event) override
-        {
-            if (event->key() == Qt::Key_Escape)
-                close();
-            else if (event->key() == Qt::Key_Left)
-                advance(-1);
-            else if (event->key() == Qt::Key_Right)
-                advance(1);
-        }
-        void mousePressEvent(QMouseEvent *event) override
-        {
-            _start = event->pos();
-        }
-        void mouseReleaseEvent(QMouseEvent *event) override
-        {
-            const int dx = event->pos().x() - _start.x();
-            if (qAbs(dx) >= Button)
-                advance(dx > 0 ? -1 : 1);
-            else if (_gallery->_tiles.size() > 1 && control(Icon::Previous).contains(event->pos()))
-                advance(-1);
-            else if (_gallery->_tiles.size() > 1 && control(Icon::Next).contains(event->pos()))
-                advance(1);
-            else
-                close();
-        }
-        QPointer<Gallery> _gallery;
-        int _index;
-        QPoint _start;
-    };
+        QList<Photo> photos;
+        for (const auto &tile: _tiles)
+            photos.append({tile.url, tile.title.isEmpty() ? tile.alt : tile.title, tile.image});
+        return photos;
+    }
 
     Gallery::Gallery(const QJsonObject &block, QWidget *parent) :
         QWidget(parent),
@@ -199,8 +106,6 @@ namespace Markdown
             }
         }
         update();
-        if (_lightbox)
-            _lightbox->update();
         return bottom;
     }
 
@@ -210,7 +115,7 @@ namespace Markdown
         if (tile.requested || tile.loaded)
             return;
         tile.requested = true;
-        // 仅在进入视口或灯箱翻页时索取原图，避免大图集一次解码占满 WASM 内存。
+        // 仅在进入视口时索取原图，避免大图集一次解码占满 WASM 内存。
         QTimer::singleShot(0, this, [this, index] { emit imageRequested(_tiles[index].url); });
     }
 
@@ -228,15 +133,11 @@ namespace Markdown
                 emit heightChanged();
             }
             update(tile.frame);
-            if (_lightbox)
-                _lightbox->update();
         }
     }
 
     void Gallery::releaseOutside(const QRect &region)
     {
-        if (_lightbox)
-            return;
         for (auto &tile: _tiles)
             if (!tile.image.isNull() && !region.intersects(tile.frame))
             {
@@ -303,14 +204,12 @@ namespace Markdown
     }
     void Gallery::hideEvent(QHideEvent *)
     {
-        if (_lightbox)
-            _lightbox->close();
         releaseOutside({});
     }
     void Gallery::mouseReleaseEvent(QMouseEvent *event)
     {
         const int index = hit(event->pos());
         if (event->button() == Qt::LeftButton && index >= 0)
-            _lightbox = new Lightbox(this, index);
+            emit activated(index);
     }
 } // namespace Markdown

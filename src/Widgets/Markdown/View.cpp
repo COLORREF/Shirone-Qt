@@ -1,4 +1,5 @@
 #include "Layout.h"
+#include "Lightbox.h"
 #include "CodeBlock.h"
 #include "Gallery.h"
 #include "Table.h"
@@ -24,6 +25,9 @@ namespace Markdown
 
     void View::setBlocks(const QJsonArray &blocks)
     {
+        if (_layout->lightbox)
+            _layout->lightbox->close();
+        _layout->articleImages.clear();
         qDeleteAll(findChildren<QWidget *>(Qt::FindDirectChildrenOnly));
         auto &d = *_layout;
         d.visible.clear();
@@ -37,6 +41,8 @@ namespace Markdown
     {
         auto &d = *_layout;
         d.style = style;
+        if (d.lightbox)
+            d.lightbox->setStyle(style);
         for (auto *code: findChildren<CodeBlock *>())
             code->setStyle(style);
         d.reflow();
@@ -44,8 +50,36 @@ namespace Markdown
 
     void View::setImage(const QString &url, const QImage &image)
     {
+        if (_layout->lightbox)
+            _layout->lightbox->setImage(url, image);
         for (auto *gallery: findChildren<Gallery *>())
             gallery->setImage(url, image);
+    }
+
+    void View::Layout::preview(Gallery *source, int index)
+    {
+        QList<Photo> photos;
+        if (source->isGrid())
+            photos = source->photos();
+        else
+        {
+            // 解析顺序即正文顺序，封面也由宿主作为首个图片块传入。
+            for (auto *gallery: articleImages)
+            {
+                if (gallery == source)
+                    index = photos.size();
+                photos.append(gallery->photos());
+            }
+        }
+        lightbox = new Lightbox(view, style, std::move(photos), index, source->isGrid() ? 3 : 2);
+        connect(lightbox, &Lightbox::imageRequested, view, &View::imageRequested);
+        lightbox->open();
+    }
+
+    void View::hideEvent(QHideEvent *)
+    {
+        if (_layout->lightbox)
+            _layout->lightbox->close();
     }
 
     int View::anchorY(const QString &id) const

@@ -4,6 +4,7 @@
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
+#include "Core/DisplaySettings/DisplaySettings.h"
 #include "Widgets/Markdown/View.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QApplication>
@@ -25,6 +26,7 @@ namespace
         s.narrow = metrics.narrowArchive;
         s.singleColumn = metrics.singleImageColumn;
         s.dark = p.groupTheme().second == Theme::Dark;
+        s.reduceMotion = DisplaySettings::instance().options().reduceMotion;
         s.font = UiFont::make(s.rem);
         s.mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
         if (!UiFont::families.mono.isEmpty())
@@ -42,14 +44,31 @@ namespace
         s.outline = p[ColorRole::OutlineVariant];
         s.secondaryContainer = p[ColorRole::SecondaryContainer];
         s.onSecondaryContainer = p[ColorRole::OnSecondaryContainer];
-        s.selection = p[ColorRole::PrimaryContainer];
+        s.primaryContainer = p[ColorRole::PrimaryContainer];
+        s.selection = s.primaryContainer;
         s.inlineCode = p[s.dark ? ColorRole::SurfaceBright : ColorRole::SurfaceContainerLow];
         s.codeBackground = p[s.dark ? ColorRole::SurfaceDim : ColorRole::SurfaceContainerLow];
         s.codeHeader = p[s.dark ? ColorRole::SurfaceContainerLow : ColorRole::SurfaceContainer];
+        s.lowest = p[ColorRole::SurfaceContainerLowest];
+        s.low = p[ColorRole::SurfaceContainerLow];
+        s.container = p[ColorRole::SurfaceContainer];
+        s.inverseText = p[ColorRole::InverseOnSurface];
+        s.onPrimary = p[ColorRole::OnPrimary];
+        s.onPrimaryContainer = p[ColorRole::OnPrimaryContainer];
+        s.onSecondary = p[ColorRole::OnSecondary];
+        s.tertiaryContainer = p[ColorRole::TertiaryContainer];
+        s.onTertiary = p[ColorRole::OnTertiary];
+        s.onTertiaryContainer = p[ColorRole::OnTertiaryContainer];
+        s.errorContainer = p[ColorRole::ErrorContainer];
         s.icon = [](QPainter &painter, Markdown::Icon icon, const QRectF &rect, QColor color) {
             using Kind = SvgIcon::Kind;
-            constexpr Kind icons[] = {Kind::Copy,        Kind::Check,   Kind::ArrowDown, Kind::Close,
-                                      Kind::ChevronLeft, Kind::Chevron, Kind::Link};
+            constexpr Kind icons[] = {Kind::Copy,           Kind::Check,      Kind::ArrowDown,   Kind::Close,
+                                      Kind::ChevronLeft,    Kind::Chevron,    Kind::Link,        Kind::More,
+                                      Kind::ZoomIn,         Kind::ZoomOut,    Kind::FitScreen,   Kind::Fullscreen,
+                                      Kind::FullscreenExit, Kind::RotateLeft, Kind::RotateRight, Kind::FlipX,
+                                      Kind::FlipY,          Kind::Restart,    Kind::Play,        Kind::Pause,
+                                      Kind::GridView,       Kind::ActualSize};
+            static_assert(std::size(icons) == static_cast<int>(Markdown::Icon::Count));
             SvgIcon::paint(painter, icons[static_cast<int>(icon)], rect, color);
         };
         return s;
@@ -91,6 +110,7 @@ ArticlePage::ArticlePage(const Home::HomeData &data, QWidget *, QWidget *parent)
         url.setQuery(query);
         QApplication::clipboard()->setText(url.toString(QUrl::FullyEncoded));
     });
+    connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, this, &ArticlePage::refreshStyle);
     connect(&Palette::instance(), &Palette::appColorChange, this, &ArticlePage::refreshStyle);
     refreshStyle();
 }

@@ -17,17 +17,35 @@ namespace Markdown
         Close,
         Previous,
         Next,
-        Link
+        Link,
+        More,
+        ZoomIn,
+        ZoomOut,
+        FitScreen,
+        Fullscreen,
+        FullscreenExit,
+        RotateLeft,
+        RotateRight,
+        FlipX,
+        FlipY,
+        Restart,
+        Play,
+        Pause,
+        Thumbs,
+        ActualSize,
+        Count
     };
 
     // 由宿主提供字体、主题色和视口状态。渲染层不读取全局配置。
     struct Style
     {
         int rem = 16;
-        bool compact = false, singleColumn = false, narrow = false, dark = false;
+        bool compact = false, singleColumn = false, narrow = false, dark = false, reduceMotion = false;
         QFont font, mono;
         QColor text, muted, primary, secondary, tertiary, error, surface, high, highest, outline;
         QColor secondaryContainer, onSecondaryContainer, selection, inlineCode, codeBackground, codeHeader;
+        QColor lowest, low, container, inverseText, primaryContainer, onPrimary, onPrimaryContainer, onSecondary;
+        QColor tertiaryContainer, onTertiary, onTertiaryContainer, errorContainer;
         std::function<void(QPainter &, Icon, const QRectF &, QColor)> icon;
     };
 

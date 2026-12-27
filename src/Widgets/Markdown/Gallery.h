@@ -3,12 +3,15 @@
 #include "Style.h"
 #include <QImage>
 #include <QJsonArray>
-#include <QPointer>
 #include <QWidget>
 
 namespace Markdown
 {
-    class Lightbox;
+    struct Photo
+    {
+        QString url, caption;
+        QImage image;
+    };
 
     class Gallery final : public QWidget
     {
@@ -17,9 +20,15 @@ namespace Markdown
         explicit Gallery(const QJsonObject &block, QWidget *parent);
         int arrange(int width, const Style &style);
         void setImage(const QString &url, const QImage &image);
+        bool isGrid() const
+        {
+            return _columns > 0;
+        }
+        QList<Photo> photos() const;
         void releaseOutside(const QRect &region);
 
     signals:
+        void activated(int index);
         void imageRequested(const QString &url);
         void heightChanged();
 
@@ -39,7 +48,6 @@ namespace Markdown
             QImage image;
             bool requested = false, loaded = false;
         };
-        friend class Lightbox;
         void request(int index);
         int hit(QPoint pos) const;
 
@@ -49,6 +57,5 @@ namespace Markdown
         double _aspect;
         bool _contain;
         int _hover = -1;
-        QPointer<Lightbox> _lightbox;
     };
 } // namespace Markdown

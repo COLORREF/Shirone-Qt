@@ -5,9 +5,13 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QSet>
+#include <QPointer>
 
 namespace Markdown
 {
+    class Gallery;
+    class Lightbox;
+
     // 文档节点及子控件跨重排保留，文本位置、装饰和点击区域按当前宽度重新计算。
     class View::Layout
     {
@@ -42,6 +46,9 @@ namespace Markdown
 
         QList<Node> parse(const QJsonArray &blocks);
         void reflow();
+        void preview(Gallery *source, int index);
+        QList<Gallery *> articleImages;
+        QPointer<Lightbox> lightbox;
         int flow(QList<Node> &nodes, int x, int y, int width, bool compact = false);
         int paragraph(const QJsonObject &data, int x, int y, int width);
         int list(Node &node, int x, int y, int width);

@@ -65,6 +65,18 @@
         <file>icons/MaterialSymbols/edit-calendar-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/content-copy-rounded.svg</file>
         <file>icons/MaterialSymbols/format-list-bulleted-rounded.svg</file>
+        <file>icons/MaterialSymbols/more-horiz.svg</file>
+        <file>icons/MaterialSymbols/zoom-in-rounded.svg</file>
+        <file>icons/MaterialSymbols/zoom-out-rounded.svg</file>
+        <file>icons/MaterialSymbols/fit-screen-rounded.svg</file>
+        <file>icons/MaterialSymbols/fullscreen-rounded.svg</file>
+        <file>icons/MaterialSymbols/fullscreen-exit-rounded.svg</file>
+        <file>icons/MaterialSymbols/rotate-left-rounded.svg</file>
+        <file>icons/MaterialSymbols/rotate-right-rounded.svg</file>
+        <file>icons/MaterialSymbols/flip-rounded.svg</file>
+        <file>icons/MaterialSymbols/flip-vertical-rounded.svg</file>
+        <file>icons/MaterialSymbols/restart-alt-rounded.svg</file>
+        <file>icons/MaterialSymbols/1x-mobiledata-rounded.svg</file>
         <file>textures/starlight.svg</file>
         <file>textures/cyber-dots.svg</file>
         <file>textures/topography.svg</file>
