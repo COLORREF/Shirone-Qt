@@ -1,79 +1,69 @@
-#include "Core/Defs.h"
 #include "AnnouncementCard.h"
-#include "Widgets/CardControls/CardButton.h"
-#include "Core/UiFont.h"
 #include "Core/Paltette/Palette.h"
+#include "Core/UiFont.h"
+#include "Widgets/CardControls/CardButton.h"
+#include "Widgets/UiMotion.h"
+#include <QGraphicsOpacityEffect>
 #include <QLabel>
 #include <QVBoxLayout>
 
-namespace Metrics = UiMetrics::Announcement;
+namespace M = UiMetrics::Announcement;
 
-AnnouncementCard::AnnouncementCard(QWidget *parent) :
-    SidebarCard(QStringLiteral("公告"), parent)
+AnnouncementCard::AnnouncementCard(const Home::Announcement &data, QWidget *parent) :
+    SidebarCard(data.title.isEmpty() ? tr("公告") : data.title, parent)
 {
-    _text = new QLabel(this);
-    _text->setFont(UiFont::make(Metrics::FontSize));
-    _text->setWordWrap(true);
-    _text->setMinimumWidth(0);
-    _text->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    _text->setTextFormat(Qt::RichText);
-    const auto recolor = [this] {
-        QPalette palette = _text->palette();
+    if (!data.enabled || data.text.isEmpty())
+    {
+        hide();
+        return;
+    }
+    if (data.closable)
+    {
+        auto *close =
+            new CardButton(SvgIcon::Kind::Close, tr("关闭公告"), CardButton::Style::Plain, M::CloseSize, this);
+        addHeaderAction(close);
+        connect(close, &QAbstractButton::clicked, this, [this, id = data.id] { dismiss(id); });
+    }
+    auto *text = new QLabel(this);
+    text->setFont(UiFont::make(M::FontSize));
+    text->setWordWrap(true);
+    text->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    text->setTextFormat(Qt::RichText);
+    text->setText(QStringLiteral("<p style='line-height:%1px; margin:0'>%2</p>")
+                      .arg(M::LineHeight)
+                      .arg(data.text.toHtmlEscaped().replace("\n", "<br>")));
+    const auto refresh = [text] {
+        auto palette = text->palette();
         palette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
-        _text->setPalette(palette);
+        text->setPalette(palette);
     };
-    connect(&Palette::instance(), &Palette::appColorChange, _text, recolor);
-    recolor();
-    contentLayout->addWidget(_text);
-    contentLayout->setSpacing(Metrics::Gap);
-    auto *actions = new QHBoxLayout;
-    actions->setSpacing(Metrics::ActionGap);
-    _actionButton =
-        new CardButton(SvgIcon::Kind::Outward, QString(), CardButton::Style::TonalText, Metrics::ActionSize, this);
-    actions->addWidget(_actionButton);
-    actions->addStretch();
-    _closeButton = new CardButton(SvgIcon::Kind::Close, QStringLiteral("关闭公告"), CardButton::Style::Close,
-                                  Metrics::CloseSize, this);
-    actions->addWidget(_closeButton);
-    contentLayout->addLayout(actions);
-    connect(_closeButton, &QAbstractButton::clicked, this, [this] {
-        _dismissedId = _id;
-        applyVisibility();
-        emit dismissRequested(_id);
+    connect(&Palette::instance(), &Palette::appColorChange, text, refresh);
+    refresh();
+    contentLayout->addWidget(text);
+    if (data.hasAction && !data.actionLabel.isEmpty())
+    {
+        auto *link = addFooter(data.actionLabel, data.actionExternal);
+        connect(link, &QAbstractButton::clicked, this,
+                [this, url = QUrl(data.actionUrl)] { emit actionRequested(url); });
+    }
+}
+
+void AnnouncementCard::dismiss(const QString &id)
+{
+    setEnabled(false);
+    auto *fade = new QGraphicsOpacityEffect(this);
+    setGraphicsEffect(fade);
+    // 在原布局上裁切，避免收起过程中正文和按钮被压缩。
+    layout()->setEnabled(false);
+    auto *motion = new UiMotion(this, M::DismissMs, UiMetrics::Motion::Emphasized);
+    connect(motion, &UiMotion::valueChanged, this, [this, fade, initial = height()](const QVariant &value) {
+        const auto progress = value.toReal();
+        fade->setOpacity(progress);
+        setFixedHeight(qRound(initial * progress));
     });
-    connect(_actionButton, &QAbstractButton::clicked, this, [this] {
-        if (!_actionButton->property("actionUrl").toString().isEmpty())
-            emit actionRequested(_actionButton->property("actionUrl").toString());
+    connect(motion, &UiMotion::finished, this, [this, id] {
+        hide();
+        emit dismissRequested(id);
     });
-    setVisible(false);
-}
-
-void AnnouncementCard::setAnnouncement(const AnnouncementData &data)
-{
-    _enabled = data.enabled;
-    if (!data.title.isEmpty())
-        setTitle(data.title);
-    _id = data.id;
-    // 与参考实现一致：转义文本后按 1.6 倍行高渲染，避免把内容当作 HTML 执行。
-    const QString html = data.text.toHtmlEscaped().replace("\n", "<br>");
-    _text->setText(QStringLiteral("<p style='line-height:%1%; margin:0'>").arg(Metrics::LineHeightPercent) + html +
-                   "</p>");
-    _actionButton->setProperty("actionUrl", data.actionUrl);
-    _actionButton->setLabel(data.actionLabel);
-    _closeButton->setVisible(data.closable);
-    applyAction();
-    applyVisibility();
-}
-
-void AnnouncementCard::applyVisibility()
-{
-    // 同一条公告被关闭后保持隐藏；公告 id 变化时重新出现。
-    const bool dismissed = !_id.isEmpty() && _id == _dismissedId;
-    setVisible(_enabled && !dismissed);
-}
-
-void AnnouncementCard::applyAction()
-{
-    const bool hasAction = !_actionButton->text().isEmpty();
-    _actionButton->setVisible(hasAction);
+    motion->play(1, 0);
 }

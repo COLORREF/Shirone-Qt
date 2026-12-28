@@ -320,16 +320,15 @@ namespace UiMetrics
         PreviewStarlight,
         PreviewCyberDots,
         PreviewSakura,
+        AddressCard,
+        ArchiveChevron,
         Count // 校验图标路径数量
     };
 
     enum class ButtonStyle
     {
-        Plain,     // 朴素按钮
-        Filled,    // 填充背景按钮
-        TonalText, // 色调文本按钮
-        Close,     // 关闭按钮
-        Standard   // 标准按钮
+        Plain, // 朴素按钮
+        Filled // 填充背景按钮
     };
 
     enum class TypingState
@@ -434,6 +433,8 @@ namespace UiMetrics
         "TexturePreview/starlight",
         "TexturePreview/cyber-dots",
         "TexturePreview/sakura",
+        "FontAwesomeSolid/address-card",
+        "MaterialSymbols/keyboard-arrow-down",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 
@@ -693,42 +694,48 @@ namespace UiMetrics
     namespace Archive
     {
         inline constexpr int Small = 640; // 参考样式 bp-sm，与横幅 480px 断点独立
-        inline constexpr int Unit = 16;
         inline constexpr int PanelX = 32;
         inline constexpr int PanelY = 24;
         inline constexpr int NarrowPadding = 16;
-        inline constexpr int GroupGap = 24;
+        inline constexpr int StackedWidth = 480;
+        inline constexpr int PageTitle = 28;
+        inline constexpr int PageTitleHeight = 34;
+        inline constexpr int PageIcon = 32;
+        inline constexpr int SubtitleGap = 6;
+        inline constexpr int SubtitleHeight = 21;
+        inline constexpr int HeaderGap = 24;
         inline constexpr int RowGap = 12;
         inline constexpr int Inset = 8;
-        inline constexpr int DateWidth = 64;
-        inline constexpr int NarrowDateWidth = 56;
-        inline constexpr int CategoryLimit = 96;
-        inline constexpr int Dot = 6;
-        inline constexpr int BadgeHeight = 20;
+        inline constexpr int GroupInset = 16;
+        inline constexpr int RowPadding = 12;
+        inline constexpr int TextGap = 4;
+        inline constexpr int Title = 16;
+        inline constexpr int TitleHeight = 24;
+        inline constexpr int MetaHeight = 16;
+        inline constexpr int RowMinimum = 48;
+        inline constexpr int Outline = 1;
         inline constexpr int ChevronSize = 20;
-        inline constexpr int HoverShift = 4;
-        inline constexpr qreal NodeScale = 1.6;
+        inline constexpr int ChevronBox = 32;
         inline constexpr int SwitchGap = 2;
+        inline constexpr int SwitchHeight = 48;
         inline constexpr int SectionGap = 16;
-        inline constexpr int Radius = 12;
+        inline constexpr int Radius = 16;
         inline constexpr int ItemRadius = 8;
-        inline constexpr int BadgeRadius = 4;
-        inline constexpr int Ring = 3;
+        inline constexpr int PressRadius = 4;
         inline constexpr int Focus = 2;
         inline constexpr int CollapseMs = 240;
-        inline constexpr int ChevronMs = 150;
         inline constexpr qreal ChevronOpenAngle = 180.;
         inline constexpr int Heading = 22;
+        inline constexpr int HeadingHeight = 28;
         inline constexpr int Body = 14;
         inline constexpr int Label = 12;
-        inline constexpr int Badge = 11;
-        inline constexpr qreal TagFraction = .2;
-        inline constexpr qreal Hover = .05;
-        inline constexpr qreal Pressed = .10;
-        inline constexpr qreal HeaderRem = 3.75;
-        inline constexpr qreal RowRem = 2.5;
-        inline constexpr qreal IndexRem = 3.5;
-        inline constexpr qreal SwitchRem = 2;
+        inline constexpr qreal Hover = .08;
+        inline constexpr qreal Pressed = .12;
+        inline constexpr int CrumbHeight = 44;
+        inline constexpr int IndexHeight = 56;
+        inline constexpr int IndexIcon = 20;
+        inline constexpr int IndexBadge = 32;
+        inline constexpr int RuleWidth = 2;
         inline constexpr qreal EmptyRem = 11;
     }
 
@@ -774,107 +781,84 @@ namespace UiMetrics
 
     namespace Sidebar
     {
-        inline constexpr int StickyTop = 80;  // 侧栏吸顶偏移（对应Shirone的lg:top-20）
-        inline constexpr int ItemFont = 14;   // 条目字号
-        inline constexpr int ChipHeight = 32; // 胶囊条目高度
-        inline constexpr int RowHeight = 40;  // 列表行高
-
-        inline constexpr int ChipRadius = 16;                     // 胶囊圆角
-        inline constexpr int RowRadius = 12;                      // 列表行圆角
-        inline constexpr qreal ItemPressed = 0.12;                // 条目按下层不透明度
-        inline constexpr qreal ItemHover = 0.08;                  // 条目悬停层不透明度
-        inline constexpr int ChipInset = 12;                      // 胶囊绘制内缩
-        inline constexpr int ChipPadding = 2 * ChipInset;         // 胶囊内容内边距
-        inline constexpr int RowInset = 8;                        // 列表行内缩
-        inline constexpr int BadgeFont = 12;                      // 计数徽标字号
-        inline constexpr QFont::Weight BadgeWeight = QFont::Bold; // 计数徽标字重
-        inline constexpr int BadgeMinWidth = 32;                  // 徽标最小宽度
-        inline constexpr int BadgePadding = 16;                   // 徽标水平留白
-
-        inline constexpr int BadgeHeight = 28;                         // 徽标高度
-        inline constexpr int BadgeTop = (RowHeight - BadgeHeight) / 2; // 徽标顶部偏移
-        inline constexpr int BadgeRadius = 8;                          // 徽标圆角
-        inline constexpr int BadgeGap = 16;                            // 徽标与文字间距
-        inline constexpr int ItemFocusWidth = 2;                       // 条目焦点框线宽
-        inline constexpr int FooterFont = 14;                          // 底部按钮字号
-        inline constexpr int FooterHeight = 40;                        // 底部按钮高度
-        inline constexpr qreal FooterPressed = 0.12;                   // 底部按钮按下层不透明度
-        inline constexpr qreal FooterHover = 0.08;                     // 底部按钮悬停层不透明度
-        inline constexpr int FooterRadius = 12;                        // 底部按钮圆角
-        inline constexpr int FooterGap = 4;                            // 底部按钮图文间距
-        inline constexpr int FooterIcon = 18;                          // 底部按钮图标尺寸
-        inline constexpr int FooterFocusWidth = 2;                     // 底部按钮焦点框线宽
-        inline constexpr int TagFont = 12;                             // 标签字号
-        inline constexpr int TagHeight = 32;                           // 标签高度
-
-        inline constexpr int TagRadius = 16;                                  // 标签圆角
-        inline constexpr qreal TagPressed = 0.12;                             // 标签按下层不透明度
-        inline constexpr qreal TagHover = 0.08;                               // 标签悬停层不透明度
-        inline constexpr int TagLeft = 12;                                    // 标签文字左偏移
-        inline constexpr int TagPadding = 2 * TagLeft;                        // 标签内容留白
-        inline constexpr int TagRight = 8;                                    // 标签右侧留白
-        inline constexpr int TagFocusWidth = 2;                               // 标签焦点框线宽
-        inline constexpr int TagGap = 8;                                      // 标签间距
-        inline constexpr int Padding = 16;                                    // 卡片内边距
-        inline constexpr int HeaderHeight = 48;                               // 标题栏高度
-        inline constexpr int Gap = 2;                                         // 内容区间距
-        inline constexpr int AccentHeight = 16;                               // 标题色条高度
-        inline constexpr int AccentTop = 20;                                  // 色条顶部偏移
-        inline constexpr int AccentWidth = 4;                                 // 标题色条宽度
-        inline constexpr int AccentRadius = 2;                                // 色条圆角
-        inline constexpr int TitleFont = 16;                                  // 标题字号
-        inline constexpr int TitleLeft = 28;                                  // 标题左偏移
-        inline constexpr int TitleTop = 16;                                   // 标题顶部偏移
-        inline constexpr int TitleHeight = 24;                                // 标题文本高度
-        inline constexpr int CategoryGap = 8;                                 // 分类区间距
-        inline constexpr int CategoryRowGap = 2;                              // 分类行间距
-        inline constexpr int CategoryLimit = 5;                               // 默认展示的分类上限
-        inline constexpr int TagsGap = 8;                                     // 标签区间距
-        inline constexpr int TagLimit = 6;                                    // 默认展示的标签上限
-        inline constexpr int Radius = 16;                                     // 卡片圆角
-        inline constexpr int TagRowGap = 8;                                   // 标签换行间距
-        inline constexpr int TagRowAdvance = TagHeight + TagRowGap;           // 相邻标签行起点距离
-        inline constexpr int FooterIconSpace = FooterGap + FooterIcon;        // 底部图标预留宽度
-        inline constexpr int FooterIconTop = (FooterHeight - FooterIcon) / 2; // 底部图标顶部偏移
-        inline constexpr int TitleInsets = TitleLeft + Padding;               // 标题左右占位总宽
-        inline constexpr int WrapWidth = SidebarWidth - 2 * Padding;          // 标签换行可用宽度
-        inline constexpr QFont::Weight ItemWeight = QFont::Medium;            // 条目字重
-        inline constexpr QFont::Weight FooterWeight = QFont::DemiBold;        // 底部按钮字重
-        inline constexpr QFont::Weight TagWeight = QFont::Medium;             // 标签字重
-        inline constexpr QFont::Weight TitleWeight = QFont::DemiBold;         // 标题字重
+        inline constexpr int StickyTop = 80;
+        inline constexpr int Padding = 16;
+        inline constexpr int Gap = 2;
+        inline constexpr int HeaderGap = 8;
+        inline constexpr int TitleFont = 16;
+        inline constexpr int TitleHeight = 24;
+        inline constexpr int AccentHeight = 16;
+        inline constexpr int AccentWidth = 4;
+        inline constexpr int AccentRadius = 2;
+        inline constexpr QFont::Weight TitleWeight = QFont::DemiBold;
+        inline constexpr int FooterTop = 4;
+        inline constexpr int FooterHeight = 40;
+        inline constexpr int FooterGap = 8;
+        inline constexpr int FooterIcon = 18;
+        inline constexpr int FooterFont = 14;
+        inline constexpr int ItemFont = 14;
+        inline constexpr int ItemFocusWidth = 2;
+        inline constexpr qreal ItemPressed = .12;
+        inline constexpr qreal ItemHover = .08;
+        inline constexpr int RowHeight = 40;
+        inline constexpr int RowRadius = 12;
+        inline constexpr int RowInset = 8;
+        inline constexpr int RowPadding = 4;
+        inline constexpr int RowIcon = 20;
+        inline constexpr int RowLines = 2;
+        inline constexpr int LineHeight = 20;
+        inline constexpr int BadgeFont = 12;
+        inline constexpr int BadgeMinWidth = 32;
+        inline constexpr int BadgeHeight = 28;
+        inline constexpr int BadgeRadius = 8;
+        inline constexpr int BadgePadding = 16;
+        inline constexpr int CategoryLimit = 5;
+        inline constexpr int TagLimit = 6;
+        inline constexpr int WrapWidth = SidebarWidth - 2 * Padding;
     } // namespace Sidebar
 
-    namespace IconButton
+    namespace TagChip
     {
-        inline constexpr int StandardSize = 40;     // 标准按钮边长
-        inline constexpr int StandardIconSize = 20; // 标准图标边长
-    } // namespace IconButton
+        inline constexpr int Height = 32;
+        inline constexpr int Inset = 12;
+        inline constexpr int Padding = 4;
+        inline constexpr int Font = 14;
+        inline constexpr int Gap = 6;
+        inline constexpr int TouchGap = 16;
+        inline constexpr int IndexGap = 12;
+        inline constexpr int IndexRowGap = 8;
+        inline constexpr int BadgeMinWidth = 22;
+        inline constexpr int BadgeHeight = 18;
+        inline constexpr int BadgeFont = 11;
+        inline constexpr int BadgePadding = 8;
+    }
 
     namespace ProfileLinks
     {
-        inline constexpr int Gap = 8;       // 社交链接间距
-        inline constexpr int TopGap = 12;   // 链接区上方留白
-        inline constexpr int BottomGap = 4; // 链接区下方留白
-    } // namespace ProfileLinks
+        inline constexpr int Gap = 2;
+        inline constexpr int TopGap = 16;
+        inline constexpr int BottomGap = 4;
+        inline constexpr int Size = 44;
+        inline constexpr int Icon = 24;
+        inline constexpr int Radius = 8;
+        inline constexpr int PressRadius = 4;
+        inline constexpr int LabelInset = 12;
+        inline constexpr int LabelGap = 8;
+        inline constexpr int LabelFont = 14;
+    }
 
     namespace Profile
     {
-        inline constexpr qreal EdgeInset = 0.5;                  // 卡片边缘内缩
         inline constexpr int BioFontSize = 14;                   // 简介字号
         inline constexpr int BioLineHeight = 21;                 // 简介行高
         inline constexpr int NameFont = 22;                      // 昵称字号
         inline constexpr int NameHeight = 28;                    // 昵称高度
         inline constexpr int TextInset = 8;                      // 文本内缩
-        inline constexpr int AccentWidth = 20;                   // 装饰条宽度
-        inline constexpr int AccentHeight = 4;                   // 装饰条高度
-        inline constexpr int AvatarGap = 12;                     // 头像后间距
-        inline constexpr int NameGap = 4;                        // 昵称后间距
-        inline constexpr int BioGap = 8;                         // 简介后间距
+        inline constexpr int AvatarGap = 16;                     // 头像后间距
+        inline constexpr int NameGap = 6;                        // 昵称后间距
         inline constexpr int CompactTop = 16;                    // 紧凑布局顶部偏移
         inline constexpr int CompactAvatar = 176;                // 紧凑布局头像尺寸
         inline constexpr int Padding = 12;                       // 卡片内边距
-        inline constexpr int Radius = 16;                        // 卡片圆角
-        inline constexpr int AccentRadius = 2;                   // 装饰条圆角
         inline constexpr QFont::Weight NameWeight = QFont::Bold; // 昵称字重
     } // namespace Profile
 
@@ -1152,19 +1136,14 @@ namespace UiMetrics
 
     namespace Announcement
     {
-        inline constexpr int FontSize = 14;           // 公告字号
-        inline constexpr int Gap = 12;                // 内容间距
-        inline constexpr int ActionGap = 12;          // 操作按钮间距
-        inline constexpr int ActionSize = 32;         // 操作按钮尺寸
-        inline constexpr int CloseSize = 32;          // 关闭按钮尺寸
-        inline constexpr int LineHeightPercent = 160; // 公告行高百分比
+        inline constexpr int FontSize = 14;
+        inline constexpr int CloseSize = 32;
+        inline constexpr int LineHeight = 22;
+        inline constexpr int DismissMs = 240;
     } // namespace Announcement
 
     namespace Button
     {
-        inline constexpr int FontSize = 12;                         // 按钮字号
-        inline constexpr int TextHeight = 32;                       // 文本高度
-        inline constexpr int Radius = 12;                           // 按钮圆角
         inline constexpr qreal PressedOpacity = 0.12;               // 按下层不透明度
         inline constexpr qreal HoverOpacity = 0.08;                 // 悬停层不透明度
         inline constexpr int SmallMax = 20;                         // 小号按钮尺寸上限
@@ -1172,12 +1151,7 @@ namespace UiMetrics
         inline constexpr int MediumMax = 32;                        // 中号按钮尺寸上限
         inline constexpr int MediumIcon = 20;                       // 中号图标尺寸
         inline constexpr int LargeIcon = 24;                        // 大号图标尺寸
-        inline constexpr int TextLeft = 12;                         // 文字左侧留白
-        inline constexpr int TextRight = 32;                        // 文字右侧留白
-        inline constexpr int IconOffset = 28;                       // 图标偏移
         inline constexpr int FocusWidth = 2;                        // 焦点框线宽
-        inline constexpr int TextInsets = TextLeft + TextRight;     // 文字左右留白总量
-        inline constexpr QFont::Weight LabelWeight = QFont::Medium; // 按钮字重
     } // namespace Button
 
     namespace ScrollBar
@@ -1226,6 +1200,10 @@ namespace UiMetrics
 
     namespace Avatar
     {
+        inline constexpr int FeedbackIcon = 48;
+        inline constexpr qreal FeedbackScale = .9;
+        inline constexpr qreal HoverShade = .3;
+        inline constexpr qreal PressShade = .5;
         inline constexpr qreal Radius = 12.0;     // 头像圆角
         inline constexpr int ResizeDelayMs = 100; // 尺寸变化后的延迟刷新时间
     } // namespace Avatar

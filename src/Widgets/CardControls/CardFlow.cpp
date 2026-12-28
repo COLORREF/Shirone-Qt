@@ -1,0 +1,206 @@
+#include "CardFlow.h"
+#include "Core/Paltette/Palette.h"
+#include "Core/UiFont.h"
+#include <QKeyEvent>
+#include <QPainter>
+#include <QVBoxLayout>
+#include <QPointingDevice>
+
+namespace T = UiMetrics::TagChip;
+namespace M = UiMetrics::Sidebar;
+
+CardFlow::CardFlow(QWidget *parent, int columnGap, int rowGap, Qt::Alignment alignment) :
+    QWidget(parent),
+    _columnGap(columnGap),
+    _rowGap(rowGap),
+    _alignment(alignment)
+{
+    QSizePolicy policy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    policy.setHeightForWidth(true);
+    setSizePolicy(policy);
+}
+
+void CardFlow::add(QAbstractButton *button)
+{
+    _buttons.append(button);
+    updateGeometry();
+}
+
+QSize CardFlow::sizeHint() const
+{
+    return {M::WrapWidth, heightForWidth(M::WrapWidth)};
+}
+
+int CardFlow::heightForWidth(int width) const
+{
+    return arrange(width, false);
+}
+
+void CardFlow::resizeEvent(QResizeEvent *)
+{
+    // 外层卡片按内容固定高度，换行后需按实际宽度重新约束父布局。
+    setFixedHeight(arrange(width(), true));
+}
+
+int CardFlow::arrange(int width, bool place) const
+{
+    int y = 0, used = 0, lineHeight = 0;
+    QList<QPair<QAbstractButton *, QSize>> line;
+    const auto flush = [&] {
+        int x = _alignment == Qt::AlignHCenter ? (width - used) / 2 : 0;
+        for (const auto &[item, size]: line)
+        {
+            item->setGeometry(QRect(QPoint(x, y), size));
+            x += size.width() + _columnGap;
+        }
+        line.clear();
+    };
+    for (auto *button: _buttons)
+    {
+        const auto hint = button->sizeHint();
+        const int w = qMin(width, hint.width());
+        const int h = button->hasHeightForWidth() ? button->heightForWidth(w) : hint.height();
+        if (used && used + _columnGap + w > width)
+        {
+            if (place)
+                flush();
+            y += lineHeight + _rowGap;
+            used = lineHeight = 0;
+        }
+        if (place)
+            line.append({button, QSize(w, h)});
+        used += w + (used ? _columnGap : 0);
+        lineHeight = qMax(lineHeight, h);
+    }
+    if (place)
+        flush();
+    return y + lineHeight;
+}
+
+namespace
+{
+    class Chip final : public QAbstractButton
+    {
+    public:
+        Chip(QWidget *parent, const Home::TaxonomyItem &item, bool counted, int rem) :
+            QAbstractButton(parent),
+            _scale(qreal(rem) / UiMetrics::Viewport::NormalRem),
+            _count(counted ? QString::number(item.count) : QString())
+        {
+            setText(item.name);
+            setAccessibleName(counted ? item.name + " " + _count : item.name);
+            setFont(UiFont::make(px(T::Font), QFont::Medium));
+            setFocusPolicy(Qt::TabFocus);
+            setCursor(Qt::PointingHandCursor);
+            setAttribute(Qt::WA_Hover);
+            if (counted)
+                _badge = qMax(px(T::BadgeMinWidth),
+                              QFontMetrics(badgeFont(), this).horizontalAdvance(_count) + px(T::BadgePadding));
+            connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
+        }
+
+        QSize sizeHint() const override
+        {
+            return {qCeil(QFontMetricsF(font(), this).horizontalAdvance(text())) + reserved(), px(T::Height)};
+        }
+        bool hasHeightForWidth() const override
+        {
+            return true;
+        }
+        int heightForWidth(int width) const override
+        {
+            if (width >= sizeHint().width())
+                return px(T::Height);
+            const int room = qMax(1, width - reserved());
+            return qMax(px(T::Height),
+                        fontMetrics().boundingRect(QRect(0, 0, room, 0), Qt::TextWrapAnywhere, text()).height() +
+                            2 * px(T::Padding));
+        }
+
+    protected:
+        void keyPressEvent(QKeyEvent *event) override
+        {
+            if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+                return click();
+            QAbstractButton::keyPressEvent(event);
+        }
+        void paintEvent(QPaintEvent *) override
+        {
+            const auto &colors = Palette::instance();
+            const int inset = px(T::Inset);
+            const auto radius = height() / 2.;
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(Qt::NoPen);
+            p.setBrush(colors[isDown()       ? ColorRole::BtnRegularBgActive
+                              : underMouse() ? ColorRole::BtnRegularBgHover
+                                             : ColorRole::BtnRegularBg]);
+            p.drawRoundedRect(rect(), radius, radius);
+            if (underMouse() || hasFocus() || isDown())
+            {
+                auto layer = colors[ColorRole::Primary];
+                layer.setAlphaF(isDown() ? M::ItemPressed : M::ItemHover);
+                p.setBrush(layer);
+                p.drawRoundedRect(rect(), radius, radius);
+            }
+            if (hasFocus())
+            {
+                const int d = M::ItemFocusWidth / 2;
+                p.setPen(QPen(colors[ColorRole::Primary], M::ItemFocusWidth));
+                p.setBrush(Qt::NoBrush);
+                p.drawRoundedRect(rect().adjusted(d, d, -d, -d), radius, radius);
+            }
+            p.setPen(colors[ColorRole::BtnContent]);
+            const auto wrap = width() < sizeHint().width() ? Qt::TextWrapAnywhere : Qt::TextSingleLine;
+            p.drawText(QRect(inset, 0, width() - reserved(), height()), Qt::AlignCenter | wrap, text());
+            if (!_badge)
+                return;
+            const int h = px(T::BadgeHeight);
+            const QRect badge(width() - inset - _badge, (height() - h) / 2, _badge, h);
+            p.setPen(Qt::NoPen);
+            p.setBrush(colors[ColorRole::SecondaryContainer]);
+            p.drawRoundedRect(badge, h / 2., h / 2.);
+            p.setFont(badgeFont());
+            p.setPen(colors[ColorRole::OnSecondaryContainer]);
+            p.drawText(badge, Qt::AlignCenter, _count);
+        }
+
+    private:
+        int px(int value) const
+        {
+            return qRound(value * _scale);
+        }
+        QFont badgeFont() const
+        {
+            return UiFont::make(px(T::BadgeFont), QFont::DemiBold);
+        }
+        int reserved() const
+        {
+            return 2 * px(T::Inset) + (_badge ? _badge + px(T::IndexGap) : 0);
+        }
+        qreal _scale;
+        QString _count;
+        int _badge = 0;
+    };
+} // namespace
+
+TagCloud::TagCloud(const QList<Home::TaxonomyItem> &tags, Style style, int rem, QWidget *parent) :
+    QWidget(parent)
+{
+    const bool counted = style == Style::Index;
+    const auto px = [rem](int value) { return qRound(qreal(rem) * value / UiMetrics::Viewport::NormalRem); };
+    const bool touch = QPointingDevice::primaryPointingDevice()->type() == QInputDevice::DeviceType::TouchScreen;
+    auto *flow = new CardFlow(this, px(counted ? T::IndexGap : T::Gap),
+                              px(touch     ? T::TouchGap
+                                 : counted ? T::IndexRowGap
+                                           : T::Gap));
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(flow);
+    for (const auto &tag: tags)
+    {
+        auto *button = new Chip(flow, tag, counted, rem);
+        flow->add(button);
+        connect(button, &QAbstractButton::clicked, this, [this, id = tag.id] { emit tagRequested(id); });
+    }
+}

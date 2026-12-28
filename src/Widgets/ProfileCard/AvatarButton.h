@@ -6,6 +6,7 @@
 #define SHIRONE_QT_AVATARBUTTON_H
 
 #include <QPushButton>
+#include "Widgets/UiMotion.h"
 #include <QTimer>
 #include "ImageProcessing/ImageRenderCache.h"
 
@@ -39,6 +40,9 @@ private slots:
     void recalcSizeAndPixmap();
 
 private:
+    void updateFeedback();
+    UiMotion _feedback{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
+    qreal _progress = 0;
     ImageRenderCache _image;
     QTimer _resizeTimer;
 

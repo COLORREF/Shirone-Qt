@@ -102,7 +102,7 @@ SECTIONS = {
     }),
     "profile": ("个人资料", {
         "name": text("名称"), "bio": Field("简介", "multiline"), "avatar_url": Field("头像", "asset"),
-        "links": rows("社交平台", LINK, "请选择已打包的图标，链接仅用于原型展示"),
+        "links": rows("社交平台", LINK, "请选择已打包的图标，地址留空时仅展示图标"),
     }),
     "announcement": ("公告", {
         "id": text("标识"), "enabled": Field("启用", "bool"), "title": Field("标题"),

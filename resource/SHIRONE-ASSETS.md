@@ -4,7 +4,8 @@
   `@iconify-json/fa7-brands` 1.2.4 提取，供资料卡三个社交按钮使用。
   作者、上游和 CC BY 4.0 许可链接见该目录的 README.md；保留原始路径，统一由 SvgIcon 着色。
 
-- `icons/FontAwesomeSolid/arrow-rotate-left.svg` 由参考项目依赖 `@iconify-json/fa7-solid` 1.2.5 提取，保留原始路径并由 SvgIcon 着色。[Font Awesome Free](https://fontawesome.com/) 由 Fonticons, Inc. 制作，图标使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
+- `icons/MaterialSymbols/keyboard-arrow-down.svg` 从参考项目锁定的 `@iconify-json/material-symbols` 1.2.102 提取，用于归档分组，遵循 Apache-2.0 许可。
+- `icons/FontAwesomeSolid/arrow-rotate-left.svg` 和 `address-card.svg` 由参考项目依赖 `@iconify-json/fa7-solid` 1.2.5 提取，保留原始路径并由 SvgIcon 着色。[Font Awesome Free](https://fontawesome.com/) 由 Fonticons, Inc. 制作，图标使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
 
 - `textures/` 下的五种页面 SVG 蒙版对应参考项目 `15242f73` 的 `src/styles/textures.css`。PageTexture 将蒙版按设备像素比栅格化一次，使用主题色渐变合成固定在视口上的背景。正文与页脚共用同一份缓存。三个 `preview-*.svg` 来自参考项目的 `DisplaySettings.svelte`，等高线和波浪线预览直接复用页面蒙版。
 

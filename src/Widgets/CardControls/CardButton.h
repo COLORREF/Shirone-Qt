@@ -14,9 +14,6 @@ public:
 
     void setIconKind(SvgIcon::Kind icon);
 
-    // TonalText 带内联文字：文字或字体变化时同步重算宽度，避免沿用构造时的尺寸把文字裁掉。
-    void setLabel(const QString &label);
-
 protected:
     void paintEvent(QPaintEvent *event) override;
 
@@ -24,11 +21,7 @@ protected:
 
     void leaveEvent(QEvent *event) override;
 
-    void changeEvent(QEvent *event) override;
-
 private:
-    void updateTextMetrics();
-
     SvgIcon::Kind _icon;
     Style _style;
 };

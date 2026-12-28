@@ -20,7 +20,7 @@
 #include "Widgets/FooterBar/FooterBar.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
-#include "Widgets/SeriesCard/SeriesCard.h"
+#include <QDesktopServices>
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include "Widgets/SiteStatsCard/SiteStatsCard.h"
 #include "Widgets/StickyRegion/StickyRegion.h"
@@ -60,10 +60,11 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     _leftSticky(new StickyRegion(_leftBar)),
     _tocRegion(new StickyRegion(_rightBar)),
     _postList(data.postList),
-    _announcementCard(new AnnouncementCard(_leftBar)),
-    _categoriesCard(new CategoriesCard({}, _leftBar)),
-    _seriesCard(new SeriesCard({}, _leftBar)),
-    _tagsCard(new TagsCard({}, _leftBar)),
+    _announcementCard(new AnnouncementCard(data.announcement, _leftBar)),
+    _categoriesCard(
+        new DirectoryCard(DirectoryCard::Kind::Categories, data.categories, data.sidebar.categoryLimit, _leftBar)),
+    _seriesCard(new DirectoryCard(DirectoryCard::Kind::Series, data.series, data.sidebar.seriesLimit, _leftBar)),
+    _tagsCard(new DirectoryCard(DirectoryCard::Kind::Tags, data.tags, data.sidebar.tagLimit, _leftBar)),
     _categoryBar(new CategoryBar(_middleBar)),
     _footer(new FooterBar(data.footer, _middleBar)),
     _texture(new PageTexture(this)),
@@ -132,10 +133,13 @@ void ContentWidget::setScrollArea(QScrollArea *area)
         const auto &metrics = SizeManager::manager()->metrics();
         return _article->mapTo(area->widget(), QPoint()).y() - metrics.topBarHeight - metrics.rootFontSize();
     };
-    connect(_article, &ArticlePage::scrollRequested, this, [this, origin](int y) {
-        if (currentArticle())
-            emit scrollRequested(origin() + y);
-    }, Qt::QueuedConnection);
+    connect(
+        _article, &ArticlePage::scrollRequested, this,
+        [this, origin](int y) {
+            if (currentArticle())
+                emit scrollRequested(origin() + y);
+        },
+        Qt::QueuedConnection);
     const auto track = [this, area, origin] {
         if (currentArticle())
             _article->updateScroll(area->verticalScrollBar()->value() - origin());
@@ -291,9 +295,8 @@ void ContentWidget::buildUi(const Home::HomeData &data)
         placeFooter();
         updatePostStatus();
     });
-    connect(_archive, &ArchivePage::navigationRequested, this, [this](ArchivePage::View view, const QString &id) {
-        navigateArchive(view, id, ScrollPolicy::Preserve);
-    });
+    connect(_archive, &ArchivePage::navigationRequested, this,
+            [this](ArchivePage::View view, const QString &id) { navigateArchive(view, id, ScrollPolicy::Preserve); });
     middle->addWidget(_pages);
     middle->addStretch();
 
@@ -339,18 +342,16 @@ void ContentWidget::connectInteractions()
     // 栏内切换保留阅读位置。跨区域导航和分页在新内容就绪后回顶。
     connect(_categoryBar, &CategoryBar::categorySelected, this,
             [this](const QString &id) { navigateArchive(ArchivePage::View::Category, id, ScrollPolicy::Preserve); });
-    connect(_categoriesCard, &CategoriesCard::itemActivated, this, &ContentWidget::selectCategory);
-    connect(_categoriesCard, &CategoriesCard::viewAllRequested, this,
+    connect(_categoriesCard, &DirectoryCard::itemActivated, this, &ContentWidget::selectCategory);
+    connect(_categoriesCard, &DirectoryCard::viewAllRequested, this,
             [this] { navigateArchive(ArchivePage::View::Categories); });
-    connect(_seriesCard, &CategoriesCard::itemActivated, this, [](const QString &seriesId) {
-        // 系列目标页面尚未实现。
-        qInfo() << "系列筛选尚未实现:" << seriesId;
-    });
-    connect(_seriesCard, &CategoriesCard::viewAllRequested, this, [] { qInfo() << "系列总览页尚未实现，暂不跳转"; });
-    connect(_tagsCard, &TagsCard::tagActivated, this,
+    connect(_seriesCard, &DirectoryCard::itemActivated, this,
+            [this](const QString &id) { navigateArchive(ArchivePage::View::Series, id); });
+    connect(_seriesCard, &DirectoryCard::viewAllRequested, this,
+            [this] { navigateArchive(ArchivePage::View::SeriesIndex); });
+    connect(_tagsCard, &DirectoryCard::itemActivated, this,
             [this](const QString &id) { navigateArchive(ArchivePage::View::Tag, id); });
-    connect(_tagsCard, &TagsCard::viewAllRequested, this,
-            [this] { navigateArchive(ArchivePage::View::Tags); });
+    connect(_tagsCard, &DirectoryCard::viewAllRequested, this, [this] { navigateArchive(ArchivePage::View::Tags); });
     connect(_pagination, &Pagination::pageRequested, this,
             [this](int number) { navigateHome(number, ScrollPolicy::Top); });
     connect(_postContainer, &PostListWidget::pageSelected, this, &ContentWidget::showPosts);
@@ -361,8 +362,7 @@ void ContentWidget::connectInteractions()
             [this](const QString &id) { navigateArchive(ArchivePage::View::Tag, id); });
     connect(_announcementCard, &AnnouncementCard::dismissRequested, this,
             [](const QString &announcementId) { qInfo() << "公告已在本次会话中关闭:" << announcementId; });
-    connect(_announcementCard, &AnnouncementCard::actionRequested, this,
-            [](const QString &announcementId) { qInfo() << "公告动作目标不在本阶段范围:" << announcementId; });
+    connect(_announcementCard, &AnnouncementCard::actionRequested, this, &ContentWidget::followSidebarLink);
 }
 
 // 卡片可在三个区域之间移动。仅在使用时构造会发起图片请求的资料卡和音乐卡。
@@ -384,6 +384,7 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
             {
                 _profileCard = new ProfileCard(data.profile, layout->parentWidget());
                 _profileCard->setObjectName("profileCard");
+                connect(_profileCard, &ProfileCard::linkRequested, this, &ContentWidget::followSidebarLink);
                 card = _profileCard;
             }
             if (id == "music" && data.music.enabled)
@@ -417,9 +418,7 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
 
 void ContentWidget::applyHome(const Home::HomeData &data)
 {
-    updateAnnouncement(data.announcement);
     _categoryBar->setCategories(data.categories);
-    updateDirectory(data);
     updateStats(data.stats, data.sidebar.statistics);
     _categoryBar->setSelectedCategory({});
     _calendarCard->setData(data.calendarDays, data.today);
@@ -612,43 +611,20 @@ void ContentWidget::layoutPosts()
     }
 }
 
-void ContentWidget::updateAnnouncement(const Home::Announcement &announcement)
+void ContentWidget::followSidebarLink(const QUrl &url)
 {
-    AnnouncementData data;
-    data.id = announcement.id;
-    data.title = announcement.title;
-    data.text = announcement.text;
-    data.closable = announcement.closable;
-    data.enabled = announcement.enabled;
-    if (announcement.hasAction)
-    {
-        data.actionLabel = announcement.actionLabel;
-        data.actionUrl = announcement.actionUrl;
-    }
-    _announcementCard->setAnnouncement(data);
-}
-
-void ContentWidget::updateDirectory(const Home::HomeData &data)
-{
-    QList<CategoryItem> categories;
-    categories.reserve(data.categories.size());
-    for (const Home::TaxonomyItem &category: data.categories)
-        categories.append({category.id, category.name, category.count});
-    _categoriesCard->setItems(categories, data.sidebar.categoryLimit);
-
-    QList<CategoryItem> series;
-    series.reserve(data.series.size());
-    for (const Home::TaxonomyItem &item: data.series)
-        series.append({item.id, item.name, item.count});
-    _seriesCard->setItems(series, data.sidebar.seriesLimit);
-
-    // 标签保留稳定 id 供后续筛选使用，显示名只用于展示。
-    QList<TagItem> tags;
-    tags.reserve(data.tags.size());
-    for (const Home::TaxonomyItem &tag: data.tags)
-        tags.append({tag.id, tag.name});
-    _tagsCard->setTags(tags, data.sidebar.tagLimit);
-    _tagsCard->setVisible(!tags.isEmpty());
+    if (url.scheme() == "https" || url.scheme() == "http")
+        QDesktopServices::openUrl(url);
+    else if (url.path() == "/")
+        showHome();
+    else if (url.path() == "/archive/")
+        showArchive();
+    else if (url.path() == "/categories/")
+        navigateArchive(ArchivePage::View::Categories);
+    else if (url.path() == "/tags/")
+        navigateArchive(ArchivePage::View::Tags);
+    else if (url.path() == "/series/")
+        navigateArchive(ArchivePage::View::SeriesIndex);
 }
 
 void ContentWidget::updateStats(const Home::Stats &stats, const QStringList &order)

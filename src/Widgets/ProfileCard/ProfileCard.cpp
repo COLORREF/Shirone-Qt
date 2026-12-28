@@ -7,9 +7,11 @@
 #include "Core/AppResources/AppResources.h"
 #include "Core/Defs.h"
 #include "Core/Paltette/Palette.h"
-#include "Core/Theme/ThemeModeController.h"
 #include "Core/UiFont.h"
-#include "Widgets/CardControls/CardButton.h"
+#include "Widgets/CardControls/CardFlow.h"
+#include "Widgets/RoundedRect.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
+#include <QKeyEvent>
 
 #include <QLabel>
 #include <QPainter>
@@ -19,21 +21,96 @@
 
 namespace Metrics = UiMetrics::Profile;
 
+namespace
+{
+    namespace L = UiMetrics::ProfileLinks;
+    class ProfileLink final : public QAbstractButton
+    {
+    public:
+        ProfileLink(QWidget *parent, SvgIcon::Kind icon, const QString &label, bool first, bool last) :
+            QAbstractButton(parent),
+            _icon(icon),
+            _first(first),
+            _last(last)
+        {
+            setAccessibleName(label);
+            setToolTip(label);
+            setFocusPolicy(Qt::TabFocus);
+            setCursor(Qt::PointingHandCursor);
+            setAttribute(Qt::WA_Hover);
+            if (first && last)
+            {
+                setText(label);
+                setFont(UiFont::make(L::LabelFont, QFont::Bold));
+            }
+        }
+        QSize sizeHint() const override
+        {
+            return {text().isEmpty()
+                        ? L::Size
+                        : 2 * L::LabelInset + L::Icon + L::LabelGap + fontMetrics().horizontalAdvance(text()),
+                    L::Size};
+        }
+
+    protected:
+        void keyPressEvent(QKeyEvent *event) override
+        {
+            if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+                return click();
+            QAbstractButton::keyPressEvent(event);
+        }
+        void paintEvent(QPaintEvent *) override
+        {
+            const auto &colors = Palette::instance();
+            const auto ink = colors[ColorRole::OnSurface];
+            const auto inner = isDown() ? L::PressRadius : L::Radius;
+            const int left = _first ? height() / 2 : inner, right = _last ? height() / 2 : inner;
+            const auto path = UiShape::corners(rect(), left, right, right, left);
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            if (text().isEmpty())
+                p.fillPath(path, colors[ColorRole::SurfaceContainerHighest]);
+            if (isDown() || underMouse() || hasFocus())
+            {
+                auto tint = ink;
+                tint.setAlphaF(isDown() ? UiMetrics::Button::PressedOpacity : UiMetrics::Button::HoverOpacity);
+                p.fillPath(path, tint);
+            }
+            if (hasFocus())
+            {
+                p.setPen(QPen(colors[ColorRole::Primary], UiMetrics::Button::FocusWidth));
+                p.drawPath(path);
+            }
+            const int x = text().isEmpty() ? (width() - L::Icon) / 2 : L::LabelInset;
+            SvgIcon::paint(p, _icon, QRect(x, (height() - L::Icon) / 2, L::Icon, L::Icon), ink);
+            if (!text().isEmpty())
+            {
+                const auto label = rect().adjusted(x + L::Icon + L::LabelGap, 0, -L::LabelInset, 0);
+                p.setPen(ink);
+                p.drawText(label, Qt::AlignVCenter, fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
+            }
+        }
+
+    private:
+        SvgIcon::Kind _icon;
+        bool _first, _last;
+    };
+} // namespace
+
 ProfileCard::ProfileCard(QWidget *parent) :
     ProfileCard(AppResources::instance().home().profile, parent)
 {}
 
 ProfileCard::ProfileCard(const Home::Profile &profile, QWidget *parent) :
-    QWidget(parent),
+    ShironeCard(parent),
     _cardLayout(new QVBoxLayout(this)),
     _avatar(new AvatarButton(this)),
     _name(new QLabel(this)),
-    _bio(new QLabel(this)),
-    _accent(new QWidget(this))
+    _bio(new QLabel(this))
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
-    setAttribute(Qt::WA_TranslucentBackground, false);
-    setAutoFillBackground(false);
+    setBorderVisible(false);
+    _name->setTextFormat(Qt::PlainText);
     _avatar->setObjectName(QStringLiteral("avatarButton"));
 
     _cardLayout->setContentsMargins(Metrics::Padding, Metrics::Padding, Metrics::Padding, Metrics::Padding);
@@ -49,43 +126,29 @@ ProfileCard::ProfileCard(const Home::Profile &profile, QWidget *parent) :
     // The info area has an additional 8px horizontal inset in Profile.astro.
     _name->setContentsMargins(Metrics::TextInset, 0, Metrics::TextInset, 0);
     _bio->setContentsMargins(Metrics::TextInset, 0, Metrics::TextInset, 0);
-    _accent->setFixedSize(Metrics::AccentWidth, Metrics::AccentHeight);
     _cardLayout->addSpacing(Metrics::AvatarGap);
     _cardLayout->addWidget(_name);
     _cardLayout->addSpacing(Metrics::NameGap);
-    _cardLayout->addWidget(_accent, 0, Qt::AlignHCenter);
-    _cardLayout->addSpacing(Metrics::BioGap);
     // Rich text supplies the CSS line-height without embedding colors in the text.
     _bio->setTextFormat(Qt::RichText);
     _cardLayout->addWidget(_bio);
     if (!profile.links.isEmpty())
-        _cardLayout->addSpacing(UiMetrics::ProfileLinks::TopGap);
-    auto *links = new QHBoxLayout;
-    links->setContentsMargins(0, 0, 0, 0);
-    links->setSpacing(UiMetrics::ProfileLinks::Gap);
-    links->addStretch();
-    for (const auto &link: profile.links)
     {
-        const auto &name = link.label;
-        const auto icon = link.icon;
-        auto *button =
-            new CardButton(icon, name, CardButton::Style::Standard, UiMetrics::IconButton::StandardSize, this);
-        button->setObjectName(QStringLiteral("profileLink%1").arg(name));
-        if (!link.url.isEmpty())
+        _cardLayout->addSpacing(L::TopGap);
+        auto *links = new CardFlow(this, L::Gap, L::Gap, Qt::AlignHCenter);
+        for (int i = 0; i < profile.links.size(); ++i)
         {
-            button->setToolTip(link.url.toDisplayString());
-            connect(button, &QAbstractButton::clicked, this, [this, url = link.url] { emit linkRequested(url); });
+            const auto &link = profile.links[i];
+            auto *button = new ProfileLink(links, link.icon, link.label, i == 0, i + 1 == profile.links.size());
+            button->setObjectName("profileLink" + link.label);
+            if (!link.url.isEmpty())
+                connect(button, &QAbstractButton::clicked, this, [this, url = link.url] { emit linkRequested(url); });
+            links->add(button);
         }
-        links->addWidget(button);
+        _cardLayout->addWidget(links);
     }
-    links->addStretch();
-    _cardLayout->addLayout(links);
-    _cardLayout->addSpacing(UiMetrics::ProfileLinks::BottomGap);
+    _cardLayout->addSpacing(L::BottomGap);
 
-    // 色相 / 主题切换 → 重绘
-    connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ProfileCard::update));
-    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,
-            QOverload<>::of(&ProfileCard::update));
     connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::updateColors);
     updateColors();
     auto &resources = AppResources::instance();
@@ -126,22 +189,6 @@ void ProfileCard::resizeEvent(QResizeEvent *event)
     updateAvatarSize();
 }
 
-// ── 绘制圆角卡片背景 + 边框（颜色直接从 Palette 获取） ──
-void ProfileCard::paintEvent(QPaintEvent *event)
-{
-    Q_UNUSED(event);
-
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::RenderHint::Antialiasing);
-
-    const QRectF r = rect().toRectF().adjusted(0, 0, -Metrics::EdgeInset, -Metrics::EdgeInset);
-
-    // 背景
-    QPainterPath bgPath;
-    bgPath.addRoundedRect(r, Metrics::Radius, Metrics::Radius);
-    painter.fillPath(bgPath, Palette::instance()[ColorRole::CardBg]);
-}
-
 void ProfileCard::updateAvatarSize()
 {
     const int available = qMax(1, width() - 2 * Metrics::Padding);
@@ -165,10 +212,6 @@ void ProfileCard::updateColors()
     QPalette bioPalette = _bio->palette();
     bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
     _bio->setPalette(bioPalette);
-    _accent->setStyleSheet(QStringLiteral("background-color:%1; border-radius:%2px;")
-                               .arg(Palette::instance()[ColorRole::Primary].name())
-                               .arg(Metrics::AccentRadius));
-
     update();
 }
 

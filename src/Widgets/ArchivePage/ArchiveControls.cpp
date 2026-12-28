@@ -1,9 +1,13 @@
 #include "ArchiveControls.h"
-#include "Widgets/UiMotion.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
+#include "Widgets/RoundedRect.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
+#include "Widgets/UiMotion.h"
+#include <QButtonGroup>
+#include <QKeyEvent>
 #include <QPainter>
+#include <QTextLayout>
 
 namespace ArchiveControls
 {
@@ -13,16 +17,18 @@ namespace ArchiveControls
     class Button : public QAbstractButton
     {
     public:
-        Button(QWidget *parent, Scale scale, const QString &label, qreal heightRem) :
+        Button(QWidget *parent, Scale scale, const QString &label, int height = 0) :
             QAbstractButton(parent),
             s(scale)
         {
             setText(label);
             setAccessibleName(label);
-            setFixedHeight(qRound(s.rem * heightRem));
-            setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+            if (height)
+                setFixedHeight(s.px(height));
             setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
+            setFocusPolicy(Qt::TabFocus);
+            setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+            setAttribute(Qt::WA_Hover);
             connect(&colors, &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
         }
 
@@ -31,28 +37,42 @@ namespace ArchiveControls
         Palette &colors = Palette::instance();
         bool active() const
         {
-            return underMouse() || hasFocus() || isDown();
+            return underMouse() || isDown() || hasFocus();
+        }
+        void keyPressEvent(QKeyEvent *event) override
+        {
+            if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+                return click();
+            QAbstractButton::keyPressEvent(event);
         }
         virtual void draw(QPainter &p) = 0;
-
-        void paintEvent(QPaintEvent *) override
+        virtual QPainterPath shape() const
+        {
+            QPainterPath path;
+            path.addRoundedRect(rect(), s.px(M::ItemRadius), s.px(M::ItemRadius));
+            return path;
+        }
+        void paintEvent(QPaintEvent *) final
         {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing);
             p.setPen(Qt::NoPen);
+            p.save();
+            draw(p);
+            p.restore();
             if (active())
             {
-                auto layer = colors[ColorRole::OnSurface];
-                layer.setAlphaF(isDown() ? M::Pressed : M::Hover);
-                p.setBrush(layer);
-                p.drawRoundedRect(rect(), M::ItemRadius, M::ItemRadius);
-            }
-            draw(p);
-            if (hasFocus())
-            {
-                p.setBrush(Qt::NoBrush);
-                p.setPen(QPen(colors[ColorRole::Secondary], M::Focus));
-                p.drawRoundedRect(rect().adjusted(1, 1, -1, -1), M::ItemRadius, M::ItemRadius);
+                auto state = colors[ColorRole::Primary];
+                state.setAlphaF(isDown() ? M::Pressed : M::Hover);
+                const auto path = shape();
+                p.fillPath(path, state);
+                if (hasFocus())
+                {
+                    p.setClipPath(path);
+                    p.setPen(QPen(colors[ColorRole::Primary], 2 * M::Focus));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawPath(path);
+                }
             }
         }
 
@@ -69,84 +89,169 @@ namespace ArchiveControls
     class Segment final : public Button
     {
     public:
-        using Button::Button;
+        Segment(QWidget *parent, Scale scale, const QString &title) :
+            Button(parent, scale, title, M::SwitchHeight)
+        {
+            setCheckable(true);
+            connect(&_motion, &UiMotion::valueChanged, this, [this](const QVariant &v) {
+                _roundness = v.toReal();
+                update();
+            });
+            connect(this, &QAbstractButton::toggled, this, [this](bool checked) {
+                if (isVisible())
+                    _motion.play(_roundness, checked ? 1. : 0.);
+                else
+                    _roundness = checked ? 1 : 0;
+            });
+        }
+
+        QPainterPath shape() const override
+        {
+            const auto outer = height() / 2.;
+            const auto base = s.px(isDown() ? M::PressRadius : M::ItemRadius);
+            const auto inner = base + (outer - base) * _roundness;
+            const auto items = group()->buttons();
+            const auto l = items.first() == this ? outer : inner, r = items.last() == this ? outer : inner;
+            return UiShape::corners(rect(), l, r, r, l);
+        }
+
         void draw(QPainter &p) override
         {
+            p.fillPath(shape(),
+                       colors[isChecked() ? ColorRole::SecondaryContainer : ColorRole::SurfaceContainerHighest]);
+            const auto role = isChecked() ? ColorRole::OnSecondaryContainer : ColorRole::OnSurfaceVariant;
+            const int prefix = isChecked() ? s.rem + s.px(M::TextGap) : 0;
             if (isChecked())
             {
-                p.setBrush(colors[ColorRole::SecondaryContainer]);
-                p.drawRoundedRect(rect(), M::ItemRadius, M::ItemRadius);
-                const int textWidth =
-                    QFontMetrics(UiFont::make(s.px(M::Label), QFont::Medium)).horizontalAdvance(text());
-                const int iconX = (width() - textWidth - s.rem - s.rem / 4) / 2;
-                SvgIcon::paint(p, Icon::Check, QRect(iconX, (height() - s.rem) / 2, s.rem, s.rem),
-                               colors[ColorRole::OnSecondaryContainer]);
+                const int w = QFontMetrics(UiFont::make(s.px(M::Body), QFont::Medium), this).horizontalAdvance(text());
+                const int x = qMax(0, (width() - w - prefix) / 2);
+                SvgIcon::paint(p, Icon::Check, QRect(x, (height() - s.rem) / 2, s.rem, s.rem), colors[role]);
             }
-            label(p, rect().adjusted(isChecked() ? s.rem + s.rem / 4 : 0, 0, 0, 0), text(),
-                  isChecked() ? ColorRole::OnSecondaryContainer : ColorRole::OnSurfaceVariant, M::Label, QFont::Medium,
-                  Qt::AlignHCenter);
+            label(p, rect().adjusted(prefix, 0, 0, 0), text(), role, M::Body, QFont::Medium, Qt::AlignHCenter);
         }
+
+    private:
+        UiMotion _motion{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Emphasized};
+        qreal _roundness = 0;
     };
 
     QAbstractButton *segment(QWidget *parent, Scale scale, const QString &title)
     {
-        auto *button = new Segment(parent, scale, title, M::SwitchRem);
-        button->setCheckable(true);
-        return button;
+        return new Segment(parent, scale, title);
     }
+
+    // 排版与绘制共用行断点。仅宽度改变时重新测量，折叠和悬停复用结果。
+    class WrappedTitle
+    {
+    public:
+        WrappedTitle(const QString &text, const QFont &font, int lineHeight) :
+            _text(text),
+            _font(font),
+            _lineHeight(lineHeight)
+        {}
+        int height(int width) const
+        {
+            if (width != _width)
+            {
+                _width = width;
+                _lines.clear();
+                QTextLayout layout(_text, _font);
+                QTextOption option;
+                option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+                layout.setTextOption(option);
+                layout.beginLayout();
+                while (true)
+                {
+                    auto line = layout.createLine();
+                    if (!line.isValid())
+                        break;
+                    line.setLineWidth(qMax(1, width));
+                    _lines.append(_text.mid(line.textStart(), line.textLength()).trimmed());
+                }
+                layout.endLayout();
+            }
+            return int(_lines.size()) * _lineHeight;
+        }
+        void draw(QPainter &p, QRect area, QColor color) const
+        {
+            int top = area.y() + (area.height() - height(area.width())) / 2;
+            p.setFont(_font);
+            p.setPen(color);
+            for (const auto &line: _lines)
+            {
+                p.drawText(QRect(area.x(), top, area.width(), _lineHeight), Qt::AlignVCenter, line);
+                top += _lineHeight;
+            }
+        }
+
+    private:
+        QString _text;
+        QFont _font;
+        int _lineHeight;
+        mutable int _width = -1;
+        mutable QStringList _lines;
+    };
 
     class Header final : public Button
     {
     public:
         Header(QWidget *parent, Scale scale, const QString &title, int count, bool open) :
-            Button(parent, scale, title, M::HeaderRem),
+            Button(parent, scale, title),
+            _title(title, UiFont::make(s.px(M::Heading), QFont::DemiBold), s.px(M::HeadingHeight)),
             _count(QStringLiteral("%1 篇文章").arg(count)),
-            _angle(open ? M::ChevronOpenAngle : 0.)
+            _countWidth(qCeil(QFontMetricsF(UiFont::make(s.px(M::Label)), this).horizontalAdvance(_count))),
+            _angle(open ? M::ChevronOpenAngle : 0)
         {
             setCheckable(true);
             setChecked(open);
-            auto *rotation = new UiMotion(this, M::ChevronMs, UiMetrics::Motion::Decelerate);
-            connect(rotation, &QVariantAnimation::valueChanged, this, [this](const QVariant &frame) {
-                _angle = frame.toReal();
+            setAccessibleName(title + " " + _count);
+            connect(&_rotation, &UiMotion::valueChanged, this, [this](const QVariant &v) {
+                _angle = v.toReal();
                 update();
             });
             connect(this, &QAbstractButton::toggled, this,
-                    [this, rotation](bool expanded) { rotation->play(_angle, expanded ? M::ChevronOpenAngle : 0.); });
-            setAccessibleName(title + " " + _count);
+                    [this](bool expanded) { _rotation.play(_angle, expanded ? M::ChevronOpenAngle : 0.); });
         }
 
+        int heightForWidth(int width) const override
+        {
+            return 2 * s.px(M::RowPadding) + qMax(s.px(M::ChevronBox), _title.height(titleWidth(width)));
+        }
+        QPainterPath shape() const override
+        {
+            const int top = s.px(M::Radius), bottom = isChecked() ? 0 : top;
+            return UiShape::corners(rect(), top, top, bottom, bottom);
+        }
         void draw(QPainter &p) override
         {
-            const int gap = s.narrow ? s.px(M::RowGap) : s.rem;
-            const int dot = s.px(M::RowGap);
-            const int x = s.px(M::Inset);
-            const int end = width() - (s.narrow ? x : s.px(M::RowGap)) - s.rem;
-            const int countWidth = QFontMetrics(UiFont::make(s.px(M::Label))).horizontalAdvance(_count) + 2;
-            const int countX = end - s.rem - gap - countWidth;
-            const int left = x + dot + gap;
-            if (active())
+            const int side = s.px(M::ChevronBox), pad = s.px(M::GroupInset);
+            const QRect box(width() - pad - side, (height() - side) / 2, side, side);
+            _title.draw(p, {pad, 0, titleWidth(width()), height()},
+                        colors[isChecked() ? ColorRole::Primary : ColorRole::OnSurface]);
+            label(p, {box.x() - s.px(M::RowGap) - _countWidth, 0, _countWidth, height()}, _count,
+                  ColorRole::OnSurfaceVariant, M::Label);
+            if (isChecked())
             {
-                p.setBrush(colors[ColorRole::SurfaceContainer]);
-                p.drawRoundedRect(rect(), M::Radius, M::Radius);
+                p.setBrush(colors[ColorRole::SecondaryContainer]);
+                p.drawEllipse(box);
             }
-            p.setPen(QPen(colors[ColorRole::Primary], M::Ring));
-            p.setBrush(colors[ColorRole::Surface]);
-            p.drawEllipse(QPoint(x + dot / 2, height() / 2), (dot - M::Ring) / 2, (dot - M::Ring) / 2);
-            label(p, {left, 0, countX - gap - left, height()}, text(), ColorRole::OnSurface, M::Heading, QFont::Bold);
-            label(p, {countX, 0, countWidth, height()}, _count, ColorRole::OnSurfaceVariant, M::Label);
-            const int icon = s.px(M::ChevronSize);
-            p.save();
-            p.translate(end, height() / 2);
-            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.translate(QRectF(box).center());
             p.rotate(_angle);
-            SvgIcon::paint(p, Icon::ArrowDown, QRect(-icon / 2, -icon / 2, icon, icon),
-                           colors[active() ? ColorRole::Primary : ColorRole::OnSurfaceVariant]);
-            p.restore();
+            const int icon = s.px(M::ChevronSize);
+            SvgIcon::paint(p, Icon::ArchiveChevron, QRectF(-icon / 2., -icon / 2., icon, icon),
+                           colors[isChecked() ? ColorRole::OnSecondaryContainer : ColorRole::OnSurface]);
         }
 
     private:
+        int titleWidth(int w) const
+        {
+            return w - 2 * s.px(M::GroupInset) - 2 * s.px(M::RowGap) - _countWidth - s.px(M::ChevronBox);
+        }
+        WrappedTitle _title;
         QString _count;
+        int _countWidth;
         qreal _angle;
+        UiMotion _rotation{this, UiMetrics::Motion::ShortMs, UiMetrics::Motion::Decelerate};
     };
 
     QAbstractButton *header(QWidget *parent, Scale scale, const QString &title, int count, bool open)
@@ -157,137 +262,140 @@ namespace ArchiveControls
     class Post final : public Button
     {
     public:
-        Post(QWidget *parent, Scale scale, const Home::PostSummary &data) :
-            Button(parent, scale, data.title, M::RowRem),
-            _date(data.publishedAt.date().toString("MM-dd")),
-            _category(data.category.name)
+        Post(QWidget *parent, Scale scale, const Home::PostSummary &data, Grouping by, const QString &group) :
+            Button(parent, scale, data.title),
+            _title(data.title, UiFont::make(s.px(M::Title), QFont::Medium), s.px(M::TitleHeight)),
+            _date(data.publishedAt.date().toString(by == Grouping::Year ? "MM-dd" : "yyyy-MM-dd")),
+            _category(by == Grouping::Category ? QString() : data.category.name)
         {
             QStringList tags;
             for (const auto &tag: data.tags)
-                tags.append("#" + tag.name);
+                if (by != Grouping::Tag || tag.name != group)
+                    tags.append("#" + tag.name);
             _tags = tags.join(' ');
-            setToolTip(text());
+            const QFontMetricsF metrics(UiFont::make(s.px(M::Label)), this);
+            _dateWidth = qCeil(metrics.horizontalAdvance(_date));
+            _categoryWidth = qCeil(metrics.horizontalAdvance(_category));
+            setAccessibleName(_date + " " + text() + " " + _category + " " + _tags);
+        }
+
+        int heightForWidth(int width) const override
+        {
+            const int titleHeight = _title.height(width - titleLeft() - s.px(M::Inset));
+            const int h = titleHeight + metaHeight() + (s.stacked ? s.px(M::MetaHeight) + s.px(M::TextGap) : 0);
+            return qMax(s.px(M::RowMinimum), h + 2 * s.px(M::RowPadding));
         }
 
         void draw(QPainter &p) override
         {
-            const int inset = s.px(M::Inset);
-            const int gap = s.narrow ? inset : s.px(M::RowGap);
-            const int date = s.px(s.narrow ? M::NarrowDateWidth : M::DateWidth);
-            const int node = s.px(M::Dot);
-            label(p, {inset, 0, date, height()}, _date, ColorRole::OnSurfaceVariant, M::Label);
-            const int radius = qRound(node * (active() ? M::NodeScale : 1.) / 2);
-            p.setBrush(colors[active() ? ColorRole::Primary : ColorRole::OnSurfaceVariant]);
-            p.drawEllipse(QPoint(inset + date + gap + node / 2, height() / 2), radius, radius);
-            int left = inset + date + gap * 2 + node + (active() ? s.px(M::HoverShift) : 0);
-            int end = width() - inset;
-            if (s.rem == UiMetrics::Viewport::NormalRem && !_tags.isEmpty())
-            {
-                const int tags = qMin(qRound(width() * M::TagFraction),
-                                      QFontMetrics(UiFont::make(s.px(M::Label))).horizontalAdvance(_tags));
-                label(p, {end - tags, 0, tags, height()}, _tags, ColorRole::OnSurfaceVariant, M::Label);
-                end -= tags + gap;
-            }
-            if (!_category.isEmpty())
-            {
-                const auto font = UiFont::make(s.px(M::Badge), QFont::DemiBold);
-                const int limit = s.narrow ? qMin(s.px(M::CategoryLimit), (end - left) / 2) : (end - left) / 2;
-                const int w = qMin(limit, QFontMetrics(font).horizontalAdvance(_category) + s.px(M::RowGap));
-                const int h = s.px(M::BadgeHeight);
-                QRect badge(left, (height() - h) / 2, w, h);
-                p.setBrush(colors[active() ? ColorRole::Primary : ColorRole::PrimaryContainer]);
-                p.drawRoundedRect(badge, M::BadgeRadius, M::BadgeRadius);
-                label(p, badge, _category, active() ? ColorRole::OnPrimary : ColorRole::OnPrimaryContainer, M::Badge,
-                      QFont::DemiBold, Qt::AlignHCenter);
-                left += w + inset;
-            }
-            label(p, {left, 0, end - left, height()}, text(), active() ? ColorRole::Primary : ColorRole::OnSurface,
-                  M::Body, QFont::Bold);
+            const int x = titleLeft(), pad = s.px(M::Inset), room = width() - x - pad;
+            const int h = s.px(M::MetaHeight), top = s.px(M::RowPadding);
+            label(p, {pad, s.stacked ? top : (height() - h) / 2, _dateWidth, h}, _date, ColorRole::OnSurfaceVariant,
+                  M::Label);
+            const int y = top + (s.stacked ? h + s.px(M::TextGap) : 0);
+            const int titleHeight = _title.height(room);
+            _title.draw(p, {x, y, room, titleHeight}, colors[active() ? ColorRole::Primary : ColorRole::OnSurface]);
+            const int metaY = y + titleHeight + s.px(M::TextGap);
+            const int cat = qMin(room, _categoryWidth);
+            if (cat > 0)
+                label(p, {x, metaY, cat, h}, _category, ColorRole::OnSurfaceVariant, M::Label);
+            const int skip = cat ? cat + pad : 0;
+            if (!_tags.isEmpty() && room > skip)
+                label(p, {x + skip, metaY, room - skip, h}, _tags, ColorRole::OnSurfaceVariant, M::Label);
         }
 
     private:
+        int titleLeft() const
+        {
+            return s.px(M::Inset) + (s.stacked ? 0 : _dateWidth + s.px(M::RowGap));
+        }
+        int metaHeight() const
+        {
+            return _tags.isEmpty() && _category.isEmpty() ? 0 : s.px(M::MetaHeight) + s.px(M::TextGap);
+        }
+        WrappedTitle _title;
         QString _date, _category, _tags;
+        int _dateWidth, _categoryWidth;
     };
 
-    QAbstractButton *post(QWidget *parent, Scale scale, const Home::PostSummary &data)
+    QAbstractButton *post(QWidget *parent, Scale scale, const Home::PostSummary &data, Grouping by,
+                          const QString &group)
     {
-        return new Post(parent, scale, data);
+        return new Post(parent, scale, data, by, group);
     }
 
-    class DirectoryLink final : public Button
+    class IndexEntry final : public Button
     {
     public:
-        DirectoryLink(QWidget *parent, Scale scale, const QString &title, bool tag, int count = -1) :
-            Button(parent, scale, title, tag || count < 0 ? M::RowRem : M::IndexRem),
-            _tag(tag),
-            _count(count)
-        {}
-
+        IndexEntry(QWidget *parent, Scale scale, const Home::TaxonomyItem &item, Icon icon) :
+            Button(parent, scale, item.name, M::IndexHeight),
+            _count(QString::number(item.count)),
+            _icon(icon)
+        {
+            setAccessibleName(item.name + " " + _count);
+        }
+        QPainterPath shape() const override
+        {
+            QPainterPath path;
+            path.addRoundedRect(rect(), s.px(M::RowGap), s.px(M::RowGap));
+            return path;
+        }
         void draw(QPainter &p) override
         {
-            const int pad = s.px(M::Inset);
-            int left = pad;
-            const int icon = s.px(M::ChevronSize);
-            if (_count < 0)
-            {
-                const QString title = _tag ? QStringLiteral("标签") : QStringLiteral("分类");
-                label(p, {left, 0, 2 * s.rem, height()}, title, ColorRole::OnSurfaceVariant, M::Label, QFont::DemiBold);
-                left += 2 * s.rem;
-                SvgIcon::paint(p, Icon::Chevron, QRect(left, (height() - icon) / 2, icon, icon),
-                               colors[ColorRole::Outline]);
-                left += icon;
-                label(p, {left, 0, width() - left, height()}, text(), ColorRole::Primary, M::Body, QFont::DemiBold);
-                p.fillRect(0, height() - 1, width(), 1, colors[ColorRole::OutlineVariant]);
-                return;
-            }
-            if (_tag)
-            {
-                p.setBrush(colors[active() ? ColorRole::Primary : ColorRole::SecondaryContainer]);
-                p.drawRoundedRect(rect(), height() / 2, height() / 2);
-                const int badgeWidth = s.px(M::Heading);
-                const int badgeHeight = s.rem + 2;
-                QRect badge(width() - pad - badgeWidth, (height() - badgeHeight) / 2, badgeWidth, badgeHeight);
-                QColor tint = colors[active() ? ColorRole::OnPrimary : ColorRole::Primary];
-                tint.setAlphaF(.12);
-                p.setBrush(tint);
-                p.drawRoundedRect(badge, badgeHeight / 2, badgeHeight / 2);
-                label(p, badge, QString::number(_count), active() ? ColorRole::OnPrimary : ColorRole::OnSurface,
-                      M::Badge, QFont::DemiBold, Qt::AlignHCenter);
-                label(p, rect().adjusted(pad, 0, -badgeWidth - pad, 0), text(),
-                      active() ? ColorRole::OnPrimary : ColorRole::OnSecondaryContainer, M::Body, QFont::Medium,
-                      Qt::AlignHCenter);
-                return;
-            }
-            const int side = s.rem * 2;
-            p.setBrush(colors[ColorRole::PrimaryContainer]);
-            p.drawRoundedRect(left, (height() - side) / 2, side, side, M::ItemRadius, M::ItemRadius);
-            SvgIcon::paint(p, Icon::Folder, QRect(left + (side - icon) / 2, (height() - icon) / 2, icon, icon),
-                           colors[ColorRole::OnPrimaryContainer]);
-            left += side + pad;
-            const int end = width() - pad - 2 * s.rem;
-            label(p, {left, 0, end - left, height()}, text(), ColorRole::OnSurface, M::Body, QFont::DemiBold);
-            const int rule = left + p.fontMetrics().horizontalAdvance(text()) + pad;
-            if (rule < end)
-            {
-                p.setPen(QPen(colors[ColorRole::OutlineVariant], 1, Qt::DotLine));
-                p.drawLine(rule, height() / 2, end, height() / 2);
-            }
-            label(p, {end, 0, 2 * s.rem, height()}, QString::number(_count), ColorRole::Primary, M::Body, QFont::Bold,
-                  Qt::AlignRight);
+            p.fillPath(shape(), colors[ColorRole::SurfaceContainerLow]);
+            const int pad = s.px(M::GroupInset), gap = s.px(M::RowGap);
+            const int side = s.px(M::IndexBadge), icon = s.px(M::IndexIcon);
+            const QRect badge(pad, (height() - side) / 2, side, side);
+            p.setBrush(colors[ColorRole::BtnRegularBg]);
+            p.drawRoundedRect(badge, s.px(M::ItemRadius), s.px(M::ItemRadius));
+            SvgIcon::paint(p, _icon, QRect(pad + (side - icon) / 2, (height() - icon) / 2, icon, icon),
+                           colors[ColorRole::BtnContent]);
+            const int left = pad + side + gap;
+            const int countWidth =
+                qCeil(QFontMetricsF(UiFont::make(s.px(M::Body), QFont::DemiBold)).horizontalAdvance(_count));
+            const int end = width() - pad - countWidth;
+            const int w =
+                qMin(end - left - 3 * gap,
+                     qCeil(QFontMetricsF(UiFont::make(s.px(M::Title), QFont::Medium)).horizontalAdvance(text())));
+            label(p, {left, 0, w, height()}, text(), ColorRole::OnSurface, M::Title, QFont::Medium);
+            label(p, {end, 0, countWidth, height()}, _count, ColorRole::OnSurfaceVariant, M::Body, QFont::DemiBold);
+            p.setPen(QPen(colors[ColorRole::OutlineVariant], M::RuleWidth, Qt::DotLine));
+            const int y = height() / 2 + s.px(M::Inset);
+            p.drawLine(left + w + gap, y, end - gap, y);
         }
 
     private:
-        bool _tag;
-        int _count;
+        QString _count;
+        Icon _icon;
     };
 
-    QAbstractButton *indexEntry(QWidget *parent, Scale scale, const Home::TaxonomyItem &item, bool tag)
+    QAbstractButton *indexEntry(QWidget *parent, Scale scale, const Home::TaxonomyItem &item, Icon icon)
     {
-        return new DirectoryLink(parent, scale, item.name, tag, item.count);
+        return new IndexEntry(parent, scale, item, icon);
     }
 
-    QAbstractButton *breadcrumb(QWidget *parent, Scale scale, const QString &value, bool tag)
+    class Crumb final : public Button
     {
-        return new DirectoryLink(parent, scale, value, tag);
+    public:
+        Crumb(QWidget *parent, Scale scale, const QString &title) :
+            Button(parent, scale, title, M::CrumbHeight)
+        {
+            setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            setFont(UiFont::make(s.px(M::Title)));
+            setFixedWidth(qCeil(QFontMetricsF(font(), this).horizontalAdvance(text())) + 2 * s.px(M::Inset));
+        }
+        void draw(QPainter &p) override
+        {
+            auto f = font();
+            f.setUnderline(active());
+            p.setFont(f);
+            p.setPen(colors[active() ? ColorRole::Primary : ColorRole::OnSurfaceVariant]);
+            p.drawText(rect(), Qt::AlignCenter, text());
+        }
+    };
+
+    QAbstractButton *breadcrumb(QWidget *parent, Scale scale, const QString &title)
+    {
+        return new Crumb(parent, scale, title);
     }
 } // namespace ArchiveControls

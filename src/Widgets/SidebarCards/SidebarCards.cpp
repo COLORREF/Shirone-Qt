@@ -1,465 +1,308 @@
-#include "Core/Defs.h"
-#include "Core/UiFont.h"
 #include "SidebarCards.h"
-#include "Widgets/SvgIcon/SvgIcon.h"
 #include "Core/Paltette/Palette.h"
-#include <QAbstractButton>
+#include "Core/UiFont.h"
+#include "Widgets/CardControls/CardFlow.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
+#include <QKeyEvent>
+#include <QLabel>
 #include <QPainter>
+#include <QTextLayout>
 #include <QVBoxLayout>
-#include <QResizeEvent>
-#include <functional>
 
-namespace Metrics = UiMetrics::Sidebar;
+namespace M = UiMetrics::Sidebar;
+using Icon = SvgIcon::Kind;
 
 namespace
 {
-    // 内容整体重建：先摘除布局项，再销毁旧控件，避免重复行残留。
-    void clearLayout(QVBoxLayout *layout)
-    {
-        while (const QLayoutItem *item = layout->takeAt(0))
-        {
-            if (QWidget *widget = item->widget())
-            {
-                widget->hide();
-                widget->deleteLater();
-            }
-            delete item;
-        }
-    }
-
-    // 对齐 CategoryList 的文本按钮与 TagList 的 tonal chip。
-    class SidebarButton : public QAbstractButton
+    class Accent final : public QWidget
     {
     public:
-        SidebarButton(const QString &label, int count, QWidget *parent) :
-            QAbstractButton(parent),
-            _count(count)
-        {
-            setText(label);
-            setAccessibleName(label);
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
-            const QFont textFont = UiFont::make(Metrics::ItemFont, Metrics::ItemWeight);
-            setFont(textFont);
-            setFixedHeight(count < 0 ? Metrics::ChipHeight : Metrics::RowHeight);
-            connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
-        }
-
-        [[nodiscard]] QSize sizeHint() const override
-        {
-            return {fontMetrics().horizontalAdvance(text()) + Metrics::ChipPadding, height()};
-        }
-
-    protected:
-        void enterEvent(QEnterEvent *event) override
-        {
-            QAbstractButton::enterEvent(event);
-            update();
-        }
-
-        void leaveEvent(QEvent *event) override
-        {
-            QAbstractButton::leaveEvent(event);
-            update();
-        }
-
-        void paintEvent(QPaintEvent *) override
-        {
-            const auto &colors = Palette::instance();
-            QPainter painter(this);
-            painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-            painter.setPen(Qt::NoPen);
-            const bool chip = _count < 0;
-            const int radius = chip ? Metrics::ChipRadius : Metrics::RowRadius;
-            if (chip)
-            {
-                const auto role = isDown()       ? ColorRole::BtnRegularBgActive
-                                  : underMouse() ? ColorRole::BtnRegularBgHover
-                                                 : ColorRole::BtnRegularBg;
-                painter.setBrush(colors[role]);
-                painter.drawRoundedRect(rect(), radius, radius);
-            }
-            if (underMouse() || isDown() || hasFocus())
-            {
-                QColor overlay = colors[chip ? ColorRole::OnSurfaceVariant : ColorRole::Primary];
-                overlay.setAlphaF(isDown() || hasFocus() ? Metrics::ItemPressed : Metrics::ItemHover);
-                painter.setBrush(overlay);
-                painter.drawRoundedRect(rect(), radius, radius);
-            }
-            QRect textRect = rect().adjusted(chip ? Metrics::ChipInset : Metrics::RowInset, 0, -Metrics::RowInset, 0);
-            if (!chip)
-            {
-                QFont badgeFont = font();
-                badgeFont.setPixelSize(Metrics::BadgeFont);
-                badgeFont.setWeight(Metrics::BadgeWeight);
-                painter.setFont(badgeFont);
-                const QString number = QString::number(_count);
-                const int badgeWidth = qMax(Metrics::BadgeMinWidth,
-                                            QFontMetrics(badgeFont).horizontalAdvance(number) + Metrics::BadgePadding);
-                const QRect badge(width() - Metrics::RowInset - badgeWidth, Metrics::BadgeTop, badgeWidth,
-                                  Metrics::BadgeHeight);
-                painter.setBrush(colors[ColorRole::SecondaryContainer]);
-                painter.drawRoundedRect(badge, Metrics::BadgeRadius, Metrics::BadgeRadius);
-                painter.setPen(colors[ColorRole::OnSecondaryContainer]);
-                painter.drawText(badge, Qt::AlignCenter, number);
-                textRect.setRight(badge.left() - Metrics::BadgeGap);
-            }
-            painter.setFont(font());
-            painter.setPen(colors[chip ? ColorRole::BtnContent : ColorRole::OnSurface]);
-            painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
-                             fontMetrics().elidedText(text(), Qt::ElideRight, textRect.width()));
-            if (hasFocus())
-            {
-                painter.setBrush(Qt::NoBrush);
-                painter.setPen(QPen(colors[ColorRole::Primary], Metrics::ItemFocusWidth));
-                const int inset = Metrics::ItemFocusWidth / 2;
-                painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), radius, radius);
-            }
-        }
-
-    private:
-        int _count; // -1 表示无计数徽标的标签。
-    };
-
-    // 侧栏索引入口只有按钮状态，不连接导航。
-    class SidebarIndexButton : public QAbstractButton
-    {
-    public:
-        SidebarIndexButton(const QString &label, QWidget *parent) :
-            QAbstractButton(parent)
-        {
-            setText(label);
-            setAccessibleName(label);
-            setObjectName("sidebarIndexButton");
-            setFont(UiFont::make(Metrics::FooterFont, Metrics::FooterWeight));
-            setFixedHeight(Metrics::FooterHeight);
-            setFocusPolicy(Qt::StrongFocus);
-            setCursor(Qt::PointingHandCursor);
-            connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
-        }
-
-    protected:
-        void enterEvent(QEnterEvent *event) override
-        {
-            QAbstractButton::enterEvent(event);
-            update();
-        }
-
-        void leaveEvent(QEvent *event) override
-        {
-            QAbstractButton::leaveEvent(event);
-            update();
-        }
-
-        void paintEvent(QPaintEvent *) override
-        {
-            QPainter painter(this);
-            painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-            const QColor primary = Palette::instance()[ColorRole::Primary];
-            painter.setPen(Qt::NoPen);
-            if (underMouse() || isDown() || hasFocus())
-            {
-                QColor overlay = primary;
-                overlay.setAlphaF(isDown() || hasFocus() ? Metrics::FooterPressed : Metrics::FooterHover);
-                painter.setBrush(overlay);
-                painter.drawRoundedRect(rect(), Metrics::FooterRadius, Metrics::FooterRadius);
-            }
-            painter.setFont(font());
-            painter.setPen(primary);
-            const int textWidth = fontMetrics().horizontalAdvance(text());
-            const int left = (width() - textWidth - Metrics::FooterIconSpace) / 2;
-            painter.drawText(QRect(left, 0, textWidth, Metrics::FooterHeight), Qt::AlignVCenter, text());
-            SvgIcon::paint(painter, SvgIcon::Kind::Chevron,
-                           QRectF(left + textWidth + Metrics::FooterGap, Metrics::FooterIconTop, Metrics::FooterIcon,
-                                  Metrics::FooterIcon),
-                           primary);
-            if (hasFocus())
-            {
-                painter.setBrush(Qt::NoBrush);
-                painter.setPen(QPen(primary, Metrics::FooterFocusWidth));
-                const int inset = Metrics::FooterFocusWidth / 2;
-                painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), Metrics::FooterRadius,
-                                        Metrics::FooterRadius);
-            }
-        }
-    };
-
-    // 标签 chip 直接持有后端稳定 ID，点击上报时不再按展示名反查。
-    class TagChip : public QAbstractButton
-    {
-    public:
-        TagChip(const TagItem &item, QWidget *parent) :
-            QAbstractButton(parent),
-            _id(item.id)
-        {
-            setText(item.name);
-            setAccessibleName(item.name);
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
-            setFont(UiFont::make(Metrics::TagFont, Metrics::TagWeight));
-            setFixedHeight(Metrics::TagHeight);
-            connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
-        }
-
-        [[nodiscard]] const QString &id() const
-        {
-            return _id;
-        }
-        [[nodiscard]] QSize sizeHint() const override
-        {
-            return {fontMetrics().horizontalAdvance(text()) + Metrics::TagPadding, height()};
-        }
-
-    protected:
-        void enterEvent(QEnterEvent *event) override
-        {
-            QAbstractButton::enterEvent(event);
-            update();
-        }
-
-        void leaveEvent(QEvent *event) override
-        {
-            QAbstractButton::leaveEvent(event);
-            update();
-        }
-
-        void paintEvent(QPaintEvent *) override
-        {
-            const auto &colors = Palette::instance();
-            QPainter painter(this);
-            painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-            painter.setPen(Qt::NoPen);
-            const auto role = isDown()       ? ColorRole::BtnRegularBgActive
-                              : underMouse() ? ColorRole::BtnRegularBgHover
-                                             : ColorRole::BtnRegularBg;
-            painter.setBrush(colors[role]);
-            painter.drawRoundedRect(rect(), Metrics::TagRadius, Metrics::TagRadius);
-            if (underMouse() || isDown() || hasFocus())
-            {
-                QColor overlay = colors[ColorRole::OnSurfaceVariant];
-                overlay.setAlphaF(isDown() || hasFocus() ? Metrics::TagPressed : Metrics::TagHover);
-                painter.setBrush(overlay);
-                painter.drawRoundedRect(rect(), Metrics::TagRadius, Metrics::TagRadius);
-            }
-            const QRect textRect = rect().adjusted(Metrics::TagLeft, 0, -Metrics::TagRight, 0);
-            painter.setFont(font());
-            painter.setPen(colors[ColorRole::BtnContent]);
-            painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
-                             fontMetrics().elidedText(text(), Qt::ElideRight, textRect.width()));
-            if (hasFocus())
-            {
-                painter.setBrush(Qt::NoBrush);
-                painter.setPen(QPen(colors[ColorRole::Primary], Metrics::TagFocusWidth));
-                const int inset = Metrics::TagFocusWidth / 2;
-                painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), Metrics::TagRadius,
-                                        Metrics::TagRadius);
-            }
-        }
-
-    private:
-        QString _id;
-    };
-
-    class TagWrap : public QWidget
-    {
-    public:
-        TagWrap(const QList<TagItem> &tags, QWidget *parent) :
+        explicit Accent(QWidget *parent) :
             QWidget(parent)
         {
-            for (const auto &tag: tags)
-            {
-                auto *chip = new TagChip(tag, this);
-                connect(chip, &QAbstractButton::clicked, this, [this, chip] {
-                    if (tagActivated)
-                        tagActivated(chip->id());
-                });
-                _chips.append(chip);
-            }
-            QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-            policy.setHeightForWidth(true);
-            setSizePolicy(policy);
+            setFixedSize(M::AccentWidth, M::AccentHeight);
         }
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(Qt::NoPen);
+            p.setBrush(Palette::instance()[ColorRole::Primary]);
+            p.drawRoundedRect(rect(), M::AccentRadius, M::AccentRadius);
+        }
+    };
 
-        // 点击由 TagsCard 转发为 tagActivated(id)。
-        std::function<void(const QString &)> tagActivated;
-        [[nodiscard]] int heightForWidth(int width) const override
+    class Link : public QAbstractButton
+    {
+    public:
+        Link(QWidget *parent, const QString &name) :
+            QAbstractButton(parent)
         {
-            return arrange(width, false);
+            setText(name);
+            setAccessibleName(name);
+            setCursor(Qt::PointingHandCursor);
+            setFocusPolicy(Qt::TabFocus);
+            setAttribute(Qt::WA_Hover);
+            setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            connect(&colors, &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
         }
-        [[nodiscard]] QSize sizeHint() const override
+        bool hasHeightForWidth() const override
         {
-            return {Metrics::WrapWidth, heightForWidth(Metrics::WrapWidth)};
+            return true;
+        }
+        QSize sizeHint() const override
+        {
+            return {M::WrapWidth, heightForWidth(M::WrapWidth)};
         }
 
     protected:
-        void resizeEvent(QResizeEvent *event) override
+        Palette &colors = Palette::instance();
+        void keyPressEvent(QKeyEvent *event) override
         {
-            QWidget::resizeEvent(event);
-            const int contentHeight = arrange(event->size().width(), true);
-            setFixedHeight(contentHeight);
-            updateGeometry();
+            if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+                return click();
+            QAbstractButton::keyPressEvent(event);
+        }
+        void paintState(QPainter &p, int radius, ColorRole ink) const
+        {
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(Qt::NoPen);
+            if (underMouse() || isDown() || hasFocus())
+            {
+                auto overlay = colors[ink];
+                overlay.setAlphaF(isDown() ? M::ItemPressed : M::ItemHover);
+                p.setBrush(overlay);
+                p.drawRoundedRect(rect(), radius, radius);
+            }
+            if (hasFocus())
+            {
+                constexpr int inset = M::ItemFocusWidth / 2;
+                p.setBrush(Qt::NoBrush);
+                p.setPen(QPen(colors[ColorRole::Primary], M::ItemFocusWidth));
+                p.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), radius, radius);
+            }
+        }
+    };
+
+    class FooterLink final : public Link
+    {
+    public:
+        FooterLink(QWidget *parent, const QString &name, bool external) :
+            Link(parent, name),
+            _icon(external ? Icon::Outward : Icon::Chevron)
+        {
+            setFont(UiFont::make(M::FooterFont, QFont::Medium));
+        }
+
+        int heightForWidth(int width) const override
+        {
+            const auto bounds =
+                fontMetrics().boundingRect(QRect(0, 0, textWidth(width), 0), Qt::TextWrapAnywhere, text());
+            return qMax(M::FooterHeight, bounds.height() + 2 * M::RowPadding);
+        }
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter p(this);
+            paintState(p, height() / 2, ColorRole::Primary);
+            const int w = qMin(textWidth(width()), qCeil(QFontMetricsF(font(), this).horizontalAdvance(text())));
+            const int left = (width() - w - M::FooterGap - M::FooterIcon) / 2;
+            const auto ink = colors[ColorRole::Primary];
+            p.setPen(ink);
+            p.drawText(QRect(left, 0, w, height()), Qt::AlignCenter | Qt::TextWrapAnywhere, text());
+            SvgIcon::paint(p, _icon,
+                           QRect(left + w + M::FooterGap, (height() - M::FooterIcon) / 2, M::FooterIcon, M::FooterIcon),
+                           ink);
         }
 
     private:
-        [[nodiscard]] int arrange(int width, bool apply) const
+        static int textWidth(int width)
         {
-            int x = 0;
-            int y = 0;
-            for (auto *chip: _chips)
-            {
-                const int itemWidth = qMin(width, chip->sizeHint().width());
-                if (x > 0 && x + itemWidth > width)
-                {
-                    x = 0;
-                    y += Metrics::TagRowAdvance;
-                }
-                if (apply)
-                    chip->setGeometry(x, y, itemWidth, Metrics::TagHeight);
-                x += itemWidth + Metrics::TagGap;
-            }
-            return _chips.isEmpty() ? 0 : y + Metrics::TagHeight;
+            return qMax(1, width - 2 * M::RowInset - M::FooterGap - M::FooterIcon);
+        }
+        Icon _icon;
+    };
+
+    class DirectoryRow final : public Link
+    {
+    public:
+        DirectoryRow(QWidget *parent, const Home::TaxonomyItem &item, Icon icon) :
+            Link(parent, item.name),
+            _icon(icon),
+            _number(QString::number(item.count))
+        {
+            setFont(UiFont::make(M::ItemFont));
+            setAccessibleName(text() + " " + _number);
+            _badgeWidth =
+                qMax(M::BadgeMinWidth, QFontMetrics(badgeFont(), this).horizontalAdvance(_number) + M::BadgePadding);
         }
 
-        QList<TagChip *> _chips;
+        int heightForWidth(int width) const override
+        {
+            return lines(width).size() > 1 ? M::LineHeight * M::RowLines + 2 * M::RowPadding : M::RowHeight;
+        }
+
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter p(this);
+            paintState(p, M::RowRadius, ColorRole::OnSurface);
+            const int mid = height() / 2;
+            SvgIcon::paint(p, _icon, QRect(M::RowInset, mid - M::RowIcon / 2, M::RowIcon, M::RowIcon),
+                           colors[ColorRole::OnSurfaceVariant]);
+            const auto label = lines(width());
+            p.setPen(colors[ColorRole::OnSurface]);
+            int y = mid - int(label.size()) * M::LineHeight / 2;
+            for (const auto &line: label)
+            {
+                p.drawText(QRect(textLeft, y, textWidth(width()), M::LineHeight), Qt::AlignVCenter, line);
+                y += M::LineHeight;
+            }
+            const QRect badge(width() - M::RowInset - _badgeWidth, mid - M::BadgeHeight / 2, _badgeWidth,
+                              M::BadgeHeight);
+            p.setPen(Qt::NoPen);
+            p.setBrush(colors[ColorRole::SecondaryContainer]);
+            p.drawRoundedRect(badge, M::BadgeHeight / 2, M::BadgeHeight / 2);
+            p.setPen(colors[ColorRole::OnSecondaryContainer]);
+            p.setFont(badgeFont());
+            p.drawText(badge, Qt::AlignCenter, _number);
+        }
+
+    private:
+        static constexpr int textLeft = 2 * M::RowInset + M::RowIcon;
+        static QFont badgeFont()
+        {
+            return UiFont::make(M::BadgeFont, QFont::Bold);
+        }
+        int textWidth(int w) const
+        {
+            return qMax(1, w - textLeft - 2 * M::RowInset - _badgeWidth);
+        }
+        QStringList lines(int width) const
+        {
+            const auto room = textWidth(width);
+            QTextLayout layout(text(), font(), this);
+            QTextOption option;
+            option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+            layout.setTextOption(option);
+            layout.beginLayout();
+            QStringList result;
+            for (int i = 0; i < M::RowLines; ++i)
+            {
+                auto line = layout.createLine();
+                if (!line.isValid())
+                    break;
+                line.setLineWidth(room);
+                result.append(i == M::RowLines - 1
+                                  ? fontMetrics().elidedText(text().mid(line.textStart()), Qt::ElideRight, room)
+                                  : text().mid(line.textStart(), line.textLength()).trimmed());
+            }
+            layout.endLayout();
+            return result;
+        }
+        Icon _icon;
+        QString _number;
+        int _badgeWidth;
     };
+
+    QString titleFor(DirectoryCard::Kind kind)
+    {
+        return kind == DirectoryCard::Kind::Categories ? "分类" : kind == DirectoryCard::Kind::Series ? "系列" : "标签";
+    }
 } // namespace
 
 SidebarCard::SidebarCard(const QString &title, QWidget *parent) :
     ShironeCard(parent),
-    contentLayout(new QVBoxLayout(this)),
-    _title(title)
+    contentLayout(new QVBoxLayout),
+    _header(new QWidget(this)),
+    _title(new QLabel(_header))
 {
     setBorderVisible(false);
-    setCornerRadius(Metrics::Radius);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
-    contentLayout->setContentsMargins(Metrics::Padding, Metrics::HeaderHeight, Metrics::Padding, Metrics::Padding);
-    contentLayout->setSpacing(Metrics::Gap);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(M::Padding, M::Padding, M::Padding, M::Padding);
+    outer->setSpacing(0);
+    auto *row = new QHBoxLayout(_header);
+    row->setContentsMargins(0, 0, 0, M::HeaderGap);
+    row->setSpacing(M::HeaderGap);
+    row->addWidget(new Accent(_header));
+    _title->setTextFormat(Qt::PlainText);
+    _title->setWordWrap(true);
+    _title->setMinimumHeight(M::TitleHeight);
+    _title->setFont(UiFont::make(M::TitleFont, M::TitleWeight));
+    row->addWidget(_title, 1);
+    setTitle(title);
+    const auto refresh = [this] {
+        auto palette = _title->palette();
+        palette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurface]);
+        _title->setPalette(palette);
+    };
+    connect(&Palette::instance(), &Palette::appColorChange, this, refresh);
+    refresh();
+    outer->addWidget(_header);
+    contentLayout->setSpacing(M::Gap);
+    outer->addLayout(contentLayout);
 }
 
 void SidebarCard::setTitle(const QString &title)
 {
-    if (_title == title)
-        return;
-    _title = title;
-    update();
+    _title->setText(title);
+    setAccessibleName(title);
 }
 
-void SidebarCard::paintEvent(QPaintEvent *event)
+void SidebarCard::setHeaderVisible(bool visible)
 {
-    ShironeCard::paintEvent(event);
-    QPainter painter(this);
-    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(Palette::instance()[ColorRole::Primary]);
-    painter.drawRoundedRect(QRectF(Metrics::Padding, Metrics::AccentTop, Metrics::AccentWidth, Metrics::AccentHeight),
-                            Metrics::AccentRadius, Metrics::AccentRadius);
-    const QFont titleFont = UiFont::make(Metrics::TitleFont, Metrics::TitleWeight);
-    painter.setFont(titleFont);
-    painter.setPen(Palette::instance()[ColorRole::OnSurface]);
-    painter.drawText(QRect(Metrics::TitleLeft, Metrics::TitleTop, width() - Metrics::TitleInsets, Metrics::TitleHeight),
-                     Qt::AlignVCenter, _title);
+    _header->setVisible(visible);
+}
+
+void SidebarCard::addHeaderAction(QAbstractButton *button)
+{
+    _header->layout()->addWidget(button);
+}
+
+QAbstractButton *SidebarCard::addFooter(const QString &label, bool external)
+{
+    auto *link = new FooterLink(this, label, external);
+    auto *footer = new QVBoxLayout;
+    footer->setContentsMargins(0, M::FooterTop, 0, 0);
+    footer->addWidget(link);
+    static_cast<QVBoxLayout *>(layout())->addLayout(footer);
+    return link;
 }
 
 void SidebarCard::clearContent()
 {
-    clearLayout(contentLayout);
-}
-
-CategoriesCard::CategoriesCard(const QList<CategoryItem> &items, QWidget *parent) :
-    CategoriesCard(QStringLiteral("分类"), items, QStringLiteral("查看全部分类"), parent)
-{}
-
-CategoriesCard::CategoriesCard(const QString &title, const QList<CategoryItem> &items, const QString &footerText,
-                               QWidget *parent) :
-    SidebarCard(title, parent),
-    _footerText(footerText),
-    _items(items)
-{
-    contentLayout->setSpacing(Metrics::CategoryGap);
-    rebuild();
-}
-
-void CategoriesCard::setItems(const QList<CategoryItem> &items, int limit)
-{
-    if (_items == items && _limit == limit)
-        return;
-    _limit = limit;
-    _items = items;
-    rebuild();
-}
-
-void CategoriesCard::rebuild()
-{
-    clearLayout(contentLayout);
-    contentLayout->setSpacing(Metrics::CategoryGap);
-    if (!_items.isEmpty())
+    while (auto *item = contentLayout->takeAt(0))
     {
-        auto *list = new QWidget(this);
-        auto *rows = new QVBoxLayout(list);
-        rows->setContentsMargins(0, 0, 0, 0);
-        rows->setSpacing(Metrics::CategoryRowGap);
-        const auto visible = qMin(_limit, _items.size());
-        for (int index = 0; index < visible; ++index)
+        delete item->widget();
+        delete item;
+    }
+}
+
+DirectoryCard::DirectoryCard(Kind kind, const QList<Home::TaxonomyItem> &items, int limit, QWidget *parent) :
+    SidebarCard(titleFor(kind), parent)
+{
+    if (items.isEmpty())
+    {
+        hide();
+        return;
+    }
+    const auto visible = items.mid(0, limit);
+    if (kind == Kind::Tags)
+    {
+        auto *cloud = new TagCloud(visible, TagCloud::Style::Sidebar, UiMetrics::Viewport::NormalRem, this);
+        contentLayout->addWidget(cloud);
+        connect(cloud, &TagCloud::tagRequested, this, &DirectoryCard::itemActivated);
+    }
+    else
+    {
+        const auto icon = kind == Kind::Series ? Icon::Stories : Icon::Folder;
+        for (const auto &item: visible)
         {
-            const CategoryItem item = _items.at(index);
-            auto *button = new SidebarButton(item.name, item.count, list);
-            connect(button, &QAbstractButton::clicked, this, [this, id = item.id] { emit itemActivated(id); });
-            rows->addWidget(button);
+            auto *row = new DirectoryRow(this, item, icon);
+            contentLayout->addWidget(row);
+            connect(row, &QAbstractButton::clicked, this, [this, id = item.id] { emit itemActivated(id); });
         }
-        contentLayout->addWidget(list);
     }
-    if (_items.size() > _limit)
-    {
-        auto *footer = new SidebarIndexButton(_footerText, this);
-        connect(footer, &QAbstractButton::clicked, this, &CategoriesCard::viewAllRequested);
-        contentLayout->addWidget(footer);
-    }
-    setVisible(!_hideWhenEmpty || !_items.isEmpty());
-    updateGeometry();
-}
-
-bool TagItem::operator==(const TagItem &other) const
-{
-    return id == other.id && name == other.name;
-}
-
-TagsCard::TagsCard(const QList<TagItem> &tags, QWidget *parent) :
-    SidebarCard(QStringLiteral("标签"), parent),
-    _tags(tags)
-{
-    contentLayout->setSpacing(Metrics::TagsGap);
-    rebuild();
-}
-
-void TagsCard::setTags(const QList<TagItem> &tags, int limit)
-{
-    if (_tags == tags && _limit == limit)
-        return;
-    _limit = limit;
-    _tags = tags;
-    rebuild();
-}
-
-QList<TagItem> TagsCard::tags() const
-{
-    return _tags;
-}
-
-void TagsCard::rebuild()
-{
-    clearLayout(contentLayout);
-    contentLayout->setSpacing(Metrics::TagsGap);
-    if (!_tags.isEmpty())
-    {
-        auto *wrap = new TagWrap(_tags.sliced(0, qMin(_limit, _tags.size())), this);
-        wrap->tagActivated = [this](const QString &tagId) { emit tagActivated(tagId); };
-        contentLayout->addWidget(wrap);
-    }
-    if (_tags.size() > _limit)
-    {
-        auto *footer = new SidebarIndexButton(QStringLiteral("查看全部标签"), this);
-        connect(footer, &QAbstractButton::clicked, this, &TagsCard::viewAllRequested);
-        contentLayout->addWidget(footer);
-    }
-    updateGeometry();
+    if (items.size() > limit)
+        connect(addFooter(tr("查看全部%1").arg(titleFor(kind))), &QAbstractButton::clicked, this,
+                &DirectoryCard::viewAllRequested);
 }

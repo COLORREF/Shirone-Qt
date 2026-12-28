@@ -41,10 +41,10 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 固定顶部栏 UI，支持横幅透明态、实色栏与胶囊导航、桌面下拉菜单、窄屏抽屉、搜索框展开、调色板及深浅色模式切换
 - [显示设置](docs/static-home.md) 按配色、背景、布局分栏，窄屏从底部展开。支持九种配色风格、两套 Material 规范、横幅开关、可调尺寸与浓度的[背景纹理](docs/page-textures.md)、列表与双列网格和减少动效。更改仅保留到本次浏览结束
 - 桌面左栏分类、系列、标签分组吸顶，窄屏恢复普通滚动；实现说明见 [侧栏局部停驻](docs/sidebar-sticky.md)
-- 资料卡 X、Steam、GitHub 社交图标按钮 UI（暂不跳转）
+- 资料卡支持头像悬停反馈、单个带名称的社交按钮或多个连体图标按钮，按配置打开链接
 - 文章区类别栏 UI，含首页、归档、分类数量徽标及横向滚动
-- 分类、系列、标签、站点统计与日历侧栏卡片 UI 原型，包含徽标、标签换行及本地切月效果
-- 音乐播放器与公告 UI 原型，音乐支持本地按钮/滑块状态展示
+- 分类、系列和标签侧栏支持查看全部和文章筛选。归档按年份、分类或标签分组，各组可单独折叠
+- 公告支持关闭和底部操作链接。音乐支持本地按钮和滑块状态展示，日历支持本地切月
 - 首页 Banner 异步供图、QML 双图层轮播、四种 Ken Burns 运镜、交叉淡入淡出及主题遮罩
 - 打字机文字组件
 - 波浪形视觉组件
@@ -52,14 +52,14 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 启动时并行异步加载全部配置，再并行下载字体，应用字体后创建首页；图片异步加载
 - Flask 静态文件预览；轮播图和字体从静态 JSON 清单加载
 - Python 部署前导出首页各部分独立 JSON、公开文章摘要及统计
-- 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片，`NetworkManager` 负责异步下载。`ContentWidget` 协调首页分页和归档导航，`ArchivePage` 展示分组时间轴和分类、标签索引，`CalendarCard` 直接展示完整静态日历数据
+- 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片，`NetworkManager` 负责异步下载。`ContentWidget` 协调首页分页和归档导航，`ArchivePage` 展示分组卡片和分类、系列、标签索引，`CalendarCard` 直接展示完整静态日历数据
 - 首页控件由数据驱动：分类栏筛选、文章分页、日历切月、统计/分类/系列/标签/公告/音乐/资料卡动态更新
 - Windows 桌面端与 WebAssembly 运行路径的基础适配
 
 计划中：
 
 - 文章解密
-- 系列详情与导航跳转
+- 独立系列详情页与篇章导航
 - 搜索、评论、友链等扩展功能
 - GitHub Pages 等静态托管部署验证
 - 生产托管平台的发布流程
@@ -69,7 +69,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 
 音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。文章页沿用首页框架和分类筛选，宽屏右栏提供章节目录，窄屏通过浮动按钮打开目录。
 
-下一阶段 TODO：完善 SidebarCard 的标题、内容和底部区域接口，提取分类/系列共用的计数列表及标签、索引按钮组件，并增加可继承的 SidebarCardBuilder，通过创建函数组合具体卡片，支持覆盖外壳或内容创建的扩展点。具体工作清单见 `src/Widgets/SidebarCards/SidebarCards.h`，迁移时保持现有主题配色、控件所有权及断点布局行为。
+[SidebarCard](src/Widgets/SidebarCards/SidebarCards.h) 管理标题、标题栏操作、正文和可选的底部入口。分类、系列、标签由 `DirectoryCard` 统一读取索引，超过展示上限时显示总览入口。[CardFlow](src/Widgets/CardControls/CardFlow.h) 负责社交按钮与标签的换行布局。侧栏卡片只发出操作信号，由 `ContentWidget` 处理导航。
 
 ## 界面参数维护
 
@@ -82,7 +82,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 | 字体族、默认字号和色相 | `UiMetrics::Font`、`UiMetrics::ThemeColors` |
 | 轮播尺寸、QML 动画初值、波浪和打字机 | `UiMetrics::Banner`、`Wave`、`Typing` |
 | 调色板、背景纹理和通用动效 | `UiMetrics::Display`、`Motion` |
-| 文章卡片、资料卡、侧栏、分类栏和分页 | `UiMetrics::Post`、`Profile`、`Sidebar`、`Category`、`Pagination` |
+| 文章卡片、资料卡、侧栏、分类栏和分页 | `UiMetrics::Post`、`Profile`、`ProfileLinks`、`Avatar`、`Sidebar`、`TagChip`、`Category`、`Pagination`、`Archive` |
 | 文章页与正文 | `UiMetrics::Article`、[Markdown 样式](src/Widgets/Markdown/Style.h)、[代码样式](src/Widgets/Markdown/CodeStyle.h) |
 | 日历、音乐、公告和统计 | `UiMetrics::Calendar`、`Music`、`Announcement`、`Stats` |
 

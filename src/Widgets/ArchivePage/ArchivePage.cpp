@@ -1,6 +1,7 @@
 #include "ArchivePage.h"
 #include "ArchiveControls.h"
 #include "Widgets/UiMotion.h"
+#include "Widgets/CardControls/CardFlow.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
@@ -9,123 +10,170 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QPainter>
+#include <QResizeEvent>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <utility>
 
 namespace M = UiMetrics::Archive;
 namespace Controls = ArchiveControls;
+using Icon = SvgIcon::Kind;
 
 namespace
 {
-    constexpr int IndexTitleSize = 28;
-    class IndexHeading final : public QWidget
+    class Heading final : public QWidget
     {
     public:
-        IndexHeading(QWidget *parent, const QString &title, bool tags, Controls::Scale scale) :
+        Heading(QWidget *parent, Controls::Scale scale, Icon icon, const QString &title, const QString &summary) :
             QWidget(parent),
-            _tags(tags),
-            _scale(scale)
+            s(scale),
+            _icon(icon),
+            _title(title),
+            _summary(summary)
         {
-            setAccessibleName(title);
-            setFixedHeight(scale.rem * 2 + scale.px(M::Dot));
-            connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
+            setAccessibleName(title + " " + summary);
+            setFixedHeight(s.px(M::PageTitleHeight) +
+                           (summary.isEmpty() ? 0 : s.px(M::SubtitleGap + M::SubtitleHeight)));
         }
         void paintEvent(QPaintEvent *) override
         {
+            const auto &colors = Palette::instance();
             QPainter p(this);
-            const int size = _scale.rem * 2;
-            SvgIcon::paint(p, _tags ? SvgIcon::Kind::Tag : SvgIcon::Kind::Folder, QRect(0, 0, size, size),
-                           Palette::instance()[ColorRole::Primary]);
-            p.setPen(Palette::instance()[ColorRole::OnSurface]);
-            p.setFont(UiFont::make(_scale.px(IndexTitleSize), QFont::Bold));
-            p.drawText(rect().adjusted(size + _scale.px(M::RowGap), 0, 0, size - height()),
-                       Qt::AlignLeft | Qt::AlignVCenter, accessibleName());
+            const int icon = s.px(M::PageIcon), line = s.px(M::PageTitleHeight), x = icon + s.px(M::RowGap);
+            SvgIcon::paint(p, _icon, QRect(0, (line - icon) / 2, icon, icon), colors[ColorRole::Primary]);
+            p.setPen(colors[ColorRole::OnSurface]);
+            p.setFont(UiFont::make(s.px(M::PageTitle), QFont::Bold));
+            p.drawText(QRect(x, 0, width() - x, line), Qt::AlignVCenter, _title);
+            p.setPen(colors[ColorRole::OnSurfaceVariant]);
+            p.setFont(UiFont::make(s.px(M::Body)));
+            p.drawText(rect().adjusted(0, line + s.px(M::SubtitleGap), 0, 0), Qt::AlignVCenter, _summary);
         }
 
     private:
-        bool _tags;
-        Controls::Scale _scale;
+        Controls::Scale s;
+        Icon _icon;
+        QString _title, _summary;
     };
 
-    class TagCloud final : public QWidget
+    // 只裁剪正文容器，折叠动画期间不重新测量每篇文章。宽度变化时按展开比例恢复。
+    class GroupCard final : public QWidget
     {
     public:
-        using QWidget::QWidget;
-        void add(QAbstractButton *button, int width)
-        {
-            _chips.append({button, width});
-        }
-
-    protected:
-        void resizeEvent(QResizeEvent *) override
-        {
-            int x = 0, y = 0, bottom = 0;
-            for (const auto &[chip, preferred]: std::as_const(_chips))
-            {
-                const int w = qMin(width(), preferred);
-                if (x && x + w > width())
-                {
-                    y = bottom + M::Inset;
-                    x = 0;
-                }
-                chip->setGeometry(x, y, w, chip->height());
-                x += w + M::RowGap;
-                bottom = y + chip->height();
-            }
-            if (bottom != height())
-                setFixedHeight(bottom);
-        }
-
-    private:
-        QList<QPair<QAbstractButton *, int>> _chips;
-    };
-
-    // 文章按完整高度排版。折叠时仅收窄父控件的裁剪区域，不参与行高分配。
-    class GroupViewport final : public QWidget
-    {
-    public:
-        explicit GroupViewport(QWidget *parent) :
+        GroupCard(QWidget *parent, Controls::Scale scale, const QString &title, int count, bool open) :
             QWidget(parent),
-            _list(new QVBoxLayout(&_content))
+            s(scale),
+            _header(Controls::header(this, s, title, count, open)),
+            _progress(open ? 1 : 0)
         {
-            _list->setContentsMargins(0, 0, 0, 0);
-            _list->setSpacing(0);
-            _list->setSizeConstraints(QLayout::SetDefaultConstraint, QLayout::SetFixedSize);
+            _body.setEnabled(open);
+            connect(&_motion, &UiMotion::valueChanged, this, [this](const QVariant &value) {
+                _progress = value.toReal();
+                reveal();
+            });
         }
 
+        QAbstractButton *header() const
+        {
+            return _header;
+        }
+        bool populated() const
+        {
+            return !_rows.isEmpty();
+        }
         void append(QAbstractButton *row)
         {
-            _list->addWidget(row);
+            row->setParent(&_body);
+            _rows.append(row);
             row->show();
         }
-        int expandedHeight() const
+        void setOpen(bool open)
         {
-            return _list->sizeHint().height();
+            _body.setEnabled(open);
+            arrange();
+            _motion.play(_progress, open ? 1. : 0.);
+        }
+        void arrange()
+        {
+            const int w = width() - 2 * M::Outline, pad = s.px(M::Inset);
+            _header->setGeometry(M::Outline, M::Outline, w, _header->heightForWidth(w));
+            _fullHeight = 0;
+            const int rowWidth = w - 2 * pad;
+            for (auto *row: _rows)
+            {
+                _fullHeight += M::Outline;
+                row->setGeometry(pad, _fullHeight, rowWidth, row->heightForWidth(rowWidth));
+                _fullHeight += row->height();
+            }
+            reveal();
         }
 
     protected:
-        void resizeEvent(QResizeEvent *) override
+        void resizeEvent(QResizeEvent *event) override
         {
-            _content.resize(width(), _content.height());
+            if (event->size().width() != event->oldSize().width())
+                arrange();
         }
-
-    private:
-        QWidget _content{this};
-        QVBoxLayout *_list;
-    };
-
-    class SwitchBar final : public QWidget
-    {
-    public:
-        using QWidget::QWidget;
         void paintEvent(QPaintEvent *) override
         {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing);
-            p.setPen(Qt::NoPen);
-            p.setBrush(Palette::instance()[ColorRole::SurfaceContainer]);
-            p.drawRoundedRect(rect(), M::Radius, M::Radius);
+            const auto line = Palette::instance()[ColorRole::OutlineVariant];
+            p.setPen(QPen(line, M::Outline));
+            const auto inset = M::Outline / 2.;
+            const int r = s.px(M::Radius);
+            p.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), r, r);
+            const int x = M::Outline + s.px(M::GroupInset);
+            for (auto *row: _rows)
+            {
+                const int y = _body.y() + row->y() - M::Outline;
+                if (y >= height() - M::Outline)
+                    break;
+                p.fillRect(x, y, width() - 2 * x, M::Outline, line);
+            }
         }
+
+    private:
+        void reveal()
+        {
+            const int top = M::Outline + _header->height();
+            const int shown = qRound(_progress * _fullHeight);
+            _body.setGeometry(M::Outline, top, width() - 2 * M::Outline, shown);
+            setFixedHeight(top + shown + M::Outline);
+        }
+        Controls::Scale s;
+        QAbstractButton *_header;
+        QWidget _body{this};
+        QList<QAbstractButton *> _rows;
+        int _fullHeight = 0;
+        qreal _progress;
+        UiMotion _motion{this, M::CollapseMs, UiMetrics::Motion::Emphasized};
+    };
+
+    class FilterLabel final : public QWidget
+    {
+    public:
+        FilterLabel(QWidget *parent, Controls::Scale scale, const QString &name) :
+            QWidget(parent),
+            s(scale)
+        {
+            setAccessibleName(name);
+            setToolTip(name);
+        }
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter p(this);
+            const auto &colors = Palette::instance();
+            SvgIcon::paint(p, Icon::Chevron, QRect(0, (height() - s.rem) / 2, s.rem, s.rem),
+                           colors[ColorRole::OnSurfaceVariant]);
+            p.setFont(UiFont::make(s.px(M::Title), QFont::Medium));
+            p.setPen(colors[ColorRole::Primary]);
+            const auto area = rect().adjusted(s.rem + s.px(M::Inset), 0, 0, 0);
+            p.drawText(area, Qt::AlignVCenter,
+                       p.fontMetrics().elidedText(accessibleName(), Qt::ElideRight, area.width()));
+        }
+
+    private:
+        Controls::Scale s;
     };
 
     QLabel *caption(QWidget *parent, const QString &title, int size, QFont::Weight weight, ColorRole role)
@@ -148,11 +196,13 @@ ArchivePage::ArchivePage(const Home::HomeData &data, QWidget *footer, QWidget *p
     TransitionPage(parent),
     _archive(data.archive),
     _categories(data.categories),
+    _series(data.series),
     _tags(data.tags),
     _card(new ShironeCard(this)),
     _footer(footer),
     _body(new QVBoxLayout(_card))
 {
+    _card->setBorderVisible(false);
     for (const auto &post: data.posts)
         _posts.insert(post.id, post);
     auto *outer = new QVBoxLayout(this);
@@ -166,10 +216,11 @@ ArchivePage::ArchivePage(const Home::HomeData &data, QWidget *footer, QWidget *p
 
 void ArchivePage::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
-    if (_rem == metrics.rootFontSize() && _narrow == metrics.narrowArchive)
+    if (_rem == metrics.rootFontSize() && _narrow == metrics.narrowArchive && _stacked == metrics.stackedArchiveRows)
         return;
     _rem = metrics.rootFontSize();
     _narrow = metrics.narrowArchive;
+    _stacked = metrics.stackedArchiveRows;
     if (_body->count())
         rebuild();
 }
@@ -213,28 +264,28 @@ void ArchivePage::clearBodyAfter(QWidget *anchor)
 void ArchivePage::rebuild()
 {
     clearBodyAfter(nullptr);
-    const Controls::Scale s{_rem, _narrow};
+    const Controls::Scale s{_rem, _stacked};
     const int narrowX = isIndex() ? M::RowGap : M::NarrowPadding;
     const int x = s.px(_narrow ? narrowX : M::PanelX);
     const int y = s.px(_narrow ? M::NarrowPadding : M::PanelY);
     _body->setContentsMargins(x, y, x, y);
     if (isIndex())
-        buildIndex(_current.view == View::Tags);
+        buildIndex();
     else
         buildTimeline();
 }
 
 void ArchivePage::buildSwitch()
 {
-    auto *bar = new SwitchBar(_card);
+    auto *bar = new QWidget(_card);
     bar->setAccessibleName(tr("归档分组"));
     auto *buttons = new QButtonGroup(bar);
     auto *row = new QHBoxLayout(bar);
     constexpr int gap = M::SwitchGap;
-    row->setContentsMargins(gap, gap, gap, gap);
+    row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(gap);
-    const Controls::Scale s{_rem, _narrow};
-    bar->setFixedHeight(qRound(M::SwitchRem * _rem) + 2 * gap);
+    const Controls::Scale s{_rem, _stacked};
+    bar->setFixedHeight(s.px(M::SwitchHeight));
     int index = 0;
     for (const auto &name: {tr("按年份"), tr("按分类"), tr("按标签")})
     {
@@ -255,36 +306,75 @@ void ArchivePage::buildSwitch()
     _body->addWidget(bar);
 }
 
+void ArchivePage::addHeading(Icon icon, const QString &title, const QString &summary)
+{
+    const Controls::Scale s{_rem, _stacked};
+    _body->addWidget(new Heading(_card, s, icon, title, summary));
+    _body->addSpacing(s.px(summary.isEmpty() ? M::TextGap : M::HeaderGap));
+}
+
+void ArchivePage::addFilter(View index, const QString &label, const QString &value, int count)
+{
+    const Controls::Scale s{_rem, _stacked};
+    auto *filter = new QWidget(_card);
+    auto *row = new QHBoxLayout(filter);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    auto *crumb = Controls::breadcrumb(filter, s, label);
+    connect(crumb, &QAbstractButton::clicked, this, [this, index] { emit navigationRequested(index, {}); });
+    row->addWidget(crumb);
+    row->addWidget(new FilterLabel(filter, s, value), 1);
+    row->addSpacing(s.px(M::Inset));
+    row->addWidget(
+        caption(filter, tr("%1 篇文章").arg(count), s.px(M::Body), QFont::Normal, ColorRole::OnSurfaceVariant));
+    _body->addWidget(filter);
+}
+
 void ArchivePage::buildTimeline()
 {
-    const Controls::Scale s{_rem, _narrow};
-    const bool filtered = _current.view != View::All;
-    QSet<QString> allowed;
-    if (filtered)
+    if (_current.view == View::All)
     {
-        const bool tag = _current.view == View::Tag;
-        const auto &entries = tag ? _tags : _categories;
+        addHeading(Icon::Archive, tr("归档"), tr("%1 篇文章").arg(_posts.size()));
+        buildSwitch();
+        buildGroups({});
+        return;
+    }
+    const bool series = _current.view == View::Series;
+    const bool tag = _current.view == View::Tag;
+    const auto &entries = series ? _series : tag ? _tags : _categories;
+    QString name;
+    for (const auto &entry: entries)
+        if (entry.id == _current.id)
+            name = entry.name;
+    QSet<QString> allowed;
+    if (series)
+    {
+        for (const auto &post: std::as_const(_posts))
+            if (post.seriesId == _current.id)
+                allowed.insert(post.id);
+    }
+    else
+    {
         const auto &groups = tag ? _archive.tags : _archive.categories;
-        QString name;
-        for (const auto &entry: entries)
-            if (entry.id == _current.id)
-                name = entry.name;
         for (const auto &group: groups)
             if (group.name == name)
                 allowed = QSet<QString>(group.posts.begin(), group.posts.end());
-        auto *crumb = Controls::breadcrumb(_card, s, tag ? "#" + name : name, tag);
-        connect(crumb, &QAbstractButton::clicked, this,
-                [this, tag] { emit navigationRequested(tag ? View::Tags : View::Categories, {}); });
-        _body->addWidget(crumb);
     }
-    else
-        buildSwitch();
+    addHeading(Icon::Archive, tr("归档"), {});
+    addFilter(series ? View::SeriesIndex
+              : tag  ? View::Tags
+                     : View::Categories,
+              series ? tr("系列")
+              : tag  ? tr("标签")
+                     : tr("分类"),
+              tag ? "#" + name : name, allowed.size());
     buildGroups(allowed);
 }
 
 void ArchivePage::buildGroups(const QSet<QString> &allowed)
 {
-    _body->addSpacing(M::SectionGap);
+    const Controls::Scale s{_rem, _stacked};
+    _body->addSpacing(s.px(_current.view == View::All ? M::SectionGap : M::Inset));
     const auto &groups = _grouping == Grouping::Year       ? _archive.years
                          : _grouping == Grouping::Category ? _archive.categories
                                                            : _archive.tags;
@@ -295,8 +385,6 @@ void ArchivePage::buildGroups(const QSet<QString> &allowed)
             group.posts.removeIf([&](const QString &id) { return !allowed.contains(id); });
         if (group.posts.isEmpty())
             continue;
-        if (_grouping == Grouping::Tag)
-            group.name.prepend('#');
         addGroup(group, first);
         first = false;
     }
@@ -314,87 +402,78 @@ void ArchivePage::showEmpty()
 
 void ArchivePage::addGroup(const Home::ArchiveGroup &group, bool first)
 {
-    const Controls::Scale s{_rem, _narrow};
+    const Controls::Scale s{_rem, _stacked};
     if (!first)
-        _body->addSpacing(s.px(_narrow ? M::SectionGap : M::GroupGap));
-    const QString key = QStringLiteral("%1/%2/%3").arg(int(_grouping)).arg(_current.id, group.name);
+        _body->addSpacing(s.px(M::SectionGap));
+    const QString key =
+        QStringLiteral("%1/%2/%3/%4").arg(int(_current.view)).arg(int(_grouping)).arg(_current.id, group.name);
     const bool open = !_collapsed.value(key, !first);
-    auto *header = Controls::header(_card, s, group.name, group.posts.size(), open);
-    _body->addWidget(header);
-    auto *rows = new GroupViewport(_card);
-    _body->addWidget(rows);
-    // 折叠组按需创建文章行，切换标签分组时不展开所有重复引用。
-    auto populate = [this, rows, s, ids = group.posts] {
-        if (rows->expandedHeight())
+    const auto title = _grouping == Grouping::Tag ? "#" + group.name : group.name;
+    auto *card = new GroupCard(_card, s, title, group.posts.size(), open);
+    _body->addWidget(card);
+    // 关闭的组延迟到首次展开时再创建文章行。
+    const auto populate = [this, card, s, group, by = _grouping] {
+        if (card->populated())
             return;
-        for (const auto &id: ids)
+        for (const auto &id: group.posts)
         {
             const auto it = _posts.constFind(id);
             if (it == _posts.cend())
                 continue;
-            auto *row = Controls::post(rows, s, it.value());
+            auto *row = Controls::post(card, s, it.value(), by, group.name);
             connect(row, &QAbstractButton::clicked, this, [this, id] { emit postRequested(id); });
-            rows->append(row);
+            card->append(row);
         }
     };
     if (open)
         populate();
-    rows->setFixedHeight(open ? rows->expandedHeight() : 0);
-    rows->setEnabled(open);
-    auto *motion = new UiMotion(rows, M::CollapseMs, UiMetrics::Motion::Emphasized);
-    connect(motion, &QVariantAnimation::valueChanged, rows, [this, rows](const QVariant &v) {
-        rows->setFixedHeight(v.toInt());
-        _body->activate();
-        layout()->activate();
-    });
-    connect(header, &QAbstractButton::toggled, rows, [this, key, populate, rows, motion](bool expanded) {
+    card->arrange();
+    connect(card->header(), &QAbstractButton::toggled, card, [this, card, key, populate](bool expanded) {
         _collapsed[key] = !expanded;
-        rows->setEnabled(expanded);
-        populate();
-        motion->play(rows->height(), expanded ? rows->expandedHeight() : 0);
+        if (expanded)
+            populate();
+        card->setOpen(expanded);
     });
 }
 
-void ArchivePage::buildIndex(bool tags)
+void ArchivePage::buildIndex()
 {
-    const auto &entries = tags ? _tags : _categories;
-    const Controls::Scale s{_rem, _narrow};
-    const QString title = tags ? tr("标签") : tr("分类");
-    _body->addWidget(new IndexHeading(_card, title, tags, s));
-    const auto summary = tr("%1 个%2 · %3 篇文章").arg(entries.size()).arg(title).arg(_posts.size());
-    _body->addWidget(caption(_card, summary, s.px(M::Body), QFont::Normal, ColorRole::OnSurfaceVariant));
-    _body->addSpacing(s.px(M::GroupGap));
+    const bool tags = _current.view == View::Tags;
+    const bool series = _current.view == View::SeriesIndex;
+    const auto &entries = tags ? _tags : series ? _series : _categories;
+    const Controls::Scale s{_rem, _stacked};
+    const QString title = tags ? tr("标签") : series ? tr("系列") : tr("分类");
+    const auto icon = tags ? Icon::Tag : series ? Icon::Stories : Icon::Folder;
+    const auto count = std::count_if(_posts.cbegin(), _posts.cend(), [series, tags](const Home::PostSummary &post) {
+        if (series)
+            return !post.seriesId.isEmpty();
+        return !tags || !post.tags.isEmpty();
+    });
+    const auto summary = tr("%1 个%2 · %3 篇文章").arg(entries.size()).arg(title).arg(count);
+    addHeading(icon, title, summary);
     if (entries.isEmpty())
-    {
-        showEmpty();
-        return;
-    }
+        return showEmpty();
     if (tags)
     {
-        auto *cloud = new TagCloud(_card);
-        const QFontMetrics fm(UiFont::make(s.px(M::Body), QFont::Medium));
-        for (const auto &entry: entries)
-        {
-            auto *chip = Controls::indexEntry(cloud, s, entry, true);
-            cloud->add(chip, fm.horizontalAdvance(entry.name) + 3 * _rem);
-            connect(chip, &QAbstractButton::clicked, this,
-                    [this, id = entry.id] { emit navigationRequested(View::Tag, id); });
-        }
+        auto *cloud = new TagCloud(entries, TagCloud::Style::Index, _rem, _card);
+        connect(cloud, &TagCloud::tagRequested, this,
+                [this](const QString &id) { emit navigationRequested(View::Tag, id); });
         _body->addWidget(cloud);
         return;
     }
     auto *directory = new QWidget(_card);
     auto *grid = new QGridLayout(directory);
     grid->setContentsMargins(0, 0, 0, 0);
-    grid->setHorizontalSpacing(M::SectionGap);
-    grid->setVerticalSpacing(M::Inset);
+    grid->setHorizontalSpacing(s.px(M::SectionGap));
+    grid->setVerticalSpacing(s.px(M::Inset));
     const int columns = _narrow ? 1 : 2;
     int i = 0;
     for (const auto &entry: entries)
     {
-        auto *button = Controls::indexEntry(directory, s, entry, false);
-        connect(button, &QAbstractButton::clicked, this,
-                [this, id = entry.id] { emit navigationRequested(View::Category, id); });
+        auto *button = Controls::indexEntry(directory, s, entry, icon);
+        connect(button, &QAbstractButton::clicked, this, [this, id = entry.id, series] {
+            emit navigationRequested(series ? View::Series : View::Category, id);
+        });
         grid->addWidget(button, i / columns, i % columns);
         ++i;
     }

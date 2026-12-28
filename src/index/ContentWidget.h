@@ -20,9 +20,7 @@ class QWidget;
 class ProfileCard;
 class MusicPlayerCard;
 class AnnouncementCard;
-class CategoriesCard;
-class SeriesCard;
-class TagsCard;
+class DirectoryCard;
 class SiteStatsCard;
 class CalendarCard;
 class CategoryBar;
@@ -67,7 +65,11 @@ protected:
 
 private:
     void buildUi(const Home::HomeData &data);
-    enum class ScrollPolicy { Preserve, Top };
+    enum class ScrollPolicy
+    {
+        Preserve,
+        Top
+    };
     void navigateHome(int number, ScrollPolicy scroll);
     void navigateArchive(ArchivePage::View view, const QString &id = {}, ScrollPolicy scroll = ScrollPolicy::Top);
     ScrollPolicy _pendingScroll = ScrollPolicy::Preserve;
@@ -88,12 +90,9 @@ private:
     void switchPostLayout();
     void finishPostTransition();
 
-    void updateAnnouncement(const Home::Announcement &announcement);
-
-    void updateDirectory(const Home::HomeData &data);
+    void followSidebarLink(const QUrl &url);
 
     void updateStats(const Home::Stats &stats, const QStringList &order);
-
 
     void createPostCards(const QVector<Home::PostSummary> &posts);
 
@@ -116,9 +115,9 @@ private:
     bool _hasRight = false;
     Home::PostList _postList;
     AnnouncementCard *_announcementCard;
-    CategoriesCard *_categoriesCard;
-    SeriesCard *_seriesCard;
-    TagsCard *_tagsCard;
+    DirectoryCard *_categoriesCard;
+    DirectoryCard *_seriesCard;
+    DirectoryCard *_tagsCard;
 
     CategoryBar *_categoryBar;
     QWidget *_statusBar = nullptr;

@@ -160,6 +160,7 @@ void ArticleToc::togglePopup(bool open)
     if (_popup == open)
         return;
     _popup = open;
+    setHeaderVisible(!open);
     _close->setVisible(open);
     if (open)
         setParent(_toggle->parentWidget());
@@ -246,12 +247,12 @@ void ArticleToc::updateHeight()
         _close->move(width() - Sidebar::Padding - _close->width(), TocHeaderPadding);
         const int header = _close->height() + 2 * TocHeaderPadding;
         const int padding = Sidebar::RowInset;
-        contentLayout->setContentsMargins(padding, header + padding, padding, padding);
+        layout()->setContentsMargins(padding, header + padding, padding, padding);
         available = qMin(qRound(window()->height() * TocPopupRatio), rem * TocPopupHeightRem) - header - 2 * padding;
     }
     else
     {
-        contentLayout->setContentsMargins(Sidebar::Padding, Sidebar::HeaderHeight, Sidebar::Padding, Sidebar::Padding);
+        layout()->setContentsMargins(Sidebar::Padding, Sidebar::Padding, Sidebar::Padding, Sidebar::Padding);
     }
     _scroll->setFixedHeight(qMin(qMax(TocRow, available), _scroll->widget()->sizeHint().height()));
 }

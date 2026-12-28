@@ -26,6 +26,7 @@
 
 ## 资料卡社交按钮
 
-X、Steam、GitHub 使用 `CardButton::Style::Standard`，保持透明背景和 OnSurface 图标色，
-支持悬停、按下及键盘焦点状态，不连接导航。按钮和图标尺寸、行间距由 `UiMetrics`
-统一提供；SVG 来自参考项目的本地图标包，通过现有 `SvgIcon` 着色及缓存。
+只有一个社交链接时，按钮同时显示图标和名称。多个链接使用连体图标按钮，按行居中。
+`CardFlow` 按可用宽度换行，并在行数变化时通知外层布局更新高度。
+按钮尺寸和间距由 `UiMetrics::ProfileLinks` 管理，颜色通过 `Palette` 联动。
+`ProfileCard` 只转发已配置的链接，导航由 `ContentWidget` 处理。

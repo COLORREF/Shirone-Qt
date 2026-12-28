@@ -7,14 +7,14 @@
 
 #include "Core/Home/HomeTypes.h"
 #include <QUrl>
-#include <QWidget>
+#include "Widgets/ShironeCard/ShironeCard.h"
 
 class AvatarButton;
 class QVBoxLayout;
 class QLabel;
 
 // 构造时从 AppResources 读取个人资料，自行请求头像并更新显示。
-class ProfileCard : public QWidget
+class ProfileCard : public ShironeCard
 {
     Q_OBJECT
 
@@ -31,8 +31,6 @@ public:
 protected:
     void resizeEvent(QResizeEvent *event) override;
 
-    void paintEvent(QPaintEvent *event) override;
-
 private:
     void updateAvatarSize();
 
@@ -45,7 +43,6 @@ private:
     AvatarButton *_avatar;
     QLabel *_name;
     QLabel *_bio;
-    QWidget *_accent;
 
 signals:
     void linkRequested(const QUrl &url);
