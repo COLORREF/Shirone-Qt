@@ -81,6 +81,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 | 视口断点、根字号、页边距 | `UiMetrics::Viewport` |
 | 字体族、默认字号和色相 | `UiMetrics::Font`、`UiMetrics::ThemeColors` |
 | 轮播尺寸、QML 动画初值、波浪和打字机 | `UiMetrics::Banner`、`Wave`、`Typing` |
+| 调色板、背景纹理和通用动效 | `UiMetrics::Display`、`Motion` |
 | 文章卡片、资料卡、侧栏、分类栏和分页 | `UiMetrics::Post`、`Profile`、`Sidebar`、`Category`、`Pagination` |
 | 文章页与正文 | `UiMetrics::Article`、[Markdown 样式](src/Widgets/Markdown/Style.h)、[代码样式](src/Widgets/Markdown/CodeStyle.h) |
 | 日历、音乐、公告和统计 | `UiMetrics::Calendar`、`Music`、`Announcement`、`Stats` |

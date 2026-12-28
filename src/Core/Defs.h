@@ -607,6 +607,78 @@ namespace UiMetrics
         inline constexpr int LabelFont = 14;
         inline constexpr int OptionFont = 11;
         inline constexpr int SymbolSize = 20;
+        // 显示面板以 NormalRem 为基准，触控标题栏保留最小高度。
+        inline constexpr int PanelInset = 12;
+        inline constexpr int PanelGap = 8;
+        inline constexpr int PanelTop = TopBar::HeightRem * Viewport::NormalRem + PanelGap;
+        inline constexpr int SheetHeading = 48;
+        inline constexpr int SheetTitleFont = 22;
+        inline constexpr int SheetHandleWidth = 32;
+        inline constexpr int SheetHandleHeight = 4;
+        inline constexpr qreal HandleOpacity = .4;
+        inline constexpr qreal ShadowOpacity = .2;
+        inline constexpr int LargeRadius = 28;
+        inline constexpr int InnerRadius = 4;
+        inline constexpr int LabelGap = 12;
+        inline constexpr int ScrollbarWidth = 6;
+        inline constexpr int TabGap = 4;
+        inline constexpr int TabHeight = 32;
+        inline constexpr int TabRadius = 12;
+        inline constexpr int FooterTop = 20;
+        inline constexpr int FooterBottom = 24;
+        inline constexpr int DialogWidth = 360;
+        inline constexpr int DialogHeight = 208;
+        inline constexpr int DialogInset = 24;
+        inline constexpr int DialogTitleFont = 24;
+        inline constexpr int DialogTextTop = 74;
+        inline constexpr int ActionWidth = 68;
+        inline constexpr int ActionHeight = 44;
+        inline constexpr int ActionBottom = 20;
+        inline constexpr int ActionArea = ActionHeight + ActionBottom;
+
+        // 滑块的绘制坐标随控件高度等比缩放。
+        inline constexpr int ScaleUnits = 10;
+        inline constexpr int MinOpacityPercent = 5;
+        inline constexpr int MaxOpacityPercent = 25;
+        inline constexpr qreal RailHeight = 16;
+        inline constexpr qreal RailRadius = RailHeight / 2;
+        inline constexpr qreal RailInnerRadius = 2;
+        inline constexpr qreal ThumbRadius = 2;
+        inline constexpr qreal ActiveThumbRadius = 1;
+        inline constexpr qreal ThumbGap = 6;
+        inline constexpr qreal StopRadius = 2;
+
+        // 选项、开关与预览。
+        inline constexpr int Columns = 3;
+        inline constexpr int CellRadius = 16;
+        inline constexpr int PressedRadius = 8;
+        inline constexpr int SegmentRadius = 8;
+        inline constexpr int SegmentPressedRadius = 4;
+        inline constexpr int LabelInset = 2;
+        inline constexpr int SwitchStroke = 2;
+        inline constexpr int SwitchKnobRadius = 12;
+        inline constexpr int CheckIcon = 16;
+        inline constexpr int ResetIcon = 18;
+        inline constexpr int ActionIcon = 24;
+        inline constexpr int CheckGap = 4;
+        inline constexpr qreal HoverOpacity = .08;
+        inline constexpr qreal PressedOpacity = .12;
+        inline constexpr qreal DisabledFill = .1;
+        inline constexpr qreal DisabledInk = .38;
+        inline constexpr int StylePreviewWidth = 44;
+        inline constexpr int StylePreviewHeight = 22;
+        inline constexpr int StylePreviewTop = 12;
+        inline constexpr int TexturePreviewHeight = 44;
+        inline constexpr int TexturePreviewInset = 4;
+        inline constexpr int TexturePreviewRadius = 12;
+        inline constexpr int TextureArtWidth = 130;
+        inline constexpr int TextureArtHeight = 56;
+        inline constexpr int TextureTileSize = 64;
+        inline constexpr int WaveTileHeight = 13;
+        inline constexpr qreal PreviewOpacity = .85;
+        inline constexpr int PreviewLabelHeight = 16;
+        inline constexpr int TextureLabelFont = 12;
+
         // variables.styl 的 OKLCH(L, 0.10, h)，每 30 度取样并转换为 sRGB。
         inline constexpr std::array<QRgb, 13> LightTrack = {0xf3a3bb, 0xf7a597, 0xeeae7b, 0xd7bb70, 0xb5c87d,
                                                             0x8ed09c, 0x6dd3c0, 0x66cfe1, 0x80c7f8, 0xa4bbff,

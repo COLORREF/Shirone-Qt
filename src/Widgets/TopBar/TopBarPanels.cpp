@@ -312,9 +312,13 @@ void TopBar::openPanel(TopBarButton *anchor)
         _panelEffect = new TopBarPanelEffect(_panel, motion, rem);
         _panelEffect->setOffset(0, gap);
         _panelEffect->setBlurRadius(rem);
-        auto shade = Palette::instance()[ColorRole::Shadow];
-        shade.setAlphaF(.2);
-        _panelEffect->setColor(shade);
+        const auto updateShadow = [effect = _panelEffect] {
+            auto shade = Palette::instance()[ColorRole::Shadow];
+            shade.setAlphaF(UiMetrics::Display::ShadowOpacity);
+            effect->setColor(shade);
+        };
+        connect(&Palette::instance(), &Palette::appColorChange, _panelEffect, updateShadow);
+        updateShadow();
         _panel->setGraphicsEffect(_panelEffect);
         connect(_display, &DisplayPanel::geometryChanged, _panelEffect,
                 [panel = _display, effect = _panelEffect] { effect->reposition(panel->panelGeometry()); });

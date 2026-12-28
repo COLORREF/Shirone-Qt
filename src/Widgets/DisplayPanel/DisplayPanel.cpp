@@ -25,26 +25,26 @@ class DisplaySection final : public QWidget
 public:
     DisplaySection(QWidget *parent, int rem, const QString &title, Icon icon, int rows, int itemHeight) :
         QWidget(parent),
-        _scale(rem / 16.),
+        _scale(rem / qreal(UiMetrics::Viewport::NormalRem)),
         _title(title),
         _icon(icon),
         _items(new QGridLayout(this))
     {
         setAccessibleName(title);
         const int inset = qRound(D::SectionInset * _scale);
-        const int top = inset + (rows ? qRound((D::LabelHeight + 12) * _scale) : 0);
+        const int top = inset + (rows ? qRound((D::LabelHeight + D::LabelGap) * _scale) : 0);
         const int gap = qRound(D::OptionGap * _scale);
         _items->setContentsMargins(inset, top, inset, inset);
         _items->setSpacing(gap);
         if (!rows)
             _items->setAlignment(Qt::AlignRight);
-        if (itemHeight == D::SegmentHeight)
-            _items->setHorizontalSpacing(D::SectionGap);
         setFixedHeight(top + inset + qMax(rows, 1) * qRound(itemHeight * _scale) + qMax(0, rows - 1) * gap);
     }
 
     void add(QWidget *widget, int index = 0, int columns = 1)
     {
+        if (columns == 2)
+            _items->setHorizontalSpacing(D::SectionGap);
         if (columns > 1)
         {
             if (!_group)
@@ -59,10 +59,12 @@ public:
         _items->addWidget(widget, index / columns, index % columns);
     }
 
+    bool needsTexture = false;
+
     void setEdges(bool first, bool last)
     {
-        _top = first ? D::SectionRadius : 4;
-        _bottom = last ? D::SectionRadius : 4;
+        _top = first ? D::SectionRadius : D::InnerRadius;
+        _bottom = last ? D::SectionRadius : D::InnerRadius;
         update();
     }
 
@@ -77,7 +79,8 @@ private:
         const QRectF box(0, 0, width() / _scale, height() / _scale);
         p.fillPath(UiShape::corners(box, _top, _top, _bottom, _bottom), colors[ColorRole::SurfaceContainerHigh]);
         const qreal y = _icon == Icon::MotionOff ? (box.height() - D::LabelHeight) / 2 : D::SectionInset;
-        const QRectF label(44, y, box.width() - 60, D::LabelHeight);
+        constexpr int left = D::SectionInset + D::SymbolSize + D::OptionGap;
+        const QRectF label(left, y, box.width() - left - D::SectionInset, D::LabelHeight);
         const auto muted = colors[ColorRole::OnSurfaceVariant];
         SvgIcon::paint(p, _icon, {D::SectionInset, y, D::SymbolSize, D::SymbolSize}, muted);
         p.setFont(UiFont::make(D::LabelFont, QFont::Medium));
@@ -100,7 +103,7 @@ private:
     Icon _icon;
     QGridLayout *_items;
     QButtonGroup *_group = nullptr;
-    int _top = 4, _bottom = 4;
+    int _top = D::InnerRadius, _bottom = D::InnerRadius;
 };
 
 namespace
@@ -115,13 +118,15 @@ namespace
         {
             setGeometry(parentWidget()->rect());
             setAccessibleName("重置主题设置？");
-            const int w = qMin(360, width() - 32);
-            _box = QRect(0, 0, w, 208);
+            const int w = qMin(D::DialogWidth, width() - 2 * D::SectionInset);
+            _box = QRect(0, 0, w, D::DialogHeight);
             _box.moveCenter(rect().center());
             auto *cancel = new Button(this, rem, Button::Action, "取消");
             auto *confirm = new Button(this, rem, Button::Action, "重置");
-            cancel->setGeometry(_box.right() - 160, _box.bottom() - 64, 68, 44);
-            confirm->setGeometry(_box.right() - 84, _box.bottom() - 64, 68, 44);
+            const QRect action(_box.right() - D::SectionInset - D::ActionWidth, _box.bottom() - D::ActionArea,
+                               D::ActionWidth, D::ActionHeight);
+            confirm->setGeometry(action);
+            cancel->setGeometry(action.translated(-D::ActionWidth - D::OptionGap, 0));
             connect(cancel, &Button::clicked, panel, &DisplayPanel::cancelReset);
             connect(confirm, &Button::clicked, panel, [panel] {
                 panel->cancelReset();
@@ -150,13 +155,15 @@ namespace
             p.fillRect(rect(), scrim);
             p.setPen(Qt::NoPen);
             p.setBrush(colors[ColorRole::SurfaceContainerHigh]);
-            p.drawRoundedRect(_box, 28, 28);
+            p.drawRoundedRect(_box, D::LargeRadius, D::LargeRadius);
             p.setPen(colors[ColorRole::OnSurface]);
-            p.setFont(UiFont::make(24, QFont::Normal));
-            p.drawText(_box.adjusted(24, 24, -24, 0), Qt::AlignTop, accessibleName());
-            p.setFont(UiFont::make(14, QFont::Normal));
+            p.setFont(UiFont::make(D::DialogTitleFont, QFont::Normal));
+            p.drawText(_box.adjusted(D::DialogInset, D::DialogInset, -D::DialogInset, 0), Qt::AlignTop,
+                       accessibleName());
+            p.setFont(UiFont::make(D::LabelFont, QFont::Normal));
             p.setPen(colors[ColorRole::OnSurfaceVariant]);
-            p.drawText(_box.adjusted(24, 74, -24, -64), Qt::TextWrapAnywhere, "所有显示设置都将恢复为站点默认值。");
+            p.drawText(_box.adjusted(D::DialogInset, D::DialogTextTop, -D::DialogInset, -D::ActionArea),
+                       Qt::TextWrapAnywhere, "所有显示设置都将恢复为站点默认值。");
         }
 
         void keyPressEvent(QKeyEvent *event) override
@@ -182,10 +189,11 @@ DisplayPanel::DisplayPanel(int rem, int tab, QWidget *parent) :
     _rem(rem),
     _tab(tab),
     _sheet(parent->width() < D::SheetBreakpoint),
-    _headerHeight(_sheet ? 48 : px(D::HeadingHeight)),
-    _tabsHeight(_sheet ? 48 : px(40)),
-    _bodyTop(px(_sheet ? 32 : 12) + _headerHeight + _tabsHeight),
-    _footerHeight(px(44) + _headerHeight)
+    _headerHeight(_sheet ? D::SheetHeading : px(D::HeadingHeight)),
+    _tabsHeight(_headerHeight),
+    _bodyTop(px(_sheet ? D::SectionInset + D::SheetHandleHeight + D::PanelInset : D::PanelInset) + _headerHeight +
+             _tabsHeight),
+    _footerHeight(px(D::FooterTop + D::FooterBottom) + _headerHeight)
 {
     setAccessibleName("显示设置");
     setFocusPolicy(Qt::StrongFocus);
@@ -207,13 +215,13 @@ DisplayPanel::DisplayPanel(int rem, int tab, QWidget *parent) :
     _scroll->setFrameShape(QFrame::NoFrame);
     _scroll->setWidgetResizable(true);
     _scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    _scroll->verticalScrollBar()->setFixedWidth(px(6));
+    _scroll->verticalScrollBar()->setFixedWidth(px(D::ScrollbarWidth));
     QScroller::grabGesture(_scroll->viewport(), QScroller::TouchGesture);
     auto *body = new QWidget;
     _scroll->setWidget(body);
     body->setAutoFillBackground(false);
     auto *layout = new QVBoxLayout(body);
-    layout->setContentsMargins(0, px(_sheet ? 12 : 8), 0, 0);
+    layout->setContentsMargins(0, px(_sheet ? D::PanelInset : D::OptionGap), 0, 0);
     layout->setSpacing(D::SectionGap);
     layout->setAlignment(Qt::AlignTop);
     auto &settings = DisplaySettings::instance();
@@ -226,12 +234,13 @@ DisplayPanel::DisplayPanel(int rem, int tab, QWidget *parent) :
     };
     const auto slider = [&](int page, const QString &title, Icon icon, Slider::Field type) {
         auto *field = section(page, title, icon, 1, D::TrackHeight);
+        field->needsTexture = type == Slider::Scale || type == Slider::Opacity;
         field->add(new Slider(type, title, field));
     };
     const auto option = [rem, &settings](DisplaySection *field, int index, Button::Kind kind, const QString &label,
                                          auto member, auto value, Icon icon = Icon::Count) {
         auto *button = new Button(field, rem, kind, label, icon);
-        field->add(button, index, kind == Button::Segment ? 2 : 3);
+        field->add(button, index, kind == Button::Segment ? 2 : D::Columns);
         connect(button, &Button::clicked, button, [&settings, member, value] {
             auto next = settings.options();
             next.*member = value;
@@ -301,7 +310,7 @@ DisplayPanel::DisplayPanel(int rem, int tab, QWidget *parent) :
 
 int DisplayPanel::px(int value) const
 {
-    return qRound(value * _rem / 16.);
+    return qRound(value * _rem / qreal(UiMetrics::Viewport::NormalRem));
 }
 
 void DisplayPanel::selectTab(int tab)
@@ -321,22 +330,24 @@ void DisplayPanel::refresh()
 {
     const auto &settings = DisplaySettings::instance();
     _reset->setEnabled(settings.modified());
-    int height = px(_sheet ? 12 : 8);
+    int height = px(_sheet ? D::PanelInset : D::OptionGap);
+    QList<DisplaySection *> visible;
+    const bool texture = settings.options().texture != "none";
     for (int i = 0; i < _pages.size(); ++i)
     {
-        const auto &page = _pages.at(i);
-        const int count = i == 1 && settings.options().texture == "none" ? 2 : int(page.size());
-        for (int j = 0; j < page.size(); ++j)
+        for (auto *field: _pages.at(i))
         {
-            auto *field = page[j];
-            const bool visible = i == _tab && j < count;
-            field->setVisible(visible);
-            if (visible)
-            {
-                field->setEdges(j == 0, j == count - 1);
-                height += field->height() + (j ? D::SectionGap : 0);
-            }
+            const bool show = i == _tab && (!field->needsTexture || texture);
+            field->setVisible(show);
+            if (show)
+                visible.append(field);
         }
+    }
+    for (auto *field: visible)
+    {
+        const bool first = field == visible.first();
+        field->setEdges(first, field == visible.last());
+        height += field->height() + (first ? 0 : D::SectionGap);
     }
     if (_scroll->widget()->minimumHeight() != height)
     {
@@ -357,20 +368,24 @@ QRect DisplayPanel::panelGeometry() const
     }
     const int width = UiMetrics::TopBar::SettingsWidthRem * _rem;
     const int right = qMax(0, (w - UiMetrics::PageWidth) / 2) + _rem;
-    return {w - right - width, px(72), width, qMin(desired, qMax(0, h - 5 * _rem))};
+    return {w - right - width, px(D::PanelTop), width, qMin(desired, qMax(0, h - px(D::PanelTop + D::PanelGap)))};
 }
 
 void DisplayPanel::resizeEvent(QResizeEvent *)
 {
-    const int inset = px(_sheet ? 16 : 12);
+    const int inset = px(_sheet ? D::SectionInset : D::PanelInset);
     const int inner = width() - 2 * inset;
-    _close->setGeometry(width() - inset - _headerHeight, px(_sheet ? 20 : 8), _headerHeight, _headerHeight);
-    const int gap = px(4);
+    _close->setGeometry(width() - inset - _headerHeight,
+                        px(_sheet ? D::SectionInset + D::SheetHandleHeight : D::OptionGap), _headerHeight,
+                        _headerHeight);
+    const int gap = px(D::TabGap);
+    const int count = int(_tabs.size());
     for (int i = 0; i < _tabs.size(); ++i)
-        _tabs[i]->setGeometry(inset + gap + i * (inner - gap) / 3, _bodyTop - _tabsHeight,
-                              (i + 1) * (inner - gap) / 3 - i * (inner - gap) / 3 - gap, _tabsHeight);
+        _tabs[i]->setGeometry(inset + gap + i * (inner - gap) / count, _bodyTop - _tabsHeight,
+                              (i + 1) * (inner - gap) / count - i * (inner - gap) / count - gap, _tabsHeight);
     _scroll->setGeometry(inset, _bodyTop, inner, qMax(0, height() - _footerHeight - _bodyTop));
-    _reset->setGeometry(inset + px(16), height() - _footerHeight + px(20), inner - px(32), _headerHeight);
+    _reset->setGeometry(inset + px(D::SectionInset), height() - _footerHeight + px(D::FooterTop),
+                        inner - 2 * px(D::SectionInset), _headerHeight);
 }
 
 void DisplayPanel::paintEvent(QPaintEvent *)
@@ -381,26 +396,30 @@ void DisplayPanel::paintEvent(QPaintEvent *)
     p.setPen(Qt::NoPen);
     if (_sheet)
     {
-        p.fillPath(UiShape::corners(rect(), 28, 28, 0, 0), colors[ColorRole::SurfaceContainerLow]);
+        p.fillPath(UiShape::corners(rect(), D::LargeRadius, D::LargeRadius, 0, 0),
+                   colors[ColorRole::SurfaceContainerLow]);
         auto handle = colors[ColorRole::OnSurfaceVariant];
-        handle.setAlphaF(.4);
+        handle.setAlphaF(D::HandleOpacity);
         p.setBrush(handle);
-        p.drawRoundedRect(QRect((width() - px(32)) / 2, px(16), px(32), px(4)), 2, 2);
+        const int w = px(D::SheetHandleWidth), h = px(D::SheetHandleHeight);
+        p.drawRoundedRect(QRect((width() - w) / 2, px(D::SectionInset), w, h), h / 2., h / 2.);
     }
     else
     {
         p.setBrush(colors[ColorRole::SurfaceContainer]);
         p.drawRoundedRect(rect(), D::SectionRadius, D::SectionRadius);
     }
-    const int inset = px(_sheet ? 16 : 12);
+    const int inset = px(_sheet ? D::SectionInset : D::PanelInset);
     p.setBrush(colors[ColorRole::SurfaceContainerHigh]);
-    p.drawRoundedRect(QRect(inset, _bodyTop - _tabsHeight, width() - 2 * inset, _tabsHeight), 16, 16);
-    p.drawRoundedRect(QRect(inset, height() - _footerHeight + px(8), width() - 2 * inset, _footerHeight - px(20)), 16,
-                      16);
+    p.drawRoundedRect(QRect(inset, _bodyTop - _tabsHeight, width() - 2 * inset, _tabsHeight), D::SectionRadius,
+                      D::SectionRadius);
+    p.drawRoundedRect(QRect(inset, height() - _footerHeight + px(D::OptionGap), width() - 2 * inset,
+                            _footerHeight - px(D::FooterTop)),
+                      D::SectionRadius, D::SectionRadius);
     p.setPen(colors[ColorRole::OnSurface]);
-    p.setFont(UiFont::make(px(_sheet ? 22 : D::TitleFont), QFont::Medium));
-    p.drawText(QRect(px(16), _close->y(), width() - 2 * inset - _headerHeight, _headerHeight), Qt::AlignVCenter,
-               accessibleName());
+    p.setFont(UiFont::make(px(_sheet ? D::SheetTitleFont : D::TitleFont), QFont::Medium));
+    p.drawText(QRect(px(D::SectionInset), _close->y(), width() - 2 * inset - _headerHeight, _headerHeight),
+               Qt::AlignVCenter, accessibleName());
 }
 
 void DisplayPanel::askReset()
@@ -432,7 +451,7 @@ bool DisplayPanel::focusNextPrevChild(bool next)
         {
             item->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
             if (_scroll->widget()->isAncestorOf(item))
-                _scroll->ensureWidgetVisible(item, 0, px(12));
+                _scroll->ensureWidgetVisible(item, 0, px(D::PanelInset));
             break;
         }
     } while (item != start);

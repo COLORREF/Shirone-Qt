@@ -24,9 +24,9 @@ namespace DisplayControls
         if (field == Hue)
             setRange(0, UiMetrics::ThemeColors::HueCount);
         else if (field == Scale)
-            setRange(qRound(D::TextureScaleMin * 10), qRound(D::TextureScaleMax * 10));
+            setRange(qRound(D::TextureScaleMin * D::ScaleUnits), qRound(D::TextureScaleMax * D::ScaleUnits));
         else
-            setRange(5, 25);
+            setRange(D::MinOpacityPercent, D::MaxOpacityPercent);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::StrongFocus);
         connect(this, &QSlider::valueChanged, this, [this] { applyValue(false); });
@@ -35,7 +35,7 @@ namespace DisplayControls
             const auto &o = settings.options();
             const QSignalBlocker blocker(this);
             setValue(_field == Hue     ? o.hue
-                     : _field == Scale ? qRound(o.textureScale * 10)
+                     : _field == Scale ? qRound(o.textureScale * D::ScaleUnits)
                                        : qRound(o.textureOpacity * 100));
         };
         connect(&settings, &DisplaySettings::changed, this, sync);
@@ -50,7 +50,7 @@ namespace DisplayControls
         if (_field == Hue)
             next.hue = reset ? defaults.hue : value();
         else if (_field == Scale)
-            next.textureScale = reset ? defaults.textureScale : value() / 10.;
+            next.textureScale = reset ? defaults.textureScale : qreal(value()) / D::ScaleUnits;
         else
             next.textureOpacity = reset ? defaults.textureOpacity : value() / 100.;
         settings.apply(next);
@@ -63,7 +63,9 @@ namespace DisplayControls
         const qreal w = width() / scale;
         const qreal x = w * (value() - minimum()) / (maximum() - minimum());
         const bool narrow = isSliderDown() || (hasFocus() && !underMouse());
-        const qreal gap = narrow ? 7 : 8;
+        const qreal half = narrow ? D::ActiveThumbRadius : D::ThumbRadius;
+        const qreal gap = D::ThumbGap + half;
+        constexpr qreal top = (D::TrackHeight - D::RailHeight) / 2;
         QPainter p(this);
         p.scale(scale, scale);
         p.setRenderHint(QPainter::Antialiasing);
@@ -79,21 +81,24 @@ namespace DisplayControls
         }
         if (x > gap)
         {
-            const auto r = qMin(8., (x - gap) / 2);
-            p.fillPath(UiShape::corners({0, 6, x - gap, 16}, r, qMin(r, 2.), qMin(r, 2.), r), active);
+            const auto r = qMin(D::RailRadius, (x - gap) / 2);
+            p.fillPath(UiShape::corners({0, top, x - gap, D::RailHeight}, r, qMin(r, D::RailInnerRadius),
+                                        qMin(r, D::RailInnerRadius), r),
+                       active);
         }
         if (w - x > gap)
         {
-            const auto r = qMin(8., (w - x - gap) / 2);
-            p.fillPath(UiShape::corners({x + gap, 6, w - x - gap, 16}, qMin(r, 2.), r, r, qMin(r, 2.)), inactive);
+            const auto r = qMin(D::RailRadius, (w - x - gap) / 2);
+            p.fillPath(UiShape::corners({x + gap, top, w - x - gap, D::RailHeight}, qMin(r, D::RailInnerRadius), r, r,
+                                        qMin(r, D::RailInnerRadius)),
+                       inactive);
         }
         p.setBrush(colors[ColorRole::Primary]);
-        const qreal half = narrow ? 1 : 2;
-        p.drawRoundedRect(QRectF(qBound(0., x - half, w - 2 * half), 0, 2 * half, 28), half, half);
-        if (qAbs(w - 8 - x) >= gap + 2)
+        p.drawRoundedRect(QRectF(qBound(0., x - half, w - 2 * half), 0, 2 * half, D::TrackHeight), half, half);
+        if (qAbs(w - D::RailRadius - x) >= gap + D::StopRadius)
         {
             p.setBrush(colors[_field == Hue ? ColorRole::Surface : ColorRole::Primary]);
-            p.drawEllipse(QPointF(w - 8, 14), 2, 2);
+            p.drawEllipse(QPointF(w - D::RailRadius, D::TrackHeight / 2), D::StopRadius, D::StopRadius);
         }
     }
 
@@ -172,7 +177,7 @@ namespace DisplayControls
             return QAbstractButton::keyPressEvent(event);
         const auto items = group()->buttons();
         const int count = int(items.size());
-        const int step = _kind == Style || _kind == Texture ? 3 : 1;
+        const int step = _kind == Style || _kind == Texture ? D::Columns : 1;
         int index = int(items.indexOf(this));
         switch (event->key())
         {
@@ -209,7 +214,7 @@ namespace DisplayControls
         QPixmap tile;
         if (!QPixmapCache::find(key, &tile))
         {
-            const QSize size(64, name == "topography" ? 64 : 13);
+            const QSize size(D::TextureTileSize, name == "topography" ? D::TextureTileSize : D::WaveTileHeight);
             tile = QPixmap(size * dpr);
             tile.fill(Qt::transparent);
             QPainter p(&tile);
@@ -224,6 +229,13 @@ namespace DisplayControls
         return tile;
     }
 
+    static QRectF centeredIcon(QPointF center, int side)
+    {
+        QRectF rect(0, 0, side, side);
+        rect.moveCenter(center);
+        return rect;
+    }
+
     void Button::paintPreview(QPainter &p, QRectF box, QColor ink) const
     {
         const auto &colors = Palette::instance();
@@ -231,14 +243,20 @@ namespace DisplayControls
         if (_kind == Style)
         {
             QPainterPath pill;
-            pill.addRoundedRect({mid - 22, 12, 44, 22}, 11, 11);
+            constexpr auto radius = D::StylePreviewHeight / 2.;
+            const QRectF sample(mid - D::StylePreviewWidth / 2., D::StylePreviewTop, D::StylePreviewWidth,
+                                D::StylePreviewHeight);
+            pill.addRoundedRect(sample, radius, radius);
             p.save();
             p.setClipPath(pill);
-            qreal x = mid - 22;
-            for (const auto role: {ColorRole::Primary, ColorRole::Secondary, ColorRole::Tertiary})
+            auto x = sample.left();
+            constexpr std::array roles{ColorRole::Primary, ColorRole::Secondary, ColorRole::Tertiary};
+            const auto stripe = sample.width() / roles.size();
+            for (const auto role: roles)
             {
-                p.fillRect(QRectF(x, 12, 15, 22), colors.preview(objectName(), role));
-                x += 44. / 3;
+                p.fillRect(QRectF(x, sample.top(), qreal(qCeil(stripe)), sample.height()),
+                           colors.preview(objectName(), role));
+                x += stripe;
             }
             p.restore();
             p.setBrush(Qt::NoBrush);
@@ -247,18 +265,19 @@ namespace DisplayControls
             return;
         }
 
-        const QRectF preview(4, 8, box.width() - 8, 44);
-        const qreal radius = isChecked() ? 22 : 12;
+        constexpr int d = D::TexturePreviewInset;
+        const QRectF preview(d, D::OptionGap, box.width() - 2 * d, D::TexturePreviewHeight);
+        const qreal radius = isChecked() ? preview.height() / 2 : D::TexturePreviewRadius;
         p.setBrush(colors[ColorRole::SurfaceContainerLowest]);
         p.drawRoundedRect(preview, radius, radius);
         if (_icon == Icon::Block)
         {
-            SvgIcon::paint(p, _icon, {mid - 12, 18, 24, 24}, ink);
+            SvgIcon::paint(p, _icon, centeredIcon(preview.center(), D::ActionIcon), ink);
             return;
         }
         p.save();
-        p.setOpacity(.85);
-        const auto area = preview.adjusted(4, 4, -4, -4);
+        p.setOpacity(D::PreviewOpacity);
+        const auto area = preview.adjusted(d, d, -d, -d);
         const auto primary = colors[ColorRole::Primary];
         if (_icon == Icon::Count)
         {
@@ -271,7 +290,8 @@ namespace DisplayControls
         }
         else
         {
-            QRectF art(QPointF(), QSizeF(130, 56).scaled(area.size(), Qt::KeepAspectRatio));
+            QRectF art(QPointF(),
+                       QSizeF(D::TextureArtWidth, D::TextureArtHeight).scaled(area.size(), Qt::KeepAspectRatio));
             art.moveCenter(area.center());
             SvgIcon::paint(p, _icon, art, primary);
         }
@@ -292,27 +312,33 @@ namespace DisplayControls
         {
             const auto track = colors[isChecked() ? ColorRole::Primary : ColorRole::SurfaceContainerHighest];
             const auto knob = colors[isChecked() ? ColorRole::OnPrimary : ColorRole::Outline];
-            p.setPen(QPen(hasFocus() ? colors[ColorRole::Primary] : isChecked() ? track : knob, 2));
+            p.setPen(QPen(hasFocus() ? colors[ColorRole::Primary] : isChecked() ? track : knob, D::SwitchStroke));
             p.setBrush(track);
-            p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 16, 16);
-            const QPointF center(isChecked() ? box.width() - 16 : 16, box.center().y());
+            constexpr int d = D::SwitchStroke / 2;
+            const auto radius = box.height() / 2;
+            p.drawRoundedRect(box.adjusted(d, d, -d, -d), radius, radius);
+            const QPointF center(isChecked() ? box.width() - radius : radius, box.center().y());
             p.setBrush(knob);
             p.setPen(Qt::NoPen);
-            p.drawEllipse(center, 12, 12);
-            SvgIcon::paint(p, isChecked() ? Icon::Check : Icon::Close, {center - QPointF(8, 8), QSizeF(16, 16)}, track);
+            p.drawEllipse(center, D::SwitchKnobRadius, D::SwitchKnobRadius);
+            SvgIcon::paint(p, isChecked() ? Icon::Check : Icon::Close, centeredIcon(center, D::CheckIcon), track);
             return;
         }
 
         const bool cell = _kind == Style || _kind == Texture;
         if (_kind == Tab)
-            box.setHeight(qMin(32., box.height()));
+            box.setHeight(qMin(qreal(D::TabHeight), box.height()));
         box.moveCenter(QPointF(width(), height()) / (2 * _scale));
-        const qreal radius = cell ? (isDown() ? 8 : isChecked() ? 28 : 16) : _kind == Tab ? 12 : box.height() / 2;
+        const qreal radius = cell           ? (isDown()      ? D::PressedRadius
+                                               : isChecked() ? D::LargeRadius
+                                                             : D::CellRadius)
+                             : _kind == Tab ? D::TabRadius
+                                            : box.height() / 2;
         QPainterPath shape;
         if (_kind == Segment && !isChecked())
         {
             const bool first = group()->buttons().front() == this;
-            const auto inner = isDown() ? 4. : 8.;
+            const auto inner = isDown() ? D::SegmentPressedRadius : D::SegmentRadius;
             const auto left = first ? radius : inner, right = first ? inner : radius;
             shape = UiShape::corners(box, left, right, right, left);
         }
@@ -322,8 +348,8 @@ namespace DisplayControls
         {
             ink = colors[ColorRole::OnSurface];
             auto disabled = ink;
-            disabled.setAlphaF(.1);
-            ink.setAlphaF(.38);
+            disabled.setAlphaF(D::DisabledFill);
+            ink.setAlphaF(D::DisabledInk);
             p.fillPath(shape, disabled);
         }
         else if (isChecked() || _kind == Reset)
@@ -335,30 +361,33 @@ namespace DisplayControls
         if (isEnabled() && (underMouse() || isDown() || hasFocus()))
         {
             auto hover = ink;
-            hover.setAlphaF(isDown() ? UiMetrics::TopBar::PressedOpacity : UiMetrics::TopBar::HoverOpacity);
+            hover.setAlphaF(isDown() ? D::PressedOpacity : D::HoverOpacity);
             p.fillPath(shape, hover);
         }
         if (_kind == Close)
         {
-            SvgIcon::paint(p, Icon::Close, {box.center() - QPointF(12, 12), QSizeF(24, 24)}, ink);
+            SvgIcon::paint(p, Icon::Close, centeredIcon(box.center(), D::ActionIcon), ink);
             return;
         }
         int fontSize = D::LabelFont;
         if (cell)
         {
             paintPreview(p, box, ink);
-            fontSize = _kind == Style ? D::OptionFont : 12;
-            box = QRectF(2, _kind == Style ? 42. : 60., box.width() - 4, 16);
+            fontSize = _kind == Style ? D::OptionFont : D::TextureLabelFont;
+            const int bottom =
+                _kind == Style ? D::StylePreviewTop + D::StylePreviewHeight : D::OptionGap + D::TexturePreviewHeight;
+            box = QRectF(D::LabelInset, bottom + D::OptionGap, box.width() - 2 * D::LabelInset, D::PreviewLabelHeight);
         }
         p.setFont(UiFont::make(fontSize, cell && isChecked() ? QFont::DemiBold : QFont::Medium));
         p.setPen(ink);
         const bool check = _kind == Segment && isChecked();
-        const int prefix = check ? 20 : _kind == Reset ? 26 : 0;
-        const auto label = QFontMetricsF(p.font()).elidedText(text(), Qt::ElideRight, box.width() - prefix - 4);
+        const qreal side = check ? D::CheckIcon : D::ResetIcon;
+        const int prefix = check ? D::CheckIcon + D::CheckGap : _kind == Reset ? D::ResetIcon + D::OptionGap : 0;
+        const auto label =
+            QFontMetricsF(p.font()).elidedText(text(), Qt::ElideRight, box.width() - prefix - 2 * D::LabelInset);
         if (prefix)
         {
             const qreal x = box.center().x() - (QFontMetricsF(p.font()).horizontalAdvance(label) + prefix) / 2;
-            const qreal side = check ? 16 : 18;
             SvgIcon::paint(p, check ? Icon::Check : Icon::Restart, {x, box.center().y() - side / 2, side, side}, ink);
         }
         p.drawText(box.adjusted(prefix, 0, 0, 0), Qt::AlignCenter, label);
