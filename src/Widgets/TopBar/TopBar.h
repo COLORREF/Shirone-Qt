@@ -6,6 +6,7 @@
 #include <QVariantAnimation>
 #include <QWidget>
 
+class DisplayPanel;
 class TopBarButton;
 class TopBarPanelEffect;
 class QVBoxLayout;
@@ -50,6 +51,8 @@ private:
     TopBarButton *_theme;
     QList<TopBarButton *> _links;
     TopBarButton *_anchor = nullptr;
+    int _displayTab = 0;
+    DisplayPanel *_display = nullptr;
     QWidget *_panel = nullptr;
     TopBarPanelEffect *_panelEffect = nullptr;
     QWidget *_scrim = nullptr;

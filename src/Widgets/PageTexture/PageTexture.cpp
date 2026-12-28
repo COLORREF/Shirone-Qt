@@ -25,7 +25,7 @@ namespace
     }
 
     // Qt 的光栅画刷会把纯平移取整。只在小蒙版上做双线性采样，四个邻点均周期回绕。
-    QImage shiftedMask(const QImage &mask, QPointF offset)
+    QImage shiftedMask(const QImage &mask, QPointF offset, QSize viewport)
     {
         if (offset.isNull())
             return mask;
@@ -34,8 +34,8 @@ namespace
         constexpr int scale = 256;
         const int fx = qRound((-offset.x() - x0) * scale);
         const int fy = qRound((-offset.y() - y0) * scale);
-        QImage result(mask.size(), QImage::Format_Alpha8);
-        for (int y = 0; y < h; ++y)
+        QImage result(mask.size().boundedTo(viewport), QImage::Format_Alpha8);
+        for (int y = 0; y < result.height(); ++y)
         {
             const int sy = (y + y0 + h) % h;
             const auto *a = mask.constScanLine(sy);
@@ -43,7 +43,7 @@ namespace
             auto *dst = result.scanLine(y);
             int left = (x0 + w) % w;
             int prev = a[left] * (scale - fy) + b[left] * fy;
-            for (int x = 0; x < w; ++x)
+            for (int x = 0; x < result.width(); ++x)
             {
                 const int right = left + 1 == w ? 0 : left + 1;
                 const int next = a[right] * (scale - fy) + b[right] * fy;
@@ -141,17 +141,23 @@ bool PageTexture::eventFilter(QObject *watched, QEvent *event)
 
 void PageTexture::configure()
 {
-    const auto &name = DisplaySettings::instance().options().texture;
-    _period = name == "starlight"    ? M::StarlightMs
-              : name == "topography" ? M::TopographyMs
-              : name == "sakura"     ? M::SakuraMs
-                                     : 0;
-    _mask = {};
+    const auto &options = DisplaySettings::instance().options();
+    // 连续调节浓度只重建颜色表；缩放时保留动画相位，切换图案才重新计时。
+    if (_preset != options.texture)
+    {
+        _timer.stop();
+        _phaseMs = 0;
+        _preset = options.texture;
+        _period = _preset == "starlight" ? M::StarlightMs : _preset == "sakura" ? M::SakuraMs : 0;
+        _mask = {};
+    }
+    if (_scale != options.textureScale)
+    {
+        _scale = options.textureScale;
+        _mask = {};
+    }
     _frame = {};
     _colors = {};
-    _offset = {};
-    _timer.stop();
-    _phaseMs = 0;
     updatePlayback();
     _page->update();
 }
@@ -180,17 +186,22 @@ void PageTexture::updatePlayback()
     }
 }
 
+QPointF PageTexture::currentOffset() const
+{
+    if (!_period)
+        return {};
+    const auto running = _timer.isActive() ? _elapsed.elapsed() : 0;
+    const qreal t = qreal((running + _phaseMs) % _period) / _period;
+    if (_preset == "starlight")
+        return M::StarlightTravel * (_dpr * _scale * easeInOut(1 - qAbs(2 * t - 1)));
+    return {t * _mask.width(), t * _mask.height()};
+}
+
 void PageTexture::advance()
 {
     if (_frame.isNull())
         return;
-    const auto &name = DisplaySettings::instance().options().texture;
-    const qreal t = qreal((_elapsed.elapsed() + _phaseMs) % _period) / _period;
-    QPointF offset;
-    if (name == "starlight")
-        offset = M::StarlightTravel * (_dpr * easeInOut(1 - qAbs(2 * t - 1)));
-    else
-        offset = {t * _mask.width(), name == "sakura" ? t * _mask.height() : 0};
+    const auto offset = currentOffset();
     if ((offset - _offset).manhattanLength() < M::TextureMinStep)
         return;
 
@@ -221,18 +232,19 @@ void PageTexture::refreshBackground()
 void PageTexture::rebuild(QSize size, qreal dpr)
 {
     const auto &options = DisplaySettings::instance().options();
-    if (_mask.isNull() || dpr != _dpr)
+    if (_mask.isNull() || dpr != _dpr || (!_period && _mask.size() != _tileSize.boundedTo(size)))
     {
         _dpr = dpr;
         QSvgRenderer svg(QString(ResourcePath::Local::Texture).arg(options.texture));
         // SVG、平铺与采样均在物理像素空间完成。只在向 QWidget 输出时应用 DPR。
-        QImage tile(svg.defaultSize() * dpr, QImage::Format_ARGB32_Premultiplied);
+        _tileSize = svg.defaultSize() * (dpr * _scale);
+        // 8 倍等高线在 DPR 2 下为 9600×9600。静态蒙版只分配可见部分，保留原始绘制比例。
+        QImage tile(_period ? _tileSize : _tileSize.boundedTo(size), QImage::Format_ARGB32_Premultiplied);
         tile.fill(Qt::transparent);
         QPainter p(&tile);
-        svg.render(&p, QRectF(tile.rect()));
+        svg.render(&p, QRectF(QPointF(), _tileSize));
         p.end();
         _mask = tile.convertToFormat(QImage::Format_Alpha8);
-        _offset = {};
     }
     _colors = colorTable(options, size);
 #ifdef Q_OS_WASM
@@ -242,7 +254,7 @@ void PageTexture::rebuild(QSize size, qreal dpr)
 #else
     _frame = QImage(size, QImage::Format_RGB32);
 #endif
-    compose(_offset);
+    compose(currentOffset());
     if (!_period)
         _colors = {};
 }
@@ -250,7 +262,7 @@ void PageTexture::rebuild(QSize size, qreal dpr)
 void PageTexture::compose(QPointF offset)
 {
     _offset = offset;
-    const QImage tile = shiftedMask(_mask, offset);
+    const QImage tile = shiftedMask(_mask, offset, _frame.size());
     const bool vertical = DisplaySettings::instance().options().texture == "topography";
     const int w = _frame.width(), h = _frame.height();
     _frame.fill(Palette::instance()[ColorRole::PageBg]);

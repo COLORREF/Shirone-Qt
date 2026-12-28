@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 56" fill="none">
+    <path d="M22 6 Q22 17 11 17 Q22 17 22 28 Q22 17 33 17 Q22 17 22 6 Z" fill="currentColor" opacity="0.95" />
+    <path d="M88 30 Q88 38 80 38 Q88 38 88 46 Q88 38 96 38 Q88 38 88 30 Z" fill="currentColor" opacity="0.8" />
+    <path d="M60 8v12M54 14h12M112 8v9M107.5 12.5h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+    <circle cx="44" cy="42" r="1.8" fill="currentColor" opacity="0.75" />
+    <circle cx="104" cy="20" r="1.5" fill="currentColor" opacity="0.65" />
+    <circle cx="124" cy="44" r="1.8" fill="currentColor" opacity="0.6" />
+    <circle cx="10" cy="46" r="1.4" fill="currentColor" opacity="0.55" />
+</svg>

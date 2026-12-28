@@ -310,6 +310,16 @@ namespace UiMetrics
         FlipY,
         Restart,
         ActualSize,
+        Style,
+        Contrast,
+        Wallpaper,
+        Texture,
+        OpenInFull,
+        InvertColors,
+        ViewAgenda,
+        PreviewStarlight,
+        PreviewCyberDots,
+        PreviewSakura,
         Count // 校验图标路径数量
     };
 
@@ -414,6 +424,16 @@ namespace UiMetrics
         "MaterialSymbols/flip-vertical-rounded",
         "MaterialSymbols/restart-alt-rounded",
         "MaterialSymbols/1x-mobiledata-rounded",
+        "MaterialSymbols/style-rounded",
+        "MaterialSymbols/contrast",
+        "MaterialSymbols/wallpaper-rounded",
+        "MaterialSymbols/texture",
+        "MaterialSymbols/open-in-full-rounded",
+        "MaterialSymbols/invert-colors",
+        "MaterialSymbols/view-agenda-outline-rounded",
+        "TexturePreview/starlight",
+        "TexturePreview/cyber-dots",
+        "TexturePreview/sakura",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 
@@ -491,13 +511,11 @@ namespace UiMetrics
         inline constexpr qreal LinkPaddingRem = .75;
         inline constexpr qreal MarkHeightRem = 1.25;
         inline constexpr qreal MarkHoverRem = 1.75;
-        inline constexpr int Underline = 3;
-        inline constexpr qreal SurfaceOpacity = .92;
-        inline constexpr qreal ScrolledOpacity = .95;
+        inline constexpr qreal ActiveBannerOpacity = .22;
         inline constexpr qreal BannerVariantOpacity = .9;
         inline constexpr qreal HoverOpacity = .08;
         inline constexpr qreal PressedOpacity = .12;
-        inline constexpr QFont::Weight NavWeight = QFont::Bold;     // 站名与一级导航
+        inline constexpr QFont::Weight NavWeight = QFont::Bold;     // 站名
         inline constexpr QFont::Weight LabelWeight = QFont::Medium; // 菜单 label-large
         inline constexpr QFont::Weight BodyWeight = QFont::Normal;  // 抽屉子项与输入框
         inline constexpr int ThemeMinWidthRem = 7;
@@ -505,7 +523,7 @@ namespace UiMetrics
         inline constexpr int ThemePaddingX = 4;
         inline constexpr int ThemePaddingY = 8;
         inline constexpr int ThemeRowRem = 3;
-        inline constexpr qreal MenuItemPaddingRem = .875;
+        inline constexpr qreal MenuItemPaddingRem = 1;
         inline constexpr int TransitionMs = 250; // M3 medium
         inline constexpr int ShortMs = 150;      // M3 short
         inline constexpr qreal ThemeClosedScale = .8;
@@ -525,9 +543,9 @@ namespace UiMetrics
         inline constexpr int DrawerRow = 56;
         inline constexpr int ChildRow = 48;
         inline constexpr qreal MenuRowRem = 2.75;
-        inline constexpr qreal MenuPaddingRem = .375;
+        inline constexpr qreal MenuPaddingRem = .5;
         inline constexpr qreal ScrimOpacity = .32;
-        inline constexpr int ShadowDepth = 6;
+        inline constexpr int Divider = 1;
         inline constexpr qreal DrawerIconRem = 1.5;
         inline constexpr qreal MenuIconRem = 1.2;
         inline constexpr qreal DrawerTitleRem = 1.375;
@@ -562,39 +580,33 @@ namespace UiMetrics
         inline constexpr qreal SolidTopRem = 5.5;
         inline constexpr int GridMinWidth = 384; // regular 24rem
         inline constexpr int GridRowUnit = 8;
-        inline constexpr int HueStep = 5;
-        inline constexpr int PanelInset = 8;
+        inline constexpr qreal TextureScaleMin = .5;
+        inline constexpr qreal TextureScaleMax = 8.;
+        inline constexpr int SheetBreakpoint = 640;
+        inline constexpr qreal SheetHeight = .85;
         inline constexpr int SectionInset = 16;
-        inline constexpr int Radius = 12;
         inline constexpr int SectionRadius = 16;
-        inline constexpr int SectionGap = 8;
+        inline constexpr int SectionGap = 2;
         inline constexpr int OptionGap = 8;
         inline constexpr int LabelHeight = 20;
-        inline constexpr int HeadingHeight = 28;
-        inline constexpr int TrackHeight = 24;
-        inline constexpr int SegmentHeight = 36;
-        inline constexpr int StyleHeight = 46;
-        inline constexpr int TextureHeight = 54;
+        inline constexpr int HeadingHeight = 40;
+        inline constexpr int TrackHeight = 28;
+        inline constexpr int SegmentHeight = 48;
+        inline constexpr int StyleHeight = 70;
+        inline constexpr int TextureHeight = 84;
         inline constexpr int SwitchHeight = 32;
         inline constexpr int SwitchWidth = 52;
         inline constexpr int LayoutDurationMs = 400;
         inline constexpr auto LayoutEasing = Motion::Emphasized;
         inline constexpr int StarlightMs = 16000;
-        inline constexpr int TopographyMs = 32000;
         inline constexpr int SakuraMs = 28000;
         inline constexpr QPointF StarlightTravel{14, -18};
-        inline constexpr int TextureFps = 30;            // 最快的等高线每帧移动 0.25 逻辑像素
+        inline constexpr int TextureFps = 30;
         inline constexpr qreal TextureMinStep = 1. / 16; // 物理像素
-        inline constexpr int ColorSection = 372;
-        inline constexpr int PageSection = 328;
-        inline constexpr int MotionSection = 64;
-        inline constexpr int TitleFont = 18;
+        inline constexpr int TitleFont = 16;
         inline constexpr int LabelFont = 14;
         inline constexpr int OptionFont = 11;
-        inline constexpr int SegmentFont = 12;
-        inline constexpr int DotSize = 10;
-        inline constexpr int SymbolSize = 18;
-        inline constexpr int HueWidth = 64;
+        inline constexpr int SymbolSize = 20;
         // variables.styl 的 OKLCH(L, 0.10, h)，每 30 度取样并转换为 sRGB。
         inline constexpr std::array<QRgb, 13> LightTrack = {0xf3a3bb, 0xf7a597, 0xeeae7b, 0xd7bb70, 0xb5c87d,
                                                             0x8ed09c, 0x6dd3c0, 0x66cfe1, 0x80c7f8, 0xa4bbff,
@@ -797,9 +809,9 @@ namespace UiMetrics
         inline constexpr int PageSize = 8;                         // 每页文章数
         inline constexpr int DesktopMinWidth = 640;                // 启用桌面分页布局的最小宽度
         inline constexpr int TargetSize = 48;                      // 页码按钮点击区域尺寸
-        inline constexpr int Radius = 12;                          // 按钮圆角
-        inline constexpr int ArrowGap = 12;                        // 翻页箭头间距
-        inline constexpr int NumberGap = 8;                        // 页码间距
+        inline constexpr int Radius = 8;                           // 连体按钮内圆角
+        inline constexpr int PressedRadius = 4;                    // 按下态圆角
+        inline constexpr int Gap = 2;                              // 连体按钮间隙
         inline constexpr int EllipsisWidth = 24;                   // 省略号占位宽度
         inline constexpr qreal FontRem = 0.875;                    // 页码字号（rem）
         inline constexpr qreal IconRem = 1.5;                      // 翻页图标尺寸（rem）

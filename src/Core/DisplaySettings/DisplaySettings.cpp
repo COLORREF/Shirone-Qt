@@ -37,7 +37,8 @@ void DisplaySettings::apply(const Home::DisplayOptions &options)
         emit gridChanged(options.grid);
     if (old.reduceMotion != options.reduceMotion)
         emit motionChanged(options.reduceMotion);
-    if (old.texture != options.texture || old.textureOpacity != options.textureOpacity)
+    if (old.texture != options.texture || old.textureOpacity != options.textureOpacity ||
+        old.textureScale != options.textureScale)
         emit textureChanged();
     emit changed();
 }

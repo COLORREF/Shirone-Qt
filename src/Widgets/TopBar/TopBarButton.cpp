@@ -25,8 +25,7 @@ TopBarButton::TopBarButton(Role role, const QString &label, Icon icon, QWidget *
 void TopBarButton::setRem(int rem)
 {
     _rem = rem;
-    const bool navigation = _role == Role::Brand || _role == Role::Link;
-    const auto weight = navigation ? M::NavWeight : _role == Role::Child ? M::BodyWeight : M::LabelWeight;
+    const auto weight = _role == Role::Brand ? M::NavWeight : _role == Role::Child ? M::BodyWeight : M::LabelWeight;
     setFont(UiFont::make(rem * (_role == Role::Brand ? M::BrandFontRem : M::LabelRem), weight, this));
 }
 
@@ -63,8 +62,8 @@ int TopBarButton::preferredWidth() const
         return label + qRound(_rem * (3 * M::LinkPaddingRem + M::ActionIconRem));
     if (_role == Role::Brand)
         return label + qRound(_rem * (1.5 + M::GapRem));
-    const auto leading = _icon == Icon::Count ? 0 : M::LinkIconRem + M::GapRem;
-    const auto trailing = _trailing == Icon::Count ? 0 : 1 + M::GapRem;
+    const auto leading = _icon == Icon::Count ? 0 : M::LinkIconRem + 2 * M::GapRem;
+    const auto trailing = _trailing == Icon::Count ? 0 : 1 + 2 * M::GapRem;
     return label + qRound(_rem * (2 * M::LinkPaddingRem + leading + trailing));
 }
 
@@ -78,7 +77,7 @@ void TopBarButton::paintEvent(QPaintEvent *)
     const bool variant = _role == Role::Link && !_selected && !hover;
     auto role = variant ? ColorRole::OnSurfaceVariant : ColorRole::OnSurface;
     if (_selected)
-        role = themeItem ? ColorRole::OnTertiaryContainer : row ? ColorRole::OnSecondaryContainer : ColorRole::Primary;
+        role = themeItem ? ColorRole::OnTertiaryContainer : ColorRole::OnSecondaryContainer;
     const auto blend = [&](ColorRole base) {
         auto white = colors[ColorRole::BannerText];
         if (variant)
@@ -95,10 +94,13 @@ void TopBarButton::paintEvent(QPaintEvent *)
     const qreal r = _rem;
     const qreal mid = height() / 2.;
     const qreal gap = r * M::GapRem;
-    const qreal radius = menu ? r * M::LinkPaddingRem : mid;
-    if (row && _selected)
+    const qreal radius = menu && !_selected ? r * M::LinkPaddingRem : mid;
+    if (_selected)
     {
-        p.setBrush(colors[themeItem ? ColorRole::TertiaryContainer : ColorRole::SecondaryContainer]);
+        auto fill = blend(themeItem ? ColorRole::TertiaryContainer : ColorRole::SecondaryContainer);
+        if (_role == Role::Link)
+            fill.setAlphaF(std::lerp(1., M::ActiveBannerOpacity, _bannerRatio));
+        p.setBrush(fill);
         p.drawRoundedRect(rect(), radius, radius);
     }
     if ((hover || isDown()) && _role != Role::Brand && !(themeItem && _selected))
@@ -126,12 +128,6 @@ void TopBarButton::paintEvent(QPaintEvent *)
             ink = p.brush().color();
         x = r + gap;
     }
-    if (_role == Role::Link && _selected)
-    {
-        p.setBrush(ink);
-        p.drawRoundedRect(QRectF(x, height() - M::Underline, width() - 2 * x, M::Underline), M::Underline,
-                          M::Underline);
-    }
     if (_role == Role::Child)
         x += r;
     if (_icon != Icon::Count)
@@ -142,7 +138,7 @@ void TopBarButton::paintEvent(QPaintEvent *)
                                           : M::LinkIconRem);
         SvgIcon::paint(p, _icon, {x, mid - size / 2, size, size},
                        row && !menu && !_selected ? colors[ColorRole::OnSurfaceVariant] : ink);
-        x += size + (row ? r * M::LinkPaddingRem : gap);
+        x += size + (row ? r * M::LinkPaddingRem : 2 * gap);
     }
     qreal end = width() - (row ? r * inset : 0);
     if (_trailing != Icon::Count)

@@ -76,7 +76,8 @@ SECTIONS = {
         "spec": choice("配色规范", {"2021": "MD3 2021", "2025": "M3E 2025"}),
         "background": choice("页面背景", dict(solid="纯色", banner="横幅")),
         "layout": choice("文章布局", dict(list="列表", grid="网格（双列瀑布流）")),
-        "texture": choice("背景纹理", TEXTURES), "texture_opacity": Field("纹理不透明度", "fraction"),
+        "texture": choice("背景纹理", TEXTURES), "texture_scale": Field("纹理尺寸", "scale"),
+        "texture_opacity": Field("纹理不透明度", "fraction"),
         "reduce_motion": Field("减少动效", "bool"),
     }),
     "top_bar": ("顶部导航", {
@@ -130,7 +131,7 @@ SECTIONS = {
     }),
 }
 
-BOUNDS = {"count": (1, 10000), "hue": (0, 360), "duration": (-1, 86400), "fraction": (0, 1)}
+BOUNDS = {"count": (1, 10000), "hue": (0, 360), "duration": (-1, 86400), "fraction": (0, 1), "scale": (0.5, 8)}
 
 
 def load_config(source=SOURCE):
@@ -141,6 +142,7 @@ def load_config(source=SOURCE):
             result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path} 第 {exc.lineno} 行：{exc.msg}") from exc
+    result["display"].setdefault("texture_scale", 1.0)
     result["fonts"].setdefault("mono_families", [])
     return result
 
@@ -170,7 +172,7 @@ def check_field(value, field, where, output):
             raise ValueError(f"{where} 应为开关")
     elif kind in BOUNDS:
         lo, hi = BOUNDS[kind]
-        types = (int, float) if kind == "fraction" else (int,)
+        types = (int, float) if kind in ("fraction", "scale") else (int,)
         if type(value) not in types or not lo <= value <= hi:
             raise ValueError(f"{where} 取值范围为 {lo} 至 {hi}")
     elif not isinstance(value, str) or (field.required and not value.strip()):

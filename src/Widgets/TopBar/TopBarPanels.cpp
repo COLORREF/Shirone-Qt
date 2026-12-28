@@ -9,6 +9,7 @@
 #include <QGraphicsDropShadowEffect>
 #include <QKeyEvent>
 #include <QScrollBar>
+#include <QScroller>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
@@ -29,6 +30,8 @@ public:
         Submenu,
         Search,
         Floating,
+        Display,
+        Sheet,
         Theme
     };
 
@@ -54,6 +57,12 @@ public:
         else
             _opacity = 1;
         _panel->show();
+    }
+
+    void reposition(const QRect &bounds)
+    {
+        _bounds = bounds;
+        _panel->setGeometry(bounds);
     }
 
     void dismiss()
@@ -105,10 +114,13 @@ private:
         _fromOpacity = _opacity;
         const bool theme = _motion == Motion::Theme;
         const bool search = _motion == Motion::Search;
-        const bool longMotion = search || (theme && !closing);
-        _movement = curve(longMotion ? M::Decelerate : theme ? M::Accelerate : M::Ease);
-        _fade = curve(theme || search ? M::Standard : M::Ease);
-        _animation.setDuration(longMotion ? M::TransitionMs : M::ShortMs);
+        const bool settings = _motion == Motion::Display || _motion == Motion::Sheet;
+        const bool longMotion = search || ((theme || settings) && !closing);
+        _movement = curve(longMotion ? M::Decelerate : (theme || settings) ? M::Accelerate : M::Ease);
+        _fade = settings ? _movement : curve(theme || search ? M::Standard : M::Ease);
+        _animation.setDuration(settings && !closing                     ? UiMetrics::Display::LayoutDurationMs
+                               : longMotion || _motion == Motion::Sheet ? M::TransitionMs
+                                                                        : M::ShortMs);
         _animation.setStartValue(0.);
         _animation.setEndValue(1.);
         applyFrame(0);
@@ -118,7 +130,8 @@ private:
     void applyFrame(qreal t)
     {
         const qreal end = _closing ? 0 : 1;
-        const qreal fadeTime = qMin(1., t * _animation.duration() / M::ShortMs);
+        const int fadeMs = _motion == Motion::Display && !_closing ? M::TransitionMs : M::ShortMs;
+        const qreal fadeTime = qMin(1., t * _animation.duration() / fadeMs);
         _progress = std::lerp(_from, end, _movement.valueForProgress(t));
         _opacity = std::lerp(_fromOpacity, end, _fade.valueForProgress(fadeTime));
         const qreal remaining = 1 - _progress;
@@ -128,6 +141,13 @@ private:
             const int width = qRound(std::lerp(_rem * M::ButtonRem, qreal(_bounds.width()), _progress));
             _panel->setGeometry(_bounds.adjusted(_bounds.width() - width, 0, 0, 0));
         }
+        else if (_motion == Motion::Sheet)
+        {
+            _opacity = 1;
+            _panel->move(_bounds.topLeft() + QPoint(0, qRound(_bounds.height() * remaining)));
+        }
+        else if (_motion == Motion::Display)
+            _panel->move(_bounds.topLeft() - QPoint(0, qRound(_rem * .5 * remaining)));
         else if (_motion == Motion::Theme)
             _scale = std::lerp(M::ThemeClosedScale, 1., _progress);
         else
@@ -155,11 +175,39 @@ bool TopBar::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == parentWidget() && event->type() == QEvent::Resize)
         layoutButtons();
+    // QAbstractScrollArea 重排时会把滚动条容器提到最前，保持遮罩覆盖可拖动区域。
+    if (_display && event->type() == QEvent::ZOrderChange && watched->parent() == _display->parentWidget())
+    {
+        auto *area = qobject_cast<QAbstractScrollArea *>(_display->parentWidget());
+        if (area && watched == area->verticalScrollBar()->parentWidget())
+        {
+            if (_scrim)
+                _scrim->raise();
+            _display->raise();
+            if (auto *dialog = _display->confirmation())
+                dialog->raise();
+        }
+    }
+    if (_display && _display->confirmation())
+    {
+        if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape)
+        {
+            _display->cancelReset();
+            return true;
+        }
+        return event->type() == QEvent::Wheel;
+    }
+    if (_display && _display->sheet() && event->type() == QEvent::Wheel)
+    {
+        auto *target = qobject_cast<QWidget *>(watched);
+        if (target && target != _display && !_display->isAncestorOf(target))
+            return true;
+    }
     if (event->type() == QEvent::Enter)
     {
         auto *button = dynamic_cast<TopBarButton *>(watched);
         const auto index = _links.indexOf(button);
-        if (index >= 0 && !_data.links[index].children.isEmpty())
+        if (!_display && index >= 0 && !_data.links[index].children.isEmpty())
             openPanel(button);
         if (watched == _panel || watched == _anchor)
             _closeTimer.stop();
@@ -190,6 +238,13 @@ void TopBar::closePanel()
         return;
     qApp->removeEventFilter(this);
     _closeTimer.stop();
+    if (_display)
+    {
+        _displayTab = _display->tab();
+        _display->cancelReset();
+        _anchor->setFocus();
+        _display = nullptr;
+    }
     _anchor = nullptr;
     _panelEffect->dismiss();
     _panelEffect = nullptr;
@@ -223,11 +278,22 @@ void TopBar::openPanel(TopBarButton *anchor)
     int radius = rem;
     int padding = inset;
     auto background = ColorRole::SurfaceContainer;
-    if (drawer)
+    auto *host = viewport;
+    if (anchor == _settings)
     {
-        motion = Motion::None;
-        _scrim = new QWidget(viewport);
-        _scrim->setGeometry(viewport->rect());
+        // 视口不含主滚动条。面板、遮罩和确认框共用外层滚动区的完整宽度与断点。
+        if (auto *area = qobject_cast<QAbstractScrollArea *>(viewport->parentWidget());
+            area && area->viewport() == viewport)
+            host = area;
+        _display = new DisplayPanel(rem, _displayTab, host);
+        connect(_display, &DisplayPanel::closeRequested, this, &TopBar::closePanel);
+        motion = _display->sheet() ? Motion::Sheet : Motion::Display;
+    }
+    if (drawer || motion == Motion::Sheet)
+    {
+        QScroller::scroller(viewport)->stop();
+        _scrim = new QWidget(host);
+        _scrim->setGeometry(host->rect());
         auto color = Palette::instance()[ColorRole::Scrim];
         color.setAlphaF(M::ScrimOpacity);
         QPalette palette;
@@ -235,6 +301,31 @@ void TopBar::openPanel(TopBarButton *anchor)
         _scrim->setPalette(palette);
         _scrim->setAutoFillBackground(true);
         _scrim->show();
+    }
+    if (_display)
+    {
+        _panel = _display;
+        _panel->setGeometry(_display->panelGeometry());
+        _panel->raise();
+        if (DisplaySettings::instance().options().reduceMotion)
+            motion = Motion::None;
+        _panelEffect = new TopBarPanelEffect(_panel, motion, rem);
+        _panelEffect->setOffset(0, gap);
+        _panelEffect->setBlurRadius(rem);
+        auto shade = Palette::instance()[ColorRole::Shadow];
+        shade.setAlphaF(.2);
+        _panelEffect->setColor(shade);
+        _panel->setGraphicsEffect(_panelEffect);
+        connect(_display, &DisplayPanel::geometryChanged, _panelEffect,
+                [panel = _display, effect = _panelEffect] { effect->reposition(panel->panelGeometry()); });
+        _panelEffect->reveal();
+        qApp->installEventFilter(this);
+        _display->setFocus();
+        return;
+    }
+    if (drawer)
+    {
+        motion = Motion::None;
         w = qMin(M::DrawerWidth, qRound(width() * M::DrawerRatio));
         x = y = 0;
         padding = qRound(rem * M::LinkPaddingRem);
@@ -244,22 +335,21 @@ void TopBar::openPanel(TopBarButton *anchor)
     {
         motion = Motion::Submenu;
         x = anchor->x();
-        y -= 2 * gap;
+        radius = 24;
     }
     else if (anchor == _theme)
     {
         motion = Motion::Theme;
+        radius = 24;
         padding = M::ThemePaddingY;
         background = ColorRole::SurfaceContainerLow;
     }
-    else if (anchor == _settings || (search && _metrics.stacked))
+    else if (search && _metrics.stacked)
     {
-        w = qMin(width() - 2 * rem, (search ? M::MobileSearchWidthRem : M::SettingsWidthRem) * rem);
-        x = width() - w - qMax(0, (width() - UiMetrics::PageWidth) / 2) - (_metrics.compact || search ? rem : 0);
-        y = _metrics.topBarHeight + (search ? rem : 0);
-        padding = search ? rem : qRound(qreal(rem) * UiMetrics::Display::PanelInset / UiMetrics::Viewport::NormalRem);
-        if (!search)
-            background = ColorRole::FloatPanelBg;
+        w = qMin(width() - 2 * rem, M::MobileSearchWidthRem * rem);
+        x = width() - w - qMax(0, (width() - UiMetrics::PageWidth) / 2) - rem;
+        y = _metrics.topBarHeight + rem;
+        padding = rem;
     }
     else if (search)
     {
@@ -279,8 +369,6 @@ void TopBar::openPanel(TopBarButton *anchor)
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    if (anchor == _settings)
-        scroll->verticalScrollBar()->setFixedWidth(qRound(rem * .375));
     outer->addWidget(scroll);
     auto *body = new QWidget;
     auto *layout = new QVBoxLayout(body);
@@ -319,8 +407,6 @@ void TopBar::openPanel(TopBarButton *anchor)
         w = qBound(M::ThemeMinWidthRem * rem, contentWidth, qRound(M::ThemeMaxWidthRem * rem));
         x = anchor->geometry().right() + 1 - w;
     }
-    else
-        layout->addWidget(new DisplayPanel(rem, body));
 
     if (DisplaySettings::instance().options().reduceMotion)
         motion = Motion::None;
@@ -344,7 +430,7 @@ void TopBar::openPanel(TopBarButton *anchor)
     };
     connect(&Palette::instance(), &Palette::appColorChange, _panel, restyle);
     restyle();
-    const int available = qMax(0, viewport->height() - y - (anchor == _settings ? rem : 0));
+    const int available = qMax(0, viewport->height() - y);
     const int h = drawer ? available : qMin(available, layout->sizeHint().height() + 2 * padding);
     _panel->setGeometry(qBound(0, x, qMax(0, width() - w)), y, w, h);
     _panelEffect->reveal();

@@ -12,6 +12,10 @@ public:
     {
         return _options;
     }
+    [[nodiscard]] const Home::DisplayOptions &defaults() const
+    {
+        return _defaults;
+    }
     [[nodiscard]] bool modified() const
     {
         return _options != _defaults;

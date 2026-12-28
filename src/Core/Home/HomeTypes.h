@@ -96,6 +96,7 @@ namespace Home
         bool banner = true;
         bool grid = false;
         QString texture = "starlight";
+        qreal textureScale = 1.;
         qreal textureOpacity = UiMetrics::Display::TextureOpacity;
         bool reduceMotion = false;
         bool operator==(const DisplayOptions &) const = default;

@@ -37,6 +37,9 @@ namespace
                 display.banner = o["background"].toString() != "solid";
                 display.grid = o["layout"].toString() == "grid";
                 display.texture = o["texture"].toString(display.texture);
+                display.textureScale = qBound(UiMetrics::Display::TextureScaleMin,
+                                              o["texture_scale"].toDouble(display.textureScale),
+                                              UiMetrics::Display::TextureScaleMax);
                 display.textureOpacity = qBound(0., o["texture_opacity"].toDouble(display.textureOpacity), 1.);
                 display.reduceMotion = o["reduce_motion"].toBool();
                 break;

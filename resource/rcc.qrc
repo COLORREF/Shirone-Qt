@@ -77,6 +77,16 @@
         <file>icons/MaterialSymbols/flip-vertical-rounded.svg</file>
         <file>icons/MaterialSymbols/restart-alt-rounded.svg</file>
         <file>icons/MaterialSymbols/1x-mobiledata-rounded.svg</file>
+        <file>icons/MaterialSymbols/style-rounded.svg</file>
+        <file>icons/MaterialSymbols/contrast.svg</file>
+        <file>icons/MaterialSymbols/wallpaper-rounded.svg</file>
+        <file>icons/MaterialSymbols/texture.svg</file>
+        <file>icons/MaterialSymbols/open-in-full-rounded.svg</file>
+        <file>icons/MaterialSymbols/invert-colors.svg</file>
+        <file>icons/MaterialSymbols/view-agenda-outline-rounded.svg</file>
+        <file alias="icons/TexturePreview/starlight.svg">textures/preview-starlight.svg</file>
+        <file alias="icons/TexturePreview/cyber-dots.svg">textures/preview-cyber-dots.svg</file>
+        <file alias="icons/TexturePreview/sakura.svg">textures/preview-sakura.svg</file>
         <file>textures/starlight.svg</file>
         <file>textures/cyber-dots.svg</file>
         <file>textures/topography.svg</file>

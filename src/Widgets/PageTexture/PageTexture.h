@@ -23,11 +23,15 @@ private:
     void updatePlayback();
     void rebuild(QSize size, qreal dpr);
     void compose(QPointF offset);
+    QPointF currentOffset() const;
     void advance();
 
     QWidget *_page;
     QWidget *_viewport;
     QList<ShironeCard *> _cards;
+    QString _preset;
+    QSize _tileSize;
+    qreal _scale = 1;
     QImage _mask;
     QImage _colors;
     QImage _frame;

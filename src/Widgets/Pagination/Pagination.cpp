@@ -1,5 +1,6 @@
 #include "Core/Defs.h"
 #include "Pagination.h"
+#include "Widgets/RoundedRect.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
@@ -58,26 +59,29 @@ namespace
         void paintEvent(QPaintEvent *) override
         {
             const auto &colors = Palette::instance();
-            const auto foreground = colors[isChecked()                          ? ColorRole::OnPrimary
-                                           : _kind == Previous || _kind == Next ? ColorRole::Primary
-                                                                                : ColorRole::OnSurfaceVariant];
+            const bool arrow = _kind == Previous || _kind == Next;
+            const auto foreground = colors[isChecked()       ? ColorRole::OnPrimary
+                                           : _kind == Number ? ColorRole::OnSurface
+                                                             : ColorRole::OnSurfaceVariant];
+            const qreal inner = isDown() && !arrow ? Tokens::PressedRadius : Tokens::Radius;
+            const qreal left = isChecked() || _kind == Previous ? height() / 2. : inner;
+            const qreal right = isChecked() || _kind == Next ? height() / 2. : inner;
+            const auto shape = UiShape::corners(rect(), left, right, right, left);
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing);
-            painter.setOpacity(isEnabled() ? 1 : Tokens::DisabledOpacity);
             painter.setPen(Qt::NoPen);
-            painter.setBrush(colors[isChecked() ? ColorRole::Primary : ColorRole::SurfaceContainerLow]);
-            painter.drawRoundedRect(rect(), Tokens::Radius, Tokens::Radius);
+            painter.fillPath(shape, colors[isChecked() ? ColorRole::Primary : ColorRole::SurfaceContainerHighest]);
             if (isEnabled() && (underMouse() || isDown()))
             {
                 auto overlay = foreground;
                 overlay.setAlphaF(isDown() ? Tokens::PressedOpacity : Tokens::HoverOpacity);
-                painter.setBrush(overlay);
-                painter.drawRoundedRect(rect(), Tokens::Radius, Tokens::Radius);
+                painter.fillPath(shape, overlay);
             }
             painter.setPen(foreground);
             painter.setFont(font());
-            if (_kind == Previous || _kind == Next)
+            if (arrow)
             {
+                painter.setOpacity(isEnabled() ? 1 : Tokens::DisabledOpacity);
                 const qreal size = _rem * Tokens::IconRem;
                 SvgIcon::paint(painter, _kind == Previous ? SvgIcon::Kind::ChevronLeft : SvgIcon::Kind::Chevron,
                                QRectF((width() - size) / 2, (height() - size) / 2, size, size), foreground);
@@ -101,7 +105,8 @@ namespace
                 painter.setPen(QPen(colors[ColorRole::Primary], Tokens::FocusWidth));
                 painter.setBrush(Qt::NoBrush);
                 const int inset = Tokens::FocusWidth / 2;
-                painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), Tokens::Radius, Tokens::Radius);
+                painter.drawPath(UiShape::corners(rect().adjusted(inset, inset, -inset, -inset), left - inset,
+                                                  right - inset, right - inset, left - inset));
             }
         }
 
@@ -144,7 +149,7 @@ Pagination::Pagination(QWidget *parent) :
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(Tokens::ArrowGap);
+    row->setSpacing(Tokens::Gap);
     row->setSizeConstraint(QLayout::SetNoConstraint);
     _previous = new PageButton(PageButton::Previous, this);
     _previous->setObjectName("previousPage");
@@ -156,7 +161,7 @@ Pagination::Pagination(QWidget *parent) :
     _numbers = new QWidget(_center);
     _numberLayout = new QHBoxLayout(_numbers);
     _numberLayout->setContentsMargins(0, 0, 0, 0);
-    _numberLayout->setSpacing(Tokens::NumberGap);
+    _numberLayout->setSpacing(Tokens::Gap);
     _jumpStack = new QStackedWidget(_center);
     _jump = new PageButton(PageButton::Jump, _jumpStack);
     _jump->setObjectName("jumpPage");
@@ -251,7 +256,7 @@ void Pagination::updateControls()
     const auto &colors = Palette::instance();
     _editor->setStyleSheet(
         QStringLiteral("QLineEdit {background:%1;color:%2;border:%5px solid %3;border-radius:%4px;padding:0 %6px;}")
-            .arg(colors[ColorRole::SurfaceContainerLow].name(), colors[ColorRole::OnSurface].name(),
+            .arg(colors[ColorRole::SurfaceContainerHighest].name(), colors[ColorRole::OnSurface].name(),
                  colors[ColorRole::Primary].name())
             .arg(Tokens::Radius)
             .arg(Tokens::FocusWidth)

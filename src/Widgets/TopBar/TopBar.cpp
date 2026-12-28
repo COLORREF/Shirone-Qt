@@ -109,7 +109,7 @@ void TopBar::layoutButtons()
     const int side = qRound(rem * M::ButtonRem);
     const int gap = qRound(rem * M::GapRem);
     const int y = (_metrics.topBarHeight - side) / 2;
-    resize(parentWidget()->width(), _metrics.topBarHeight + M::ShadowDepth);
+    resize(parentWidget()->width(), _metrics.topBarHeight + M::Divider);
     const int margin = qMax(0, (width() - UiMetrics::PageWidth) / 2) + _metrics.topBarPadding;
     int left = margin;
     int right = width() - margin;
@@ -186,19 +186,12 @@ void TopBar::paintEvent(QPaintEvent *)
         return;
     const bool scrolled = _scroll > M::ScrolledOffset;
     const auto &palette = Palette::instance();
-    auto bg = palette[scrolled ? ColorRole::SurfaceContainer : ColorRole::Surface];
-    bg.setAlphaF(scrolled ? M::ScrolledOpacity : M::SurfaceOpacity);
+    const auto bg = palette[scrolled ? ColorRole::SurfaceContainer : ColorRole::Surface];
     QPainter p(this);
     p.setOpacity(1 - _bannerRatio);
     const int h = _metrics.topBarHeight;
     p.fillRect(0, 0, width(), h, bg);
-    QLinearGradient gradient(0, h, 0, height());
-    auto shadow = palette[ColorRole::Shadow];
-    shadow.setAlphaF(scrolled ? M::PressedOpacity : M::HoverOpacity);
-    gradient.setColorAt(0, shadow);
-    shadow.setAlpha(0);
-    gradient.setColorAt(1, shadow);
-    p.fillRect(0, h, width(), M::ShadowDepth, gradient);
+    p.fillRect(0, h, width(), M::Divider, palette[ColorRole::OutlineVariant]);
 }
 
 void TopBar::refreshSelection()

@@ -6,6 +6,7 @@
   "background": "banner",
   "layout": "list",
   "texture": "starlight",
+  "texture_scale": 1.0,
   "texture_opacity": 0.12,
   "reduce_motion": false
 }

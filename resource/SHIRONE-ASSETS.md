@@ -6,13 +6,13 @@
 
 - `icons/FontAwesomeSolid/arrow-rotate-left.svg` 由参考项目依赖 `@iconify-json/fa7-solid` 1.2.5 提取，保留原始路径并由 SvgIcon 着色。[Font Awesome Free](https://fontawesome.com/) 由 Fonticons, Inc. 制作，图标使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
 
-- `textures/` 下的五种 SVG 蒙版提取自参考项目 `src/styles/textures.css`。PageTexture 将蒙版按设备像素比栅格化一次，使用主题色渐变合成固定在视口上的背景。正文与页脚共用同一份缓存。
+- `textures/` 下的五种页面 SVG 蒙版对应参考项目 `15242f73` 的 `src/styles/textures.css`。PageTexture 将蒙版按设备像素比栅格化一次，使用主题色渐变合成固定在视口上的背景。正文与页脚共用同一份缓存。三个 `preview-*.svg` 来自参考项目的 `DisplaySettings.svelte`，等高线和波浪线预览直接复用页面蒙版。
 
 - `waves/shirone-css.svg`、`waves/shirone.svg`、`waves/shirone-compact.svg`：从参考
   `src/components/molecules/BannerWaves.astro` 提取的波浪路径和动画参数；CSS 提取候选
   与 Qt SMIL 适配的差异见 `docs/banner-waves.md`。
 
-来源：LyraVoid/Shirone `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。
+以下资源来自 LyraVoid/Shirone `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。
 
 - `Images/Homepage/1.webp`：`src/assets/images/banner/desktop/1.webp`，桌面 Banner。
 - `Images/MobileBanner/1.webp`：`src/assets/images/banner/mobile/1.webp`，移动 Banner 资源，客户端按断点请求对应清单。

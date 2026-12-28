@@ -165,10 +165,13 @@ class Form(QWidget):
                 widget.setChecked(bool(value))
                 read = widget.isChecked
             elif kind in BOUNDS:
-                widget = QDoubleSpinBox() if kind == "fraction" else QSpinBox()
+                widget = QDoubleSpinBox() if kind in ("fraction", "scale") else QSpinBox()
                 if kind == "fraction":
                     widget.setDecimals(4)
                     widget.setSingleStep(0.01)
+                elif kind == "scale":
+                    widget.setDecimals(1)
+                    widget.setSingleStep(0.1)
                 widget.setRange(*BOUNDS[kind])
                 widget.setValue(value if value is not None else BOUNDS[kind][0])
                 read = widget.value

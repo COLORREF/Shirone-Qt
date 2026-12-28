@@ -1,364 +1,474 @@
 #include "DisplayPanel.h"
+#include "DisplayControls.h"
+#include "Widgets/RoundedRect.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
+#include "Widgets/ScrollArea/ScrollArea.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 
-#include <QAbstractButton>
+#include <QApplication>
+#include <QButtonGroup>
+#include <QGridLayout>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QSlider>
+#include <QPainterPath>
+#include <QScrollBar>
+#include <QScroller>
 
 namespace D = UiMetrics::Display;
-using Icon = UiMetrics::IconKind;
+using namespace DisplayControls;
 using Options = Home::DisplayOptions;
+
+class DisplaySection final : public QWidget
+{
+public:
+    DisplaySection(QWidget *parent, int rem, const QString &title, Icon icon, int rows, int itemHeight) :
+        QWidget(parent),
+        _scale(rem / 16.),
+        _title(title),
+        _icon(icon),
+        _items(new QGridLayout(this))
+    {
+        setAccessibleName(title);
+        const int inset = qRound(D::SectionInset * _scale);
+        const int top = inset + (rows ? qRound((D::LabelHeight + 12) * _scale) : 0);
+        const int gap = qRound(D::OptionGap * _scale);
+        _items->setContentsMargins(inset, top, inset, inset);
+        _items->setSpacing(gap);
+        if (!rows)
+            _items->setAlignment(Qt::AlignRight);
+        if (itemHeight == D::SegmentHeight)
+            _items->setHorizontalSpacing(D::SectionGap);
+        setFixedHeight(top + inset + qMax(rows, 1) * qRound(itemHeight * _scale) + qMax(0, rows - 1) * gap);
+    }
+
+    void add(QWidget *widget, int index = 0, int columns = 1)
+    {
+        if (columns > 1)
+        {
+            if (!_group)
+            {
+                _group = new QButtonGroup(this);
+                _group->setExclusive(false);
+            }
+            _group->addButton(qobject_cast<QAbstractButton *>(widget));
+        }
+        _items->setRowStretch(index / columns, 1);
+        _items->setColumnStretch(index % columns, 1);
+        _items->addWidget(widget, index / columns, index % columns);
+    }
+
+    void setEdges(bool first, bool last)
+    {
+        _top = first ? D::SectionRadius : 4;
+        _bottom = last ? D::SectionRadius : 4;
+        update();
+    }
+
+private:
+    void paintEvent(QPaintEvent *) override
+    {
+        const auto &colors = Palette::instance();
+        const auto &o = DisplaySettings::instance().options();
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.scale(_scale, _scale);
+        const QRectF box(0, 0, width() / _scale, height() / _scale);
+        p.fillPath(UiShape::corners(box, _top, _top, _bottom, _bottom), colors[ColorRole::SurfaceContainerHigh]);
+        const qreal y = _icon == Icon::MotionOff ? (box.height() - D::LabelHeight) / 2 : D::SectionInset;
+        const QRectF label(44, y, box.width() - 60, D::LabelHeight);
+        const auto muted = colors[ColorRole::OnSurfaceVariant];
+        SvgIcon::paint(p, _icon, {D::SectionInset, y, D::SymbolSize, D::SymbolSize}, muted);
+        p.setFont(UiFont::make(D::LabelFont, QFont::Medium));
+        p.setPen(colors[ColorRole::OnSurface]);
+        p.drawText(label, Qt::AlignVCenter, _title);
+        QString value;
+        if (_icon == Icon::PaletteOutline)
+            value = QString::number(o.hue) + "°";
+        else if (_icon == Icon::OpenInFull)
+            value = QString::number(o.textureScale, 'f', 1) + "×";
+        else if (_icon == Icon::InvertColors)
+            value = QString::number(qRound(o.textureOpacity * 100)) + "%";
+        p.setFont(UiFont::make(D::LabelFont, QFont::Normal));
+        p.setPen(muted);
+        p.drawText(label, Qt::AlignRight | Qt::AlignVCenter, value);
+    }
+
+    qreal _scale;
+    QString _title;
+    Icon _icon;
+    QGridLayout *_items;
+    QButtonGroup *_group = nullptr;
+    int _top = 4, _bottom = 4;
+};
 
 namespace
 {
-    // 所有子控件共用 16px 根字号的逻辑坐标，窄屏按 rem 缩放。
-    constexpr int pageTop = D::ColorSection + D::SectionGap;
-    constexpr int motionTop = pageTop + D::PageSection + D::SectionGap;
-    constexpr int trackTop = D::SectionInset + D::HeadingHeight + 12;
-    constexpr int stylesTop = trackTop + D::TrackHeight + 16 + D::LabelHeight + D::OptionGap;
-    constexpr int specTop = D::ColorSection - D::SectionInset - D::SegmentHeight;
-    constexpr int segmentLabel = D::LabelHeight + 6;
-    constexpr int backgroundTop = pageTop + D::SectionInset + segmentLabel;
-    constexpr int layoutTop = backgroundTop + D::SegmentHeight + 12 + segmentLabel;
-    constexpr int texturesTop = pageTop + D::PageSection - D::SectionInset - 2 * D::TextureHeight - D::OptionGap;
-    constexpr std::array segmentTops{specTop, backgroundTop, layoutTop};
-
-    class HueSlider final : public QSlider
+    // 与浮层同属视口，确保确认时遮罩覆盖整个页面，且无需原生对话框或嵌套事件循环。
+    class ResetDialog final : public QWidget
     {
     public:
-        explicit HueSlider(QWidget *parent) :
-            QSlider(Qt::Horizontal, parent)
+        ResetDialog(DisplayPanel *panel, int rem) :
+            QWidget(panel->parentWidget()),
+            _panel(panel)
         {
-            setAccessibleName("主题色");
-            setRange(0, UiMetrics::ThemeColors::HueCount);
-            setSingleStep(D::HueStep);
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
+            setGeometry(parentWidget()->rect());
+            setAccessibleName("重置主题设置？");
+            const int w = qMin(360, width() - 32);
+            _box = QRect(0, 0, w, 208);
+            _box.moveCenter(rect().center());
+            auto *cancel = new Button(this, rem, Button::Action, "取消");
+            auto *confirm = new Button(this, rem, Button::Action, "重置");
+            cancel->setGeometry(_box.right() - 160, _box.bottom() - 64, 68, 44);
+            confirm->setGeometry(_box.right() - 84, _box.bottom() - 64, 68, 44);
+            connect(cancel, &Button::clicked, panel, &DisplayPanel::cancelReset);
+            connect(confirm, &Button::clicked, panel, [panel] {
+                panel->cancelReset();
+                DisplaySettings::instance().reset();
+                panel->setFocus();
+            });
+            connect(panel, &QObject::destroyed, this, &QObject::deleteLater);
+            show();
+            cancel->setFocus();
         }
 
     private:
-        void paintEvent(QPaintEvent *) override
-        {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing);
-            const qreal scale = height() / qreal(D::TrackHeight);
-            const auto &colors = Palette::instance();
-            const auto &stops = colors.groupTheme().second == Theme::Dark ? D::DarkTrack : D::LightTrack;
-            QLinearGradient gradient(0, 0, width(), 0);
-            for (int i = 0; i < int(stops.size()); ++i)
-                gradient.setColorAt(qreal(i) / (stops.size() - 1), QColor::fromRgb(stops[i]));
-            p.setBrush(gradient);
-            p.setPen(Qt::NoPen);
-            p.drawRoundedRect(rect(), 4 * scale, 4 * scale);
-            const qreal x = 8 * scale + (width() - 16 * scale) * value() / maximum();
-            auto outline = colors[ColorRole::OnSurface];
-            outline.setAlphaF(hasFocus() ? 1 : .35);
-            p.setPen(outline);
-            p.setBrush(QColor::fromRgbF(1, 1, 1, isSliderDown() ? .6 : underMouse() ? .8 : .7));
-            p.drawRoundedRect(QRectF(x - 4 * scale, 4 * scale, 8 * scale, 16 * scale), 2 * scale, 2 * scale);
-        }
-
-        void seek(qreal x)
-        {
-            const qreal inset = 8. * height() / D::TrackHeight;
-            setValue(qRound((x - inset) / (width() - 2 * inset) * maximum() / singleStep()) * singleStep());
-        }
-
         void mousePressEvent(QMouseEvent *event) override
         {
-            if (event->button() == Qt::LeftButton)
-            {
-                setSliderDown(true);
-                seek(event->position().x());
-            }
+            if (!_box.contains(event->position().toPoint()))
+                _panel->cancelReset();
         }
-
-        void mouseMoveEvent(QMouseEvent *event) override
-        {
-            if (isSliderDown())
-                seek(event->position().x());
-        }
-
-        void mouseReleaseEvent(QMouseEvent *) override
-        {
-            setSliderDown(false);
-        }
-        void wheelEvent(QWheelEvent *event) override
-        {
-            event->ignore();
-        }
-    };
-
-    class OptionButton final : public QAbstractButton
-    {
-    public:
-        enum Kind
-        {
-            Style,
-            Texture,
-            Segment,
-            Motion,
-            Reset
-        };
-        OptionButton(QWidget *parent, qreal scale, Kind kind, const QString &label, Icon icon = Icon::Count) :
-            QAbstractButton(parent),
-            _scale(scale),
-            _kind(kind),
-            _icon(icon)
-        {
-            setText(label);
-            setCheckable(kind != Reset);
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
-            setAttribute(Qt::WA_Hover);
-        }
-
-    private:
-        void nextCheckState() override {} // 选中态单向同步自 DisplaySettings。
 
         void paintEvent(QPaintEvent *) override
         {
+            const auto &colors = Palette::instance();
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing);
-            p.scale(_scale, _scale);
-            const QRectF box(0, 0, width() / _scale, height() / _scale);
-            const auto &colors = Palette::instance();
-            const auto ink = colors[isChecked() ? ColorRole::OnSecondaryContainer : ColorRole::OnSurfaceVariant];
-            if (_kind == Motion)
-            {
-                const auto track = colors[isChecked() ? ColorRole::Primary : ColorRole::SurfaceContainerHighest];
-                const auto knob = colors[isChecked() ? ColorRole::OnPrimary : ColorRole::Outline];
-                p.setPen(QPen(hasFocus() ? colors[ColorRole::Primary] : isChecked() ? track : knob, 2));
-                p.setBrush(track);
-                p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 16, 16);
-                const QPointF center(isChecked() ? box.width() - 16 : 16, box.center().y());
-                p.setBrush(knob);
-                p.setPen(Qt::NoPen);
-                p.drawEllipse(center, 12, 12);
-                SvgIcon::paint(p, isChecked() ? Icon::Check : Icon::Close,
-                               QRectF(center - QPointF(8, 8), QSizeF(16, 16)), track);
-                return;
-            }
-
-            const int radius = _kind == Segment ? 8 : D::Radius;
+            auto scrim = colors[ColorRole::Scrim];
+            scrim.setAlphaF(UiMetrics::TopBar::ScrimOpacity);
+            p.fillRect(rect(), scrim);
             p.setPen(Qt::NoPen);
-            if (isChecked())
-            {
-                p.setBrush(colors[ColorRole::SecondaryContainer]);
-                p.drawRoundedRect(box, radius, radius);
-            }
-            if (underMouse() || isDown() || hasFocus())
-            {
-                auto hover = colors[ColorRole::OnSurface];
-                hover.setAlphaF(isDown() ? UiMetrics::TopBar::PressedOpacity : UiMetrics::TopBar::HoverOpacity);
-                p.setBrush(hover);
-                p.drawRoundedRect(box, radius, radius);
-            }
-            if (_kind == Reset)
-            {
-                SvgIcon::paint(p, _icon, box.adjusted(6, 6, -6, -6), ink);
-                return;
-            }
-            p.setPen(ink);
-            if (_kind == Segment)
-            {
-                p.setFont(UiFont::make(D::SegmentFont, QFont::Medium));
-                if (isChecked())
-                {
-                    const qreal left = box.center().x() - QFontMetricsF(p.font()).horizontalAdvance(text()) / 2 - 10;
-                    SvgIcon::paint(p, Icon::Check, {left, box.center().y() - 8, 16, 16}, ink);
-                }
-                p.drawText(box.translated(isChecked() ? 10 : 0, 0), Qt::AlignCenter, text());
-                return;
-            }
-            const qreal mid = box.center().x();
-            if (_kind == Style)
-            {
-                auto stroke = colors[ColorRole::OnSurface];
-                stroke.setAlphaF(.2);
-                p.setPen(stroke);
-                qreal x = mid - D::DotSize * 1.5 - 4;
-                for (const auto role: {ColorRole::Primary, ColorRole::Secondary, ColorRole::Tertiary})
-                {
-                    p.setBrush(colors.preview(objectName(), role));
-                    p.drawEllipse(QRectF(x, 8, D::DotSize, D::DotSize));
-                    x += D::DotSize + 4;
-                }
-            }
-            else
-                SvgIcon::paint(p, _icon, {mid - D::SymbolSize / 2., 8, D::SymbolSize, D::SymbolSize}, ink);
-            auto caption = UiFont::make(D::OptionFont, isChecked() ? QFont::Bold : QFont::Medium);
-            if (isChecked())
-                caption.setStyleName(UiMetrics::Font::RegularStyle);
-            p.setFont(caption);
-            p.setPen(ink);
-            p.drawText(QRectF(0, box.height() - 24, box.width(), 16), Qt::AlignCenter,
-                       QFontMetricsF(p.font()).elidedText(text(), Qt::ElideRight, box.width() - 4));
+            p.setBrush(colors[ColorRole::SurfaceContainerHigh]);
+            p.drawRoundedRect(_box, 28, 28);
+            p.setPen(colors[ColorRole::OnSurface]);
+            p.setFont(UiFont::make(24, QFont::Normal));
+            p.drawText(_box.adjusted(24, 24, -24, 0), Qt::AlignTop, accessibleName());
+            p.setFont(UiFont::make(14, QFont::Normal));
+            p.setPen(colors[ColorRole::OnSurfaceVariant]);
+            p.drawText(_box.adjusted(24, 74, -24, -64), Qt::TextWrapAnywhere, "所有显示设置都将恢复为站点默认值。");
         }
 
-        qreal _scale;
-        Kind _kind;
-        Icon _icon;
+        void keyPressEvent(QKeyEvent *event) override
+        {
+            event->accept();
+        }
+
+        bool focusNextPrevChild(bool next) override
+        {
+            const auto buttons = findChildren<QAbstractButton *>();
+            (buttons.first()->hasFocus() ? buttons.last() : buttons.first())
+                ->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+            return true;
+        }
+
+        DisplayPanel *_panel;
+        QRect _box;
     };
 } // namespace
 
-DisplayPanel::DisplayPanel(int rem, QWidget *parent) :
+DisplayPanel::DisplayPanel(int rem, int tab, QWidget *parent) :
     QWidget(parent),
-    _scale(rem / qreal(UiMetrics::Viewport::NormalRem)),
-    _slider(new HueSlider(this)),
-    _reset(new OptionButton(this, _scale, OptionButton::Reset, "恢复默认", Icon::Reset)),
-    _motion(new OptionButton(this, _scale, OptionButton::Motion, "减少动态效果"))
+    _rem(rem),
+    _tab(tab),
+    _sheet(parent->width() < D::SheetBreakpoint),
+    _headerHeight(_sheet ? 48 : px(D::HeadingHeight)),
+    _tabsHeight(_sheet ? 48 : px(40)),
+    _bodyTop(px(_sheet ? 32 : 12) + _headerHeight + _tabsHeight),
+    _footerHeight(px(44) + _headerHeight)
 {
-    setFixedHeight(qRound((motionTop + D::MotionSection) * _scale));
-    auto &settings = DisplaySettings::instance();
-    connect(_slider, &QSlider::valueChanged, this, [&settings](int hue) {
-        auto next = settings.options();
-        next.hue = hue;
-        settings.apply(next);
-    });
-    connect(_reset, &QAbstractButton::clicked, &settings, &DisplaySettings::reset);
-    connect(_motion, &QAbstractButton::clicked, this, [&settings] {
-        auto next = settings.options();
-        next.reduceMotion = !next.reduceMotion;
-        settings.apply(next);
-    });
+    setAccessibleName("显示设置");
+    setFocusPolicy(Qt::StrongFocus);
+    _close = new Button(this, rem, Button::Close, "关闭");
+    connect(_close, &Button::clicked, this, &DisplayPanel::closeRequested);
+    auto *tabs = new QButtonGroup(this);
+    tabs->setExclusive(false);
+    for (const auto &name: {"配色", "背景", "布局"})
+    {
+        auto *button = new Button(this, rem, Button::Tab, name);
+        tabs->addButton(button, int(_tabs.size()));
+        _tabs << button;
+        _pages.append(QList<DisplaySection *>{});
+    }
+    connect(tabs, &QButtonGroup::idClicked, this, &DisplayPanel::selectTab);
 
-    // 一个选项只修改对应字段，重置和外部更新复用相同的选中态同步逻辑。
-    const auto option = [this, &settings](OptionButton::Kind kind, const QString &label, auto member, auto value,
-                                          Icon icon = Icon::Count) {
-        auto *button = new OptionButton(this, _scale, kind, label, icon);
-        connect(button, &QAbstractButton::clicked, button, [&settings, member, value] {
+    _scroll = new ScrollArea(this);
+    _scroll->setFocusPolicy(Qt::NoFocus);
+    _scroll->setFrameShape(QFrame::NoFrame);
+    _scroll->setWidgetResizable(true);
+    _scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    _scroll->verticalScrollBar()->setFixedWidth(px(6));
+    QScroller::grabGesture(_scroll->viewport(), QScroller::TouchGesture);
+    auto *body = new QWidget;
+    _scroll->setWidget(body);
+    body->setAutoFillBackground(false);
+    auto *layout = new QVBoxLayout(body);
+    layout->setContentsMargins(0, px(_sheet ? 12 : 8), 0, 0);
+    layout->setSpacing(D::SectionGap);
+    layout->setAlignment(Qt::AlignTop);
+    auto &settings = DisplaySettings::instance();
+
+    const auto section = [&](int page, const QString &title, Icon icon, int rows, int height) {
+        auto *field = new DisplaySection(body, rem, title, icon, rows, height);
+        layout->addWidget(field);
+        _pages[page] << field;
+        return field;
+    };
+    const auto slider = [&](int page, const QString &title, Icon icon, Slider::Field type) {
+        auto *field = section(page, title, icon, 1, D::TrackHeight);
+        field->add(new Slider(type, title, field));
+    };
+    const auto option = [rem, &settings](DisplaySection *field, int index, Button::Kind kind, const QString &label,
+                                         auto member, auto value, Icon icon = Icon::Count) {
+        auto *button = new Button(field, rem, kind, label, icon);
+        field->add(button, index, kind == Button::Segment ? 2 : 3);
+        connect(button, &Button::clicked, button, [&settings, member, value] {
             auto next = settings.options();
             next.*member = value;
             settings.apply(next);
         });
         const auto sync = [button, &settings, member, value] {
-            button->setChecked(settings.options().*member == value);
+            const bool active = settings.options().*member == value;
+            button->setChecked(active);
+            button->setFocusPolicy(active ? Qt::StrongFocus : Qt::ClickFocus);
         };
         connect(&settings, &DisplaySettings::changed, button, sync);
         sync();
         return button;
     };
 
+    slider(0, "主题色", Icon::PaletteOutline, Slider::Hue);
+    auto *styles = section(0, "配色风格", Icon::Style, 3, D::StyleHeight);
     static const QHash<QString, QString> styleNames = {
         {"tonalSpot", "柔和"},    {"vibrant", "鲜艳"}, {"content", "内容"},
         {"expressive", "表现力"}, {"rainbow", "彩虹"}, {"fruitSalad", "水果沙拉"},
         {"monochrome", "单色"},   {"neutral", "中性"}, {"fidelity", "保真"}};
+    int index = 0;
     for (const auto &style: Palette::instance().styles())
-    {
-        auto *button = option(OptionButton::Style, styleNames.value(style), &Options::style, style);
-        button->setObjectName(style);
-        _styles << button;
-    }
-    _segments << option(OptionButton::Segment, "MD3 2021", &Options::spec, QString("2021"))
-              << option(OptionButton::Segment, "M3E 2025", &Options::spec, QString("2025"))
-              << option(OptionButton::Segment, "纯色", &Options::banner, false)
-              << option(OptionButton::Segment, "横幅", &Options::banner, true)
-              << option(OptionButton::Segment, "列表", &Options::grid, false)
-              << option(OptionButton::Segment, "网格", &Options::grid, true);
-    const auto texture = [&](const QString &key, const QString &label, Icon icon) {
-        _textures << option(OptionButton::Texture, label, &Options::texture, key, icon);
+        option(styles, index++, Button::Style, styleNames.value(style), &Options::style, style)->setObjectName(style);
+    auto *spec = section(0, "配色规范", Icon::Contrast, 1, D::SegmentHeight);
+    option(spec, 0, Button::Segment, "MD3 2021", &Options::spec, QString("2021"));
+    option(spec, 1, Button::Segment, "M3E 2025", &Options::spec, QString("2025"));
+
+    auto *background = section(1, "页面背景", Icon::Wallpaper, 1, D::SegmentHeight);
+    option(background, 0, Button::Segment, "纯色", &Options::banner, false);
+    option(background, 1, Button::Segment, "横幅", &Options::banner, true);
+    auto *textures = section(1, "背景纹理", Icon::Texture, 2, D::TextureHeight);
+    index = 0;
+    const auto texture = [&](const QString &key, const QString &label, Icon icon = Icon::Count) {
+        option(textures, index++, Button::Texture, label, &Options::texture, key, icon)->setObjectName(key);
     };
     texture("none", "无纹理", Icon::Block);
-    texture("starlight", "星芒光斑", Icon::Moments);
-    texture("cyber-dots", "极客点阵", Icon::GridView);
-    texture("topography", "流光等高线", Icon::Waves);
-    texture("geometric", "几何晶体", Icon::Geometric);
-    texture("sakura", "落樱微瓣", Icon::Flower);
+    texture("starlight", "星芒光斑", Icon::PreviewStarlight);
+    texture("cyber-dots", "极客点阵", Icon::PreviewCyberDots);
+    texture("topography", "流光等高线");
+    texture("geometric", "几何晶体");
+    texture("sakura", "落樱微瓣", Icon::PreviewSakura);
+    slider(1, "纹理尺寸", Icon::OpenInFull, Slider::Scale);
+    slider(1, "纹理浓度", Icon::InvertColors, Slider::Opacity);
+
+    auto *mode = section(2, "布局", Icon::ViewAgenda, 1, D::SegmentHeight);
+    option(mode, 0, Button::Segment, "列表", &Options::grid, false);
+    option(mode, 1, Button::Segment, "网格", &Options::grid, true);
+    auto *motion = section(2, "减少动态效果", Icon::MotionOff, 0, D::SwitchHeight);
+    auto *toggle = new Button(motion, rem, Button::Motion, motion->accessibleName());
+    toggle->setFixedSize(px(D::SwitchWidth), px(D::SwitchHeight));
+    motion->add(toggle);
+    connect(toggle, &Button::clicked, this, [&settings] {
+        auto next = settings.options();
+        next.reduceMotion = !next.reduceMotion;
+        settings.apply(next);
+    });
+    const auto syncMotion = [toggle, &settings] { toggle->setChecked(settings.options().reduceMotion); };
+    connect(&settings, &DisplaySettings::changed, toggle, syncMotion);
+    syncMotion();
+    _reset = new Button(this, rem, Button::Reset, "恢复默认");
+    connect(_reset, &Button::clicked, this, &DisplayPanel::askReset);
     connect(&settings, &DisplaySettings::changed, this, &DisplayPanel::refresh);
     connect(&Palette::instance(), &Palette::appColorChange, this, [this] { update(); });
+    selectTab(tab);
+}
+
+int DisplayPanel::px(int value) const
+{
+    return qRound(value * _rem / 16.);
+}
+
+void DisplayPanel::selectTab(int tab)
+{
+    _tab = tab;
+    for (int i = 0; i < _tabs.size(); ++i)
+    {
+        _tabs[i]->setChecked(i == tab);
+        _tabs[i]->setFocusPolicy(i == tab ? Qt::StrongFocus : Qt::ClickFocus);
+    }
+    QScroller::scroller(_scroll->viewport())->stop();
+    _scroll->verticalScrollBar()->setValue(0);
     refresh();
 }
 
 void DisplayPanel::refresh()
 {
     const auto &settings = DisplaySettings::instance();
-    const QSignalBlocker blocker(_slider);
-    _slider->setValue(settings.options().hue);
-    _reset->setVisible(settings.modified());
-    _motion->setChecked(settings.options().reduceMotion);
+    _reset->setEnabled(settings.modified());
+    int height = px(_sheet ? 12 : 8);
+    for (int i = 0; i < _pages.size(); ++i)
+    {
+        const auto &page = _pages.at(i);
+        const int count = i == 1 && settings.options().texture == "none" ? 2 : int(page.size());
+        for (int j = 0; j < page.size(); ++j)
+        {
+            auto *field = page[j];
+            const bool visible = i == _tab && j < count;
+            field->setVisible(visible);
+            if (visible)
+            {
+                field->setEdges(j == 0, j == count - 1);
+                height += field->height() + (j ? D::SectionGap : 0);
+            }
+        }
+    }
+    if (_scroll->widget()->minimumHeight() != height)
+    {
+        _scroll->widget()->setFixedHeight(height);
+        emit geometryChanged();
+    }
     update();
+}
+
+QRect DisplayPanel::panelGeometry() const
+{
+    const int w = parentWidget()->width(), h = parentWidget()->height();
+    const int desired = _bodyTop + _scroll->widget()->height() + _footerHeight;
+    if (_sheet)
+    {
+        const int height = qBound(0, desired, qMax(0, qMin(qFloor(h * D::SheetHeight), h - 2 * _rem)));
+        return {0, h - height, w, height};
+    }
+    const int width = UiMetrics::TopBar::SettingsWidthRem * _rem;
+    const int right = qMax(0, (w - UiMetrics::PageWidth) / 2) + _rem;
+    return {w - right - width, px(72), width, qMin(desired, qMax(0, h - 5 * _rem))};
 }
 
 void DisplayPanel::resizeEvent(QResizeEvent *)
 {
-    constexpr int inset = D::SectionInset;
-    const qreal usable = width() / _scale - 2 * inset;
-    const auto place = [this](QWidget *child, qreal x, int y, qreal w, int h) {
-        child->setGeometry(QRectF(x * _scale, y * _scale, w * _scale, h * _scale).toRect());
-    };
-    place(_slider, inset, trackTop, usable, D::TrackHeight);
-    place(_reset, inset + usable - D::HueWidth - 2 * D::HeadingHeight - 8, inset, D::HeadingHeight, D::HeadingHeight);
-    place(_motion, inset + usable - D::SwitchWidth, motionTop + inset, D::SwitchWidth, D::SwitchHeight);
-    const auto grid = [&](const auto &buttons, int top, int height) {
-        const qreal w = (usable - 2 * D::OptionGap) / 3;
-        for (int i = 0; i < buttons.size(); ++i)
-            place(buttons[i], inset + (i % 3) * (w + D::OptionGap), top + (i / 3) * (height + D::OptionGap), w, height);
-    };
-    grid(_styles, stylesTop, D::StyleHeight);
-    grid(_textures, texturesTop, D::TextureHeight);
-    for (int i = 0; i < _segments.size(); ++i)
-        place(_segments[i], inset + 2 + (i % 2) * (usable / 2 - 2), segmentTops[i / 2] + 2, usable / 2 - 2,
-              D::SegmentHeight - 4);
+    const int inset = px(_sheet ? 16 : 12);
+    const int inner = width() - 2 * inset;
+    _close->setGeometry(width() - inset - _headerHeight, px(_sheet ? 20 : 8), _headerHeight, _headerHeight);
+    const int gap = px(4);
+    for (int i = 0; i < _tabs.size(); ++i)
+        _tabs[i]->setGeometry(inset + gap + i * (inner - gap) / 3, _bodyTop - _tabsHeight,
+                              (i + 1) * (inner - gap) / 3 - i * (inner - gap) / 3 - gap, _tabsHeight);
+    _scroll->setGeometry(inset, _bodyTop, inner, qMax(0, height() - _footerHeight - _bodyTop));
+    _reset->setGeometry(inset + px(16), height() - _footerHeight + px(20), inner - px(32), _headerHeight);
 }
 
 void DisplayPanel::paintEvent(QPaintEvent *)
 {
     const auto &colors = Palette::instance();
-    const auto &options = DisplaySettings::instance().options();
     QPainter p(this);
-    p.scale(_scale, _scale);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
-    const qreal w = width() / _scale;
-    constexpr int left = D::SectionInset;
-    const qreal right = w - left;
-    const auto section = [&](int y, int h) {
-        p.drawRoundedRect(QRectF(0, y, w, h), D::SectionRadius, D::SectionRadius);
-    };
+    if (_sheet)
+    {
+        p.fillPath(UiShape::corners(rect(), 28, 28, 0, 0), colors[ColorRole::SurfaceContainerLow]);
+        auto handle = colors[ColorRole::OnSurfaceVariant];
+        handle.setAlphaF(.4);
+        p.setBrush(handle);
+        p.drawRoundedRect(QRect((width() - px(32)) / 2, px(16), px(32), px(4)), 2, 2);
+    }
+    else
+    {
+        p.setBrush(colors[ColorRole::SurfaceContainer]);
+        p.drawRoundedRect(rect(), D::SectionRadius, D::SectionRadius);
+    }
+    const int inset = px(_sheet ? 16 : 12);
     p.setBrush(colors[ColorRole::SurfaceContainerHigh]);
-    section(0, D::ColorSection);
-    section(pageTop, D::PageSection);
-    section(motionTop, D::MotionSection);
-    p.setBrush(colors[ColorRole::SurfaceContainer]);
-    for (int y: segmentTops)
-        p.drawRoundedRect(QRectF(left, y, right - left, D::SegmentHeight), D::Radius, D::Radius);
-
-    const qreal chip = right - D::HeadingHeight - 4 - D::HueWidth;
-    const QRectF capsule(chip, left, D::HueWidth, D::HeadingHeight);
-    p.drawRoundedRect(capsule, 14, 14);
-    p.setBrush(colors[ColorRole::Primary]);
-    p.drawRoundedRect(QRectF(left, left + 6, 4, 16), 2, 2);
-    p.setPen(colors[ColorRole::OutlineVariant]);
-    p.drawEllipse(QRectF(right - D::HeadingHeight, left, D::HeadingHeight, D::HeadingHeight));
+    p.drawRoundedRect(QRect(inset, _bodyTop - _tabsHeight, width() - 2 * inset, _tabsHeight), 16, 16);
+    p.drawRoundedRect(QRect(inset, height() - _footerHeight + px(8), width() - 2 * inset, _footerHeight - px(20)), 16,
+                      16);
     p.setPen(colors[ColorRole::OnSurface]);
-    auto labelFont = UiFont::make(D::LabelFont, QFont::Bold);
-    labelFont.setStyleName(UiMetrics::Font::RegularStyle);
-    p.setFont(labelFont);
-    p.drawText(capsule, Qt::AlignCenter, QString::number(options.hue));
-    auto headingFont = UiFont::make(D::TitleFont, QFont::Bold);
-    headingFont.setStyleName(UiMetrics::Font::RegularStyle);
-    p.setFont(headingFont);
-    const QRectF title(left + 12, left,
-                       chip - left - 16 - (DisplaySettings::instance().modified() ? D::HeadingHeight : 0),
-                       D::HeadingHeight);
-    p.drawText(title, Qt::AlignVCenter, QFontMetricsF(p.font()).elidedText("主题色", Qt::ElideRight, title.width()));
-    p.setFont(labelFont);
-    SvgIcon::paint(p, Icon::MotionOff, {left, motionTop + 23, D::SymbolSize, D::SymbolSize},
-                   colors[ColorRole::Primary]);
-    p.drawText(QRectF(left + 26, motionTop, w - 2 * left - D::SwitchWidth - 26, D::MotionSection), Qt::AlignVCenter,
-               "减少动态效果");
-    p.setPen(colors[ColorRole::OnSurfaceVariant]);
-    const auto label = [&](int y, const QString &text) {
-        p.drawText(QRectF(left + 4, y, right - left - 4, D::LabelHeight), Qt::AlignVCenter, text);
-    };
-    label(stylesTop - 28, "配色风格");
-    label(specTop - segmentLabel, "配色规范");
-    label(backgroundTop - segmentLabel, "页面背景");
-    label(layoutTop - segmentLabel, "布局");
-    label(texturesTop - 28, "背景纹理");
+    p.setFont(UiFont::make(px(_sheet ? 22 : D::TitleFont), QFont::Medium));
+    p.drawText(QRect(px(16), _close->y(), width() - 2 * inset - _headerHeight, _headerHeight), Qt::AlignVCenter,
+               accessibleName());
+}
+
+void DisplayPanel::askReset()
+{
+    if (!_confirmation)
+        _confirmation = new ResetDialog(this, _rem);
+}
+
+void DisplayPanel::cancelReset()
+{
+    if (!_confirmation)
+        return;
+    _confirmation->hide();
+    _confirmation->deleteLater();
+    _confirmation = nullptr;
+    _reset->setFocus();
+}
+
+bool DisplayPanel::focusNextPrevChild(bool next)
+{
+    auto *item = QApplication::focusWidget();
+    if (!item || !isAncestorOf(item))
+        item = this;
+    const auto *start = item;
+    do
+    {
+        item = next ? item->nextInFocusChain() : item->previousInFocusChain();
+        if (isAncestorOf(item) && item->isVisible() && item->isEnabled() && (item->focusPolicy() & Qt::TabFocus))
+        {
+            item->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+            if (_scroll->widget()->isAncestorOf(item))
+                _scroll->ensureWidgetVisible(item, 0, px(12));
+            break;
+        }
+    } while (item != start);
+    return true;
+}
+
+void DisplayPanel::keyPressEvent(QKeyEvent *event)
+{
+    // 选项未消费的滚动键只控制面板正文，避免落到下层页面。
+    auto *bar = _scroll->verticalScrollBar();
+    switch (event->key())
+    {
+        case Qt::Key_Up:
+            bar->triggerAction(QAbstractSlider::SliderSingleStepSub);
+            break;
+        case Qt::Key_Down:
+            bar->triggerAction(QAbstractSlider::SliderSingleStepAdd);
+            break;
+        case Qt::Key_PageUp:
+            bar->triggerAction(QAbstractSlider::SliderPageStepSub);
+            break;
+        case Qt::Key_PageDown:
+            bar->triggerAction(QAbstractSlider::SliderPageStepAdd);
+            break;
+        case Qt::Key_Home:
+            bar->triggerAction(QAbstractSlider::SliderToMinimum);
+            break;
+        case Qt::Key_End:
+            bar->triggerAction(QAbstractSlider::SliderToMaximum);
+            break;
+        default:
+            QWidget::keyPressEvent(event);
+    }
+}
+
+void DisplayPanel::wheelEvent(QWheelEvent *event)
+{
+    event->accept();
 }

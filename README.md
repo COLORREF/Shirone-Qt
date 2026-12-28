@@ -16,7 +16,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 
 项目以 Shirone 的 Material 3 Expressive 设计、响应式布局与交互为参考。Qt 端独立实现，具体支持范围见下方的当前进度。
 
-当前参考源码：`reference/Shirone`，提交 `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。参考仓库、依赖与缓存均不提交。
+当前参考源码：`reference/Shirone`，提交 `15242f730242d5e8e14fcaac87aac4f415652057`。参考仓库、依赖与缓存均不提交。
 
 如果你想了解原项目，请访问：
 
@@ -38,8 +38,8 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 首页主体框架与响应式尺寸计算
 - 从首页卡片和归档时间轴进入[文章阅读页](docs/markdown.md)。支持按需加载 Markdown 正文、标题目录、插图和图组轮播、数学公式、随主题变化的可缩放 Mermaid 矢量图、代码高亮与复制、表格及部分 Shirone 扩展
 - 页脚信息 UI，桌面端跟随文章列表，单列布局移至侧栏之后，支持主题配色和窄屏换行
-- 固定顶部栏 UI，支持横幅透明态、桌面下拉导航、窄屏抽屉、搜索框展开、调色板及深浅色模式切换
-- [显示设置](docs/static-home.md) 支持九种配色风格、两套 Material 规范、横幅开关、列表与双列网格、背景纹理和减少动效。更改仅保留到本次浏览结束
+- 固定顶部栏 UI，支持横幅透明态、实色栏与胶囊导航、桌面下拉菜单、窄屏抽屉、搜索框展开、调色板及深浅色模式切换
+- [显示设置](docs/static-home.md) 按配色、背景、布局分栏，窄屏从底部展开。支持九种配色风格、两套 Material 规范、横幅开关、可调尺寸与浓度的[背景纹理](docs/page-textures.md)、列表与双列网格和减少动效。更改仅保留到本次浏览结束
 - 桌面左栏分类、系列、标签分组吸顶，窄屏恢复普通滚动；实现说明见 [侧栏局部停驻](docs/sidebar-sticky.md)
 - 资料卡 X、Steam、GitHub 社交图标按钮 UI（暂不跳转）
 - 文章区类别栏 UI，含首页、归档、分类数量徽标及横向滚动
@@ -65,7 +65,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 生产托管平台的发布流程
 - 更多浏览器与移动端的 WebAssembly 兼容性验证
 
-所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`footer.json`、`display.json`、`post_list.json`、`sidebar.json`、`posts.json`、`archive.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。归档按文章 ID 引用摘要，首页分页复用卡片，布局中只放当前页的文章（默认每页 8 篇）。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。容器宽度不足640px时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
+所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`footer.json`、`display.json`、`post_list.json`、`sidebar.json`、`posts.json`、`archive.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。归档按文章 ID 引用摘要，首页分页复用卡片，布局中只放当前页的文章（默认每页 8 篇）。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。分页使用连体按钮，容器宽度不足 640px 时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
 
 音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。文章页沿用首页框架和分类筛选，宽屏右栏提供章节目录，窄屏通过浮动按钮打开目录。
 
