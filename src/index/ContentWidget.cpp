@@ -69,7 +69,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     _footer(new FooterBar(data.footer, _middleBar)),
     _texture(new PageTexture(this)),
     _statsCard(new SiteStatsCard({}, _rightBar)),
-    _calendarCard(new CalendarCard(_rightBar)),
+    _calendarCard(new CalendarCard(data, _rightBar)),
     _compact(SizeManager::manager()->metrics().compact)
 {
     buildUi(data);
@@ -419,9 +419,9 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
 void ContentWidget::applyHome(const Home::HomeData &data)
 {
     _categoryBar->setCategories(data.categories);
-    updateStats(data.stats, data.sidebar.statistics);
+    updateStats(data.stats, data.sidebar.statistics, data.today);
     _categoryBar->setSelectedCategory({});
-    _calendarCard->setData(data.calendarDays, data.today);
+    connect(_calendarCard, &CalendarCard::postRequested, this, [this](const QString &id) { showPost(id); });
     _calendarCard->setVisible(true);
 }
 
@@ -627,9 +627,15 @@ void ContentWidget::followSidebarLink(const QUrl &url)
         navigateArchive(ArchivePage::View::SeriesIndex);
 }
 
-void ContentWidget::updateStats(const Home::Stats &stats, const QStringList &order)
+void ContentWidget::updateStats(const Home::Stats &stats, const QStringList &order, QDate today)
 {
     using Icon = SiteStatsItem::Icon;
+    const auto last = QDate::fromString(stats.lastActivity, Qt::ISODate);
+    const auto days = last.daysTo(today);
+    const auto activity = !last.isValid() ? stats.lastActivity
+                          : days <= 0     ? tr("今天")
+                          : days == 1     ? tr("昨天")
+                                          : tr("%1 天前").arg(days);
     const QHash<QString, SiteStatsItem> available = {
         {"posts", {QStringLiteral("文章"), QString::number(stats.posts), Icon::Article}},
         {"moments", {QStringLiteral("瞬间"), QString::number(stats.moments), Icon::Forum}},
@@ -637,8 +643,9 @@ void ContentWidget::updateStats(const Home::Stats &stats, const QStringList &ord
         {"tags", {QStringLiteral("标签"), QString::number(stats.tags), Icon::Tag}},
         {"series", {QStringLiteral("系列"), QString::number(stats.series), Icon::Stories}},
         {"words", {QStringLiteral("总字数"), QLocale().toString(stats.words), Icon::Edit}},
-        {"running_days", {QStringLiteral("运行天数"), QString::number(stats.runningDays), Icon::CalendarMonth}},
-        {"last_activity", {QStringLiteral("最近更新"), stats.lastActivity, Icon::Update}},
+        {"running_days",
+         {QStringLiteral("运行天数"), QLocale().toString(stats.runningDays), Icon::CalendarMonth, true}},
+        {"last_activity", {QStringLiteral("最近更新"), activity, Icon::Update}},
     };
     QList<SiteStatsItem> items;
     for (const auto &key: order)

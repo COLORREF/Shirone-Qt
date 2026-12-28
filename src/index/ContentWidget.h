@@ -92,7 +92,7 @@ private:
 
     void followSidebarLink(const QUrl &url);
 
-    void updateStats(const Home::Stats &stats, const QStringList &order);
+    void updateStats(const Home::Stats &stats, const QStringList &order, QDate today);
 
     void createPostCards(const QVector<Home::PostSummary> &posts);
 

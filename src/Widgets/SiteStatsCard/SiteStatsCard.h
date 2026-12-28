@@ -10,10 +10,8 @@ struct SiteStatsItem
     QString value;
     Icon icon = Icon::Article;
 
-    bool operator==(const SiteStatsItem &other) const
-    {
-        return label == other.label && value == other.value && icon == other.icon;
-    }
+    bool groupStart = false;
+    bool operator==(const SiteStatsItem &) const = default;
 };
 
 // 只展示调用方传入的统计值，不计算或请求站点数据。

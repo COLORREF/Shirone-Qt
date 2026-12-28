@@ -17,7 +17,8 @@ namespace
             QWidget(parent),
             _item(item)
         {
-            setFixedHeight(Metrics::RowHeight);
+            setFixedHeight(Metrics::RowHeight +
+                           (item.groupStart ? Metrics::GroupBefore + Metrics::GroupAfter + Metrics::Divider : 0));
             connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
             setAccessibleName(item.label + " " + item.value);
         }
@@ -28,13 +29,18 @@ namespace
             const auto &colors = Palette::instance();
             QPainter painter(this);
             painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+            if (_item.groupStart)
+            {
+                painter.fillRect(0, Metrics::GroupBefore, width(), Metrics::Divider, colors[ColorRole::OutlineVariant]);
+                painter.translate(0, height() - Metrics::RowHeight);
+            }
             painter.setPen(Qt::NoPen);
-            painter.setBrush(colors[ColorRole::BtnRegularBg]);
+            painter.setBrush(colors[ColorRole::SurfaceContainerLow]);
             painter.drawRoundedRect(QRectF(0, 0, Metrics::RowHeight, Metrics::RowHeight), Metrics::IconRadius,
                                     Metrics::IconRadius);
             SvgIcon::paint(painter, _item.icon,
                            QRectF(Metrics::IconInset, Metrics::IconInset, Metrics::IconSize, Metrics::IconSize),
-                           colors[ColorRole::BtnContent]);
+                           colors[ColorRole::OnSurfaceVariant]);
             QFont font = UiFont::make(Metrics::FontSize, Metrics::LabelWeight);
             painter.setFont(font);
             painter.setPen(colors[ColorRole::OnSurfaceVariant]);
@@ -47,11 +53,6 @@ namespace
             painter.setPen(colors[ColorRole::OnSurface]);
             painter.drawText(QRect(width() - valueWidth, 0, valueWidth, Metrics::RowHeight), Qt::AlignVCenter,
                              _item.value);
-            painter.setPen(QPen(colors[ColorRole::OutlineVariant], Metrics::RuleWidth, Qt::DotLine));
-            const int lineStart = Metrics::LabelLeft + labelWidth + Metrics::RuleGap;
-            const int lineEnd = width() - valueWidth - Metrics::RuleGap;
-            if (lineEnd > lineStart)
-                painter.drawLine(lineStart, Metrics::RuleY, lineEnd, Metrics::RuleY);
         }
 
     private:
@@ -78,7 +79,10 @@ void SiteStatsCard::rebuild()
 {
     clearContent();
     contentLayout->setSpacing(Metrics::Gap);
-    for (const auto &item: _items)
+    for (auto item: _items)
+    {
+        item.groupStart &= contentLayout->count() > 0;
         contentLayout->addWidget(new StatsRow(item, this));
+    }
     updateGeometry();
 }

@@ -1127,28 +1127,34 @@ namespace UiMetrics
 
     namespace Calendar
     {
-        inline constexpr int ArrowSize = 20;                             // 切月箭头尺寸
-        inline constexpr int TitleFont = 14;                             // 月份标题字号
-        inline constexpr int LayoutGap = 8;                              // 布局间距
-        inline constexpr int BarGap = 4;                                 // 月份栏间距
-        inline constexpr int ButtonSize = 32;                            // 切月按钮尺寸
-        inline constexpr int GridGap = 4;                                // 网格间距
-        inline constexpr int Columns = 7;                                // 每周天数
-        inline constexpr int WeekdayFont = 12;                           // 星期字号
-        inline constexpr int WeekdayHeight = 18;                         // 星期行高
-        inline constexpr int DayFont = 14;                               // 日期字号
-        inline constexpr qreal ActiveTint = 0.12;                        // 激活背景着色比例
-        inline constexpr qreal HoverTint = 0.20;                         // 悬停背景着色比例
-        inline constexpr qreal DisabledText = 0.55;                      // 禁用日期文字不透明度
-        inline constexpr int CardGap = 8;                                // 卡片内容间距
-        inline constexpr int Radius = 8;                                 // 日期圆角
-        inline constexpr int FocusWidth = 2;                             // 焦点框线宽
-        inline constexpr int GridSpacing = (Columns - 1) * GridGap;      // 网格间隙占位
-        inline constexpr int ArrowHalf = ArrowSize / 2;                  // 箭头居中用的半宽
-        inline constexpr QFont::Weight TitleWeight = QFont::DemiBold;    // 月份标题字重
-        inline constexpr QFont::Weight HasPostsWeight = QFont::DemiBold; // 有文章的日期字重
-        inline constexpr QFont::Weight DayWeight = QFont::Normal;        // 普通日期字重
-        inline constexpr QFont::Weight TodayWeight = QFont::Bold;        // 今天的日期字重
+        inline constexpr int TitleFont = 16;
+        inline constexpr int LayoutGap = 8;
+        inline constexpr int ButtonSize = 32;
+        inline constexpr int GridGap = 4;
+        inline constexpr int Columns = 7;
+        inline constexpr int WeekdayFont = 12;
+        inline constexpr int WeekdayHeight = 18;
+        inline constexpr int DayFont = 14;
+        inline constexpr int DayMarker = 4;
+        inline constexpr qreal MarkerOffset = .08;
+        inline constexpr int TodayStroke = 1;
+        inline constexpr int FocusWidth = 2;
+        inline constexpr int YearColumns = 4;
+        inline constexpr int MonthColumns = 3;
+        inline constexpr int MonthHeight = 40;
+        inline constexpr int MonthRadius = 12;
+        inline constexpr int YearsMaxHeight = 104;
+        inline constexpr int CountHeight = 20;
+        inline constexpr int CountRadius = 8;
+        inline constexpr int HeatBase = 12;
+        inline constexpr int HeatRange = 28;
+        inline constexpr int ListMaxHeight = 152;
+        inline constexpr int ListGap = 2;
+        inline constexpr int ListInset = 12;
+        inline constexpr int PostHeight = 36;
+        inline constexpr int ListRadius = 16;
+        inline constexpr int InnerRadius = 4;
+        inline constexpr int RevealMs = 200;
     } // namespace Calendar
 
     namespace Stats
@@ -1159,10 +1165,10 @@ namespace UiMetrics
         inline constexpr int IconSize = 20;                           // 图标尺寸
         inline constexpr int FontSize = 14;                           // 统计字号
         inline constexpr int LabelLeft = 40;                          // 标签左偏移
-        inline constexpr int RuleWidth = 2;                           // 分隔线宽度
-        inline constexpr int RuleGap = 8;                             // 分隔线间距
-        inline constexpr int RuleY = 24;                              // 分隔线纵坐标
-        inline constexpr int Gap = 8;                                 // 统计项间距
+        inline constexpr int Gap = 4;
+        inline constexpr int GroupBefore = 8;
+        inline constexpr int GroupAfter = 12;
+        inline constexpr int Divider = 1;
         inline constexpr QFont::Weight LabelWeight = QFont::Medium;   // 标签字重
         inline constexpr QFont::Weight ValueWeight = QFont::DemiBold; // 数值字重
     } // namespace Stats
@@ -1177,6 +1183,7 @@ namespace UiMetrics
 
     namespace Button
     {
+        inline constexpr qreal DisabledOpacity = .38;
         inline constexpr qreal PressedOpacity = 0.12;               // 按下层不透明度
         inline constexpr qreal HoverOpacity = 0.08;                 // 悬停层不透明度
         inline constexpr int SmallMax = 20;                         // 小号按钮尺寸上限

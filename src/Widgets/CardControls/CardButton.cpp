@@ -39,6 +39,8 @@ void CardButton::paintEvent(QPaintEvent *)
     else if (underMouse() || isChecked())
         foreground = colors[ColorRole::Primary];
     QPainter painter(this);
+    if (!isEnabled())
+        painter.setOpacity(UiMetrics::Button::DisabledOpacity);
     painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
     painter.setPen(Qt::NoPen);
     painter.setBrush(background);

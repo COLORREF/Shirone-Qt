@@ -1,36 +1,33 @@
-#ifndef SHIRONE_QT_CALENDARCARD_H
-#define SHIRONE_QT_CALENDARCARD_H
-#include "Core/Home/HomeTypes.h"
+#pragma once
 #include "Widgets/SidebarCards/SidebarCards.h"
-#include <QDate>
-#include <QList>
-#include <QSet>
+#include "Widgets/UiMotion.h"
+#include <QMap>
 
-class CalendarView;
+class CardButton;
+class ScrollArea;
 
-// 有文日期由部署前的 Python 脚本统计到 calendar.json，页面读取后传入。
-// 接收全部静态日历数据，内部切换月份并绘制日期标记，不统计文章。
-class CalendarCard : public SidebarCard
+class CalendarCard final : public SidebarCard
 {
     Q_OBJECT
-
 public:
-    explicit CalendarCard(QWidget *parent = nullptr);
-
-    void setData(const QVector<Home::CalendarDay> &days, const QDate &today);
-
-    void setMonth(const QDate &month);
-
-    void setPostDates(const QSet<QDate> &dates);
-
-    void setDays(const QList<QDate> &days);
-
-    void setToday(const QDate &today);
-
-    [[nodiscard]] QDate month() const;
+    explicit CalendarCard(const Home::HomeData &data, QWidget *parent = nullptr);
+signals:
+    void postRequested(const QString &id);
 
 private:
-    CalendarView *_view;
+    struct Entry
+    {
+        QString id, title;
+    };
+    void showMonth(const QDate &month);
+    void showOverview(int year);
+    void selectDate(QDate date);
+    void replaceView(QWidget *view);
+    QMap<QDate, int> _months;
+    QHash<QDate, QList<Entry>> _posts;
+    QDate _today, _month, _selected;
+    CardButton *_toggle;
+    QWidget *_view = nullptr;
+    ScrollArea *_list = nullptr;
+    UiMotion _collapse{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Emphasized};
 };
-
-#endif // SHIRONE_QT_CALENDARCARD_H
