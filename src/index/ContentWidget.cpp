@@ -100,6 +100,7 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     for (const QWidget *column: {_middleBar, _rightBar})
         column->layout()->setSpacing(UiMetrics::Gap);
     _postLayout->setSpacing(UiMetrics::Gap);
+    _categoryBar->setRootFontSize(metrics.rootFontSize());
     _pagination->applyLayout(metrics);
 
     _archive->applyLayout(metrics);
@@ -244,7 +245,7 @@ void ContentWidget::buildUi(const Home::HomeData &data)
         _categoryBar->setVisible(_pages->currentWidget() != _archive || !_archive->isIndex());
         if (const auto *post = currentArticle())
         {
-            _categoryBar->setSelectedCategory(post->category.id);
+            _categoryBar->setSelectedCategory(post->category.id, CategoryBar::Highlight::Article);
             emit activeLinkChanged(QUrl("/posts/" + post->id + "/"));
         }
         const auto scroll = _pendingScroll;
@@ -338,9 +339,6 @@ void ContentWidget::connectInteractions()
     // 栏内切换保留阅读位置。跨区域导航和分页在新内容就绪后回顶。
     connect(_categoryBar, &CategoryBar::categorySelected, this,
             [this](const QString &id) { navigateArchive(ArchivePage::View::Category, id, ScrollPolicy::Preserve); });
-    connect(_categoryBar, &CategoryBar::homeRequested, this, [this] { navigateHome(1, ScrollPolicy::Preserve); });
-    connect(_categoryBar, &CategoryBar::archiveRequested, this,
-            [this] { navigateArchive(ArchivePage::View::All, {}, ScrollPolicy::Preserve); });
     connect(_categoriesCard, &CategoriesCard::itemActivated, this, &ContentWidget::selectCategory);
     connect(_categoriesCard, &CategoriesCard::viewAllRequested, this,
             [this] { navigateArchive(ArchivePage::View::Categories); });
@@ -420,7 +418,7 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
 void ContentWidget::applyHome(const Home::HomeData &data)
 {
     updateAnnouncement(data.announcement);
-    updateCategoryBar(data);
+    _categoryBar->setCategories(data.categories);
     updateDirectory(data);
     updateStats(data.stats, data.sidebar.statistics);
     _categoryBar->setSelectedCategory({});
@@ -465,10 +463,7 @@ void ContentWidget::selectCategory(const QString &id)
 void ContentWidget::navigateArchive(ArchivePage::View view, const QString &id, ScrollPolicy scroll)
 {
     _pendingScroll = scroll;
-    if (view == ArchivePage::View::Category)
-        _categoryBar->setSelectedCategory(id);
-    else
-        _categoryBar->setArchiveSelected();
+    _categoryBar->setSelectedCategory(view == ArchivePage::View::Category ? id : QString());
     emit activeLinkChanged(QUrl("/archive/"));
     _archive->navigate(view, id);
 }
@@ -597,7 +592,7 @@ void ContentWidget::layoutPosts()
     int index = 0;
     for (auto *card: _visibleCards)
     {
-        card->setCompact(_compact || _grid);
+        card->setMode(_grid ? PostCard::Mode::Grid : _compact ? PostCard::Mode::Compact : PostCard::Mode::List);
         if (_grid)
         {
             // 按参考项目的行高向上取整，下一篇放入较短的一列。
@@ -677,15 +672,6 @@ void ContentWidget::updateStats(const Home::Stats &stats, const QStringList &ord
     _statsCard->setVisible(!items.isEmpty());
 }
 
-void ContentWidget::updateCategoryBar(const Home::HomeData &data)
-{
-    QList<CategoryItem> categories;
-    categories.reserve(data.categories.size());
-    for (const Home::TaxonomyItem &category: data.categories)
-        categories.append({category.id, category.name, category.count});
-    _categoryBar->setCategories(categories);
-}
-
 void ContentWidget::createPostCards(const QVector<Home::PostSummary> &posts)
 {
     _cards.reserve(posts.size());
@@ -705,15 +691,15 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
     if (_postList.date)
         data.date = displayDate(post.publishedAt);
     if (_postList.category)
-        data.category = post.category.name;
+        data.category = post.category;
     data.wordCount = _postList.wordCount && post.wordCount >= 0
                          ? QStringLiteral("%1 字").arg(QLocale().toString(post.wordCount))
                          : QString();
     if (_postList.description)
         data.description = post.description;
     if (_postList.tags)
-        for (const Home::TaxonomyItem &tag: post.tags)
-            data.tags.append(tag.name);
+        data.tags = post.tags;
+    data.coverLeft = _postList.coverLeft;
     data.pinned = post.pinned;
     data.encrypted = post.encrypted;
     data.hasCover = _postList.cover && !post.coverUrl.isEmpty();
@@ -721,6 +707,9 @@ PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
 
     auto *card = new PostCard(data, _postContainer);
     connect(card, &PostCard::appearanceChanged, this, [card] { TransitionStackedWidget::invalidateSnapshot(card); });
+    connect(card, &PostCard::categoryRequested, this, &ContentWidget::selectCategory);
+    connect(card, &PostCard::tagRequested, this,
+            [this](const QString &id) { navigateArchive(ArchivePage::View::Tag, id); });
     connect(card, &PostCard::activated, this, [this](const QString &id) { showPost(id); });
     return card;
 }

@@ -1,5 +1,6 @@
 {
   "page_size": 8,
+  "cover_position": "right",
   "show_cover": true,
   "show_date": true,
   "show_category": true,

@@ -2,17 +2,9 @@
 
 #include "Core/Home/HomeTypes.h"
 #include <QAbstractButton>
-#include <QVariantAnimation>
 
 namespace ArchiveControls
 {
-    class Motion final : public QVariantAnimation
-    {
-    public:
-        Motion(QObject *parent, int duration, const std::array<QPointF, 2> &curve);
-        void play(qreal from, qreal to);
-    };
-
     struct Scale
     {
         int rem;

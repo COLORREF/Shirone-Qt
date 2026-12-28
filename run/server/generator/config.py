@@ -89,6 +89,7 @@ SECTIONS = {
     }),
     "post_list": ("文章列表", {
         "page_size": Field("每页篇数", "count"),
+        "cover_position": choice("列表封面位置", dict(right="右侧", left="左侧")),
         **{f"show_{key}": Field("显示" + label, "bool") for key, label in
            dict(cover="封面", date="日期", category="分类", word_count="字数", description="摘要", tags="标签").items()},
     }),
@@ -143,6 +144,7 @@ def load_config(source=SOURCE):
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path} 第 {exc.lineno} 行：{exc.msg}") from exc
     result["display"].setdefault("texture_scale", 1.0)
+    result["post_list"].setdefault("cover_position", "right")
     result["fonts"].setdefault("mono_families", [])
     return result
 

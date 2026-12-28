@@ -1,152 +1,22 @@
-#include "Core/Defs.h"
 #include "CategoryBar.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
-#include "Widgets/SvgIcon/SvgIcon.h"
+#include "Widgets/RoundedRect.h"
+#include "Widgets/UiMotion.h"
 #include <QAbstractButton>
-#include <QButtonGroup>
 #include <QHBoxLayout>
-#include <QFocusEvent>
+#include <QKeyEvent>
 #include <QPainter>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QScroller>
 #include <QWheelEvent>
 
-namespace Metrics = UiMetrics::Category;
+namespace M = UiMetrics::Category;
 
 namespace
 {
-    class CategoryPill : public QAbstractButton
-    {
-    public:
-        CategoryPill(const QString &label, int count, bool home, QWidget *parent) :
-            QAbstractButton(parent),
-            _count(count),
-            _home(home)
-        {
-            setText(label);
-            setAccessibleName(label);
-            setFont(UiFont::make(Metrics::FontSize, Metrics::LabelWeight));
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
-            setCheckable(true);
-            setFixedHeight(Metrics::ButtonHeight);
-            setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-            connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
-        }
-
-        [[nodiscard]] QSize sizeHint() const override
-        {
-            if (_home)
-                return {Metrics::HomeWidth, Metrics::ButtonHeight};
-            const int badgeWidth = _count < 0
-                                       ? 0
-                                       : QFontMetrics(UiFont::make(Metrics::BadgeFont, Metrics::BadgeWeight), this)
-                                                 .horizontalAdvance(QString::number(_count)) +
-                                             Metrics::BadgePadding;
-            return {fontMetrics().horizontalAdvance(text()) + Metrics::TextPadding +
-                        (_count < 0 ? 0 : badgeWidth + Metrics::BadgeGap),
-                    Metrics::ButtonHeight};
-        }
-
-    protected:
-        void focusInEvent(QFocusEvent *event) override
-        {
-            _showFocus = event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason ||
-                         event->reason() == Qt::ShortcutFocusReason;
-            QAbstractButton::focusInEvent(event);
-            update();
-        }
-
-        void focusOutEvent(QFocusEvent *event) override
-        {
-            _showFocus = false;
-            QAbstractButton::focusOutEvent(event);
-            update();
-        }
-
-        void changeEvent(QEvent *event) override
-        {
-            QAbstractButton::changeEvent(event);
-            if (event->type() == QEvent::FontChange || event->type() == QEvent::ApplicationFontChange)
-                updateGeometry();
-        }
-
-        void enterEvent(QEnterEvent *event) override
-        {
-            QAbstractButton::enterEvent(event);
-            update();
-        }
-
-        void leaveEvent(QEvent *event) override
-        {
-            QAbstractButton::leaveEvent(event);
-            update();
-        }
-
-        void paintEvent(QPaintEvent *) override
-        {
-            const auto &colors = Palette::instance();
-            const QColor foreground = colors[isChecked() ? ColorRole::OnPrimary : ColorRole::BtnContent];
-            ColorRole background = isDown()       ? ColorRole::BtnRegularBgActive
-                                   : underMouse() ? ColorRole::BtnRegularBgHover
-                                                  : ColorRole::BtnRegularBg;
-            if (isChecked())
-                background = ColorRole::Primary;
-            QPainter painter(this);
-            painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(colors[background]);
-            painter.drawRoundedRect(rect(), Metrics::Radius, Metrics::Radius);
-            if (underMouse() || isDown() || _showFocus)
-            {
-                QColor overlay = foreground;
-                overlay.setAlphaF(isDown() || _showFocus ? Metrics::PressedOpacity : Metrics::HoverOpacity);
-                painter.setBrush(overlay);
-                painter.drawRoundedRect(rect(), Metrics::Radius, Metrics::Radius);
-            }
-            if (_home)
-            {
-                SvgIcon::paint(painter, SvgIcon::Kind::Home,
-                               QRectF(Metrics::HomeLeft, Metrics::HomeTop, Metrics::HomeIcon, Metrics::HomeIcon),
-                               foreground);
-            }
-            else
-            {
-                painter.setFont(font());
-                painter.setPen(foreground);
-                painter.drawText(rect().adjusted(Metrics::Inset, 0, -Metrics::Inset, 0), Qt::AlignVCenter, text());
-                if (_count >= 0)
-                {
-                    const QString number = QString::number(_count);
-                    painter.setFont(UiFont::make(Metrics::BadgeFont, Metrics::BadgeWeight));
-                    const int badgeWidth = painter.fontMetrics().horizontalAdvance(number) + Metrics::BadgePadding;
-                    const QRectF badge(width() - Metrics::Inset - badgeWidth, Metrics::BadgeTop, badgeWidth,
-                                       Metrics::BadgeHeight);
-                    painter.setPen(Qt::NoPen);
-                    painter.setBrush(colors[isChecked() ? ColorRole::OnPrimary : ColorRole::BtnRegularBgActive]);
-                    painter.drawRoundedRect(badge, Metrics::BadgeRadius, Metrics::BadgeRadius);
-                    painter.setPen(colors[isChecked() ? ColorRole::Primary : ColorRole::BtnContent]);
-                    painter.drawText(badge, Qt::AlignCenter, number);
-                }
-            }
-            if (_showFocus)
-            {
-                painter.setBrush(Qt::NoBrush);
-                painter.setPen(QPen(colors[ColorRole::Primary], Metrics::FocusWidth));
-                const int inset = Metrics::FocusWidth / 2;
-                painter.drawRoundedRect(rect().adjusted(inset, inset, -inset, -inset), Metrics::Radius,
-                                        Metrics::Radius);
-            }
-        }
-
-    private:
-        bool _showFocus = false;
-        int _count;
-        bool _home;
-    };
-
-    class CategoryScroller : public QScrollArea
+    class CategoryScroller final : public QScrollArea
     {
     public:
         explicit CategoryScroller(QWidget *parent) :
@@ -156,120 +26,241 @@ namespace
             setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             setWidgetResizable(true);
-            setMinimumWidth(0);
             setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-            setFixedHeight(Metrics::ButtonHeight);
+            setFocusPolicy(Qt::NoFocus);
             setAutoFillBackground(false);
             viewport()->setAutoFillBackground(false);
+            QScroller::grabGesture(viewport(), QScroller::TouchGesture);
         }
 
     protected:
         void wheelEvent(QWheelEvent *event) override
         {
+            if (event->modifiers().testFlag(Qt::ControlModifier))
+                return event->ignore();
             auto *bar = horizontalScrollBar();
-            const int delta = event->pixelDelta().isNull()
-                                  ? (event->angleDelta().x() ? event->angleDelta().x() : event->angleDelta().y()) /
-                                        Metrics::WheelDivisor
-                                  : (event->pixelDelta().x() ? event->pixelDelta().x() : event->pixelDelta().y());
+            const bool pixels = !event->pixelDelta().isNull();
+            const auto delta = pixels ? event->pixelDelta() : event->angleDelta();
             const int previous = bar->value();
-            bar->setValue(previous - delta);
-            if (bar->value() != previous)
-                event->accept();
-            else
-                event->ignore();
+            bar->setValue(previous - (delta.x() ? delta.x() : delta.y()) / (pixels ? 1 : M::WheelDivisor));
+            // 到达边界后让页面继续滚动。
+            event->setAccepted(bar->value() != previous);
         }
     };
 } // namespace
 
-CategoryBar::CategoryBar(QWidget *parent) :
-    ShironeCard(parent)
+class CategoryBar::Segment final : public QAbstractButton
 {
-    setBorderVisible(false);
-    setFixedHeight(Metrics::Height);
-    setMinimumWidth(0);
-    auto *row = new QHBoxLayout(this);
-    row->setContentsMargins(Metrics::Padding, Metrics::Padding, Metrics::Padding, Metrics::Padding);
-    row->setSpacing(Metrics::Gap);
-    _group = new QButtonGroup(this);
-    auto *home = new CategoryPill(QStringLiteral("首页"), -1, true, this);
-    auto *archive = new CategoryPill(QStringLiteral("归档"), -1, false, this);
-    _homeButton = home;
-    _archiveButton = archive;
-    _group->addButton(home);
-    _group->addButton(archive);
-    home->setChecked(true);
-    connect(home, &QAbstractButton::clicked, this, [this] {
-        _selectedId.clear();
-        emit homeRequested();
-    });
-    connect(archive, &QAbstractButton::clicked, this, [this] { emit archiveRequested(); });
-    row->addWidget(home);
-    row->addWidget(archive);
-    auto *scroller = new CategoryScroller(this);
-    _list = new QWidget(scroller);
-    _itemsLayout = new QHBoxLayout(_list);
-    _itemsLayout->setContentsMargins(0, 0, 0, 0);
-    _itemsLayout->setSpacing(Metrics::ItemGap);
-    _itemsLayout->setSizeConstraint(QLayout::SetMinimumSize);
-    _itemsLayout->addStretch();
-    scroller->setWidget(_list);
-    _list->setAutoFillBackground(false);
-    row->addWidget(scroller, 1);
-}
-
-void CategoryBar::setCategories(const QList<CategoryItem> &categories)
-{
-    clearCategoryPills();
-    // 末尾保留 stretch，分类项插在它前面
-    for (const auto &category: categories)
+public:
+    Segment(const Home::TaxonomyItem &category, bool first, bool last, QWidget *parent) :
+        QAbstractButton(parent),
+        id(category.id),
+        _number(QString::number(category.count)),
+        _first(first),
+        _last(last)
     {
-        auto *pill = new CategoryPill(category.name, category.count, false, _list);
-        pill->setProperty("categoryId", category.id);
-        _group->addButton(pill);
-        _itemsLayout->insertWidget(_itemsLayout->count() - 1, pill);
-        _categoryPills.append(pill);
-        const QString categoryId = category.id;
-        connect(pill, &QAbstractButton::clicked, this, [this, categoryId] {
-            _selectedId = categoryId;
-            emit categorySelected(categoryId);
+        setText(category.name);
+        setAccessibleName(category.name);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::TabFocus);
+        setCheckable(true);
+        setAttribute(Qt::WA_Hover);
+        connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
+        connect(&_shape, &UiMotion::valueChanged, this, [this](const QVariant &value) {
+            _roundness = value.toReal();
+            update();
         });
     }
-    setSelectedCategory(_selectedId);
-}
 
-void CategoryBar::setArchiveSelected()
-{
-    _selectedId.clear();
-    _archiveButton->setChecked(true);
-}
+    const QString id;
 
-void CategoryBar::setSelectedCategory(const QString &categoryId)
-{
-    _selectedId = categoryId;
-    if (!categoryId.isEmpty())
+    void fit(int rem, int available)
     {
-        for (auto *pill: _categoryPills)
+        _scale = qreal(rem) / UiMetrics::Viewport::NormalRem;
+        _badgeWidth =
+            qMax(M::BadgeHeight, QFontMetrics(badgeFont(), this).horizontalAdvance(_number) + M::BadgePadding);
+        const auto label = QFontMetrics(labelFont(true), this).horizontalAdvance(text());
+        const int natural = qCeil((M::Leading + label + M::BadgeGap + _badgeWidth + M::Trailing) * _scale);
+        setFixedSize(qMin(natural, available), qRound(M::ButtonHeight * _scale));
+        setToolTip(natural > available ? text() : QString());
+    }
+
+    void highlight(bool active, Highlight mode)
+    {
+        const bool selected = active && mode == Highlight::Filter;
+        _soft = active && mode == Highlight::Article;
+        if (isChecked() != selected)
         {
-            if (pill->property("categoryId").toString() == categoryId)
-            {
-                pill->setChecked(true);
-                return;
-            }
+            setChecked(selected);
+            if (isVisible())
+                _shape.play(_roundness, selected ? 1. : 0.);
+            else
+                _roundness = selected ? 1 : 0;
         }
-        // 分类已不存在：回落到首页/全部
-        _selectedId.clear();
+        update();
     }
-    _homeButton->setChecked(true);
+
+protected:
+    void nextCheckState() override {} // 分类点击只请求导航，选中态由页面同步。
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+            return click();
+        QAbstractButton::keyPressEvent(event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        const auto &colors = Palette::instance();
+        const auto ink = colors[isChecked() ? ColorRole::OnPrimary
+                                : _soft     ? ColorRole::OnPrimaryContainer
+                                            : ColorRole::BtnContent];
+        const auto fill = colors[isChecked() ? ColorRole::Primary
+                                 : _soft     ? ColorRole::PrimaryContainer
+                                             : ColorRole::SurfaceContainerHighest];
+        QPainter p(this);
+        p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+        p.scale(_scale, _scale);
+        const QRectF box(0, 0, width() / _scale, height() / _scale);
+        const qreal outer = box.height() / 2;
+        const qreal inner = M::InnerRadius + (outer - M::InnerRadius) * _roundness;
+        const auto left = _first ? outer : inner, right = _last ? outer : inner;
+        const auto shape = UiShape::corners(box, left, right, right, left);
+        p.fillPath(shape, fill);
+        if (underMouse() || isDown() || hasFocus())
+        {
+            auto overlay = ink;
+            overlay.setAlphaF(isDown() || hasFocus() ? M::PressedOpacity : M::HoverOpacity);
+            p.fillPath(shape, overlay);
+        }
+        const QRectF badge(box.right() - M::Trailing - _badgeWidth, outer - M::BadgeHeight / 2, _badgeWidth,
+                           M::BadgeHeight);
+        const QRectF label(M::Leading, 0, badge.left() - M::BadgeGap - M::Leading, box.height());
+        p.setFont(labelFont(_soft));
+        p.setPen(ink);
+        p.drawText(label, Qt::AlignVCenter, p.fontMetrics().elidedText(text(), Qt::ElideRight, qFloor(label.width())));
+        p.setPen(Qt::NoPen);
+        p.setBrush(colors[isChecked() ? ColorRole::OnPrimary : ColorRole::CardBg]);
+        p.drawRoundedRect(badge, M::BadgeRadius, M::BadgeRadius);
+        p.setFont(badgeFont());
+        p.setPen(colors[isChecked() ? ColorRole::Primary : ColorRole::OnSurfaceVariant]);
+        p.drawText(badge, Qt::AlignCenter, _number);
+        if (hasFocus())
+        {
+            constexpr int d = M::FocusInset;
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(colors[isChecked() ? ColorRole::OnPrimary : ColorRole::Primary], M::FocusWidth));
+            p.drawPath(UiShape::corners(box.adjusted(d, d, -d, -d), left - d, right - d, right - d, left - d));
+        }
+    }
+
+private:
+    static QFont labelFont(bool soft)
+    {
+        return UiFont::make(M::FontSize, soft ? QFont::DemiBold : M::LabelWeight);
+    }
+    static QFont badgeFont()
+    {
+        return UiFont::make(M::BadgeFont, M::BadgeWeight);
+    }
+    QString _number;
+    bool _first, _last;
+    bool _soft = false;
+    int _badgeWidth = 0;
+    qreal _scale = 1, _roundness = 0;
+    UiMotion _shape{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
+};
+
+CategoryBar::CategoryBar(QWidget *parent) :
+    ShironeCard(parent),
+    _scroll(new CategoryScroller(this))
+{
+    setBorderVisible(false);
+    setAccessibleName("分类");
+    auto *row = new QHBoxLayout(this);
+    row->addWidget(_scroll);
+    auto *list = new QWidget;
+    _items = new QHBoxLayout(list);
+    _items->setContentsMargins(0, 0, 0, 0);
+    _items->setSizeConstraint(QLayout::SetMinimumSize);
+    _items->addStretch();
+    _scroll->setWidget(list);
+    list->setAutoFillBackground(false);
+    _scroll->viewport()->installEventFilter(this);
+    list->installEventFilter(this);
+    setRootFontSize(UiMetrics::Viewport::NormalRem);
 }
 
-void CategoryBar::clearCategoryPills()
+void CategoryBar::setRootFontSize(int rem)
 {
-    for (auto *pill: _categoryPills)
+    if (_rem == rem)
+        return;
+    _rem = rem;
+    const auto px = [rem](int size) { return qRound(qreal(size) * rem / UiMetrics::Viewport::NormalRem); };
+    const int inset = px(M::Padding);
+    layout()->setContentsMargins(inset, inset, inset, inset);
+    _items->setSpacing(px(M::ItemGap));
+    _scroll->setFixedHeight(px(M::ButtonHeight));
+    setFixedHeight(_scroll->height() + 2 * inset);
+    sizeSegments();
+}
+
+void CategoryBar::setCategories(const QList<Home::TaxonomyItem> &categories)
+{
+    const auto selected = _active ? _active->id : QString();
+    _active = nullptr;
+    qDeleteAll(_segments);
+    _segments.clear();
+    for (const auto &category: categories)
     {
-        _group->removeButton(pill);
-        _itemsLayout->removeWidget(pill);
-        pill->hide();
-        pill->deleteLater();
+        auto *item =
+            new Segment(category, _segments.isEmpty(), _segments.size() + 1 == categories.size(), _scroll->widget());
+        _items->insertWidget(_segments.size(), item);
+        _segments.append(item);
+        item->show();
+        connect(item, &QAbstractButton::clicked, this, [this, item] { emit categorySelected(item->id); });
     }
-    _categoryPills.clear();
+    sizeSegments();
+    setSelectedCategory(selected, _highlight);
+}
+
+void CategoryBar::setSelectedCategory(const QString &categoryId, Highlight highlight)
+{
+    _highlight = highlight;
+    _active = nullptr;
+    for (auto *item: _segments)
+    {
+        const bool active = !categoryId.isEmpty() && item->id == categoryId;
+        item->highlight(active, highlight);
+        if (active)
+            _active = item;
+    }
+    revealSelection();
+}
+
+void CategoryBar::sizeSegments()
+{
+    for (auto *item: _segments)
+        item->fit(_rem, _scroll->viewport()->width());
+    _items->activate();
+    revealSelection();
+}
+
+void CategoryBar::revealSelection()
+{
+    if (_active)
+        _scroll->ensureWidgetVisible(_active, 0, 0);
+}
+
+bool CategoryBar::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Resize)
+    {
+        if (watched == _scroll->viewport())
+            sizeSegments();
+        else
+            revealSelection();
+    }
+    return ShironeCard::eventFilter(watched, event);
 }

@@ -570,6 +570,8 @@ namespace UiMetrics
 
     namespace Motion
     {
+        inline constexpr int ShortMs = 150;
+        inline constexpr int MediumMs = 250;
         inline constexpr std::array<QPointF, 2> Emphasized = {QPointF(.2, 0), QPointF(0, 1)};
         inline constexpr std::array<QPointF, 2> Decelerate = {QPointF(.05, .7), QPointF(.1, 1)};
     }
@@ -973,7 +975,7 @@ namespace UiMetrics
         inline constexpr int AccentRadius = 2;        // 标题色条圆角
         inline constexpr int BadgeRadius = 12;        // 徽标圆角
         inline constexpr int BadgeInset = 5;          // 徽标内缩
-        inline constexpr int LockOffsetX = 11;        // 锁图标水平偏移
+        inline constexpr int LockOffsetX = 10;        // 锁图标水平偏移
         inline constexpr int LockOffsetY = 6;         // 锁图标垂直偏移
         inline constexpr int LockSize = 16;           // 锁图标尺寸
         inline constexpr int LockInset = 3;           // 锁图标内缩
@@ -981,24 +983,40 @@ namespace UiMetrics
         inline constexpr int MetaBadge = 32;          // 元信息图标底框尺寸
         inline constexpr int MetaRadius = 8;          // 元信息底框圆角
         inline constexpr int MetaInset = 6;           // 元信息内缩
-        inline constexpr int MetaTextOffset = 40;     // 元信息文字偏移
+        inline constexpr int GridMetaBadge = 24;
+        inline constexpr int GridMetaInset = 4;
+        inline constexpr int MetaGap = 8;
+        inline constexpr int LockBorder = 2;
+        inline constexpr int FocusWidth = 2;
+        inline constexpr int FocusInset = 3;
+        inline constexpr int FocusRadius = 4;
+        inline constexpr int ArrowShift = 4;
+        inline constexpr int TagShift = 2;
         inline constexpr int TagFont = 12;            // 标签字号
         inline constexpr int TagRadius = 8;           // 标签圆角
         inline constexpr int TagInset = 8;            // 标签内缩
-        inline constexpr int CompactCoverRadius = 12; // 紧凑封面圆角
-        inline constexpr int CoverRadius = 8;         // 常规封面圆角
         inline constexpr int RailRadius = 12;         // 侧边操作区圆角
         inline constexpr int RailIcon = 36;           // 侧边操作图标尺寸
         inline constexpr int CompactPadding = 16;     // 紧凑卡片内边距
         inline constexpr int Padding = 24;            // 常规卡片内边距
-        inline constexpr qreal CoverRatio = 0.28;     // 封面占卡片宽度比例
+        inline constexpr qreal CoverRatio = 0.38;     // 封面占卡片宽度比例
 
+        inline constexpr int GridPadding = 20;
+        inline constexpr qreal GridAspect = 16. / 9;
+        inline constexpr int CoverGap = 20;
+        inline constexpr qreal FadeStart = .78;
+        inline constexpr qreal FadeStop = .84;
+        inline constexpr qreal FadeOpacity = .85;
+        inline constexpr qreal HoverScale = 1.035;
+        inline constexpr qreal PressScale = .985;
+        inline constexpr qreal GlowRadius = .58;
+        inline constexpr qreal PressRadius = .62;
+        inline constexpr qreal GlowOpacity = .36;
+        inline constexpr qreal PressOpacity = .46;
         inline constexpr int CompactAspect = 2;                    // 紧凑封面宽高比
-        inline constexpr int AccentTop = 6;                        // 标题色条顶部偏移
         inline constexpr int AccentWidth = 4;                      // 标题色条宽度
         inline constexpr int AccentHeight = 20;                    // 标题色条高度
         inline constexpr int AccentAdvance = 12;                   // 色条为标题预留的宽度
-        inline constexpr int BadgeTop = 2;                         // 徽标顶部偏移
         inline constexpr int BadgeSize = 28;                       // 徽标尺寸
         inline constexpr int BadgeAdvance = 36;                    // 徽标为标题预留的宽度
         inline constexpr int CompactArrow = 32;                    // 紧凑箭头尺寸
@@ -1008,7 +1026,6 @@ namespace UiMetrics
         inline constexpr qreal TitleLineHeight = 1.35;             // 标题行高倍数
         inline constexpr qreal MinTitleHeight = 32.0;              // 标题最小高度
         inline constexpr int TitleGap = 16;                        // 标题后间距
-        inline constexpr qreal MinMetaHeight = 32.0;               // 元信息最小高度
         inline constexpr int MetaRowGap = 8;                       // 元信息行距
         inline constexpr int MetaColumnGap = 12;                   // 元信息列距
         inline constexpr int DescriptionGap = 12;                  // 摘要前间距
@@ -1017,23 +1034,17 @@ namespace UiMetrics
         inline constexpr int DescriptionLines = 2;                 // 摘要最大行数
         inline constexpr int TagsTop = 16;                         // 标签区顶部留白
         inline constexpr qreal MinTagHeight = 24.0;                // 标签最小高度
-        inline constexpr int TagVerticalSpace = 8;                 // 标签垂直留白
-        inline constexpr qreal TagHorizontalSpace = 20.0;          // 标签水平留白
+        inline constexpr int TagVerticalSpace = 4;                 // 标签垂直留白
+        inline constexpr qreal TagHorizontalSpace = 2 * TagInset;          // 标签水平留白
         inline constexpr int TagRowGap = 8;                        // 标签行距
         inline constexpr int TagColumnGap = 8;                     // 标签列距
-        inline constexpr int CompactBottom = 16;                   // 紧凑布局底部留白
         inline constexpr int Bottom = 20;                          // 常规布局底部留白
-        inline constexpr int CoverInset = 12;                      // 封面内缩
         inline constexpr int RailInset = 12;                       // 侧边操作区内缩
         inline constexpr int RailWidth = 52;                       // 侧边操作区宽度
         inline constexpr int HalfRailIcon = RailIcon / 2;          // 图标居中用的半宽
-        inline constexpr int CompactInsets = 2 * CompactPadding;   // 紧凑布局双侧留白
-        inline constexpr qreal CoverStart = 1.0 - CoverRatio;      // 封面起点占卡片宽度比例
-        inline constexpr int CoverInsets = 2 * CoverInset;         // 封面双侧内缩总量
         inline constexpr int RailInsets = 2 * RailInset;           // 侧边操作区双侧内缩总量
         inline constexpr int RailOffset = RailWidth + RailInset;   // 侧边操作区偏移
         inline constexpr int RailSpace = RailOffset + RailInset;   // 侧边操作区预留空间
-        inline constexpr qreal MetaReserved = MetaTextOffset;      // 元信息预留空间
         inline constexpr QFont::Weight MetaWeight = QFont::Medium; // 元信息字重
         inline constexpr QFont::Weight TagWeight = QFont::Medium;  // 标签字重
         inline constexpr QFont::Weight TitleWeight = QFont::Bold;  // 标题字重
@@ -1041,31 +1052,25 @@ namespace UiMetrics
 
     namespace Category
     {
-        inline constexpr int FontSize = 14;                               // 分类字号
-        inline constexpr int ButtonHeight = 32;                           // 按钮高度
-        inline constexpr int HomeWidth = 42;                              // 首页按钮宽度
-        inline constexpr int BadgeFont = 11;                              // 计数徽标字号
-        inline constexpr int BadgePadding = 12;                           // 徽标水平留白
-        inline constexpr int BadgeGap = 8;                                // 徽标与文字间距
-        inline constexpr int Radius = 16;                                 // 按钮圆角
-        inline constexpr qreal PressedOpacity = 0.12;                     // 按下层不透明度
-        inline constexpr qreal HoverOpacity = 0.08;                       // 悬停层不透明度
-        inline constexpr int HomeLeft = 12;                               // 首页图标左偏移
-        inline constexpr int HomeIcon = 18;                               // 首页图标尺寸
-        inline constexpr int Inset = 12;                                  // 按钮绘制内缩
-        inline constexpr int BadgeHeight = 18;                            // 徽标高度
-        inline constexpr int BadgeRadius = 6;                             // 徽标圆角
-        inline constexpr int FocusWidth = 2;                              // 焦点框线宽
-        inline constexpr int WheelDivisor = 3;                            // 滚轮增量换算除数
-        inline constexpr int Padding = 8;                                 // 分类栏内边距
-        inline constexpr int Gap = 8;                                     // 区块间距
-        inline constexpr int ItemGap = 8;                                 // 分类项间距
-        inline constexpr int TextPadding = 2 * Inset;                     // 文字内边距
-        inline constexpr int Height = ButtonHeight + 2 * Padding;         // 分类栏总高度
-        inline constexpr int HomeTop = (ButtonHeight - HomeIcon) / 2;     // 首页图标顶部偏移
-        inline constexpr int BadgeTop = (ButtonHeight - BadgeHeight) / 2; // 徽标顶部偏移
-        inline constexpr QFont::Weight LabelWeight = QFont::Medium;       // 分类字重
-        inline constexpr QFont::Weight BadgeWeight = QFont::DemiBold;     // 徽标字重
+        inline constexpr int FontSize = 14;
+        inline constexpr int ButtonHeight = 40;
+        inline constexpr int Leading = 16;
+        inline constexpr int Trailing = 12;
+        inline constexpr int InnerRadius = 8;
+        inline constexpr int BadgeFont = 11;
+        inline constexpr int BadgePadding = 8;
+        inline constexpr int BadgeGap = 8;
+        inline constexpr int BadgeHeight = 20;
+        inline constexpr int BadgeRadius = 8;
+        inline constexpr qreal PressedOpacity = .12;
+        inline constexpr qreal HoverOpacity = .08;
+        inline constexpr int FocusWidth = 2;
+        inline constexpr int FocusInset = 2;
+        inline constexpr int WheelDivisor = 3;
+        inline constexpr int Padding = 8;
+        inline constexpr int ItemGap = 2;
+        inline constexpr QFont::Weight LabelWeight = QFont::Medium;
+        inline constexpr QFont::Weight BadgeWeight = QFont::DemiBold;
     } // namespace Category
 
     namespace Music

@@ -27,7 +27,7 @@ python -m venv run/server/.venv
 | banner.json | 主标题、副标题、桌面和移动端各自的浅色与深色图片 | 标题留空沿用站名。生成轮播图清单及首页文案 |
 | display.json | 深浅模式、色相、风格、规范、背景、布局、纹理、尺寸倍率、不透明度、减少动效 | 初始模式可以跟随系统。用户在页面上的修改仅在本次浏览生效 |
 | top_bar.json | 对齐、按钮与菜单名称、导航项、子菜单 | 导航项支持一级子菜单。搜索、显示设置或主题按钮名称留空会隐藏该按钮 |
-| post_list.json | 每页篇数、封面、日期、分类、字数、摘要、标签 | 展示开关不影响索引和筛选。隐藏封面后卡片不会请求图片 |
+| post_list.json | 每页篇数、封面、日期、分类、字数、摘要、标签 | 展示开关不影响索引和筛选。隐藏封面后卡片不会请求图片。桌面列表的 `cover_position` 可选 `right`（默认）或 `left` |
 | sidebar.json | 左栏、左栏吸顶区、右栏、各列表上限、统计项目顺序 | 同一组件只能放入一个区域。移除即隐藏，窄屏沿用原有断点，右栏隐藏，单栏取消吸顶 |
 | profile.json | 昵称、简介、头像、社交平台图标与地址 | 平台顺序按列表，图标使用 Qt 已打包的资源。链接仅作原型展示 |
 | announcement.json | 公告标识、启用、标题、正文、关闭与操作按钮 | 启用并放入侧栏才显示 |
@@ -83,6 +83,7 @@ npm ci --ignore-scripts
 - `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，按发布目录 config/ 下的 JSON 文件名手动维护成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
 - `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
 - `src/index/ContentWidget`：一次读取完整的 posts.json 列表，每篇文章只创建一张卡片。首页分页复用卡片，隐藏的卡片在下次显示前同步最新布局断点。
+- `src/Widgets/CategoryBar` 只显示分类和篇数。分类筛选使用主色高亮，文章所属分类使用主色容器提示，首页和全部归档入口保留在顶栏。切换页面或调整视口后，分类栏会滚动到当前项。横向滚动到边界时，滚轮可以继续滚动页面。
 - `src/Widgets/ArchivePage`：归档、分类和标签总览共享一个独立页面。分类栏和侧栏按分类或标签进入筛选后的年份时间轴，面包屑返回对应总览。分组折叠状态在当前会话中按视图保留。折叠只改变可见区域的高度，文章行按完整高度排版。
 - 导航入口指定滚动策略。正文顶部的分类栏、归档分组和面包屑保留当前滚动位置，侧栏、站点顶部工具栏和首页分页在目标页就绪后请求回顶。页面容器只管理转场。
 - `archive.json` 由生成器从公开文章派生。year、category、tag 三个数组分别保存分组名称 name 和文章 ID 列表 posts。年按站点时区倒序，组内按发布时间倒序，不受首页置顶影响。标题、日期和标签从 posts.json 读取。部署时请同步生成和发布这两份文件及其余配置。
@@ -90,10 +91,12 @@ npm ci --ignore-scripts
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
 - `src/Core/NetworkManager` 通过 QNetworkAccessManager 异步下载字节。每次请求独立回调，失败返回空字节，详细原因仅记入调试日志。请求句柄可主动取消，上下文销毁时中止下载并跳过回调。
 - `src/Core/AppResources` 是控件访问资源的统一入口，负责解析站点相对地址、协调初始化和转发信号。加载期间或就绪后再次调用 `initialize()` 不会重复下载。
-- `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，FontManager 注册并应用字体，ImageManager 解码图片并按需转换为 QPixmap。控件无需包含这些内部头文件。
+- `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，在配置加载完毕时按标签名为文章关联标签 ID。FontManager 注册并应用字体，ImageManager 解码图片并按需转换为 QPixmap。控件无需包含这些内部头文件。
 - 请求者仍存活时，AppResources 转发 `imageReady`，如果需要 QPixmap 还会转发 `pixmapReady`。下载或解码失败时发送空图。支持线程的套件在后台解码，单线程套件在下载回调中直接解码。
 - `src/Widgets/ProfileCard`、`MusicPlayerCard`：使用启动时加载的配置，自行请求头像或音乐封面。
-- `src/Widgets/PostCard`：卡片进入当前页并显示时请求封面，隐藏时销毁本次请求上下文并释放原图与缩放结果，再次显示时重新请求。同一张卡片在分类切换前后持续显示时保留当前图片。
+- `src/Widgets/PostCard` 按列表、窄屏和网格分别排版。列表封面占卡片宽度的 38%，窄屏和网格的封面位于顶部，宽高比分别为 2∶1、16∶9。点击标题、封面或右侧箭头打开文章，分类名和标签分别打开对应的归档。
+- 卡片显示时请求封面，隐藏时销毁请求上下文并释放原图与缩放结果。`PostCover` 复用图像缓存，绘制渐隐和跟随指针的主题色光晕。开启减少动态效果后，封面停止缩放，按压时保留颜色反馈。
+- `src/Widgets/UiMotion.h` 统一归档、分类和卡片的数值过渡。运行时开启减少动态效果会让正在播放的过渡直接到达目标状态。
 - `src/Widgets/BannerCarouselWidget`：创建后自行监听 AppResources、主题和布局变化；取得对应地址表后通过 AppResources 请求图片，独立管理播放索引、预取、取消、双图片槽位和动画。各图片控件通过槽函数接收 imageReady，只处理请求者和地址均匹配的图片。
 
 ## 启动顺序与路径

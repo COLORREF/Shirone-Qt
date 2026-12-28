@@ -1,5 +1,5 @@
 #include "ArchiveControls.h"
-#include "Core/DisplaySettings/DisplaySettings.h"
+#include "Widgets/UiMotion.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
@@ -9,34 +9,6 @@ namespace ArchiveControls
 {
     namespace M = UiMetrics::Archive;
     using Icon = SvgIcon::Kind;
-
-    Motion::Motion(QObject *parent, int duration, const std::array<QPointF, 2> &curve) :
-        QVariantAnimation(parent)
-    {
-        QEasingCurve easing(QEasingCurve::BezierSpline);
-        easing.addCubicBezierSegment(curve[0], curve[1], {1, 1});
-        setEasingCurve(easing);
-        setDuration(duration);
-        connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, this, [this](bool reduced) {
-            if (reduced && state() == Running)
-                setCurrentTime(this->duration());
-        });
-    }
-
-    void Motion::play(qreal from, qreal to)
-    {
-        // 双向均正向应用缓动曲线，快速反向时从当前画面接续。
-        stop();
-        {
-            const QSignalBlocker blocker(this);
-            setCurrentTime(0);
-            setStartValue(from);
-            setEndValue(to);
-        }
-        start();
-        if (DisplaySettings::instance().options().reduceMotion)
-            setCurrentTime(duration());
-    }
 
     class Button : public QAbstractButton
     {
@@ -133,7 +105,7 @@ namespace ArchiveControls
         {
             setCheckable(true);
             setChecked(open);
-            auto *rotation = new Motion(this, M::ChevronMs, UiMetrics::Motion::Decelerate);
+            auto *rotation = new UiMotion(this, M::ChevronMs, UiMetrics::Motion::Decelerate);
             connect(rotation, &QVariantAnimation::valueChanged, this, [this](const QVariant &frame) {
                 _angle = frame.toReal();
                 update();

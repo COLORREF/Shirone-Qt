@@ -82,15 +82,8 @@ ArticlePage::ArticlePage(const Home::HomeData &data, QWidget *, QWidget *parent)
     _toc(new ArticleToc(this)),
     _body(new QVBoxLayout(_card))
 {
-    QHash<QString, QString> tagIds;
-    for (const auto &tag: data.tags)
-        tagIds.insert(tag.name, tag.id);
-    for (auto post: data.posts)
-    {
-        for (auto &tag: post.tags)
-            tag.id = tagIds.value(tag.name);
+    for (const auto &post: data.posts)
         _posts.insert(post.id, post);
-    }
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(UiMetrics::Gap);

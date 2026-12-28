@@ -1,5 +1,6 @@
 #include "ArchivePage.h"
 #include "ArchiveControls.h"
+#include "Widgets/UiMotion.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
@@ -340,7 +341,7 @@ void ArchivePage::addGroup(const Home::ArchiveGroup &group, bool first)
         populate();
     rows->setFixedHeight(open ? rows->expandedHeight() : 0);
     rows->setEnabled(open);
-    auto *motion = new Controls::Motion(rows, M::CollapseMs, UiMetrics::Motion::Emphasized);
+    auto *motion = new UiMotion(rows, M::CollapseMs, UiMetrics::Motion::Emphasized);
     connect(motion, &QVariantAnimation::valueChanged, rows, [this, rows](const QVariant &v) {
         rows->setFixedHeight(v.toInt());
         _body->activate();

@@ -3,10 +3,23 @@
 #include <QJsonObject>
 #include "Core/NetworkManager/NetworkManager.h"
 #include <QApplication>
+#include <QHash>
+#include <utility>
 
 namespace
 {
     using ResourcePath::Server::ConfigId;
+
+    // posts.json 只保存标签名。等文章和标签索引都加载完成后统一关联，供列表和详情页共用。
+    void resolvePostTags(Home::HomeData &data)
+    {
+        QHash<QString, QString> ids;
+        for (const auto &tag: std::as_const(data.tags))
+            ids.insert(tag.name, tag.id);
+        for (auto &post: data.posts)
+            for (auto &tag: post.tags)
+                tag.id = ids.value(tag.name);
+    }
 
     Home::NavLink parseLink(const QJsonObject &item)
     {
@@ -48,6 +61,7 @@ namespace
                 auto &list = data->postList;
                 list.pageSize = qMax(1, o["page_size"].toInt(list.pageSize));
                 list.cover = o["show_cover"].toBool(true);
+                list.coverLeft = o["cover_position"].toString() == "left";
                 list.date = o["show_date"].toBool(true);
                 list.category = o["show_category"].toBool(true);
                 list.wordCount = o["show_word_count"].toBool(true);
@@ -265,6 +279,7 @@ void ConfigManager::initialize(const QUrl &baseUrl)
             if (--_pending == 0)
             {
                 delete batch;
+                resolvePostTags(_home);
                 emit ready();
             }
         });

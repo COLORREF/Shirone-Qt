@@ -94,7 +94,6 @@ private:
 
     void updateStats(const Home::Stats &stats, const QStringList &order);
 
-    void updateCategoryBar(const Home::HomeData &data);
 
     void createPostCards(const QVector<Home::PostSummary> &posts);
 

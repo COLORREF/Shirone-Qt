@@ -168,6 +168,7 @@ namespace Home
     {
         int pageSize = UiMetrics::Pagination::PageSize;
         bool cover = true;
+        bool coverLeft = false;
         bool date = true;
         bool category = true;
         bool wordCount = true;
