@@ -321,6 +321,9 @@ namespace UiMetrics
         PreviewCyberDots,
         PreviewSakura,
         AddressCard,
+        ArrowBack,
+        SearchOff,
+        SearchRounded,
         ArchiveChevron,
         Count // 校验图标路径数量
     };
@@ -434,6 +437,9 @@ namespace UiMetrics
         "TexturePreview/cyber-dots",
         "TexturePreview/sakura",
         "FontAwesomeSolid/address-card",
+        "MaterialSymbols/arrow-back",
+        "MaterialSymbols/search-off-rounded",
+        "MaterialSymbols/search-rounded",
         "MaterialSymbols/keyboard-arrow-down",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
@@ -536,20 +542,47 @@ namespace UiMetrics
         inline constexpr std::array<QPointF, 2> Accelerate = {QPointF(.3, 0), QPointF(.8, .15)};
         inline constexpr std::array<QPointF, 2> Ease = {QPointF(.25, .1), QPointF(.25, 1)};
         inline constexpr int CloseDelayMs = 160;
-        inline constexpr int MenuWidthRem = 12;
         inline constexpr int SettingsWidthRem = 20;
-        inline constexpr int MobileSearchWidthRem = 30;
+        inline constexpr int MenuRadius = 24;
+        inline constexpr int MenuMaxRem = 20;
+        inline constexpr int MenuFocus = 2;
+        inline constexpr int SearchDelayMs = 200;
+        inline constexpr int SearchWidthRem = 12;
+        inline constexpr int ResultsWidthRem = 30;
+        inline constexpr int ResultsHeightRem = 36;
+        inline constexpr int ResultsTopRem = 5;
+        inline constexpr int SearchInset = 12;
+        inline constexpr int SearchPad = 8;
+        inline constexpr int ResultInset = 16;
+        inline constexpr int ResultGap = 4;
+        inline constexpr int ResultCountHeight = 32;
+        inline constexpr int ResultHeight = 76;
+        inline constexpr int ResultRadius = 16;
+        inline constexpr int SearchIdleHeight = 172;
+        inline constexpr qreal MobileFieldRem = 3.5;
+        inline constexpr int MobileAction = 48;
         inline constexpr int DrawerWidth = 360;
-        inline constexpr qreal DrawerRatio = .85;
+        inline constexpr int DrawerEdge = 56;
+        inline constexpr int DrawerInset = 16;
+        inline constexpr int DrawerTop = 24;
+        inline constexpr int DrawerSpace = 12;
+        inline constexpr int DrawerGap = 8;
+        inline constexpr int SocialGap = 4;
+        inline constexpr int Portrait = 104;
+        inline constexpr int PortraitRing = 4;
+        inline constexpr int DrawerName = 22;
+        inline constexpr int DrawerRadius = 28;
+        inline constexpr qreal IllustrationRatio = .28;
+        inline constexpr int GroupInset = 8;
+        inline constexpr int DrawerIcon = 24;
+        inline constexpr int ChildIcon = 20;
+        inline constexpr int DrawerFont = 16;
+        inline constexpr int ChildFont = 14;
+        inline constexpr int PressRadius = 12;
         inline constexpr int DrawerRow = 56;
         inline constexpr int ChildRow = 48;
-        inline constexpr qreal MenuRowRem = 2.75;
-        inline constexpr qreal MenuPaddingRem = .5;
         inline constexpr qreal ScrimOpacity = .32;
         inline constexpr int Divider = 1;
-        inline constexpr qreal DrawerIconRem = 1.5;
-        inline constexpr qreal MenuIconRem = 1.2;
-        inline constexpr qreal DrawerTitleRem = 1.375;
     } // namespace TopBar
 
     // FooterBar.astro 的间距以根字号为基准，分隔线和纹理使用逻辑像素。

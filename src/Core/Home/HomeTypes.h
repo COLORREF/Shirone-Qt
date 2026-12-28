@@ -124,6 +124,7 @@ namespace Home
         QString name;
         QString bio;
         QString avatarUrl;
+        QString drawerIllustration;
         QList<NavLink> links;
     };
 

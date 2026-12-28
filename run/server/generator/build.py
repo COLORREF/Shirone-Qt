@@ -139,7 +139,8 @@ def prepare(source: Path, output: Path, config, now=None):
     footer = data["footer"]
     footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"], site=site["name"])
     top_bar = {"title": site["name"], "subtitle": site["description"], **data["top_bar"]}
-    profile["avatar_url"] = public_image(profile.get("avatar_url"), output)
+    for key in ("avatar_url", "drawer_illustration"):
+        profile[key] = public_image(profile.get(key), output)
     for track in music.get("tracks", []):
         track["cover_url"] = public_image(track.get("cover_url"), output)
 

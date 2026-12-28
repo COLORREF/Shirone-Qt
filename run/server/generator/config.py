@@ -102,6 +102,7 @@ SECTIONS = {
     }),
     "profile": ("个人资料", {
         "name": text("名称"), "bio": Field("简介", "multiline"), "avatar_url": Field("头像", "asset"),
+        "drawer_illustration": Field("移动抽屉插画", "asset"),
         "links": rows("社交平台", LINK, "请选择已打包的图标，地址留空时仅展示图标"),
     }),
     "announcement": ("公告", {
@@ -143,6 +144,7 @@ def load_config(source=SOURCE):
             result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path} 第 {exc.lineno} 行：{exc.msg}") from exc
+    result["profile"].setdefault("drawer_illustration", "")
     result["display"].setdefault("texture_scale", 1.0)
     result["post_list"].setdefault("cover_position", "right")
     result["fonts"].setdefault("mono_families", [])

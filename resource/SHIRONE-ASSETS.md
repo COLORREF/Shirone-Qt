@@ -36,6 +36,8 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - CategoryBar 的首页图标提取为 `home.svg`，对应参考 `CategoryBar.astro` 中的 `material-symbols:home`。
 
+- 移动抽屉插画原样取自参考项目 `src/assets/images/drawer.png`，放在站点 `Images/Profile/` 下。搜索使用同一锁定版本的 Material Symbols 图标 `arrow-back`、`search-off-rounded`、`search-rounded`。
+
 ## 首页数据接入准备（2026-12-09）
 
 已复制22篇文章、6条瞬间、2个系列和1个片段到 `run/server/content`，原稿保持非公开；文章随附图片按原目录映射至 `www/Images/Posts`，补全4首曲目的封面（保留已有 dazbee），复用现有 Banner、头像和字体。未复制音频及未实现页面的专用素材，外链也未下载。

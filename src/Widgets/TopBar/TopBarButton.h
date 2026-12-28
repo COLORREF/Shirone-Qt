@@ -20,12 +20,17 @@ public:
     TopBarButton(Role role, const QString &label, UiMetrics::IconKind icon, QWidget *parent);
     void setRem(int rem);
     int preferredWidth() const;
+    QSize sizeHint() const override
+    {
+        return _role == Role::Action ? minimumSize() : QSize(preferredWidth(), height());
+    }
     void setLink(const Home::NavLink &link);
     void setSymbol(UiMetrics::IconKind icon);
     void setBannerRatio(qreal ratio);
     void setSelected(bool selected);
 
 protected:
+    void keyPressEvent(QKeyEvent *event) override;
     void paintEvent(QPaintEvent *) override;
 
 private:

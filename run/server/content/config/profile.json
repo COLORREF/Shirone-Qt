@@ -2,6 +2,7 @@
   "name": "Shirone",
   "bio": "The rain remembers what the sky forgot to say.",
   "avatar_url": "/Images/Profile/avatar.webp",
+  "drawer_illustration": "/Images/Profile/drawer.png",
   "links": [
     {
       "label": "X",

@@ -119,7 +119,7 @@ namespace
                 break;
             }
             case ConfigId::profile: {
-                data->profile = {o["name"].toString(), o["bio"].toString(), o["avatar_url"].toString(), {}};
+                data->profile = {o["name"].toString(), o["bio"].toString(), o["avatar_url"].toString(), o["drawer_illustration"].toString(), {}};
                 for (const auto &item: o["links"].toArray())
                 {
                     const auto link = parseLink(item.toObject());

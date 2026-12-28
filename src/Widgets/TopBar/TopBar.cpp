@@ -4,6 +4,7 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/Theme/ThemeModeController.h"
 #include <QPainter>
+#include <QDesktopServices>
 #include <algorithm>
 
 namespace M = UiMetrics::TopBar;
@@ -25,6 +26,7 @@ void TopBar::selectTheme(Icon icon)
         mode.followSystem();
     else
         mode.setAppTheme(icon == Icon::Sun ? Theme::Light : Theme::Dark);
+    _theme->setSymbol(themeIcon());
 }
 
 bool TopBar::selected(const Home::NavLink &link, const QUrl &active)
@@ -58,6 +60,8 @@ TopBar::TopBar(const Home::TopBar &data, QWidget *viewport) :
         }
     }
     refreshSelection();
+    _search->installEventFilter(this);
+    _theme->installEventFilter(this);
     for (auto *button: {_menu, _search, _settings, _theme})
         connect(button, &QAbstractButton::clicked, this, [this, button] {
             if (button == _theme && _metrics.stacked)
@@ -65,6 +69,8 @@ TopBar::TopBar(const Home::TopBar &data, QWidget *viewport) :
                 const auto icon = themeIcon();
                 selectTheme(icon == Icon::Sun ? Icon::Moon : icon == Icon::Moon ? Icon::AutoTheme : Icon::Sun);
             }
+            else if (button == _search && _anchor == _search)
+                _panel->setFocus();
             else if (button == _anchor)
                 closePanel();
             else
@@ -203,7 +209,9 @@ void TopBar::refreshSelection()
 void TopBar::selectLink(const QUrl &url)
 {
     closePanel();
-    if (url.isRelative())
+    if (url.scheme() == "https" || url.scheme() == "http")
+        QDesktopServices::openUrl(url);
+    else if (url.isRelative())
     {
         setActiveLink(url);
         emit linkRequested(url);

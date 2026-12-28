@@ -246,6 +246,7 @@ void BasicFramework::initMainUI()
     connect(verticalScrollBar(), &QScrollBar::valueChanged, _topBar, &TopBar::setScrollPosition);
     _topBar->setScrollPosition(verticalScrollBar()->value());
     _topBar->show();
+    connect(_topBar, &TopBar::postRequested, _content, [this](const QString &id) { _content->showPost(id); });
     const QUrl home(QStringLiteral("/"));
     const QUrl archive(QStringLiteral("/archive/"));
     connect(_topBar, &TopBar::linkRequested, this, [this, home, archive](const QUrl &url) {

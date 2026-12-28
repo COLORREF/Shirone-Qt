@@ -7,6 +7,7 @@
 #include <QWidget>
 
 class DisplayPanel;
+class SearchPanel;
 class TopBarButton;
 class TopBarPanelEffect;
 class QVBoxLayout;
@@ -22,6 +23,7 @@ public:
 
 signals:
     void linkRequested(const QUrl &url);
+    void postRequested(const QString &id);
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -29,7 +31,7 @@ protected:
 
 private:
     static UiMetrics::IconKind themeIcon();
-    static void selectTheme(UiMetrics::IconKind icon);
+    void selectTheme(UiMetrics::IconKind icon);
     static bool selected(const Home::NavLink &link, const QUrl &active);
     void layoutButtons();
     void setBannerRatio(qreal ratio);
@@ -38,7 +40,8 @@ private:
     void selectLink(const QUrl &url);
     void openPanel(TopBarButton *anchor);
     void closePanel();
-    void populateLinks(QVBoxLayout *layout, const QList<Home::NavLink> &links, bool drawer);
+    int populateLinks(QVBoxLayout *layout, const QList<Home::NavLink> &links);
+    bool menuKey(int key);
     int populateTheme(QVBoxLayout *layout);
 
     Home::TopBar _data;
@@ -54,6 +57,7 @@ private:
     int _displayTab = 0;
     DisplayPanel *_display = nullptr;
     QWidget *_panel = nullptr;
+    SearchPanel *_searchPanel = nullptr;
     TopBarPanelEffect *_panelEffect = nullptr;
     QWidget *_scrim = nullptr;
     QTimer _closeTimer;
