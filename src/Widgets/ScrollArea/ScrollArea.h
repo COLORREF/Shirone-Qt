@@ -15,6 +15,7 @@ public:
     explicit ScrollArea(QWidget *parent = nullptr);
 
 protected:
+    bool event(QEvent *event) override;
     bool viewportEvent(QEvent *event) override;
 
 private:

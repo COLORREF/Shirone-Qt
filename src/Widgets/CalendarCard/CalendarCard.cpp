@@ -1,4 +1,5 @@
 #include "CalendarCard.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardButton.h"
@@ -35,7 +36,7 @@ namespace
             setAttribute(Qt::WA_Hover);
             setCursor(Qt::PointingHandCursor);
             setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-            setFixedHeight(M::ButtonSize);
+            setFixedHeight(Interaction::target(M::ButtonSize));
             setFont(UiFont::make(M::DayFont, QFont::Medium));
             connect(&colors, &Palette::appColorChange, this, qOverload<>(&QWidget::update));
         }
@@ -138,7 +139,7 @@ namespace
             _count(QString::number(count)),
             _heat(M::HeatBase + qRound(M::HeatRange * qreal(count) / peak))
         {
-            setFixedHeight(M::MonthHeight);
+            setFixedHeight(Interaction::target(M::MonthHeight));
             setEnabled(count > 0);
             setAccessibleName(tr("%1，%2 篇文章").arg(text(), _count));
         }
@@ -192,7 +193,7 @@ namespace
             _bottom(last ? M::ListRadius : M::InnerRadius)
         {
             setToolTip(title);
-            setFixedHeight(M::PostHeight);
+            setFixedHeight(Interaction::target(M::PostHeight));
         }
         QPainterPath shape() const override
         {
@@ -247,7 +248,8 @@ namespace
 CalendarCard::CalendarCard(const Home::HomeData &data, QWidget *parent) :
     SidebarCard(tr("日历"), parent),
     _today(data.today),
-    _toggle(new CardButton(Icon::GridView, tr("年度发文概览"), CardButton::Style::Plain, M::ButtonSize, this))
+    _toggle(new CardButton(Icon::GridView, tr("年度发文概览"), CardButton::Style::Plain,
+                           Interaction::target(M::ButtonSize), this))
 {
     for (const auto &day: data.calendarDays)
         _months[startOfMonth(day.date)] += day.count;
@@ -310,7 +312,7 @@ void CalendarCard::showMonth(const QDate &month)
     const auto nav = [&](bool previous, QDate target) {
         auto *button = new CardButton(previous ? Icon::ChevronLeft : Icon::Chevron,
                                       previous ? tr("上个有文章的月份") : tr("下个有文章的月份"),
-                                      CardButton::Style::Plain, M::ButtonSize, view);
+                                      CardButton::Style::Plain, Interaction::target(M::ButtonSize), view);
         button->setEnabled(target.isValid());
         if (!target.isValid())
             button->setCursor(Qt::ArrowCursor);

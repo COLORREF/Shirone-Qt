@@ -54,6 +54,7 @@ private:
     TopBarButton *_theme;
     QList<TopBarButton *> _links;
     TopBarButton *_anchor = nullptr;
+    bool _closingPanel = false;
     int _displayTab = 0;
     DisplayPanel *_display = nullptr;
     QWidget *_panel = nullptr;

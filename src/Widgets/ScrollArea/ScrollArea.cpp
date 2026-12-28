@@ -20,7 +20,9 @@ ScrollArea::ScrollArea(QWidget *parent) :
     setPalette(p);
     setStyle(new ScrollAreaStyle(this));
 
-    // 替换默认滚动条为自定义圆角滚动条
+    setAttribute(Qt::WA_Hover);
+    setFocusPolicy(Qt::NoFocus);
+    QScroller::grabGesture(viewport(), QScroller::TouchGesture);
     setVerticalScrollBar(new ScrollBar(Qt::Vertical, this));
     setHorizontalScrollBar(new ScrollBar(Qt::Horizontal, this));
 
@@ -33,6 +35,16 @@ ScrollArea::ScrollArea(QWidget *parent) :
         scroller->stop();
         verticalScrollBar()->setValue(value);
     });
+}
+
+bool ScrollArea::event(QEvent *event)
+{
+    if (event->type() == QEvent::HoverMove)
+    {
+        static_cast<ScrollBar *>(verticalScrollBar())->reveal();
+        static_cast<ScrollBar *>(horizontalScrollBar())->reveal();
+    }
+    return QScrollArea::event(event);
 }
 
 bool ScrollArea::viewportEvent(QEvent *event)

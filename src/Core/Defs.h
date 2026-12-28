@@ -24,14 +24,6 @@ enum class ColorGroups
     Custom   // 自定义配色方案：由用户指定色相（0~359°），亮度和饱和度保持默认
 };
 
-enum class Direction
-{
-    Up,   // 向上
-    Down, // 向下
-    Left, // 向左
-    Right // 向右
-};
-
 // ColorProfile.json 中注册的 Material 颜色角色与应用配色别名
 namespace ColorRoles
 {
@@ -656,7 +648,6 @@ namespace UiMetrics
         inline constexpr int LargeRadius = 28;
         inline constexpr int InnerRadius = 4;
         inline constexpr int LabelGap = 12;
-        inline constexpr int ScrollbarWidth = 6;
         inline constexpr int TabGap = 4;
         inline constexpr int TabHeight = 32;
         inline constexpr int TabRadius = 12;
@@ -1196,19 +1187,20 @@ namespace UiMetrics
 
     namespace ScrollBar
     {
-        inline constexpr int EndInset = 1;                 // 端点内缩
-        inline constexpr int Thickness = 9;                // 滑块厚度
-        inline constexpr int LongInset = 8;                // 长轴内缩
-        inline constexpr int CrossInset = 4;               // 横向内缩
-        inline constexpr int ShortInset = 3;               // 短轴内缩
-        inline constexpr int VerticalInset = 4;            // 纵向内缩
-        inline constexpr int OuterInset = 6;               // 外侧内缩
-        inline constexpr int InnerInset = 5;               // 内侧内缩
-        inline constexpr int Extent = 15;                  // 滚动条占用厚度
-        inline constexpr int MinLength = 18;               // 滑块最小长度
-        inline constexpr int Stroke = 2;                   // 描边宽度
-        inline constexpr int CenterOffset = Thickness / 2; // 滑块中心线偏移
+        inline constexpr int Extent = 16;
+        inline constexpr int IdleThickness = 4;
+        inline constexpr int ActiveThickness = 8;
+        inline constexpr int TrackInset = 4;
+        inline constexpr int MinLength = 24;
+        inline constexpr int HideDelayMs = 500;
+        inline constexpr qreal HoverAlpha = .5;
+        inline constexpr qreal PressAlpha = .6;
     } // namespace ScrollBar
+
+    namespace Touch
+    {
+        inline constexpr int MinimumTarget = 48;
+    }
 
     namespace Content
     {

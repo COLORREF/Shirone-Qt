@@ -1,4 +1,5 @@
 #include "TopBar.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "TopBarButton.h"
 #include "Core/Paltette/Palette.h"
@@ -112,7 +113,7 @@ void TopBar::layoutButtons()
 {
     closePanel();
     const int rem = _metrics.rootFontSize();
-    const int side = qRound(rem * M::ButtonRem);
+    const int side = Interaction::target(qRound(rem * M::ButtonRem));
     const int gap = qRound(rem * M::GapRem);
     const int y = (_metrics.topBarHeight - side) / 2;
     resize(parentWidget()->width(), _metrics.topBarHeight + M::Divider);

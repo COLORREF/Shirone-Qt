@@ -1,4 +1,5 @@
 #include "AnnouncementCard.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardButton.h"
@@ -19,8 +20,8 @@ AnnouncementCard::AnnouncementCard(const Home::Announcement &data, QWidget *pare
     }
     if (data.closable)
     {
-        auto *close =
-            new CardButton(SvgIcon::Kind::Close, tr("关闭公告"), CardButton::Style::Plain, M::CloseSize, this);
+        auto *close = new CardButton(SvgIcon::Kind::Close, tr("关闭公告"), CardButton::Style::Plain,
+                                     Interaction::target(M::CloseSize), this);
         addHeaderAction(close);
         connect(close, &QAbstractButton::clicked, this, [this, id = data.id] { dismiss(id); });
     }

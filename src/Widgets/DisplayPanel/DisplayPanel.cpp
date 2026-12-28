@@ -1,4 +1,6 @@
 #include "DisplayPanel.h"
+#include "Widgets/Overlay.h"
+#include "Core/SizeManager/Interaction.h"
 #include "DisplayControls.h"
 #include "Widgets/RoundedRect.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
@@ -38,7 +40,8 @@ public:
         _items->setSpacing(gap);
         if (!rows)
             _items->setAlignment(Qt::AlignRight);
-        setFixedHeight(top + inset + qMax(rows, 1) * qRound(itemHeight * _scale) + qMax(0, rows - 1) * gap);
+        setFixedHeight(top + inset + qMax(rows, 1) * Interaction::target(qRound(itemHeight * _scale)) +
+                       qMax(0, rows - 1) * gap);
     }
 
     void add(QWidget *widget, int index = 0, int columns = 1)
@@ -173,10 +176,7 @@ namespace
 
         bool focusNextPrevChild(bool next) override
         {
-            const auto buttons = findChildren<QAbstractButton *>();
-            (buttons.first()->hasFocus() ? buttons.last() : buttons.first())
-                ->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
-            return true;
+            return Overlay::moveFocus(this, next);
         }
 
         DisplayPanel *_panel;
@@ -189,7 +189,7 @@ DisplayPanel::DisplayPanel(int rem, int tab, QWidget *parent) :
     _rem(rem),
     _tab(tab),
     _sheet(parent->width() < D::SheetBreakpoint),
-    _headerHeight(_sheet ? D::SheetHeading : px(D::HeadingHeight)),
+    _headerHeight(Interaction::target(_sheet ? D::SheetHeading : px(D::HeadingHeight))),
     _tabsHeight(_headerHeight),
     _bodyTop(px(_sheet ? D::SectionInset + D::SheetHandleHeight + D::PanelInset : D::PanelInset) + _headerHeight +
              _tabsHeight),
@@ -215,8 +215,6 @@ DisplayPanel::DisplayPanel(int rem, int tab, QWidget *parent) :
     _scroll->setFrameShape(QFrame::NoFrame);
     _scroll->setWidgetResizable(true);
     _scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    _scroll->verticalScrollBar()->setFixedWidth(px(D::ScrollbarWidth));
-    QScroller::grabGesture(_scroll->viewport(), QScroller::TouchGesture);
     auto *body = new QWidget;
     _scroll->setWidget(body);
     body->setAutoFillBackground(false);
@@ -440,22 +438,7 @@ void DisplayPanel::cancelReset()
 
 bool DisplayPanel::focusNextPrevChild(bool next)
 {
-    auto *item = QApplication::focusWidget();
-    if (!item || !isAncestorOf(item))
-        item = this;
-    const auto *start = item;
-    do
-    {
-        item = next ? item->nextInFocusChain() : item->previousInFocusChain();
-        if (isAncestorOf(item) && item->isVisible() && item->isEnabled() && (item->focusPolicy() & Qt::TabFocus))
-        {
-            item->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
-            if (_scroll->widget()->isAncestorOf(item))
-                _scroll->ensureWidgetVisible(item, 0, px(D::PanelInset));
-            break;
-        }
-    } while (item != start);
-    return true;
+    return Overlay::moveFocus(this, next);
 }
 
 void DisplayPanel::keyPressEvent(QKeyEvent *event)

@@ -5,6 +5,14 @@
 #include "ScrollAreaStyle.h"
 
 #include <QScrollArea>
+#include "Core/Defs.h"
+
+int ScrollAreaStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
+{
+    if (metric == PM_ScrollView_ScrollBarOverlap)
+        return UiMetrics::ScrollBar::Extent;
+    return QProxyStyle::pixelMetric(metric, option, widget);
+}
 
 ScrollAreaStyle::ScrollAreaStyle(QScrollArea *parent) :
     QProxyStyle(nullptr)

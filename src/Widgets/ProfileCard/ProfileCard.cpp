@@ -3,6 +3,7 @@
 //
 
 #include "ProfileCard.h"
+#include "Core/SizeManager/Interaction.h"
 #include "AvatarButton.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Defs.h"
@@ -47,9 +48,9 @@ namespace
         QSize sizeHint() const override
         {
             return {text().isEmpty()
-                        ? L::Size
+                        ? Interaction::target(L::Size)
                         : 2 * L::LabelInset + L::Icon + L::LabelGap + fontMetrics().horizontalAdvance(text()),
-                    L::Size};
+                    Interaction::target(L::Size)};
         }
 
     protected:

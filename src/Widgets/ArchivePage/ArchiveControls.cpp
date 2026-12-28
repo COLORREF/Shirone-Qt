@@ -1,4 +1,5 @@
 #include "ArchiveControls.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/RoundedRect.h"
@@ -24,7 +25,7 @@ namespace ArchiveControls
             setText(label);
             setAccessibleName(label);
             if (height)
-                setFixedHeight(s.px(height));
+                setFixedHeight(Interaction::target(s.px(height)));
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::TabFocus);
             setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);

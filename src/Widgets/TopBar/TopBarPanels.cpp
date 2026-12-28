@@ -1,4 +1,6 @@
 #include "TopBar.h"
+#include "Widgets/Overlay.h"
+#include "Core/SizeManager/Interaction.h"
 #include "SearchPanel.h"
 #include "NavigationDrawer.h"
 #include "TopBarButton.h"
@@ -10,6 +12,7 @@
 #include <QApplication>
 #include <QGraphicsDropShadowEffect>
 #include <QKeyEvent>
+#include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QScroller>
 #include <QLabel>
@@ -175,32 +178,36 @@ bool TopBar::eventFilter(QObject *watched, QEvent *event)
     if (watched == parentWidget() && event->type() == QEvent::Resize)
         layoutButtons();
     // QAbstractScrollArea 重排时会把滚动条容器提到最前，保持遮罩覆盖可拖动区域。
-    if (_display && event->type() == QEvent::ZOrderChange && watched->parent() == _display->parentWidget())
+    auto *dialog = _display ? _display->confirmation() : nullptr;
+    if (_panel && event->type() == QEvent::ZOrderChange && watched->parent() == _panel->parentWidget())
     {
-        auto *area = qobject_cast<QAbstractScrollArea *>(_display->parentWidget());
+        auto *area = qobject_cast<QAbstractScrollArea *>(_panel->parentWidget());
         if (area && watched == area->verticalScrollBar()->parentWidget())
         {
             if (_scrim)
                 _scrim->raise();
-            _display->raise();
-            if (auto *dialog = _display->confirmation())
+            _panel->raise();
+            if (dialog)
                 dialog->raise();
         }
     }
-    if (_display && _display->confirmation())
+    if (_anchor && event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape)
     {
-        if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape)
-        {
+        if (dialog)
             _display->cancelReset();
-            return true;
+        else
+        {
+            _anchor->setFocus(Qt::ShortcutFocusReason);
+            closePanel();
         }
-        return event->type() == QEvent::Wheel;
+        return true;
     }
-    if (_display && _display->sheet() && event->type() == QEvent::Wheel)
+    if (_panel && (_scrim || _display))
     {
-        auto *target = qobject_cast<QWidget *>(watched);
-        if (target && target != _display && !_display->isAncestorOf(target))
+        if (Overlay::filter(dialog ? dialog : _panel, dialog || _scrim, watched, event))
             return true;
+        if (dialog)
+            return false;
     }
     if (event->type() == QEvent::KeyPress)
     {
@@ -214,11 +221,11 @@ bool TopBar::eventFilter(QObject *watched, QEvent *event)
         if (_anchor && (_anchor == _theme || _links.contains(_anchor)) && menuKey(key))
             return true;
     }
-    if (event->type() == QEvent::Enter)
+    if (!_closingPanel && event->type() == QEvent::Enter)
     {
         auto *button = dynamic_cast<TopBarButton *>(watched);
         const auto index = _links.indexOf(button);
-        if (!_display && watched == _search && !_metrics.stacked && !_scrim)
+        if (!_display && watched == _search && !_metrics.stacked && !_scrim && !Interaction::coarsePointer())
             openPanel(_search);
         if (!_display && !_scrim && index >= 0 && !_data.links[index].children.isEmpty())
             openPanel(button);
@@ -232,12 +239,6 @@ bool TopBar::eventFilter(QObject *watched, QEvent *event)
         _closeTimer.start(M::SearchDelayMs);
     if (event->type() == QEvent::Leave && (watched == _panel || watched == _anchor) && _links.contains(_anchor))
         _closeTimer.start(M::CloseDelayMs);
-    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape)
-    {
-        _anchor->setFocus();
-        closePanel();
-        return true;
-    }
     if (event->type() == QEvent::MouseButtonPress)
     {
         auto *target = qobject_cast<QWidget *>(watched);
@@ -251,6 +252,8 @@ void TopBar::closePanel()
 {
     if (!_anchor)
         return;
+    // 隐藏面板会同步给下方按钮发送 Enter，关闭期间不重新打开悬停菜单。
+    QScopedValueRollback closing(_closingPanel, true);
     qApp->removeEventFilter(this);
     _closeTimer.stop();
     if (_display)
@@ -260,6 +263,8 @@ void TopBar::closePanel()
         _anchor->setFocus();
         _display = nullptr;
     }
+    if (Overlay::contains(_panel, QApplication::focusWidget()))
+        _anchor->setFocus(Qt::OtherFocusReason);
     _searchPanel = nullptr;
     _anchor = nullptr;
     _panelEffect->dismiss();
@@ -292,12 +297,15 @@ void TopBar::openPanel(TopBarButton *anchor)
     int y = anchor->geometry().bottom() + 1 + gap;
 
     auto *host = viewport;
-    if (anchor == _settings)
+    if (anchor == _settings || drawer || (search && _metrics.stacked))
     {
-        // 视口不含主滚动条。面板、遮罩和确认框共用外层滚动区的完整宽度与断点。
+        // 模态层覆盖完整滚动区，包括浮在视口上方的滑块。
         if (auto *area = qobject_cast<QAbstractScrollArea *>(viewport->parentWidget());
             area && area->viewport() == viewport)
             host = area;
+    }
+    if (anchor == _settings)
+    {
         _display = new DisplayPanel(rem, _displayTab, host);
         connect(_display, &DisplayPanel::closeRequested, this, &TopBar::closePanel);
         motion = _display->sheet() ? Motion::Sheet : Motion::Display;
@@ -307,11 +315,15 @@ void TopBar::openPanel(TopBarButton *anchor)
         QScroller::scroller(viewport)->stop();
         _scrim = new QWidget(host);
         _scrim->setGeometry(host->rect());
-        auto color = Palette::instance()[ColorRole::Scrim];
-        color.setAlphaF(M::ScrimOpacity);
-        QPalette palette;
-        palette.setColor(QPalette::Window, color);
-        _scrim->setPalette(palette);
+        const auto refreshScrim = [scrim = _scrim] {
+            auto color = Palette::instance()[ColorRole::Scrim];
+            color.setAlphaF(M::ScrimOpacity);
+            auto palette = scrim->palette();
+            palette.setColor(QPalette::Window, color);
+            scrim->setPalette(palette);
+        };
+        connect(&Palette::instance(), &Palette::appColorChange, _scrim, refreshScrim);
+        refreshScrim();
         _scrim->setAutoFillBackground(true);
         _scrim->show();
     }
@@ -432,7 +444,7 @@ int TopBar::populateLinks(QVBoxLayout *layout, const QList<Home::NavLink> &links
         button->setRem(_metrics.rootFontSize());
         button->setLink(link);
         button->setSelected(selected(link, _active));
-        button->setFixedHeight(M::ThemeRowRem * _metrics.rootFontSize());
+        button->setFixedHeight(Interaction::target(M::ThemeRowRem * _metrics.rootFontSize()));
         width = qMax(width, button->preferredWidth());
         layout->addWidget(button);
         connect(button, &QAbstractButton::clicked, this, [this, url = link.url] { selectLink(url); });
@@ -447,7 +459,7 @@ int TopBar::populateTheme(QVBoxLayout *layout)
         auto *button = new TopBarButton(Role::ThemeItem, label, icon, layout->parentWidget());
         button->setRem(_metrics.rootFontSize());
         contentWidth = qMax(contentWidth, button->preferredWidth());
-        button->setFixedHeight(M::ThemeRowRem * _metrics.rootFontSize());
+        button->setFixedHeight(Interaction::target(M::ThemeRowRem * _metrics.rootFontSize()));
         button->setSelected(themeIcon() == icon);
         layout->addWidget(button);
         connect(button, &QAbstractButton::clicked, this, [this, icon] {

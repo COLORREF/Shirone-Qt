@@ -1,4 +1,5 @@
 #include "CategoryBar.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/RoundedRect.h"
@@ -81,7 +82,7 @@ public:
             qMax(M::BadgeHeight, QFontMetrics(badgeFont(), this).horizontalAdvance(_number) + M::BadgePadding);
         const auto label = QFontMetrics(labelFont(true), this).horizontalAdvance(text());
         const int natural = qCeil((M::Leading + label + M::BadgeGap + _badgeWidth + M::Trailing) * _scale);
-        setFixedSize(qMin(natural, available), qRound(M::ButtonHeight * _scale));
+        setFixedSize(qMin(natural, available), Interaction::target(qRound(M::ButtonHeight * _scale)));
         setToolTip(natural > available ? text() : QString());
     }
 
@@ -201,7 +202,7 @@ void CategoryBar::setRootFontSize(int rem)
     const int inset = px(M::Padding);
     layout()->setContentsMargins(inset, inset, inset, inset);
     _items->setSpacing(px(M::ItemGap));
-    _scroll->setFixedHeight(px(M::ButtonHeight));
+    _scroll->setFixedHeight(Interaction::target(px(M::ButtonHeight)));
     setFixedHeight(_scroll->height() + 2 * inset);
     sizeSegments();
 }

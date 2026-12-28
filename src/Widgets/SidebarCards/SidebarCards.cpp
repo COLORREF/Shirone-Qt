@@ -1,4 +1,5 @@
 #include "SidebarCards.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardFlow.h"
@@ -98,7 +99,7 @@ namespace
         {
             const auto bounds =
                 fontMetrics().boundingRect(QRect(0, 0, textWidth(width), 0), Qt::TextWrapAnywhere, text());
-            return qMax(M::FooterHeight, bounds.height() + 2 * M::RowPadding);
+            return qMax(Interaction::target(M::FooterHeight), bounds.height() + 2 * M::RowPadding);
         }
         void paintEvent(QPaintEvent *) override
         {
@@ -138,7 +139,8 @@ namespace
 
         int heightForWidth(int width) const override
         {
-            return lines(width).size() > 1 ? M::LineHeight * M::RowLines + 2 * M::RowPadding : M::RowHeight;
+            return lines(width).size() > 1 ? M::LineHeight * M::RowLines + 2 * M::RowPadding
+                                           : Interaction::target(M::RowHeight);
         }
 
         void paintEvent(QPaintEvent *) override

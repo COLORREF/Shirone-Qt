@@ -1,4 +1,5 @@
 #include "ArchivePage.h"
+#include "Core/SizeManager/Interaction.h"
 #include "ArchiveControls.h"
 #include "Widgets/UiMotion.h"
 #include "Widgets/CardControls/CardFlow.h"
@@ -285,7 +286,7 @@ void ArchivePage::buildSwitch()
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(gap);
     const Controls::Scale s{_rem, _stacked};
-    bar->setFixedHeight(s.px(M::SwitchHeight));
+    bar->setFixedHeight(Interaction::target(s.px(M::SwitchHeight)));
     int index = 0;
     for (const auto &name: {tr("按年份"), tr("按分类"), tr("按标签")})
     {

@@ -1,10 +1,10 @@
 #include "CardFlow.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include <QKeyEvent>
 #include <QPainter>
 #include <QVBoxLayout>
-#include <QPointingDevice>
 
 namespace T = UiMetrics::TagChip;
 namespace M = UiMetrics::Sidebar;
@@ -101,7 +101,8 @@ namespace
 
         QSize sizeHint() const override
         {
-            return {qCeil(QFontMetricsF(font(), this).horizontalAdvance(text())) + reserved(), px(T::Height)};
+            return {Interaction::target(qCeil(QFontMetricsF(font(), this).horizontalAdvance(text())) + reserved()),
+                    Interaction::target(px(T::Height))};
         }
         bool hasHeightForWidth() const override
         {
@@ -110,9 +111,9 @@ namespace
         int heightForWidth(int width) const override
         {
             if (width >= sizeHint().width())
-                return px(T::Height);
+                return Interaction::target(px(T::Height));
             const int room = qMax(1, width - reserved());
-            return qMax(px(T::Height),
+            return qMax(Interaction::target(px(T::Height)),
                         fontMetrics().boundingRect(QRect(0, 0, room, 0), Qt::TextWrapAnywhere, text()).height() +
                             2 * px(T::Padding));
         }
@@ -189,7 +190,7 @@ TagCloud::TagCloud(const QList<Home::TaxonomyItem> &tags, Style style, int rem, 
 {
     const bool counted = style == Style::Index;
     const auto px = [rem](int value) { return qRound(qreal(rem) * value / UiMetrics::Viewport::NormalRem); };
-    const bool touch = QPointingDevice::primaryPointingDevice()->type() == QInputDevice::DeviceType::TouchScreen;
+    const bool touch = Interaction::coarsePointer();
     auto *flow = new CardFlow(this, px(counted ? T::IndexGap : T::Gap),
                               px(touch     ? T::TouchGap
                                  : counted ? T::IndexRowGap

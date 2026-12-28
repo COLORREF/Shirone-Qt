@@ -23,7 +23,10 @@ public:
 
     int pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const override;
 
-    static void drawArrow(QPainter *painter, const QRectF &arrowRect, Direction dir);
+    QRect subControlRect(ComplexControl control, const QStyleOptionComplex *option, SubControl subControl,
+                         const QWidget *widget) const override;
+    SubControl hitTestComplexControl(ComplexControl control, const QStyleOptionComplex *option, const QPoint &point,
+                                     const QWidget *widget) const override;
 };
 
 #endif // SHIRONE_QT_SCROLLBARSTYLE_H

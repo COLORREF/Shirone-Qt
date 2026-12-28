@@ -1,112 +1,16 @@
-//
-// Created by TX on 2026/6/25.
-// 移植自 QWidget-FancyUI /src/Fancy/Widgets/ScrollBar/
-//
-
 #include "ScrollBarStyle.h"
-
-#include <QPainter>
-#include <QPainterPath>
-#include <QScrollBar>
-#include <QStyleOptionComplex>
-
-#include "Core/Defs.h"
+#include "ScrollBar.h"
 #include "Core/Paltette/Palette.h"
+#include <QPainter>
+#include <QStyleOptionSlider>
 
-namespace Metrics = UiMetrics::ScrollBar;
-
-static QColor thumbColor()
-{
-    return Palette::instance()[ColorRole::ScrollbarBg];
-}
-
-// ══════════════════════════════════════════════
-//  ScrollBarStyle
-// ══════════════════════════════════════════════
+namespace M = UiMetrics::ScrollBar;
 
 ScrollBarStyle::ScrollBarStyle(QScrollBar *parent) :
     QProxyStyle(nullptr)
 {
     setParent(parent);
-    connect(&Palette::instance(), &Palette::appColorChange, parent, QOverload<>::of(&QWidget::update));
-    parent->setAttribute(Qt::WA_OpaquePaintEvent, false);
-}
-
-void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *painter,
-                                        const QWidget *widget) const
-{
-    if (control != CC_ScrollBar)
-    {
-        QProxyStyle::drawComplexControl(control, option, painter, widget);
-        return;
-    }
-
-    const auto *opt = qstyleoption_cast<const QStyleOptionSlider *>(option);
-    if (!opt)
-    {
-        QProxyStyle::drawComplexControl(control, option, painter, widget);
-        return;
-    }
-
-    const bool isHorizontal = (opt->orientation == Qt::Horizontal);
-
-    const QRectF sliderRect = subControlRect(control, option, SC_ScrollBarSlider, widget);
-    const QRectF grooveRect = subControlRect(control, option, SC_ScrollBarGroove, widget);
-    const QRectF rect = opt->rect;
-
-    const qreal center = isHorizontal ? sliderRect.center().y() : sliderRect.center().x();
-
-    const QRectF addArrowRect =
-        isHorizontal ? QRectF{grooveRect.topRight(), rect.bottomRight()}.adjusted(
-                           Metrics::LongInset, Metrics::CrossInset, -Metrics::ShortInset, -Metrics::CrossInset)
-                     : QRectF{grooveRect.bottomLeft(), rect.bottomRight()}.adjusted(
-                           Metrics::VerticalInset, Metrics::OuterInset, -Metrics::VerticalInset, -Metrics::InnerInset);
-    const QRectF subArrowRect =
-        isHorizontal
-            ? QRectF{rect.topLeft(), grooveRect.bottomLeft()}.adjusted(Metrics::ShortInset, Metrics::CrossInset,
-                                                                       -Metrics::LongInset, -Metrics::CrossInset)
-            : QRectF{rect.topLeft(), grooveRect.topRight()}.adjusted(Metrics::VerticalInset, Metrics::InnerInset,
-                                                                     -Metrics::VerticalInset, -Metrics::OuterInset);
-
-    // 滑块（两端各缩 1px，增大与箭头间距）
-    const QRectF slider = isHorizontal ? QRectF(sliderRect.left() + Metrics::EndInset, center - Metrics::CenterOffset,
-                                                sliderRect.width() - 2 * Metrics::EndInset, Metrics::Thickness)
-                                       : QRectF(center - Metrics::CenterOffset, sliderRect.top() + Metrics::EndInset,
-                                                Metrics::Thickness, sliderRect.height() - 2 * Metrics::EndInset);
-
-    const qreal sliderRadius = (isHorizontal ? slider.height() : slider.width()) / 2.0;
-
-    const auto drawArrows = [painter, &addArrowRect, &subArrowRect](const bool horizontal) {
-        if (horizontal)
-        {
-            drawArrow(painter, addArrowRect, Direction::Right);
-            drawArrow(painter, subArrowRect, Direction::Left);
-        }
-        else
-        {
-            drawArrow(painter, addArrowRect, Direction::Down);
-            drawArrow(painter, subArrowRect, Direction::Up);
-        }
-    };
-
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(Qt::NoPen);
-
-    // ── 轨道背景（直角） ──
-    {
-        painter->setBrush(Palette::instance()[ColorRole::PageBg]);
-    }
-    painter->drawRect(rect);
-
-    // ── 滑块 ──
-    painter->setBrush(thumbColor());
-    painter->drawRoundedRect(slider, sliderRadius, sliderRadius);
-
-    // ── 末端箭头 ──
-    drawArrows(isHorizontal);
-
-    painter->restore();
+    connect(&Palette::instance(), &Palette::appColorChange, parent, qOverload<>(&QWidget::update));
 }
 
 int ScrollBarStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
@@ -114,52 +18,77 @@ int ScrollBarStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, 
     switch (metric)
     {
         case PM_ScrollBarExtent:
-            return Metrics::Extent;
+        case PM_ScrollView_ScrollBarOverlap:
+            return M::Extent;
         case PM_ScrollBarSliderMin:
-            return Metrics::MinLength;
+            return M::MinLength;
         default:
-            break;
+            return QProxyStyle::pixelMetric(metric, option, widget);
     }
-    return QProxyStyle::pixelMetric(metric, option, widget);
 }
 
-void ScrollBarStyle::drawArrow(QPainter *painter, const QRectF &arrowRect, Direction dir)
+// 绘制和命中测试共用整条无箭头轨道，滑块视觉宽度变化不改变拖拽范围。
+QRect ScrollBarStyle::subControlRect(ComplexControl control, const QStyleOptionComplex *option, SubControl part,
+                                     const QWidget *widget) const
 {
-    QPainterPath path;
-    QPointF p1, p2, p3;
+    const auto *s = qstyleoption_cast<const QStyleOptionSlider *>(option);
+    if (control != CC_ScrollBar || !s)
+        return QProxyStyle::subControlRect(control, option, part, widget);
+    const bool h = s->orientation == Qt::Horizontal;
+    const int length = qMax(0, (h ? s->rect.width() : s->rect.height()) - 2 * M::TrackInset);
+    const auto axis = [&](int offset, int size) {
+        offset += M::TrackInset;
+        return h ? QRect(offset, 0, size, s->rect.height()) : QRect(0, offset, s->rect.width(), size);
+    };
+    if (part == SC_ScrollBarGroove)
+        return axis(0, length);
+    const int range = s->maximum - s->minimum;
+    const int thumb =
+        range ? qMin(length, qMax(M::MinLength, qRound(length * qreal(s->pageStep) / (range + s->pageStep)))) : length;
+    const int start = sliderPositionFromValue(s->minimum, s->maximum, s->sliderPosition, length - thumb, s->upsideDown);
+    if (part == SC_ScrollBarSlider)
+        return axis(start, thumb);
+    if (part == SC_ScrollBarSubPage)
+        return axis(0, start);
+    if (part == SC_ScrollBarAddPage)
+        return axis(start + thumb, length - start - thumb);
+    return {};
+}
 
-    switch (dir)
-    {
-        case Direction::Right:
-            p1 = arrowRect.topLeft();
-            p2 = arrowRect.bottomLeft();
-            p3 = QPointF(arrowRect.right(), arrowRect.center().y());
-            break;
-        case Direction::Left:
-            p1 = arrowRect.topRight();
-            p2 = arrowRect.bottomRight();
-            p3 = QPointF(arrowRect.left(), arrowRect.center().y());
-            break;
-        case Direction::Down:
-            p1 = arrowRect.topLeft();
-            p2 = arrowRect.topRight();
-            p3 = QPointF(arrowRect.center().x(), arrowRect.bottom());
-            break;
-        case Direction::Up:
-            p1 = arrowRect.bottomLeft();
-            p2 = arrowRect.bottomRight();
-            p3 = QPointF(arrowRect.center().x(), arrowRect.top());
-            break;
-        default:
-            return;
-    }
+QStyle::SubControl ScrollBarStyle::hitTestComplexControl(ComplexControl control, const QStyleOptionComplex *option,
+                                                         const QPoint &point, const QWidget *widget) const
+{
+    if (control != CC_ScrollBar)
+        return QProxyStyle::hitTestComplexControl(control, option, point, widget);
+    for (auto part: {SC_ScrollBarSlider, SC_ScrollBarSubPage, SC_ScrollBarAddPage})
+        if (subControlRect(control, option, part, widget).contains(point))
+            return part;
+    return SC_None;
+}
 
-    path.moveTo(p1);
-    path.lineTo(p2);
-    path.lineTo(p3);
-    path.closeSubpath();
-
-    const QColor arrowColor = thumbColor();
-    painter->fillPath(path, arrowColor);
-    painter->strokePath(path, QPen(arrowColor, Metrics::Stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *p,
+                                        const QWidget *widget) const
+{
+    const auto *bar = qobject_cast<const ScrollBar *>(widget);
+    if (control != CC_ScrollBar || !bar)
+        return QProxyStyle::drawComplexControl(control, option, p, widget);
+    const bool active = bar->underMouse() || bar->isSliderDown();
+    const int thickness = active ? M::ActiveThickness : M::IdleThickness;
+    auto color = Palette::instance()[ColorRole::ScrollbarBg];
+    if (active)
+        color.setAlphaF(bar->isSliderDown() ? M::PressAlpha : M::HoverAlpha);
+    color.setAlphaF(color.alphaF() * bar->opacity());
+    QRectF box = subControlRect(control, option, SC_ScrollBarSlider, widget);
+    const auto center = box.center();
+    if (bar->orientation() == Qt::Vertical)
+        box.setWidth(thickness);
+    else
+        box.setHeight(thickness);
+    box.moveCenter(center);
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    p->setPen(Qt::NoPen);
+    p->setBrush(color);
+    p->drawRoundedRect(box, thickness / 2., thickness / 2.);
+    p->restore();
 }

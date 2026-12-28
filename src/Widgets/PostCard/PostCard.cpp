@@ -1,5 +1,6 @@
 #include "Core/Defs.h"
 #include "PostCard.h"
+#include "Core/SizeManager/Interaction.h"
 #include "PostCover.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
@@ -132,8 +133,8 @@ public:
         const auto height = natural <= limit
                                 ? metrics.height()
                                 : metrics.boundingRect(QRectF(0, 0, width, 0), Qt::TextWrapAnywhere, text()).height();
-        return {width + Metrics::TagHorizontalSpace,
-                qMax(Metrics::MinTagHeight, qreal(qCeil(height) + Metrics::TagVerticalSpace))};
+        return {qMin(available, Interaction::target(width + Metrics::TagHorizontalSpace)),
+                qMax(Interaction::target(Metrics::MinTagHeight), qreal(qCeil(height) + Metrics::TagVerticalSpace))};
     }
 
 protected:
@@ -373,7 +374,7 @@ void PostCard::paintEvent(QPaintEvent *event)
     painter.setFont(UiFont::make(Metrics::MetaFont, Metrics::MetaWeight));
     for (const auto &item: layout.meta)
     {
-        const QRectF badge(item.rect.left(), item.rect.top(), side, side);
+        const QRectF badge(item.rect.left(), item.rect.center().y() - side / 2., side, side);
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);
         painter.drawRoundedRect(badge, Metrics::MetaRadius, Metrics::MetaRadius);
@@ -470,7 +471,7 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     const QFontMetricsF titleMetrics(result.title.font, this);
     for (const auto &line: result.title.lines)
         titleTextWidth = qMax(titleTextWidth, titleMetrics.horizontalAdvance(line));
-    const qreal titleHeight = qMax(Metrics::MinTitleHeight, result.title.rect.height());
+    const qreal titleHeight = qMax(Interaction::target(Metrics::MinTitleHeight), result.title.rect.height());
     const qreal center = y + titleHeight / 2;
     result.titleLink = QRectF(left, y, available, titleHeight);
     result.title.rect.moveTop(center - result.title.rect.height() / 2);
@@ -487,7 +488,7 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     const QFont metaFont = UiFont::make(Metrics::MetaFont, Metrics::MetaWeight);
     const QFontMetricsF metaMetrics(metaFont, this);
     const qreal side = grid ? Metrics::GridMetaBadge : Metrics::MetaBadge;
-    const qreal metaRowHeight = qMax(side, metaMetrics.height());
+    const qreal metaRowHeight = Interaction::target(qMax(side, metaMetrics.height()));
     const qreal metaOffset = side + Metrics::MetaGap;
     QList<MetaItem> items;
     if (!_data.date.isEmpty())
@@ -501,7 +502,9 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     qreal x = left;
     for (auto item: items)
     {
-        const qreal itemWidth = qMin(available, metaOffset + qCeil(metaMetrics.horizontalAdvance(item.text)));
+        const int textWidth = qCeil(metaMetrics.horizontalAdvance(item.text));
+        const qreal itemWidth = qMin(
+            available, metaOffset + (item.icon == SvgIcon::Kind::Book ? Interaction::target(textWidth) : textWidth));
         if (x > left && x + itemWidth > left + available)
         {
             x = left;
