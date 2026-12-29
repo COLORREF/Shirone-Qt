@@ -47,14 +47,14 @@ def video_block(kind, attrs):
         if not re.fullmatch(r"[A-Za-z0-9_-]{11}", key):
             return None
         source = "https://www.youtube.com/watch?v=" + key
-        player = f"https://www.youtube-nocookie.com/embed/{key}?rel=0&modestbranding=1&autoplay=1"
+        player = f"https://www.youtube-nocookie.com/embed/{key}?rel=0&modestbranding=1"
         label = "YouTube"
     elif kind == "bilibili":
         key, part = attrs.get("bvid", ""), attrs.get("p", "1")
         if not re.fullmatch(r"BV[1-9A-HJ-NP-Za-km-z]{10}", key) or not re.fullmatch(r"[1-9][0-9]{0,14}", part):
             return None
         source = f"https://www.bilibili.com/video/{key}?p={part}"
-        player = f"https://player.bilibili.com/player.html?bvid={key}&p={part}&high_quality=1&danmaku=0&autoplay=1"
+        player = f"https://player.bilibili.com/player.html?bvid={key}&p={part}&high_quality=1&danmaku=0"
         label = "Bilibili"
     elif kind == "acfun":
         key = attrs.get("acid", "").lower()

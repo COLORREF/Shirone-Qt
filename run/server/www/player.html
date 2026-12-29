@@ -10,6 +10,8 @@
         body { background: black; color: white; display: grid; place-items: center; font: 1rem system-ui; }
         iframe { display: block; }
         p { text-align: center; padding: 0 1rem; }
+        button { font: inherit; color: inherit; background: transparent; border: 1px solid;
+                 border-radius: 1.5rem; padding: .4rem 1rem; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -23,11 +25,16 @@
 
     function unavailable() {
         const message = document.createElement('p');
-        message.textContent = '无法加载视频，请通过上方的链接打开来源。';
-        document.body.replaceChildren(message);
+        message.textContent = '无法加载视频，可通过下方的链接打开来源。';
+        const retry = document.createElement('button');
+        retry.textContent = '重试';
+        retry.addEventListener('click', () => location.reload());
+        const panel = document.createElement('div');
+        panel.append(message, retry);
+        document.body.replaceChildren(panel);
     }
 
-    function createPlayer({provider, src, title}) {
+    function createPlayer({provider, src, title, autoplay = true}) {
         if (!src) return unavailable();
         const url = new URL(src, location.href);
         if (platforms[provider] !== url.origin) return unavailable();
@@ -36,7 +43,13 @@
             if (!('credentialless' in player)) return unavailable();
             player.credentialless = true;
         }
-        player.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+        // 旧文章的 src 可能带有 autoplay=1。由本次打开方式决定是否请求播放。
+        if (provider === 'youtube' || provider === 'bilibili') {
+            url.searchParams.set('autoplay', autoplay ? '1' : '0');
+        }
+        const permissions = 'fullscreen; picture-in-picture; encrypted-media';
+        player.allow = autoplay ? 'autoplay; ' + permissions : permissions;
+        player.referrerPolicy = 'strict-origin-when-cross-origin';
         player.allowFullscreen = true;
         player.title = title;
         player.addEventListener('error', unavailable, {once: true});
