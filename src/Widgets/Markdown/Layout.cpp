@@ -1,5 +1,6 @@
 #include "Layout.h"
 #include "MediaControls.h"
+#include "NotePopup.h"
 #include <QTimer>
 #include "CodeBlock.h"
 #include "TreeBlock.h"
@@ -30,6 +31,17 @@ namespace Markdown
             for (const auto valueSpan: node.data["spans"].toArray())
             {
                 const auto span = valueSpan.toObject();
+                if (const auto note = span["note"].toObject(); !note.isEmpty())
+                {
+                    auto *button = new NoteButton(view, style, note["label"].toString());
+                    button->hide();
+                    QObject::connect(button, &QAbstractButton::clicked, view, [this, button, note] {
+                        auto *popup = NotePopup::open(button, button->rect(), note, style);
+                        QObject::connect(popup, &NotePopup::linkActivated, view, &View::linkActivated);
+                    });
+                    node.buttons.append(button);
+                    continue;
+                }
                 if (!span["audio"].toBool())
                     continue;
                 const auto url = span["href"].toString();
@@ -39,7 +51,7 @@ namespace Markdown
                 QObject::connect(button, &QAbstractButton::clicked, view,
                                  [this, url] { emit view->audioRequested(url); });
                 speakers.insert(url, button);
-                node.speakers.append(button);
+                node.buttons.append(button);
             }
             if (type == "heading")
             {
@@ -218,10 +230,10 @@ namespace Markdown
         InlineText text(data["spans"].toArray(), style, level);
         text.layout(width);
         text.collectAnchors(anchors, y);
-        const auto frames = text.speakerFrames();
+        const auto frames = text.buttonFrames();
         for (int i = 0; i < frames.size(); ++i)
         {
-            auto *button = node.speakers[i];
+            auto *button = node.buttons[i];
             button->setGeometry(frames[i].translated(x, y));
             button->show();
             visible.insert(button);
@@ -237,13 +249,14 @@ namespace Markdown
         width = qMax(1, width);
         // 相邻块只保留较大外边距，容器首尾不额外留白。
         int previous = -1;
+        bool previousField = false;
         for (auto &node: nodes)
         {
             const auto &data = node.data;
             const auto type = data["type"].toString();
             int before = Gap, after = Gap;
             if (type == "paragraph" || type == "list")
-                before = after = compact ? Medium : qRound(ParagraphGap * style.rem);
+                before = after = style.body.gap ? style.body.gap : compact ? Medium : qRound(ParagraphGap * style.rem);
             if (type == "heading")
                 after = Small;
             if (type == "video" || type == "diagram" || type == "grid" || type == "admonition" || type == "collapse" ||
@@ -280,6 +293,10 @@ namespace Markdown
                 y = tabs(node, x, y, width);
             else if (type == "collapse")
                 y = collapse(node, x, y, width);
+            else if (type == "field-group")
+                y = fieldGroup(node, x, y, width);
+            else if (type == "field")
+                y = field(node, x, y, width, previousField);
             else if (type == "admonition")
                 y = admonition(node, x, y, width);
             else if (type == "rule")
@@ -299,6 +316,7 @@ namespace Markdown
                                     }});
                 y = bottom;
             }
+            previousField = type == "field";
         }
         return y;
     }

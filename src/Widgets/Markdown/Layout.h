@@ -7,11 +7,14 @@
 #include <QSet>
 #include <QPointer>
 
+class QAbstractButton;
+
 namespace Markdown
 {
     class MediaButton;
     class Gallery;
     class Lightbox;
+    class NotePopup;
 
     // 文档节点及子控件跨重排保留，文本位置、装饰和点击区域按当前宽度重新计算。
     class View::Layout
@@ -25,7 +28,7 @@ namespace Markdown
             QJsonObject data;
             QList<Node> children;
             QWidget *widget = nullptr;
-            QList<MediaButton *> speakers;
+            QList<QAbstractButton *> buttons;
             int selected = 0;
         };
         struct Paragraph
@@ -53,8 +56,11 @@ namespace Markdown
         void preview(Gallery *source, int index);
         QList<Gallery *> articleImages;
         QPointer<Lightbox> lightbox;
+        QPointer<NotePopup> note;
         int flow(QList<Node> &nodes, int x, int y, int width, bool compact = false);
         int paragraph(const Node &node, int x, int y, int width);
+        int fieldGroup(Node &node, int x, int y, int width);
+        int field(Node &node, int x, int y, int width, bool separated);
         int list(Node &node, int x, int y, int width);
         int admonition(Node &node, int x, int y, int width);
         int tabs(Node &node, int x, int y, int width);

@@ -2,6 +2,7 @@
 #include "Style.h"
 #include <QImage>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QTextLayout>
 #include <memory>
 
@@ -17,6 +18,7 @@ namespace Markdown
             QString href, tooltip, id;
             QColor marker;
             bool code, spoiler;
+            QJsonObject note;
         };
 
         InlineText(const QJsonArray &spans, const Style &style, int level = 0, bool cell = false, bool header = false);
@@ -28,7 +30,7 @@ namespace Markdown
         {
             return _text->text();
         }
-        QList<QRect> speakerFrames() const;
+        QList<QRect> buttonFrames() const;
         int height() const
         {
             return _height;
@@ -51,7 +53,7 @@ namespace Markdown
             QString source;
         };
         QList<Formula> _formulas;
-        QList<int> _speakers;
+        QList<int> _buttons;
         QList<Span> _spans;
         qreal _lineHeight;
         int _height = 0;
@@ -60,4 +62,5 @@ namespace Markdown
 
     QImage formulaImage(const QJsonObject &span, QColor color);
     QColor accent(const Style &style, const QString &kind);
+    void paintNoteMarker(QPainter &p, const Style &style, QPointF center);
 } // namespace Markdown

@@ -57,6 +57,7 @@ namespace Markdown
         void keyPressEvent(QKeyEvent *event) override;
 
     private:
+        friend class NotePopup;
         class Layout;
         std::unique_ptr<Layout> _layout;
     };

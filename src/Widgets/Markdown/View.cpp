@@ -1,6 +1,7 @@
 #include "Layout.h"
 #include "MediaControls.h"
 #include "Lightbox.h"
+#include "NotePopup.h"
 #include "CodeBlock.h"
 #include "TreeBlock.h"
 #include "Gallery.h"
@@ -27,7 +28,11 @@ namespace Markdown
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     }
 
-    View::~View() = default;
+    View::~View()
+    {
+        if (_layout->note)
+            _layout->note->close();
+    }
 
     void View::setPlatformVideoEmbedding(bool enabled)
     {
@@ -36,6 +41,9 @@ namespace Markdown
 
     void View::setBlocks(const QJsonArray &blocks)
     {
+        // 恢复焦点时注解入口仍需存在。
+        if (_layout->note)
+            _layout->note->close();
         if (_layout->lightbox)
             _layout->lightbox->close();
         emit playbackStopped();
@@ -56,6 +64,8 @@ namespace Markdown
         d.style = style;
         if (d.lightbox)
             d.lightbox->setStyle(style);
+        if (d.note)
+            d.note->setStyle(style);
         for (auto *tree: findChildren<TreeBlock *>(Qt::FindDirectChildrenOnly))
             tree->setStyle(style);
         for (auto *code: findChildren<CodeBlock *>(Qt::FindDirectChildrenOnly))
@@ -65,6 +75,8 @@ namespace Markdown
 
     void View::setDiagram(const QString &url, const QByteArray &svg)
     {
+        if (_layout->note)
+            _layout->note->content()->setDiagram(url, svg);
         for (auto *diagram: findChildren<Diagram *>())
             diagram->setDiagram(url, svg);
     }
@@ -94,6 +106,8 @@ namespace Markdown
 
     void View::setImage(const QString &url, const QImage &image, const QByteArray &animation)
     {
+        if (_layout->note)
+            _layout->note->content()->setImage(url, image, animation);
         if (_layout->lightbox)
             _layout->lightbox->setImage(url, image, animation);
         for (auto *card: findChildren<RepositoryCard *>())

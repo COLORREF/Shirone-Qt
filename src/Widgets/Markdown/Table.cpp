@@ -1,4 +1,5 @@
 #include "Table.h"
+#include "NotePopup.h"
 #include <QJsonObject>
 #include <QMouseEvent>
 #include <QPainter>
@@ -120,14 +121,21 @@ namespace Markdown
     void Table::mouseMoveEvent(QMouseEvent *event)
     {
         auto span = hit(event->pos());
-        setCursor(span && !span->href.isEmpty() ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        setCursor(span && (!span->href.isEmpty() || !span->note.isEmpty()) ? Qt::PointingHandCursor : Qt::ArrowCursor);
         setToolTip(span ? (span->tooltip.isEmpty() ? span->href : span->tooltip) : QString());
     }
 
     void Table::mouseReleaseEvent(QMouseEvent *event)
     {
         auto span = hit(event->pos());
-        if (span && event->button() == Qt::LeftButton && !span->href.isEmpty())
+        if (!span || event->button() != Qt::LeftButton)
+            return;
+        if (!span->note.isEmpty())
+        {
+            auto *popup = NotePopup::open(this, QRect(event->pos(), QSize(1, 1)), span->note, _style);
+            connect(popup, &NotePopup::linkActivated, this, &Table::linkActivated);
+        }
+        else if (!span->href.isEmpty())
             emit linkActivated(span->href);
     }
 

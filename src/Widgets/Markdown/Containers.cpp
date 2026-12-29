@@ -9,8 +9,11 @@ namespace Markdown
     int View::Layout::list(Node &node, int x, int y, int width)
     {
         const bool steps = node.data["steps"].toBool(), ordered = node.data["ordered"].toBool();
+        const bool annotations = node.data["annotations"].toBool();
         const auto title = node.data["title"].toString();
-        const int indent = steps ? 2 * Gap + Medium : qRound(ListIndent * style.rem);
+        const int normal = style.body.listIndent ? style.body.listIndent : qRound(ListIndent * style.rem);
+        const int indent = steps ? 2 * Gap + Medium : annotations ? Large : normal;
+        const int line = qRound(style.body.line * style.rem);
         if (!title.isEmpty())
         {
             const QJsonArray spans{QJsonObject{{"text", title}, {"bold", true}}};
@@ -26,14 +29,32 @@ namespace Markdown
             y = flow(item.children, x + indent, y, width - indent, true);
             if (steps)
                 y = qMax(y, top + 2 * Gap);
-            if (!last)
+            if (!last && annotations)
+            {
+                const QRect divider(x, y + Medium, width, 1);
+                decorations.append({divider, [this, divider](QPainter &p) { p.fillRect(divider, style.outline); }});
+                y += Medium * 2 + 1;
+            }
+            else if (!last && (steps || !style.body.listIndent))
                 y += steps ? Large : style.rem / 2;
             const QRect marker(x, top, indent, y - top);
             decorations.append({marker, [=, this](QPainter &p) {
                                     p.setFont(style.font);
                                     p.setPen(style.primary);
-                                    const int center = top + qRound(style.rem * Line / 2);
-                                    if (steps)
+                                    const int center = top + line / 2;
+                                    if (annotations)
+                                    {
+                                        const QRect counter(x, top, NoteSize, NoteSize);
+                                        p.setPen(Qt::NoPen);
+                                        p.setBrush(style.secondaryContainer);
+                                        p.drawEllipse(counter);
+                                        auto font = style.font;
+                                        font.setPixelSize(qRound(style.rem * LabelSmall));
+                                        p.setFont(font);
+                                        p.setPen(style.onSecondaryContainer);
+                                        p.drawText(counter, Qt::AlignCenter, QString::number(number));
+                                    }
+                                    else if (steps)
                                     {
                                         const QRect counter(x, top, Gap * 2, Gap * 2);
                                         p.setPen(Qt::NoPen);
@@ -54,8 +75,8 @@ namespace Markdown
                                             style.icon(p, Icon::Check, box, style.surface);
                                     }
                                     else if (ordered)
-                                        p.drawText(QRect(x, top, indent - Bar, qRound(Line * style.rem)),
-                                                   Qt::AlignRight | Qt::AlignVCenter, QString::number(number) + ".");
+                                        p.drawText(QRect(x, top, indent - Bar, line), Qt::AlignRight | Qt::AlignVCenter,
+                                                   QString::number(number) + ".");
                                     else
                                     {
                                         p.setPen(Qt::NoPen);

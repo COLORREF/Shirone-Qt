@@ -41,12 +41,31 @@ namespace Markdown
         return tinted;
     }
 
+    void paintNoteMarker(QPainter &p, const Style &style, QPointF center)
+    {
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing);
+        auto edge = style.secondary;
+        edge.setAlphaF(.32);
+        p.setPen(edge);
+        p.setBrush(style.secondaryContainer);
+        const qreal radius = (NoteSize - 1) / 2.;
+        p.drawEllipse(center, radius, radius);
+        auto font = style.font;
+        font.setPixelSize(qRound(style.rem * CaptionSize));
+        font.setWeight(QFont::Bold);
+        p.setFont(font);
+        p.setPen(style.onSecondaryContainer);
+        p.drawText(QRectF(center - QPointF(radius, radius), QSizeF(2 * radius, 2 * radius)), Qt::AlignCenter, "+");
+        p.restore();
+    }
+
     InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header) :
-        _lineHeight((cell ? 1.5 : HeadingLine[level]) * s.rem),
+        _lineHeight((cell ? 1.5 : level ? HeadingLine[level] : s.body.line) * s.rem),
         _cell(cell)
     {
         auto font = s.font;
-        font.setPixelSize(qRound(s.rem * (cell ? CodeSize : HeadingSize[level])));
+        font.setPixelSize(qRound(s.rem * (cell ? CodeSize : level ? HeadingSize[level] : s.body.size)));
         if (level || header)
             font.setWeight(level <= 2 && !header ? QFont::Bold : QFont::DemiBold);
         QString text;
@@ -55,6 +74,21 @@ namespace Markdown
         {
             const auto span = value.toObject();
             const int start = text.size();
+            if (const auto note = span["note"].toObject(); !note.isEmpty())
+            {
+                // 整个标记占一个不可拆分的字符，保留复制时的加号。
+                text += '+';
+                auto marker = font;
+                marker.setLetterSpacing(QFont::AbsoluteSpacing, NoteSize + Bar - QFontMetricsF(font).horizontalAdvance('+'));
+                QTextCharFormat format;
+                format.setFont(marker);
+                format.setForeground(Qt::transparent);
+                formats.append({start, 1, format});
+                _spans.append({start, start + 1, {}, {}, {}, {}, false, false, note});
+                if (!_cell)
+                    _buttons.append(start);
+                continue;
+            }
             const bool code = span["code"].toBool();
             if (code)
                 text += QChar(0x202f);
@@ -106,7 +140,7 @@ namespace Markdown
             if (audio)
             {
                 // 为可聚焦的行内按钮保留一个不可拆分的空位。
-                _speakers.append(end);
+                _buttons.append(end);
                 const QChar space(0x2007);
                 text += space;
                 auto buttonFont = font;
@@ -123,10 +157,10 @@ namespace Markdown
         _text->setCacheEnabled(true);
     }
 
-    QList<QRect> InlineText::speakerFrames() const
+    QList<QRect> InlineText::buttonFrames() const
     {
         QList<QRect> frames;
-        for (int index: _speakers)
+        for (int index: _buttons)
         {
             const auto line = _text->lineForTextPosition(index);
             const int x = qRound(line.cursorToX(index));
@@ -222,6 +256,13 @@ namespace Markdown
         QList<QTextLayout::FormatRange> selections;
         for (const auto &span: _spans)
         {
+            if (_cell && !span.note.isEmpty())
+            {
+                const auto line = _text->lineForTextPosition(span.start);
+                paintNoteMarker(p, s, {(line.cursorToX(span.start) + line.cursorToX(span.end)) / 2,
+                                       (line.lineNumber() + .5) * _lineHeight});
+                continue;
+            }
             const bool hover = hovered >= span.start && hovered < span.end;
             if (!span.code && !span.marker.isValid() && !span.spoiler && !(hover && !span.href.isEmpty()))
                 continue;
