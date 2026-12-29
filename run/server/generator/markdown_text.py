@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from .directives import directive_text
+
 _FENCE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
 _HTML_COMMENT = re.compile(r"(?s)<!--.*?-->")
 _MODULE_START = re.compile(r"(?m)^[ \t]*(?:import|export)\b")
@@ -137,6 +139,7 @@ def strip_markup(markdown: str) -> str:
     text = _strip_fenced_code(markdown)
     text = _HTML_COMMENT.sub(" ", text)
     text = _strip_mdx_modules(text)
+    text = directive_text(text)
     text = _IMAGE.sub(" ", text)
     text = _LINK.sub(r"\1", text)
     text = _HTML_TAG.sub(" ", text)

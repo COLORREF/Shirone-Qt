@@ -29,5 +29,5 @@
 {"type":"heading","level":3,"id":"2-local-directory-auto-import-code-tree","spans":[{"text":"2. Local Directory Auto-Import ("},{"text":"@[code-tree]","code":true},{"text":")"}]},
 {"type":"paragraph","spans":[{"text":"Point directly to any local directory path in the workspace to automatically scan and generate an interactive code tree at build time without manually copying file contents."}]},
 {"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"@[","fg":["#24292E","#E1E4E8"]},{"text":"code-tree title=\"Anime Utilities\" entry=\"status.ts\"","fg":["#032F62","#DBEDFF"],"underline":true},{"text":"](","fg":["#24292E","#E1E4E8"]},{"text":"/src/utils/anime","fg":["#24292E","#E1E4E8"],"underline":true},{"text":")","fg":["#24292E","#E1E4E8"]}]}]},
-{"type":"paragraph","spans":[{"text":"@"},{"href":"/src/config","text":"code-tree title=\"Site Configuration\" entry=\"siteConfig.ts\""}]}
+{"type":"paragraph","spans":[{"text":"Site Configuration","bold":true}]}
 ]}

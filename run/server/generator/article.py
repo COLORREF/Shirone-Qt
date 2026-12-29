@@ -8,7 +8,7 @@ from markdown_it.tree import SyntaxTreeNode
 
 from .article_links import link_style
 from .code_blocks import code_block
-from .markdown_extensions import container, make_parser, media_link, snippet
+from .markdown_extensions import container, make_parser, snippet
 
 _PARSER = make_parser()
 _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
@@ -96,6 +96,8 @@ class Article:
                     yield {"text": "\n"}
                 else:
                     yield from self.html_images(node.content)
+            elif kind == "directive":
+                yield {**style, **node.meta}
             elif kind == "footnote_ref":
                 index = node.meta["id"] + 1
                 ref = node.meta.get("subId", 0) + 1
@@ -122,10 +124,6 @@ class Article:
         return [{"text": item["alt"], **link_style(item)} if "alt" in item else item for item in self.inline(inline.children)]
 
     def paragraph(self, inline):
-        link = media_link(inline.content)
-        if link:
-            yield {"type": "paragraph", "spans": [link]}
-            return
         spans = []
         for item in self.inline(inline.children):
             if item.get("type") == "image":

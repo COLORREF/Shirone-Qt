@@ -458,6 +458,41 @@
       "destination": "www/Images/albums/AcgExample/09.webp",
       "bytes": 175264,
       "sha256": "c3fb4e2df6eb38ef625624abe81c2ed0a69c40eed7db0dcc38d2dfb880030c3d"
+    },
+    {
+      "source": "public/assets/audio/Baka.wav",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/assets/audio/Baka.wav",
+      "bytes": 89322,
+      "sha256": "d88737f1cfb7589c41bb3aed7e728a07c110608024c467db8a901bb9edd4adb2"
+    },
+    {
+      "source": "public/assets/audio/Ciallo.wav",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/assets/audio/Ciallo.wav",
+      "bytes": 184398,
+      "sha256": "2ece5fd418a689008dd94257ca48c76ddf4ef0fe33c2b0f3b3c76f5b792209a2"
+    },
+    {
+      "source": "public/assets/audio/Ehe.wav",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/assets/audio/Ehe.wav",
+      "bytes": 102700,
+      "sha256": "44456c9d6cd049263d4312ebdd9f9a7db43a9cc990960c68a3e678c5435aa039"
+    },
+    {
+      "source": "public/assets/audio/Imoi.wav",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/assets/audio/Imoi.wav",
+      "bytes": 164740,
+      "sha256": "948fca1b5663a7311bf338636ccbdf5c6698430f5d757f15d887e8617f418e67"
+    },
+    {
+      "source": "public/assets/audio/Zako.wav",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/assets/audio/Zako.wav",
+      "bytes": 345404,
+      "sha256": "cc3711a13f097a09bda4cccb4c636a943fdeb7bca106e702c7afc36eda9c885f"
     }
   ]
 }

@@ -9,10 +9,11 @@ from markdown_it.rules_inline import StateInline
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.gfm import gfm_plugin
 
+from .directives import attributes, directive
 from .markdown_text import visible_text
 
 _CONTAINERS = ("note", "info", "tip", "important", "warning", "caution", "details",
-               "grid", "steps", "collapse", "tabs", "code-tree", "file-tree")
+               "grid", "steps", "collapse", "tabs", "code-tree", "file-tree", "field-group", "field")
 _CONTAINER = re.compile(r"^\s*(" + "|".join(_CONTAINERS) + r")(?=[\s#{\[]|$)")
 _MARKER = re.compile(r"==([^\n]+?)==(?:\{\.(primary|secondary|tertiary|error|tip)})?")
 _DEFINITION = re.compile(r"(?:\*\[([\w.+-]+)]|\[\+([\w-]+)]):[ \t]*(.*)")
@@ -72,6 +73,7 @@ def make_parser():
     md = MarkdownIt("commonmark").use(gfm_plugin, dollarmath=True)
     md.use(container_plugin, "shirone", validate=lambda info, _: _CONTAINER.match(info))
     md.block.ruler.before("reference", "notes", _definition)
+    md.inline.ruler.before("emphasis", "directive", directive)
     md.inline.ruler.before("emphasis", "highlight", _emphasis)
     return md
 
@@ -96,15 +98,9 @@ def snippet(comment, directory):
     return "".join(lines[int(first or 1) - 1:int(last or len(lines))])
 
 
-def _attributes(spec):
-    return {k: value.strip("\"'") for k, value in re.findall(
-        r"""([\w-]+)=("[^"]*"|'[^']*'|[^\s}]+)""", spec
-    )}
-
-
 def _code_tree_path(block):
     # 标签页在批量高亮前构建。文件路径可以来自围栏标题或首行文件名注释。
-    attrs = _attributes(block["meta"])
+    attrs = attributes(block["meta"])
     if attrs.get("frame") == "none":
         return None
     if "title" in attrs:
@@ -161,7 +157,7 @@ def _tabs(blocks, spec):
 def container(info, blocks):
     kind = _CONTAINER.match(info)[1]
     spec = info.strip()[len(kind):].strip()
-    attrs = _attributes(spec)
+    attrs = attributes(spec)
     title = attrs.get("title") or visible_text(spec.split("{", 1)[0].strip("[]"))
     if kind == "grid":
         if blocks and all(block["type"] == "image" for block in blocks):
@@ -186,24 +182,15 @@ def container(info, blocks):
                 {"title": path, "value": path, "blocks": [block],
                  "open": path == attrs.get("entry")} for path, block in zip(paths, blocks)
             ]}]
-    elif kind == "file-tree":
+    elif kind == "field-group":
+        return blocks
+    elif kind in ("file-tree", "field"):
+        if kind == "field" and blocks:
+            for span in blocks[0].get("spans", []):
+                if not span.get("code"):
+                    span["text"] = re.sub(r"^@(type|default|required|optional|deprecated)\b", r"\1", span["text"])
         if title:
             return [{"type": "paragraph", "spans": [{"text": title, "bold": True}]}, *blocks]
     else:
         return [{"type": "admonition", "kind": kind, "title": title, "blocks": blocks}]
     return blocks
-
-
-def media_link(text):
-    match = re.fullmatch(r"::(\w+)\{(.*)}", text)
-    if match:
-        attrs = _attributes(match[2])
-        key, prefix = {
-            "github": ("repo", "https://github.com/"),
-            "youtube": ("id", "https://www.youtube.com/watch?v="),
-            "bilibili": ("bvid", "https://www.bilibili.com/video/"),
-            "acfun": ("acid", "https://www.acfun.cn/v/"),
-            "artplayer": ("src", ""),
-        }.get(match[1], ("", ""))
-        if key and key in attrs and (prefix or attrs[key].startswith("https://")):
-            return {"text": attrs.get("title") or attrs[key], "href": prefix + attrs[key]}

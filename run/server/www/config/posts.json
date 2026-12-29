@@ -15,7 +15,7 @@
       "Shirone"
     ],
     "series_id": null,
-    "word_count": 636,
+    "word_count": 634,
     "pinned": true,
     "encrypted": false,
     "cover_url": "Images/Posts/guide/cover.jpeg?v=668a01659f6b",
@@ -58,11 +58,11 @@
       "Theme"
     ],
     "series_id": "markdown-syntax-guide",
-    "word_count": 481,
+    "word_count": 463,
     "pinned": true,
     "encrypted": false,
     "cover_url": null,
-    "body_url": "config/articles/post-1f8d9047b83c6730.json?v=928059edd96e"
+    "body_url": "config/articles/post-1f8d9047b83c6730.json?v=6ff7c3b3f229"
   },
   {
     "id": "audio-reader",
@@ -77,11 +77,11 @@
       "Example"
     ],
     "series_id": "media-embeds",
-    "word_count": 166,
+    "word_count": 131,
     "pinned": false,
     "encrypted": false,
     "cover_url": null,
-    "body_url": "config/articles/post-4f15d8dc90432936.json?v=a655833ffed5"
+    "body_url": "config/articles/post-4f15d8dc90432936.json?v=efa300c9aaf6"
   },
   {
     "id": "collapse-panels",
@@ -286,7 +286,7 @@
       "Svelte"
     ],
     "series_id": null,
-    "word_count": 570,
+    "word_count": 568,
     "pinned": false,
     "encrypted": false,
     "cover_url": null,
@@ -307,7 +307,7 @@
       "Markdown"
     ],
     "series_id": null,
-    "word_count": 1337,
+    "word_count": 1236,
     "pinned": false,
     "encrypted": false,
     "cover_url": null,
@@ -349,7 +349,7 @@
       "Markdown"
     ],
     "series_id": "markdown-syntax-guide",
-    "word_count": 228,
+    "word_count": 226,
     "pinned": false,
     "encrypted": false,
     "cover_url": null,
@@ -408,10 +408,10 @@
       "Video"
     ],
     "series_id": "media-embeds",
-    "word_count": 55,
+    "word_count": 29,
     "pinned": false,
     "encrypted": false,
     "cover_url": null,
-    "body_url": "config/articles/post-0cab1c9617404faf.json?v=da262662907f"
+    "body_url": "config/articles/post-0cab1c9617404faf.json?v=f724ae0c751e"
   }
 ]

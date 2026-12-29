@@ -4,7 +4,7 @@
 {"type":"heading","level":2,"id":"youtube","spans":[{"text":"YouTube"}]},
 {"type":"paragraph","spans":[{"text":"YouTube video","href":"https://www.youtube.com/watch?v=5gIf0_xpFPI"}]},
 {"type":"heading","level":2,"id":"bilibili","spans":[{"text":"Bilibili"}]},
-{"type":"paragraph","spans":[{"text":"Bilibili video","href":"https://www.bilibili.com/video/BV1fK4y1s7Qf"}]},
+{"type":"paragraph","spans":[{"text":"Bilibili video","href":"https://www.bilibili.com/video/BV1fK4y1s7Qf?p=1"}]},
 {"type":"heading","level":2,"id":"acfun","spans":[{"text":"AcFun"}]},
 {"type":"paragraph","spans":[{"text":"AcFun video","href":"https://www.acfun.cn/v/ac48649632"}]},
 {"type":"heading","level":2,"id":"artplayer","spans":[{"text":"ArtPlayer"}]},
