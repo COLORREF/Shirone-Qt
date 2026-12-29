@@ -7,7 +7,7 @@ from .article_links import link_style
 _DIRECTIVE = re.compile(
     r'::(?P<block>[\w-]+)\{(?P<args>[^{}\n]*)}'
     r'|:(?P<inline>[\w-]+)\[(?P<label>[^]\n]*)]\{(?P<options>[^{}\n]*)}'
-    r'|@\[code-tree(?P<tree>(?:\s+[^]\n]*)?)]\([^)\n]*\)'
+    r'|(?:@\[|\[@)code-tree(?P<tree>(?:\s+[^]\n]*)?)]\((?P<dir>[^)\n]+)\)'
 )
 _TARGET_KEYS = {"youtube": "id", "bilibili": "bvid", "acfun": "acid", "artplayer": "src"}
 # 官网首页或应用清单公布的图标。导出时只写入地址，不下载图片。
@@ -113,9 +113,15 @@ def repository_name(attrs):
 def embed(text):
     """解析单行卡片，句中、标题和表格内仍然使用链接。"""
     match = _DIRECTIVE.fullmatch(text.strip())
-    if not match or not match["block"]:
+    if not match:
+        return None
+    if match["tree"] is not None:
+        return {"type": "code-tree", "attrs": {**attributes(match["tree"]), "dir": match["dir"]}}
+    if not match["block"]:
         return None
     attrs = attributes(match["args"])
+    if match["block"] == "code-tree" and attrs.get("dir"):
+        return {"type": "code-tree", "attrs": attrs}
     if match["block"] == "github" and (repo := repository_name(attrs)):
         return {"type": "github", "repo": repo}
     return video_block(match["block"], attrs)
@@ -125,7 +131,7 @@ def embed_rule(state, start, end, silent):
     if state.is_code_block(start):
         return False
     line = state.src[state.bMarks[start] + state.tShift[start]:state.eMarks[start]]
-    if not line.startswith("::") or not (block := embed(line)):
+    if not line.startswith(("::", "@[", "[@")) or not (block := embed(line)):
         return False
     if not silent:
         token = state.push("embed", "", 0)

@@ -8,6 +8,7 @@ from markdown_it.tree import SyntaxTreeNode
 from .article_links import link_style
 from .html_content import HtmlContent, mdx_text
 from .code_blocks import code_block
+from .trees import code_tree, terminal_tree
 from .markdown_extensions import container, make_parser, snippet
 
 _PARSER = make_parser()
@@ -20,8 +21,9 @@ def _plain(spans):
 
 
 class Article:
-    def __init__(self, image, snippets, directory=""):
+    def __init__(self, image, snippets, directory="", *, tree_root=None):
         self.directory = directory
+        self.tree_root = tree_root
         self.image = image
         self.snippets = snippets
         self.headings = set()
@@ -42,6 +44,15 @@ class Article:
                      for t in sorted(self.notes, key=len, reverse=True)]
             self.note_pattern = re.compile("(" + "|".join(terms) + ")")
         return {"blocks": self.blocks(root.children)}
+
+    def annotation(self, key):
+        # 注解与正文共用块格式，单独的解析环境避免定义引用自身。
+        items = [Article(self.image, None, self.directory, tree_root=self.tree_root).parse(text, mdx=self.mdx)
+                 for text in self.notes[key]]
+        blocks = items[0]["blocks"] if len(items) == 1 else [
+            {"type": "list", "annotations": True, "ordered": True, "items": items}
+        ]
+        return {"label": key[2:-1], "blocks": blocks}
 
     def heading_id(self, spans, preferred=None):
         base = preferred or re.sub(r"[^\w -]", "", _plain(spans).lower()).replace(" ", "-") or "section"
@@ -95,9 +106,10 @@ class Article:
                     yield {**style, "text": text}
                     continue
                 for part in self.note_pattern.split(text):
-                    if part in self.notes:
-                        yield {**style, "text": "ⓘ" if part.startswith("[+") else part,
-                               "tooltip": self.notes[part]}
+                    if part in self.notes and part.startswith("[+"):
+                        yield {**style, "text": "+", "note": self.annotation(part)}
+                    elif part in self.notes:
+                        yield {**style, "text": part, "tooltip": self.notes[part]}
                     elif part:
                         yield {**style, "text": part}
 
@@ -135,7 +147,10 @@ class Article:
         if kind == "paragraph":
             yield from self.paragraph(node[0])
         elif kind == "embed":
-            yield node.meta
+            if node.meta["type"] == "code-tree":
+                yield from code_tree(node.meta["attrs"], [], self.tree_root)
+            else:
+                yield node.meta
         elif kind == "heading":
             spans = self.spans(node[0])
             yield {"type": "heading", "level": int(node.tag[1]), "id": self.heading_id(spans), "spans": spans}
@@ -145,7 +160,8 @@ class Article:
             if node.info.strip() == "mermaid":
                 yield {"type": "diagram", "mermaid": node.content}
             else:
-                yield code_block(node.info, node.content)
+                block = code_block(node.info, node.content)
+                yield terminal_tree(block) if block["language"] == "file-tree" else block
         elif kind == "math_block":
             yield {"type": "equation", "text": node.content.strip(), "formula": True}
         elif kind == "blockquote":
@@ -154,7 +170,7 @@ class Article:
             yield {"type": "admonition", "kind": node.meta["kind"].lower(), "title": "",
                    "blocks": self.blocks(node[1:])}
         elif kind == "container_shirone":
-            yield from container(node.info, self.blocks(node.children))
+            yield from container(node, self.blocks, self.tree_root)
         elif kind in ("bullet_list", "ordered_list"):
             items = []
             for item in node.children:
@@ -189,7 +205,7 @@ class Article:
         elif kind == "html_block":
             if self.snippets and (text := snippet(node.content, self.snippets)):
                 # 片段不再递归包含文件，但标题仍需与当前文章共享锚点。
-                child = Article(self.image, None, self.directory)
+                child = Article(self.image, None, self.directory, tree_root=self.tree_root)
                 child.headings = self.headings
                 yield from child.parse(text)["blocks"]
             else:

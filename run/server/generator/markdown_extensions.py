@@ -11,11 +11,13 @@ from mdit_py_plugins.gfm import gfm_plugin
 
 from .directives import attributes, directive, embed_rule
 from .markdown_text import visible_text
+from .trees import code_tree, file_tree
 
 _ADMONITIONS = {"note", "info", "tip", "important", "warning", "caution", "details"}
 _CONTAINER = re.compile(r"^\s*([a-zA-Z][\w-]*)(?=[\s#{\[]|$)")
 _MARKER = re.compile(r"==([^\n]+?)==(?:\{\.(primary|secondary|tertiary|error|tip)})?")
-_DEFINITION = re.compile(r"(?:\*\[([\w.+-]+)]|\[\+([\w-]+)]):[ \t]*(.*)")
+_DEFINITION = re.compile(r'(?:\*\[([\w.+-]+)]|\[\+([^]\s"{}=]+)]):[ \t]*(.*)')
+_FIELD_TAG = re.compile(r"@(name|type|default|required|optional|deprecated|description)(?:\s+(.+))?", re.I)
 _INCLUDE = re.compile(r"<!--\s*@include:\s*(?:src/content/)?snippets/([^#{}]+\.md)"
                       r"(?:#([\w-]+)|\{(\d{0,8})-(\d{0,8})})?\s*-->")
 
@@ -26,21 +28,29 @@ def _definition(state: StateBlock, start: int, end: int, silent: bool) -> bool:
     match = _DEFINITION.fullmatch(line)
     if not match:
         return False
-    if silent:
-        return True
     term, label, text = match.groups()
-    notes = state.env.setdefault("notes", {})
     line_no = start + 1
     if term:
-        if not text or term in notes:
+        if not text or term in state.env.get("notes", {}):
             return False
-        notes[term] = text
+        if silent:
+            return True
+        state.env.setdefault("notes", {})[term] = text
     else:
-        while line_no < end and (state.tShift[line_no] >= 2 or state.isEmpty(line_no)):
-            text += "\n" + state.src[state.bMarks[line_no]:state.eMarks[line_no]]
+        # 只移除定义自身的缩进，保留列表、段落和围栏代码内部的相对缩进。
+        lines = [text]
+        while line_no < end:
+            line = state.src[state.bMarks[line_no]:state.eMarks[line_no]]
+            if line.strip() and not line.startswith(("  ", "\t")):
+                break
+            lines.append(line[1:] if line.startswith("\t") else line[2:])
             line_no += 1
-        key = f"[+{label}]"
-        notes[key] = (notes.get(key, "") + "\n" + visible_text(text)).strip()
+        body = "\n".join(lines).strip("\n")
+        if not body.strip():
+            return False
+        if silent:
+            return True
+        state.env.setdefault("notes", {}).setdefault(f"[+{label}]", []).append(body)
     state.line = line_no
     return True
 
@@ -71,7 +81,7 @@ def _emphasis(state: StateInline, silent: bool) -> bool:
 def make_parser():
     md = MarkdownIt("commonmark").use(gfm_plugin, dollarmath=True)
     md.use(container_plugin, "shirone", validate=lambda info, _: _CONTAINER.match(info))
-    md.block.ruler.before("reference", "notes", _definition)
+    md.block.ruler.before("reference", "notes", _definition, {"alt": ["paragraph"]})
     md.block.ruler.before("paragraph", "embed", embed_rule, {"alt": ["paragraph"]})
     md.inline.ruler.before("emphasis", "directive", directive)
     md.inline.ruler.before("emphasis", "highlight", _emphasis)
@@ -98,16 +108,25 @@ def snippet(comment, directory):
     return "".join(lines[int(first or 1) - 1:int(last or len(lines))])
 
 
-def _code_tree_path(block):
-    # 标签页在批量高亮前构建。文件路径可以来自围栏标题或首行文件名注释。
-    attrs = attributes(block["meta"])
-    if attrs.get("frame") == "none":
-        return None
-    if "title" in attrs:
-        return attrs["title"]
-    first = block["code"].partition("\n")[0]
-    if match := re.fullmatch(r"(?:<!--|//|#|/\*)\s*([\w./-]+\.\w+)\s*(?:-->|\*/)?", first):
-        return match[1]
+def _field(spec, nodes, render):
+    """在行内解析合并软换行前提取元数据，其他段落按普通 Markdown 处理。"""
+    name = attributes(spec).get("name") or spec.split("{", 1)[0].strip("[] ")
+    meta, body = {}, []
+    for child in nodes:
+        lines = child[0].content.splitlines() if child.type == "paragraph" else []
+        tags = [_FIELD_TAG.fullmatch(line.strip()) for line in lines]
+        if not tags or not all(tags):
+            body.append(child)
+            continue
+        for tag in tags:
+            key = tag[1].lower()
+            meta[key] = (tag[2] or "").strip("`")
+    status = next((tag for tag in ("required", "optional", "deprecated") if tag in meta), "")
+    blocks = render(body)
+    if meta.get("description"):
+        blocks.insert(0, {"type": "paragraph", "spans": [{"text": meta["description"]}]})
+    return {"type": "field", "name": meta.get("name") or name, "status": status,
+            "value_type": meta.get("type", ""), "default": meta.get("default", ""), "blocks": blocks}
 
 
 def _grid(attrs, images):
@@ -154,9 +173,12 @@ def _tabs(blocks, spec):
         return {"type": "tabs", "id": spec.removeprefix("#"), "items": items}
 
 
-def container(info, blocks):
-    kind = _CONTAINER.match(info)[1]
-    spec = info.strip()[len(kind):].strip()
+def container(node, render, tree_root=None):
+    kind = _CONTAINER.match(node.info)[1]
+    spec = node.info.strip()[len(kind):].strip()
+    if kind.lower() == "field":
+        return [_field(spec, node.children, render)]
+    blocks = render(node.children)
     attrs = attributes(spec)
     title = attrs.get("title") or visible_text(spec.split("{", 1)[0].strip("[]"))
     if kind == "grid":
@@ -173,25 +195,15 @@ def container(info, blocks):
     elif kind == "tabs":
         if group := _tabs(blocks, spec):
             return [group]
+    elif kind == "file-tree":
+        if len(blocks) == 1 and blocks[0]["type"] == "list":
+            return [file_tree(attrs, blocks[0]["items"])]
     elif kind == "code-tree":
-        if blocks and all(block["type"] == "code" for block in blocks):
-            paths = [_code_tree_path(block) for block in blocks]
-            if not all(paths):
-                return blocks
-            return [{"type": "tabs", "id": "", "items": [
-                {"title": path, "value": path, "blocks": [block],
-                 "open": path == attrs.get("entry")} for path, block in zip(paths, blocks)
-            ]}]
-    elif kind == "field-group":
-        return blocks
+        return code_tree(attrs, blocks, tree_root)
+    elif kind.lower() == "field-group":
+        return [{"type": "field-group", "blocks": blocks}]
     elif kind in _ADMONITIONS:
         return [{"type": "admonition", "kind": kind, "title": title, "blocks": blocks}]
-    else:
-        # 目录、字段和未实现的容器保留标题及已解析的正文。
-        if kind == "field" and blocks:
-            for span in blocks[0].get("spans", []):
-                if not span.get("code"):
-                    span["text"] = re.sub(r"^@(type|default|required|optional|deprecated)\b", r"\1", span["text"])
-        if title:
-            return [{"type": "paragraph", "spans": [{"text": title, "bold": True}]}, *blocks]
+    elif title:
+        return [{"type": "paragraph", "spans": [{"text": title, "bold": True}]}, *blocks]
     return blocks

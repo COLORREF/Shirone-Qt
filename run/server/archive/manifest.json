@@ -493,6 +493,27 @@
       "destination": "www/assets/audio/Zako.wav",
       "bytes": 345404,
       "sha256": "cc3711a13f097a09bda4cccb4c636a943fdeb7bca106e702c7afc36eda9c885f"
+    },
+    {
+      "source": "src/config/aboutConfig.ts",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "content/code-trees/src/config/aboutConfig.ts",
+      "bytes": 253,
+      "sha256": "a4c56ea3fb6ea05ccb8a7769fb9971eb8a30ebc879a95e97bcb0920e25f28b52"
+    },
+    {
+      "source": "src/config/albumsConfig.ts",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "content/code-trees/src/config/albumsConfig.ts",
+      "bytes": 266,
+      "sha256": "3f5cb9c5a42613d5b466a63ef0869b2f3ccc40a8e54d72b4ea1c81f337ad58bd"
+    },
+    {
+      "source": "src/config/siteConfig.ts",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "content/code-trees/src/config/siteConfig.ts",
+      "bytes": 7848,
+      "sha256": "25b7b8f6e5333f797b64a4f9e2efac9a4955c2108eb242a50dc76f81f1f9f5ee"
     }
   ]
 }

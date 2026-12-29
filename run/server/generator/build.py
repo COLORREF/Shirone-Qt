@@ -183,7 +183,8 @@ def prepare(source: Path, output: Path, config, now=None):
         if not encrypted:
             mdx = path.suffix.lower() == ".mdx"
             markdown = strip_mdx_preamble(body) if mdx else body
-            article = Article(resolve, source / "snippets", relative.parent.as_posix()).parse(markdown, mdx=mdx)
+            parser = Article(resolve, source / "snippets", relative.parent.as_posix(), tree_root=source / "code-trees")
+            article = parser.parse(markdown, mdx=mdx)
             if cover_url:
                 article["cover"] = {**resolve(cover), "alt": str(meta["title"])}
             name = "articles/" + identifier("post", post_id)
