@@ -10,6 +10,12 @@ _DIRECTIVE = re.compile(
     r'|@\[code-tree(?P<tree>(?:\s+[^]\n]*)?)]\([^)\n]*\)'
 )
 _TARGET_KEYS = {"youtube": "id", "bilibili": "bvid", "acfun": "acid", "artplayer": "src"}
+# 官网首页或应用清单公布的图标。导出时只写入地址，不下载图片。
+_VIDEO_LOGOS = {
+    "youtube": "https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png",
+    "bilibili": "https://i0.hdslb.com/bfs/static/jinkela/long/images/favicon.ico",
+    "acfun": "https://cdn.aixifan.com/ico/favicon.ico",
+}
 
 
 def attributes(spec):
@@ -70,8 +76,11 @@ def video_block(kind, attrs):
         label = urlsplit(source).hostname or "视频源"
     else:
         return None
-    return {"type": "video", "title": title or label, "provider": kind, "label": label,
-            "href": source, "src": player, "preload": preload}
+    block = {"type": "video", "title": title or label, "provider": kind, "label": label,
+             "href": source, "src": player, "preload": preload}
+    if kind in _VIDEO_LOGOS:
+        block["logo_url"] = _VIDEO_LOGOS[kind]
+    return block
 
 
 def html_video(tag, src, attrs):
