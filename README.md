@@ -55,7 +55,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - Python 部署前导出首页各部分独立 JSON、公开文章摘要及统计
 - 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片，`NetworkManager` 负责异步下载。`ContentWidget` 协调首页分页和归档导航，`ArchivePage` 展示分组卡片和分类、系列、标签索引，`CalendarCard` 从日历计数生成年度热力图，按发布日期关联文章摘要
 - 首页控件由数据驱动：分类栏筛选、文章分页、日历切月、统计/分类/系列/标签/公告/音乐/资料卡动态更新
-- [Markdown 阅读](docs/markdown.md)支持按需加载 GitHub 仓库信息、行内语音及视频播放。正文语音和直链视频统一使用 Qt Multimedia。YouTube、Bilibili 和 AcFun 支持在正文内播放，设置 `preload="auto"` 可在接近视口时显示平台封面。WASM 使用 iframe，Windows 可选用 Qt WebView（Qt 6.11 及以上）。见 [WASM 补丁与实测](docs/wasm.md#正文音视频)
+- [Markdown 阅读](docs/markdown.md)支持按需加载 GitHub 仓库信息、行内语音及视频播放。正文语音和直链视频统一使用 Qt Multimedia。桌面端点击 YouTube、Bilibili 和 AcFun 卡片后，系统默认浏览器会打开视频原页。WASM 支持正文内嵌播放和封面预加载。见 [WASM 补丁与实测](docs/wasm.md#正文音视频)
 - Windows 桌面端与 WebAssembly 运行路径的基础适配
 
 计划中：
