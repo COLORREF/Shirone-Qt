@@ -51,6 +51,7 @@ private:
     void refreshStyle();
     void loadBody();
     void openLink(const QString &href);
+    void copyLink(const QString &anchor = {}) const;
     void scrollToAnchor(const QString &anchor);
     void showMessage(const QString &message, bool retry = false);
 

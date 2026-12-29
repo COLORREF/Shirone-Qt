@@ -102,6 +102,18 @@ namespace Markdown
         return _layout->blockTops.value(index);
     }
 
+    int View::revealAnchor(const QString &id)
+    {
+        if (!id.isEmpty() && !_layout->anchors.contains(id))
+            for (auto &node: _layout->roots)
+                if (_layout->reveal(node, id))
+                {
+                    _layout->reflow();
+                    break;
+                }
+        return anchorY(id);
+    }
+
     int View::anchorY(const QString &id) const
     {
         return _layout->anchors.value(id, -1);

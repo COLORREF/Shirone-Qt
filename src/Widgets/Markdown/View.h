@@ -21,11 +21,13 @@ namespace Markdown
         int blockAt(int y) const;
         int blockTop(int index) const;
         int anchorY(const QString &id) const;
+        int revealAnchor(const QString &id);
 
     signals:
         void diagramRequested(const QString &url);
         void imageRequested(const QString &url);
         void linkActivated(const QString &href);
+        void anchorCopyRequested(const QString &id);
         void layoutChanged();
 
     protected:

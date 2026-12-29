@@ -14,7 +14,7 @@ namespace Markdown
         struct Span
         {
             int start, end;
-            QString href, tooltip;
+            QString href, tooltip, id;
             QColor marker;
             bool code, spoiler;
         };
@@ -36,6 +36,7 @@ namespace Markdown
         {
             return qCeil(_text->maximumWidth());
         }
+        void collectAnchors(QHash<QString, int> &anchors, int top) const;
         void reveal(int position);
         void restoreFormulas(QString &text, int offset) const;
 

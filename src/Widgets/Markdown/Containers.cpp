@@ -131,6 +131,39 @@ namespace Markdown
         return bottom;
     }
 
+    // 按需展开目标所在的路径，目录滚动跟踪只读取已有坐标。
+    bool View::Layout::reveal(Node &node, const QString &id)
+    {
+        if (node.data["id"] == id && node.data["type"] != "tabs")
+            return true;
+        for (const auto span: node.data["spans"].toArray())
+            if (span.toObject()["id"] == id)
+                return true;
+        for (int i = 0; i < node.children.size(); ++i)
+        {
+            auto &child = node.children[i];
+            if (!reveal(child, id))
+                continue;
+            if (node.data["type"] == "tabs")
+            {
+                node.selected = i;
+                if (const auto group = node.data["id"].toString(); !group.isEmpty())
+                    tabValues.insert(group, child.data["value"].toString());
+            }
+            else if (node.data["type"] == "collapse")
+            {
+                if (node.data["accordion"].toBool())
+                    for (auto &other: node.children)
+                        other.selected = false;
+                child.selected = true;
+            }
+            else if (node.data["kind"] == "details")
+                node.selected = true;
+            return true;
+        }
+        return false;
+    }
+
     int View::Layout::collapse(Node &node, int x, int y, int width)
     {
         const int top = y, layer = decorations.size();

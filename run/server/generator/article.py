@@ -41,6 +41,11 @@ class Article:
     def parse(self, body):
         env = {}
         root = SyntaxTreeNode(_PARSER.parse(body, env))
+        self.footnotes = env.get("footnotes", {}).get("list", {})
+        for key, note in self.footnotes.items():
+            self.headings.add(f"fn-{key + 1}")
+            for ref in range(note.get("count", 1)):
+                self.headings.add(f"fnref-{key + 1}-{ref + 1}")
         self.notes = env.get("notes", {})
         self.note_pattern = None
         if self.notes:
@@ -93,7 +98,8 @@ class Article:
                     yield from self.html_images(node.content)
             elif kind == "footnote_ref":
                 index = node.meta["id"] + 1
-                yield {"text": f"[{index}]", "href": f"#fn-{index}"}
+                ref = node.meta.get("subId", 0) + 1
+                yield {**style, "text": f"[{index}]", "href": f"#fn-{index}", "id": f"fnref-{index}-{ref}"}
             elif kind == "math_inline":
                 yield {**style, "text": node.content, "formula": True}
             elif kind == "code_inline":
@@ -182,6 +188,12 @@ class Article:
                     body.insert(0, {"type": "paragraph", "spans": []})
                 body[0]["id"] = f"fn-{index}"
                 body[0]["spans"].insert(0, {"text": f"[{index}] ", "bold": True})
+                if body[-1]["type"] != "paragraph":
+                    body.append({"type": "paragraph", "spans": []})
+                count = self.footnotes[note.meta["id"]].get("count", 1)
+                for ref in range(1, count + 1):
+                    body[-1]["spans"].append({"text": "  ↩" + (str(ref) if count > 1 else ""),
+                                              "href": f"#fnref-{index}-{ref}", "tooltip": f"返回引用 {ref}"})
                 yield from body
         elif kind == "html_block":
             if self.snippets and (text := snippet(node.content, self.snippets)):

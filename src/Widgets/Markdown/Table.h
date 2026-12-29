@@ -12,6 +12,7 @@ namespace Markdown
     public:
         explicit Table(const QJsonObject &block, QWidget *parent);
         int arrange(int width, const Style &style);
+        void collectAnchors(QHash<QString, int> &anchors, int top) const;
 
     signals:
         void linkActivated(const QString &href);

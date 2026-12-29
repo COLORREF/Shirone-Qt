@@ -80,6 +80,12 @@ namespace Markdown
         return y + (_tableWidth > width ? Small : 0);
     }
 
+    void Table::collectAnchors(QHash<QString, int> &anchors, int top) const
+    {
+        for (const auto &cell: _cells)
+            cell.text.collectAnchors(anchors, top + cell.position.y());
+    }
+
     void Table::paintEvent(QPaintEvent *)
     {
         if (_edges.isEmpty())
@@ -115,7 +121,7 @@ namespace Markdown
     {
         auto span = hit(event->pos());
         setCursor(span && !span->href.isEmpty() ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        setToolTip(span ? span->tooltip : QString());
+        setToolTip(span ? (span->tooltip.isEmpty() ? span->href : span->tooltip) : QString());
     }
 
     void Table::mouseReleaseEvent(QMouseEvent *event)

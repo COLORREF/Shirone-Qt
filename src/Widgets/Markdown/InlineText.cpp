@@ -100,12 +100,19 @@ namespace Markdown
                 format.setForeground(Qt::transparent);
             }
             formats.append({start, end - start, format});
-            _spans.append({start, end, href, tooltip, mark.isEmpty() ? QColor() : accent(s, mark), code,
-                           span["spoiler"].toBool()});
+            _spans.append({start, end, href, tooltip, span["id"].toString(),
+                           mark.isEmpty() ? QColor() : accent(s, mark), code, span["spoiler"].toBool()});
         }
         _text = std::make_shared<QTextLayout>(text.replace('\n', QChar::LineSeparator), font);
         _text->setFormats(formats);
         _text->setCacheEnabled(true);
+    }
+
+    void InlineText::collectAnchors(QHash<QString, int> &anchors, int top) const
+    {
+        for (const auto &span: _spans)
+            if (!span.id.isEmpty())
+                anchors.insert(span.id, top + qRound(_text->lineForTextPosition(span.start).y()));
     }
 
     void InlineText::layout(int width, Qt::Alignment alignment)

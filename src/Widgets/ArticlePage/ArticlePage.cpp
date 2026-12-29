@@ -95,13 +95,7 @@ ArticlePage::ArticlePage(const Home::HomeData &data, QWidget *, QWidget *parent)
     connect(_toc, &ArticleToc::anchorRequested, this, &ArticlePage::scrollToAnchor);
     connect(_header, &ArticleHeader::tagRequested, this, &ArticlePage::tagRequested);
     connect(_header, &ArticleHeader::categoryRequested, this, &ArticlePage::categoryRequested);
-    connect(_header, &ArticleHeader::linkRequested, this, [this] {
-        auto url = AppResources::instance().resourceUrl(QUrl("."));
-        QUrlQuery query;
-        query.addQueryItem("post", _current.id);
-        url.setQuery(query);
-        QApplication::clipboard()->setText(url.toString(QUrl::FullyEncoded));
-    });
+    connect(_header, &ArticleHeader::linkRequested, this, [this] { copyLink(); });
     connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, this, &ArticlePage::refreshStyle);
     connect(&Palette::instance(), &Palette::appColorChange, this, &ArticlePage::refreshStyle);
     refreshStyle();
@@ -178,6 +172,7 @@ void ArticlePage::loadBody()
     _body->addWidget(_view);
     _view->setStyle(markdownStyle(_metrics));
     _toc->setBlocks({});
+    connect(_view, &Markdown::View::anchorCopyRequested, this, &ArticlePage::copyLink);
     connect(_view, &Markdown::View::linkActivated, this, &ArticlePage::openLink);
     if (_current.encrypted)
         return showMessage(tr("本文已加密，暂不支持解密阅读。"));
@@ -236,12 +231,23 @@ void ArticlePage::updateScroll(int localY)
 
 void ArticlePage::scrollToAnchor(const QString &anchor)
 {
-    const int y = _view->anchorY(anchor);
+    const int y = _view->revealAnchor(anchor);
     if (y >= 0)
     {
         _anchor = anchor;
         emit scrollRequested(_view->mapTo(this, QPoint(0, y)).y());
     }
+}
+
+void ArticlePage::copyLink(const QString &anchor) const
+{
+    auto url = AppResources::instance().resourceUrl(QUrl("."));
+    QUrlQuery query;
+    query.addQueryItem("post", QString::fromLatin1(QUrl::toPercentEncoding(_current.id, "/")));
+    url.setQuery(query);
+    if (!anchor.isEmpty())
+        url.setFragment(anchor, QUrl::DecodedMode);
+    QApplication::clipboard()->setText(url.toString(QUrl::FullyEncoded));
 }
 
 void ArticlePage::openLink(const QString &href)
@@ -254,5 +260,6 @@ void ArticlePage::openLink(const QString &href)
     const QUrl url(href);
     if (url.isRelative() && url.authority().isEmpty() && url.path().isEmpty() && !url.hasQuery() && url.hasFragment())
         return scrollToAnchor(url.fragment(QUrl::FullyDecoded));
-    emit linkRequested(url);
+    // 切换文章会销毁当前视图，等本次链接点击事件分发完毕再导航。
+    QTimer::singleShot(0, _view, [this, url] { emit linkRequested(url); });
 }

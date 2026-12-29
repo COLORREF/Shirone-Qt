@@ -1,4 +1,6 @@
 #include "Layout.h"
+#include "MediaControls.h"
+#include <QTimer>
 #include "CodeBlock.h"
 #include "Gallery.h"
 #include "Diagram.h"
@@ -26,6 +28,18 @@ namespace Markdown
                 heading.clear();
                 for (const auto &span: node.data["spans"].toArray())
                     heading += span.toObject()["text"].toString();
+                if (const auto id = node.data["id"].toString(); !id.isEmpty())
+                {
+                    const auto label = View::tr("复制章节链接");
+                    auto *copy = new MediaButton(view, style, Icon::Link, label);
+                    copy->setAccessibleDescription(heading);
+                    QObject::connect(copy, &QAbstractButton::clicked, view, [this, copy, id, label] {
+                        emit view->anchorCopyRequested(id);
+                        copy->setAction(Icon::Check, View::tr("已复制"));
+                        QTimer::singleShot(1500, copy, [copy, label] { copy->setAction(Icon::Link, label); });
+                    });
+                    node.widget = copy;
+                }
             }
             else if (type == "diagram")
             {
@@ -126,7 +140,10 @@ namespace Markdown
                 height += area->horizontalScrollBar()->sizeHint().height();
         }
         else if (auto *table = qobject_cast<Table *>(node.widget))
+        {
             height = table->arrange(width, style);
+            table->collectAnchors(anchors, y);
+        }
         else if (auto *diagram = qobject_cast<Diagram *>(node.widget))
             height = diagram->arrange(width, style);
         else if (auto *gallery = qobject_cast<Gallery *>(node.widget))
@@ -147,6 +164,7 @@ namespace Markdown
         const int level = qBound(0, data["level"].toInt(), 6);
         InlineText text(data["spans"].toArray(), style, level);
         text.layout(width);
+        text.collectAnchors(anchors, y);
         paragraphs.append(
             {{x, y, width, text.height()}, text, level ? style.text : style.muted, int(plainText.size())});
         plainText += text.string() + '\n';
@@ -182,7 +200,16 @@ namespace Markdown
             if (&nodes == &roots)
                 blockTops.append(y);
 
-            if (node.widget)
+            if (type == "heading" && node.widget)
+            {
+                const int side = qMin(2 * style.rem, width);
+                const int bottom = paragraph(data, x, y, qMax(1, width - side - Small));
+                node.widget->setGeometry(x + width - side, y, side, side);
+                node.widget->show();
+                visible.insert(node.widget);
+                y = qMax(y + side, bottom);
+            }
+            else if (node.widget)
                 y = embed(node, x, y, width);
             else if (type == "paragraph" || type == "heading")
                 y = paragraph(data, x, y, width);
