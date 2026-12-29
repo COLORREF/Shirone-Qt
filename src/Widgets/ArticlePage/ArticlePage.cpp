@@ -9,7 +9,6 @@
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QApplication>
 #include <QClipboard>
-#include <QDesktopServices>
 #include <QFontDatabase>
 #include <QTimer>
 #include <QUrlQuery>
@@ -166,7 +165,7 @@ void ArticlePage::showMessage(const QString &message, bool retry)
 {
     QJsonArray spans{QJsonObject{{"text", message}}};
     if (retry)
-        spans.append(QJsonObject{{"text", tr("重新加载")}, {"href", "#retry"}});
+        spans.append(QJsonObject{{"text", tr("重新加载")}, {"href", "action:retry"}});
     _view->setBlocks({QJsonObject{{"type", "paragraph"}, {"spans", spans}}});
 }
 
@@ -247,30 +246,13 @@ void ArticlePage::scrollToAnchor(const QString &anchor)
 
 void ArticlePage::openLink(const QString &href)
 {
-    if (href == "#retry")
+    if (href == "action:retry")
     {
         QTimer::singleShot(0, _view, [this] { loadBody(); });
         return;
     }
     const QUrl url(href);
-    if (url.isRelative() && url.host().isEmpty())
-    {
-        auto path = url.path();
-        const auto anchor = url.fragment(QUrl::FullyDecoded);
-        if (path.isEmpty() && url.hasFragment())
-            return scrollToAnchor(anchor);
-        if (path.startsWith("/posts/"))
-            path.remove(0, 7);
-        else if (path.startsWith("./"))
-            path.remove(0, 2);
-        if (path.endsWith('/'))
-            path.chop(1);
-        if (path.endsWith(".md"))
-            path.chop(3);
-        if (_posts.contains(path))
-            return emit postRequested(path, anchor);
-    }
-    const auto target = AppResources::instance().resourceUrl(url);
-    if (target.scheme() == "https" || target.scheme() == "http" || target.scheme() == "mailto")
-        QDesktopServices::openUrl(target);
+    if (url.isRelative() && url.authority().isEmpty() && url.path().isEmpty() && !url.hasQuery() && url.hasFragment())
+        return scrollToAnchor(url.fragment(QUrl::FullyDecoded));
+    emit linkRequested(url);
 }

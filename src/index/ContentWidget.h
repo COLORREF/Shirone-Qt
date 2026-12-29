@@ -4,6 +4,7 @@
 
 #ifndef SHIRONE_QT_CONTENTWIDGET_H
 #define SHIRONE_QT_CONTENTWIDGET_H
+#include "SiteLinks.h"
 #include <QHash>
 #include <QVariantAnimation>
 
@@ -52,6 +53,7 @@ public:
 
 public slots:
     // 分类栏、侧栏和后续顶部导航共用这些入口。
+    void openLink(const QUrl &url);
     void showHome();
     void showArchive();
     void showPost(const QString &id, const QString &anchor = {});
@@ -94,8 +96,6 @@ private:
     void switchPostLayout();
     void finishPostTransition();
 
-    void followSidebarLink(const QUrl &url);
-
     void updateStats(const Home::Stats &stats, const QStringList &order, QDate today);
 
     void createPostCards(const QVector<Home::PostSummary> &posts);
@@ -104,6 +104,7 @@ private:
 
     void updatePostStatus();
 
+    SiteLinks _links;
     QHBoxLayout *_contentLayout;
     QWidget *_parcel;
     QHBoxLayout *_parcelLayout;

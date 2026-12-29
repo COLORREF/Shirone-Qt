@@ -66,6 +66,7 @@ namespace Markdown
                     articleImages.append(gallery);
                 QObject::connect(gallery, &Gallery::activated, view,
                                  [this, gallery](int index) { preview(gallery, index); });
+                QObject::connect(gallery, &Gallery::linkActivated, view, &View::linkActivated);
                 QObject::connect(gallery, &Gallery::imageRequested, view, &View::imageRequested);
                 QObject::connect(gallery, &Gallery::heightChanged, view, [this] { reflow(); });
                 node.widget = gallery;

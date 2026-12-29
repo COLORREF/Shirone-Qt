@@ -39,7 +39,7 @@ public:
     }
 
 signals:
-    void postRequested(const QString &id, const QString &anchor);
+    void linkRequested(const QUrl &url);
     void categoryRequested(const QString &id);
     void tagRequested(const QString &id);
     void scrollRequested(int localY);

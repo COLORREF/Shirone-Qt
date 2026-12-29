@@ -63,6 +63,8 @@ namespace Markdown
             tile.url = tile.lightUrl;
             tile.alt = image["alt"].toString();
             tile.title = image["title"].toString();
+            tile.href = image["href"].toString();
+            tile.tooltip = image["tooltip"].toString(tile.href.isEmpty() ? tile.alt : tile.href);
             if (_columns && tile.title.isEmpty())
                 tile.title = tile.alt;
             tile.size = QSize(image["width"].toInt(), image["height"].toInt());
@@ -223,6 +225,16 @@ namespace Markdown
             }
             else if (tile.url.isEmpty())
                 p.drawText(tile.frame, Qt::AlignCenter | Qt::TextWordWrap, tile.alt);
+            if (!tile.href.isEmpty() && _style.icon)
+            {
+                const int side = 2 * _style.rem;
+                const QRect badge(tile.frame.right() - Small - side, tile.frame.top() + Small, side, side);
+                p.setPen(Qt::NoPen);
+                p.setBrush(_hover == i ? _style.primary : _style.surface);
+                p.drawEllipse(badge);
+                _style.icon(p, Icon::Link, badge.adjusted(Small, Small, -Small, -Small),
+                            _hover == i ? _style.onPrimary : _style.primary);
+            }
             p.restore();
         }
     }
@@ -242,7 +254,7 @@ namespace Markdown
             return;
         _hover = index;
         setCursor(index >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        setToolTip(index >= 0 ? _tiles[index].alt : QString());
+        setToolTip(index >= 0 ? _tiles[index].tooltip : QString());
         update();
     }
     void Gallery::leaveEvent(QEvent *)
@@ -257,7 +269,11 @@ namespace Markdown
     void Gallery::mouseReleaseEvent(QMouseEvent *event)
     {
         const int index = hit(event->pos());
-        if (event->button() == Qt::LeftButton && index >= 0)
+        if (event->button() != Qt::LeftButton || index < 0)
+            return;
+        if (const auto &href = _tiles[index].href; !href.isEmpty())
+            emit linkActivated(href);
+        else
             emit activated(index);
     }
 } // namespace Markdown

@@ -256,14 +256,7 @@ void BasicFramework::initMainUI()
     _topBar->setScrollPosition(verticalScrollBar()->value());
     _topBar->show();
     connect(_topBar, &TopBar::postRequested, _content, [this](const QString &id) { _content->showPost(id); });
-    const QUrl home(QStringLiteral("/"));
-    const QUrl archive(QStringLiteral("/archive/"));
-    connect(_topBar, &TopBar::linkRequested, this, [this, home, archive](const QUrl &url) {
-        if (url == home)
-            _content->showHome();
-        else if (url == archive)
-            _content->showArchive();
-    });
+    connect(_topBar, &TopBar::linkRequested, _content, &ContentWidget::openLink);
     connect(_content, &ContentWidget::activeLinkChanged, _topBar, &TopBar::setActiveLink);
     connect(_content, &ContentWidget::pageChanged, this, [this] {
         const auto *post = _content->currentArticle();
@@ -363,8 +356,7 @@ void BasicFramework::initMainUI()
     // 分享链接仅用于初始导航，静态资源仍相对入口文件所在的目录加载。
     const auto uri = emscripten::val::global("document")["baseURI"].as<std::string>();
     const QUrl url(QString::fromStdString(uri));
-    const auto post = QUrlQuery(url).queryItemValue(QStringLiteral("post"), QUrl::FullyDecoded);
-    if (!post.isEmpty())
-        _content->showPost(post, url.fragment(QUrl::FullyDecoded));
+    if (QUrlQuery(url).hasQueryItem("post"))
+        _content->openLink(url);
 #endif
 }

@@ -5,7 +5,6 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/Theme/ThemeModeController.h"
 #include <QPainter>
-#include <QDesktopServices>
 #include <algorithm>
 
 namespace M = UiMetrics::TopBar;
@@ -210,13 +209,7 @@ void TopBar::refreshSelection()
 void TopBar::selectLink(const QUrl &url)
 {
     closePanel();
-    if (url.scheme() == "https" || url.scheme() == "http")
-        QDesktopServices::openUrl(url);
-    else if (url.isRelative())
-    {
-        setActiveLink(url);
-        emit linkRequested(url);
-    }
+    emit linkRequested(url);
 }
 
 void TopBar::setActiveLink(const QUrl &url)

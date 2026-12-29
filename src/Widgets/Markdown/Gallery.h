@@ -31,6 +31,7 @@ namespace Markdown
 
     signals:
         void activated(int index);
+        void linkActivated(const QString &href);
         void imageRequested(const QString &url);
         void heightChanged();
 
@@ -44,7 +45,7 @@ namespace Markdown
     private:
         struct Tile
         {
-            QString url, lightUrl, darkUrl, alt, title;
+            QString url, lightUrl, darkUrl, alt, title, href, tooltip;
             QSize size;
             QRect frame, caption;
             QImage image;

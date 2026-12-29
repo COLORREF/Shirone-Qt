@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 
 from markdown_it.tree import SyntaxTreeNode
 
+from .article_links import link_style
 from .code_blocks import code_block
 from .markdown_extensions import container, make_parser, media_link, snippet
 
@@ -31,7 +32,8 @@ def _plain(spans):
 
 
 class Article:
-    def __init__(self, image, snippets):
+    def __init__(self, image, snippets, directory=""):
+        self.directory = directory
         self.image = image
         self.snippets = snippets
         self.headings = set()
@@ -81,9 +83,9 @@ class Article:
             elif kind == "highlight":
                 yield from self.inline(node.children, **{**style, **node.meta})
             elif kind == "link":
-                yield from self.inline(node.children, **style, href=node.attrs["href"])
+                yield from self.inline(node.children, **{**style, **link_style(node.attrs, self.directory)})
             elif kind == "image":
-                yield self.picture(node.attrs, _plain(self.inline(node.children)))
+                yield {**style, **self.picture(node.attrs, _plain(self.inline(node.children)))}
             elif kind == "html_inline":
                 if re.fullmatch(r"<br\s*/?>", node.content, re.I):
                     yield {"text": "\n"}
@@ -111,7 +113,7 @@ class Article:
 
     def spans(self, inline):
         # 表格单元格及标题只有行内内容，内嵌图片降级为替代文字。
-        return [{"text": item["alt"]} if "alt" in item else item for item in self.inline(inline.children)]
+        return [{"text": item["alt"], **link_style(item)} if "alt" in item else item for item in self.inline(inline.children)]
 
     def paragraph(self, inline):
         link = media_link(inline.content)
@@ -184,7 +186,7 @@ class Article:
         elif kind == "html_block":
             if self.snippets and (text := snippet(node.content, self.snippets)):
                 # 片段不再递归包含文件，但标题仍需与当前文章共享锚点。
-                child = Article(self.image, None)
+                child = Article(self.image, None, self.directory)
                 child.headings = self.headings
                 yield from child.parse(text)["blocks"]
             else:

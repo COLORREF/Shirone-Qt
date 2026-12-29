@@ -26,6 +26,7 @@
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include <QDesktopServices>
+#include "Core/AppResources/AppResources.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include "Widgets/SiteStatsCard/SiteStatsCard.h"
 #include "Widgets/StickyRegion/StickyRegion.h"
@@ -55,6 +56,7 @@ namespace
 
 ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent) :
     QWidget(parent),
+    _links(data),
     _contentLayout(new QHBoxLayout(this)),
     _parcel(new QWidget(this)),
     _parcelLayout(new QHBoxLayout(_parcel)),
@@ -398,13 +400,13 @@ void ContentWidget::connectInteractions()
             [this](int number) { navigateHome(number, ScrollPolicy::Top); });
     connect(_postContainer, &PostListWidget::pageSelected, this, &ContentWidget::showPosts);
     connect(_archive, &ArchivePage::postRequested, this, [this](const QString &id) { showPost(id); });
-    connect(_article, &ArticlePage::postRequested, this, &ContentWidget::showPost);
+    connect(_article, &ArticlePage::linkRequested, this, &ContentWidget::openLink);
     connect(_article, &ArticlePage::categoryRequested, this, &ContentWidget::selectCategory);
     connect(_article, &ArticlePage::tagRequested, this,
             [this](const QString &id) { navigateArchive(ArchivePage::View::Tag, id); });
     connect(_announcementCard, &AnnouncementCard::dismissRequested, this,
             [](const QString &announcementId) { qInfo() << "公告已在本次会话中关闭:" << announcementId; });
-    connect(_announcementCard, &AnnouncementCard::actionRequested, this, &ContentWidget::followSidebarLink);
+    connect(_announcementCard, &AnnouncementCard::actionRequested, this, &ContentWidget::openLink);
 }
 
 // 卡片可在三个区域之间移动。仅在使用时构造会发起图片请求的资料卡和音乐卡。
@@ -426,7 +428,7 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
             {
                 _profileCard = new ProfileCard(data.profile, layout->parentWidget());
                 _profileCard->setObjectName("profileCard");
-                connect(_profileCard, &ProfileCard::linkRequested, this, &ContentWidget::followSidebarLink);
+                connect(_profileCard, &ProfileCard::linkRequested, this, &ContentWidget::openLink);
                 card = _profileCard;
             }
             if (id == "music" && data.music.enabled)
@@ -654,20 +656,23 @@ void ContentWidget::layoutPosts()
     }
 }
 
-void ContentWidget::followSidebarLink(const QUrl &url)
+void ContentWidget::openLink(const QUrl &url)
 {
-    if (url.scheme() == "https" || url.scheme() == "http")
-        QDesktopServices::openUrl(url);
-    else if (url.path() == "/")
-        showHome();
-    else if (url.path() == "/archive/")
-        showArchive();
-    else if (url.path() == "/categories/")
-        navigateArchive(ArchivePage::View::Categories);
-    else if (url.path() == "/tags/")
-        navigateArchive(ArchivePage::View::Tags);
-    else if (url.path() == "/series/")
-        navigateArchive(ArchivePage::View::SeriesIndex);
+    const auto target = _links.resolve(url, AppResources::instance().resourceUrl(QUrl(".")));
+    switch (target.kind)
+    {
+        case SiteLinks::Kind::Home:
+            return showHome();
+        case SiteLinks::Kind::Archive:
+            return navigateArchive(target.view, target.id);
+        case SiteLinks::Kind::Post:
+            return showPost(target.id, url.fragment(QUrl::FullyDecoded));
+        case SiteLinks::Kind::External:
+            QDesktopServices::openUrl(target.url);
+            return;
+        case SiteLinks::Kind::Ignore:
+            return;
+    }
 }
 
 void ContentWidget::updateStats(const Home::Stats &stats, const QStringList &order, QDate today)
