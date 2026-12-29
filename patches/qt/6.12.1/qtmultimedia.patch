@@ -1,0 +1,199 @@
+--- a/src/plugins/multimedia/wasm/common/qwasmvideooutput.cpp
++++ b/src/plugins/multimedia/wasm/common/qwasmvideooutput.cpp
+@@ -131,6 +131,8 @@
+     // Otherwise the hidden element keeps playing after the player is gone.
+     if (!m_video.isUndefined() && !m_video.isNull()) {
+         m_video.call<void>("pause");
++        m_video.call<void>("removeAttribute", std::string("src"));
++        m_video.call<void>("load");
+         m_video.call<void>("remove");
+     }
+ }
+@@ -420,7 +422,7 @@
+         return false;
+     }
+
+-    return m_currentMediaStatus == MediaStatus::LoadedMedia;
++    return m_video["readyState"].as<int>() >= 2;
+  }
+
+ void QWasmVideoOutput::setSource(const QUrl &url)
+@@ -452,6 +454,7 @@
+
+ void QWasmVideoOutput::updateVideoElementSource(const QString &src)
+ {
++    m_lastVideoTimestamp.reset();
+     m_video.set("src", src.toStdString());
+     m_video.call<void>("load");
+ }
+@@ -616,6 +619,7 @@
+     //    Access-Control-Allow-Origin *
+
+     m_video.call<void>("setAttribute", std::string("crossorigin"), originString);
++    m_video.set("playsInline", true);
+     body.call<void>("appendChild", m_video);
+
+     // Set position:absolute, which makes it possible to position the video
+@@ -777,7 +781,7 @@
+         qCDebug(qWasmMediaVideoOutput) << "can play"
+                                        << "m_requestedPosition" << m_requestedPosition;
+
+-        if (!m_isStopped)
++        if (!m_isStopped && !m_video["paused"].as<bool>())
+             emit readyChanged(true); // sets video available
+     };
+     m_canPlayChangeEvent.reset(new QWasmEventHandler(m_video, "canplay", canPlayCallback));
+@@ -925,8 +929,7 @@
+         if ((currentTime > 0 && currentTime < duration) && (!m_isStopped)) {
+             emit stateChanged(QWasmMediaPlayer::Paused);
+         } else {
+-            // stop this crazy thing!
+-            m_video.set("currentTime", emscripten::val(0));
++            // Leave the playhead at the end until the user requests replay.
+             emit stateChanged(QWasmMediaPlayer::Stopped);
+         }
+     };
+@@ -1089,6 +1092,21 @@
+         return;
+     }
+
++    // Chromium batches updates to the frame counter for hidden video.
++    // Firefox can report identical timestamps for consecutive frames.
++    const double timestamp = oneVideoFrame["timestamp"].as<double>();
++    unsigned int frameNumber = 0;
++    if (!videoElement["getVideoPlaybackQuality"].isUndefined()) {
++        const auto quality = videoElement.call<emscripten::val>("getVideoPlaybackQuality");
++        frameNumber = quality["totalVideoFrames"].as<unsigned int>();
++    }
++    if (timestamp == m_lastVideoTimestamp && frameNumber == m_lastVideoFrame) {
++        oneVideoFrame.call<void>("close");
++        return;
++    }
++    m_lastVideoTimestamp = timestamp;
++    m_lastVideoFrame = frameNumber;
++
+     emscripten::val options = emscripten::val::object();
+     emscripten::val rectOptions = emscripten::val::object();
+
+@@ -1098,6 +1116,7 @@
+     rectOptions.set("width", displayWidth);
+     rectOptions.set("height", displayHeight);
+     options.set("rect", rectOptions);
++    options.set("format", std::string("RGBA"));
+
+     emscripten::val frameBytesAllocationSize = oneVideoFrame.call<emscripten::val>("allocationSize", options);
+     emscripten::val frameBuffer =
+@@ -1117,7 +1136,7 @@
+             return;
+         }
+         if (frameLayout.isNull() || frameLayout.isUndefined()) {
+-            qCDebug(qWasmMediaVideoOutput) << "theres no frameLayout";
++            oneVideoFrame.call<void>("close");
+             return;
+         }
+
+@@ -1127,7 +1146,10 @@
+
+         QByteArray frameBytes = QByteArray::fromEcmaUint8Array(frameBuffer);
+
+-        constexpr auto pixelFormat = QVideoFrameFormat::Format_RGBA8888;
++        // Browsers without copyTo format conversion can still return planar YUV.
++        const auto pixelFormat = frameLayout["length"].as<int>() == 1
++                ? QVideoFrameFormat::Format_RGBA8888
++                : fromJsPixelFormat(oneVideoFrame["format"].as<std::string>());
+         QVideoFrameFormat frameFormat = QVideoFrameFormat(frameSize, pixelFormat);
+
+         if (m_useCameraRotation)
+@@ -1302,12 +1324,6 @@
+             return false;
+         }
+
+-        if (videoOutput->m_currentVideoMode == QWasmVideoOutput::VideoDisplay
+-            && videoOutput->m_currentMediaStatus != MediaStatus::LoadedMedia) {
+-            videoOutput->m_animationFrameRequestId = emscripten_request_animation_frame(frame, context);
+-            return true;
+-        }
+-
+         emscripten::val videoElement = videoOutput->currentVideoElement();
+         if (videoElement.isNull() || videoElement.isUndefined()) {
+             qCWarning(qWasmMediaVideoOutput) << "frame loop exit: video element null, mode=" << videoOutput->m_currentVideoMode;
+--- a/src/plugins/multimedia/wasm/common/qwasmvideooutput_p.h
++++ b/src/plugins/multimedia/wasm/common/qwasmvideooutput_p.h
+@@ -32,6 +32,7 @@
+ #include <private/qwasmjs_p.h>
+
+ #include <QtCore/qloggingcategory.h>
++#include <optional>
+
+ #include <private/qstdweb_p.h>
+ #include <private/qwasmsuspendresumecontrol_p.h>
+@@ -192,6 +193,8 @@
+     QSize m_videoResolution;
+     float m_minFrameRate = 0;
+     float m_maxFrameRate = 0;
++    std::optional<double> m_lastVideoTimestamp;
++    unsigned int m_lastVideoFrame = 0;
+     float m_streamFrameRate = 0;
+     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE m_glContextHandle = 0;
+     // Pending requestAnimationFrame id, 0 while no loop is scheduled.
+--- a/src/plugins/multimedia/wasm/common/qwasmaudiooutput.cpp
++++ b/src/plugins/multimedia/wasm/common/qwasmaudiooutput.cpp
+@@ -24,7 +24,15 @@
+ {
+ }
+
+-QWasmAudioOutput::~QWasmAudioOutput() = default;
++QWasmAudioOutput::~QWasmAudioOutput()
++{
++    if (!m_audio.isUndefined() && !m_audio.isNull()) {
++        m_audio.call<void>("pause");
++        m_audio.call<void>("removeAttribute", std::string("src"));
++        m_audio.call<void>("load");
++        m_audio.call<void>("remove");
++    }
++}
+
+ void QWasmAudioOutput::setAudioDevice(const QAudioDevice &audioDevice)
+ {
+@@ -56,7 +64,7 @@
+                           QStringLiteral("Media file could not be opened"));
+         return;
+     }
+-    m_audio.set("mute", muted);
++    m_audio.set("muted", muted);
+ }
+
+ void QWasmAudioOutput::setVolume(float volume)
+--- a/src/multimedia/wasm/qwasmmediadevices.cpp
++++ b/src/multimedia/wasm/qwasmmediadevices.cpp
+@@ -188,10 +188,8 @@
+     // right after construction (e.g. QSoundEffect) sees an empty list and fails.
+     insertFallbackAudioOutput();
+
+-    if (isFirefox())
+-        setupAudioOutputSelector();
+-    else
+-        getMediaDevices(); // asynchronous
++    // Playback uses the browser default output. Do not request device selection.
++    getMediaDevices();
+ }
+
+ QList<QCameraDevice> QWasmMediaDevices::videoInputs() const
+--- a/src/multimedia/wasm/qwasmaudiodevice.cpp
++++ b/src/multimedia/wasm/qwasmaudiodevice.cpp
+@@ -22,9 +22,12 @@
+     // FIXME: firefox
+     // An AudioContext was prevented from starting automatically.
+     // It must be created or resumed after a user gesture on the page.
+-    emscripten::val ctx = emscripten::val::global("window")["AudioContext"].new_();
+-    if (ctx == emscripten::val::undefined())
+-        ctx = emscripten::val::global("window")["webkitAudioContext"].new_();
++    auto constructor = emscripten::val::global("AudioContext");
++    if (constructor.isUndefined())
++        constructor = emscripten::val::global("webkitAudioContext");
++    if (constructor.isUndefined())
++        return 0;
++    auto ctx = constructor.new_();
+
+     if (ctx != emscripten::val::undefined()) {
+         cachedRate = ctx["sampleRate"].as<int>();

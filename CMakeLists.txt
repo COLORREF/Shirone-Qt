@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)                                    # CMake 版本要求 — 最低 3.16
+cmake_minimum_required(VERSION 3.21)                                    # CMake 版本要求 — 最低 3.16
 
 project(Shirone-Qt VERSION 0.1 LANGUAGES CXX)                            # 项目名称、版本、语言
 
@@ -12,6 +12,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)                                     # 编译
 # ── Qt 依赖（所有平台通用） ───────────────────────────
 # 依赖位置由 presets / 工具链提供，不在项目内猜测安装目录。
 set(QT_QML_NO_QML_PREVIEW ON)
+if (EMSCRIPTEN)
+    find_package(Qt6 REQUIRED COMPONENTS Core)
+    include(cmake/WasmMultimedia.cmake)
+else ()
+    find_package(Qt6 REQUIRED COMPONENTS Multimedia)
+endif ()
 find_package(Qt6 REQUIRED COMPONENTS                                    # 查找 Qt6 依赖
         Core                                                            # 核心库 (信号槽、事件循环)
         Gui                                                             # 图形界面基础
@@ -24,11 +30,8 @@ find_package(Qt6 REQUIRED COMPONENTS                                    # 查找
         Svg
 )
 
-if (NOT EMSCRIPTEN)
-    find_package(Qt6 QUIET COMPONENTS Multimedia)
-    if (WIN32)
-        find_package(Qt6 6.11 QUIET COMPONENTS WebView)
-    endif ()
+if (WIN32 AND NOT EMSCRIPTEN)
+    find_package(Qt6 6.11 QUIET COMPONENTS WebView)
 endif ()
 
 # ── 源文件列表 ──────────────────────────────────────
@@ -58,15 +61,13 @@ function(shirone_add_application)
 
     target_link_libraries(Shirone-Qt PRIVATE
             Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::WidgetsPrivate Qt6::Network
-            Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg
+            Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg Qt6::Multimedia
     )
     if (WIN32 AND NOT EMSCRIPTEN AND TARGET Qt6::WebView AND Qt6_VERSION VERSION_GREATER_EQUAL 6.11)
         target_link_libraries(Shirone-Qt PRIVATE Qt6::WebView)
     endif ()
-    if (NOT EMSCRIPTEN AND TARGET Qt6::Multimedia)
-        target_link_libraries(Shirone-Qt PRIVATE Qt6::Multimedia)
-    endif ()
     if (EMSCRIPTEN)
+        add_dependencies(Shirone-Qt wasm_multimedia)
         set_target_properties(Shirone-Qt PROPERTIES QT_WASM_INITIAL_MEMORY "80MB")
     endif ()
 
