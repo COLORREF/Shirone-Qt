@@ -11,6 +11,7 @@ from mdit_py_plugins.gfm import gfm_plugin
 
 from .directives import attributes, directive, embed_rule
 from .markdown_text import visible_text
+from .mdx import component_rule
 from .trees import code_tree, file_tree
 
 _ADMONITIONS = {"note", "info", "tip", "important", "warning", "caution", "details"}
@@ -82,6 +83,7 @@ def make_parser():
     md = MarkdownIt("commonmark").use(gfm_plugin, dollarmath=True)
     md.use(container_plugin, "shirone", validate=lambda info, _: _CONTAINER.match(info))
     md.block.ruler.before("reference", "notes", _definition, {"alt": ["paragraph"]})
+    md.block.ruler.before("html_block", "mdx", component_rule, {"alt": ["paragraph"]})
     md.block.ruler.before("paragraph", "embed", embed_rule, {"alt": ["paragraph"]})
     md.inline.ruler.before("emphasis", "directive", directive)
     md.inline.ruler.before("emphasis", "highlight", _emphasis)

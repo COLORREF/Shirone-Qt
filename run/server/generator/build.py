@@ -23,7 +23,7 @@ from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
-from .markdown_text import count_words, strip_mdx_preamble, summary_from_markdown
+from .markdown_text import count_words, summary_from_markdown
 
 
 def read_post(path):
@@ -181,10 +181,8 @@ def prepare(source: Path, output: Path, config, now=None):
 
         cover_url = resolve(cover)["url"] or None if cover and not hidden_body else None
         if not encrypted:
-            mdx = path.suffix.lower() == ".mdx"
-            markdown = strip_mdx_preamble(body) if mdx else body
             parser = Article(resolve, source / "snippets", relative.parent.as_posix(), tree_root=source / "code-trees")
-            article = parser.parse(markdown, mdx=mdx)
+            article = parser.parse(body, mdx=path.suffix.lower() == ".mdx")
             if cover_url:
                 article["cover"] = {**resolve(cover), "alt": str(meta["title"])}
             name = "articles/" + identifier("post", post_id)

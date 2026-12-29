@@ -6,7 +6,8 @@ import re
 from markdown_it.tree import SyntaxTreeNode
 
 from .article_links import link_style
-from .html_content import HtmlContent, mdx_text
+from .html_content import HtmlContent
+from .mdx import Mdx
 from .code_blocks import code_block
 from .trees import code_tree, terminal_tree
 from .markdown_extensions import container, make_parser, snippet
@@ -29,8 +30,12 @@ class Article:
         self.headings = set()
 
     def parse(self, body, *, mdx=False):
+        # 子文章（如富文本注解）复用外层声明，不再剥离正文里的示例代码。
+        if mdx is True:
+            mdx = Mdx(body, self.directory)
+            body = mdx.body
         self.mdx = mdx
-        env = {}
+        env = {"mdx": mdx}
         root = SyntaxTreeNode(_PARSER.parse(body, env))
         self.footnotes = env.get("footnotes", {}).get("list", {})
         for key, note in self.footnotes.items():
@@ -101,7 +106,7 @@ class Article:
             elif kind in ("softbreak", "hardbreak"):
                 yield {**style, "text": " " if kind == "softbreak" else "\n"}
             elif node.content:
-                text = mdx_text(node.content) if self.mdx and not style.get("code") else node.content
+                text = self.mdx.text(node.content) if self.mdx and not style.get("code") else node.content
                 if not self.note_pattern or "href" in style:
                     yield {**style, "text": text}
                     continue

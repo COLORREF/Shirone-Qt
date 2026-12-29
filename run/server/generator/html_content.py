@@ -177,8 +177,3 @@ def _collapse_expressions(parent):
             elif part and not depth:
                 result.append(part)
     parent.children = result
-
-
-def mdx_text(text):
-    """只替换 MDX 正文中的动态表达式，保留示例代码和公式。"""
-    return re.sub(r"\{[^{}\n]+}", "〔动态内容〕", text)
