@@ -10,7 +10,7 @@ function(shirone_prepare_multimedia source binary)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patch}")
     file(SHA256 "${patch}" patch_hash)
     file(SHA256 "${CMAKE_CURRENT_FUNCTION_LIST_FILE}" script_hash)
-    string(SHA256 key "${patch_hash};${script_hash};${kit};${QT_HOST_PATH};${CMAKE_TOOLCHAIN_FILE};${CMAKE_MAKE_PROGRAM}")
+    string(SHA256 key "${patch_hash};${script_hash};${kit};${QT_HOST_PATH};${CMAKE_TOOLCHAIN_FILE};$ENV{EMSDK};${CMAKE_MAKE_PROGRAM}")
     if (SHIRONE_MM_KEY STREQUAL key AND EXISTS "${binary}/lib/cmake/Qt6Multimedia/Qt6MultimediaConfig.cmake"
             AND EXISTS "${source}/CMakeLists.txt")
         return()
@@ -72,7 +72,8 @@ foreach(target IN LISTS _mm_targets)
 endforeach()
 add_custom_command(OUTPUT "${_mm_build}/built"
     BYPRODUCTS ${_mm_files}
-    COMMAND "${CMAKE_COMMAND}" --build "${_mm_build}" --target QWasmMediaPlugin QWasmMediaPlugin_init --parallel 6
+    COMMAND "${CMAKE_COMMAND}" -E env "EMSDK=$ENV{EMSDK}"
+        "${CMAKE_COMMAND}" --build "${_mm_build}" --target QWasmMediaPlugin QWasmMediaPlugin_init --parallel 6
     COMMAND "${CMAKE_COMMAND}" -E touch "${_mm_build}/built"
     DEPENDS "${_mm_build}/configured"
     COMMENT "Building patched Qt Multimedia ${Qt6_VERSION}" VERBATIM)

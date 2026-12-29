@@ -29,7 +29,8 @@
         "PATH": "$env{EMSDK}/upstream/emscripten;$penv{PATH}"
       },
       "cacheVariables": {
-        "QT_HOST_PATH": "$env{QT_DESKTOP_ROOT}"
+        "QT_HOST_PATH": "$env{QT_DESKTOP_ROOT}",
+        "SHIRONE_EMSDK": "$env{EMSDK}"
       }
     },
     {

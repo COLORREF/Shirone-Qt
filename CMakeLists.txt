@@ -1,4 +1,9 @@
-cmake_minimum_required(VERSION 3.21)                                    # CMake 版本要求 — 最低 3.16
+cmake_minimum_required(VERSION 3.21)
+
+# Ninja 自动重新配置时没有预设环境，Qt 在加载工具链和检查版本时都要读取 EMSDK。
+if (SHIRONE_EMSDK)
+    set(ENV{EMSDK} "${SHIRONE_EMSDK}")
+endif ()
 
 project(Shirone-Qt VERSION 0.1 LANGUAGES CXX)                            # 项目名称、版本、语言
 
