@@ -1,0 +1,8 @@
+#pragma once
+#include "Core/AppResources/AppResources.h"
+
+// 文章中以 / 开头的路径相对站点部署目录，绝对 URL 保持原样。
+inline QUrl articleMediaUrl(const QString &source)
+{
+    return AppResources::instance().resourceUrl(QUrl(source.startsWith('/') ? source.mid(1) : source));
+}
