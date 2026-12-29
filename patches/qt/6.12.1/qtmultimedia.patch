@@ -26,15 +26,32 @@
      m_video.set("src", src.toStdString());
      m_video.call<void>("load");
  }
-@@ -616,6 +619,7 @@
+@@ -616,14 +619,19 @@
      //    Access-Control-Allow-Origin *
 
      m_video.call<void>("setAttribute", std::string("crossorigin"), originString);
 +    m_video.set("playsInline", true);
      body.call<void>("appendChild", m_video);
 
-     // Set position:absolute, which makes it possible to position the video
-@@ -777,7 +781,7 @@
+-    // Set position:absolute, which makes it possible to position the video
+-    // element using x,y. coordinates, relative to its parent (the page's <body>
+-    // element)
+     emscripten::val style = m_video["style"];
+-    style.set("position", "absolute");
+-    style.set("display", "none"); // hide
++    style.set("position", "fixed");
++    if (m_hasVideoFrame) {
++        style.set("display", "none");
++    } else {
++        // WebKit returns transparent pixels when drawImage reads a display:none video.
++        style.set("opacity", "0");
++        style.set("pointerEvents", "none");
++        m_video.call<void>("setAttribute", std::string("aria-hidden"), std::string("true"));
++    }
+
+     if (!m_source.isEmpty())
+         updateVideoElementSource(m_source);
+@@ -777,7 +785,7 @@
          qCDebug(qWasmMediaVideoOutput) << "can play"
                                         << "m_requestedPosition" << m_requestedPosition;
 
@@ -43,7 +60,7 @@
              emit readyChanged(true); // sets video available
      };
      m_canPlayChangeEvent.reset(new QWasmEventHandler(m_video, "canplay", canPlayCallback));
-@@ -925,8 +929,7 @@
+@@ -925,8 +933,7 @@
          if ((currentTime > 0 && currentTime < duration) && (!m_isStopped)) {
              emit stateChanged(QWasmMediaPlayer::Paused);
          } else {
@@ -53,7 +70,7 @@
              emit stateChanged(QWasmMediaPlayer::Stopped);
          }
      };
-@@ -1089,6 +1092,21 @@
+@@ -1089,6 +1096,21 @@
          return;
      }
 
@@ -75,7 +92,7 @@
      emscripten::val options = emscripten::val::object();
      emscripten::val rectOptions = emscripten::val::object();
 
-@@ -1098,6 +1116,7 @@
+@@ -1098,6 +1120,7 @@
      rectOptions.set("width", displayWidth);
      rectOptions.set("height", displayHeight);
      options.set("rect", rectOptions);
@@ -83,7 +100,7 @@
 
      emscripten::val frameBytesAllocationSize = oneVideoFrame.call<emscripten::val>("allocationSize", options);
      emscripten::val frameBuffer =
-@@ -1117,7 +1136,7 @@
+@@ -1117,7 +1140,7 @@
              return;
          }
          if (frameLayout.isNull() || frameLayout.isUndefined()) {
@@ -92,7 +109,7 @@
              return;
          }
 
-@@ -1127,7 +1146,10 @@
+@@ -1127,7 +1150,10 @@
 
          QByteArray frameBytes = QByteArray::fromEcmaUint8Array(frameBuffer);
 
@@ -104,19 +121,28 @@
          QVideoFrameFormat frameFormat = QVideoFrameFormat(frameSize, pixelFormat);
 
          if (m_useCameraRotation)
-@@ -1302,12 +1324,6 @@
-             return false;
-         }
+@@ -1265,7 +1291,7 @@
+         getWebGLContext();
+     }
 
+-    if (isPlatformiOs()) {
++    if (m_currentVideoMode == Camera && isPlatformiOs()) {
+         m_useCameraRotation = true;
+         emscripten::val stream = m_video["srcObject"];
+         emscripten::val vTraks = stream.call<emscripten::val>("getVideoTracks");
+@@ -1300,12 +1326,6 @@
+             qCWarning(qWasmMediaVideoOutput) << "frame loop exit: isStopped=" << videoOutput->m_isStopped
+                                              << "mode=" << videoOutput->m_currentVideoMode;
+             return false;
+-        }
+-
 -        if (videoOutput->m_currentVideoMode == QWasmVideoOutput::VideoDisplay
 -            && videoOutput->m_currentMediaStatus != MediaStatus::LoadedMedia) {
 -            videoOutput->m_animationFrameRequestId = emscripten_request_animation_frame(frame, context);
 -            return true;
--        }
--
+         }
+
          emscripten::val videoElement = videoOutput->currentVideoElement();
-         if (videoElement.isNull() || videoElement.isUndefined()) {
-             qCWarning(qWasmMediaVideoOutput) << "frame loop exit: video element null, mode=" << videoOutput->m_currentVideoMode;
 --- a/src/plugins/multimedia/wasm/common/qwasmvideooutput_p.h
 +++ b/src/plugins/multimedia/wasm/common/qwasmvideooutput_p.h
 @@ -32,6 +32,7 @@
