@@ -417,6 +417,13 @@
       "sha256": "7704b53f94215bf6d1aa179a1d73bf347ef1f02bd9888776a58d0224c9fa54c2"
     },
     {
+      "source_commit": "bdb67381eddfd35a74c967c04117db93c9bf7d14",
+      "source": "src/assets/images/drawer.png",
+      "destination": "www/Images/Profile/drawer.png",
+      "bytes": 82976,
+      "sha256": "a9f2da6384bd9923231445591701ffe6941f9432d6960ade0446613b7d556687"
+    },
+    {
       "source": "src/assets/images/banner/desktop/1.webp",
       "destination": "www/Images/Homepage/1.webp",
       "bytes": 692580,

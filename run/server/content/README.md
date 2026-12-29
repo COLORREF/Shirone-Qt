@@ -11,9 +11,9 @@
 - `moments/`：6 条瞬间原稿，本阶段只用于站点统计。
 - `snippets/`：文章引用的片段，不是独立文章，不计入统计。
 - `config/`：由[站点编辑器](../../../docs/static-home.md)维护的 11 份配置源，含站点、横幅、字体、导航、侧栏等。本阶段不含音频地址。
-- [迁移清单](../archive/manifest.json)：复制来源、目标路径、大小和校验值；目标路径相对于 `run/server`。由参考配置派生的 `config/` 不属于逐字节复制文件。
+- [迁移清单](../archive/manifest.json)：复制来源、目标路径、大小和校验值；目标路径相对于 `run/server`。增补资源使用条目内的 `source_commit` 标注来源版本，其余条目使用清单顶层版本。由参考配置派生的 `config/` 不属于逐字节复制文件。
 
-公开图片位于 `../www/Images`：文章配图按 `Posts/<文章目录>/<原文件名>` 组织，音乐封面位于 `Music/`，现有 Banner 和头像路径保持不变。规范文章封面为 `Posts/guide/cover.jpeg`；旧测试接口及兼容副本 `guide-cover.jpeg` 已移除。
+公开图片位于 `../www/Images`：文章配图按 `Posts/<文章目录>/<原文件名>` 组织，音乐封面位于 `Music/`，头像和移动抽屉插画位于 `Profile/`，现有 Banner 路径保持不变。规范文章封面为 `Posts/guide/cover.jpeg`；旧测试接口及兼容副本 `guide-cover.jpeg` 已移除。
 
 文章原稿中的 `./cover.jpeg` 等相对路径未重写。导出脚本以文章所在目录为基准映射到公开图片路径，不把私有磁盘路径直接返回客户端。正文中的外链按需加载。MDX 只处理 Markdown 内容，不执行导入、脚本和组件。正文发布规则、支持范围和图组示例见[文章阅读页](../../../docs/markdown.md)。
 
