@@ -32,7 +32,7 @@ CMake 的 WASM POST_BUILD 将带 `-singlethread` 或 `-multithread` 后缀的 JS
 公开 JSON 位于 `www/config/`，图片、字体在 `www/Images/`、`www/font/`。
 生成脚本更新配置后即可预览；C++ 或内置资源变化需要重新编译。
 最终静态托管仅发布 www/，不需要 Flask。多线程依赖安全上下文及 COOP/COEP，
-本机 Flask 预览服务提供隔离头；GitHub Pages 的 Service Worker 隔离方案在
+本机 Flask 预览服务根据构建清单设置隔离头，详见[平台视频](#平台视频)。GitHub Pages 的 Service Worker 隔离方案在
 COLORREF.github.io 测试仓库中维护。
 
 先前两种套件均通过本机 Edge 渲染、分类、分页测试。新增 SVG 波浪实验的测试结果
@@ -152,7 +152,15 @@ CLion 中两个 WASM 运行配置的构建目标应选择 `deploy_wasm`，并绑
 
 ## 正文音视频
 
-单线程和多线程都使用 Qt Multimedia 播放正文语音和直链视频。桌面端使用套件自带的 Qt Multimedia，WASM 使用本项目的 [Qt 6.12.1 补丁](../patches/qt/6.12.1/README.md)。平台嵌入页仍通过 `player.html` 加载。文章语法见 [Markdown 阅读](markdown.md#视频)。
+单线程和多线程都使用 Qt Multimedia 播放正文语音和直链视频。桌面端使用套件自带的 Qt Multimedia，WASM 使用本项目的 [Qt 6.12.1 补丁](../patches/qt/6.12.1/README.md)。文章语法见 [Markdown 阅读](markdown.md#视频)。
+
+### 平台视频
+
+将 `player.html` 和 `index.html` 部署在同一目录。正文按 `preload` 设置创建 iframe，`player.html` 仅允许加载 YouTube、Bilibili 和 AcFun 的嵌入页。滚轮位于视频上时，播放页把平台向外传递的滚动位移转给 Qt 画布。
+
+- 单线程无需跨源隔离。为兼容不支持无凭据 iframe 的浏览器，部署时可省去两个 HTML 页面的 `Cross-Origin-Embedder-Policy: require-corp`。本机 `preview.py` 根据 `wasm-build.json` 中的 `singlethread` 自动处理。
+- 多线程保持 COOP 和 COEP 隔离头。隔离环境下，平台嵌入页使用无凭据 iframe。浏览器缺少此能力时，保留视频卡片，点击后打开来源页。预览服务在构建清单缺失时默认保留隔离头。
+- Windows 上的 Edge 单线程和多线程均已检查三家平台的在线封面。点击播放、暂停、播放时滚动和换文释放使用替代平台响应的本地静音样片验证。实际播放仍受平台嵌入策略和网络影响。
 
 ### 构建
 
@@ -172,7 +180,7 @@ cmake --build build/wasm-singlethread --target deploy_wasm
 
 ### 浏览器和播放检查
 
-在 Windows 的 Playwright 无界面浏览器里，分别加载单线程和多线程 Release 产物。测试页使用本机静态预览服务的隔离头。以 H.264/AAC 的 720p MP4 和短 WAV 为例，核对视频截图、播放事件和进度，操作暂停、继续、跳转、静音、窗口内全屏、Esc 返回和关闭。语音连续播放至结束两次。关闭后检查媒体元素已移除。
+在 Windows 的 Playwright 无界面浏览器里，分别加载单线程和多线程 Release 产物。直链测试时两种构建均启用了跨源隔离。以 H.264/AAC 的 720p MP4 和短 WAV 为例，核对视频截图、播放事件和进度，操作暂停、继续、跳转、静音、窗口内全屏、Esc 返回和关闭。语音连续播放至结束两次。关闭后检查媒体元素已移除。
 
 | 测试浏览器 | 单线程 | 多线程 | 视频取帧 |
 | --- | --- | --- | --- |
@@ -182,7 +190,7 @@ cmake --build build/wasm-singlethread --target deploy_wasm
 | Playwright WebKit 27.2 | 通过 | 通过 | Canvas 2D |
 
 - Windows WebKit 未提供 `VideoFrame`。只看播放时间会漏掉透明帧导致的黑屏，复测时还要检查画面颜色和内容。模拟 `navigator.platform = "iPhone"` 可以回归 Qt 对直链错误读取摄像头轨道的问题，尚未在真实 Safari、iOS 或 Android 设备上验证。
-- Edge 下还验证了两种构建遇到 HTTP 404 后，恢复同一地址并点击重试即可正常播放。音频检查覆盖了播放状态和释放，未做扬声器听测。第三方嵌入使用模拟页面检查 YouTube、Bilibili、AcFun 的 iframe 打开和关闭，未验证各平台在线内容的可用性。
+- Edge 下还验证了两种构建遇到 HTTP 404 后，恢复同一地址并点击重试即可正常播放。音频检查覆盖了播放状态和释放，未做扬声器听测。
 - Windows 桌面版额外用 Qt 的 offscreen 平台检查过语音重播、720p 和 1080p 视频随文章滚动、全屏返回及换文释放。
 
 ### 播放时滚动
