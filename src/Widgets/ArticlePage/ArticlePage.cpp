@@ -8,7 +8,6 @@
 #include "Core/UiFont.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Widgets/Markdown/View.h"
-#include "Widgets/Markdown/VideoCard.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QApplication>
 #include <QClipboard>
@@ -175,8 +174,7 @@ void ArticlePage::loadBody()
     _view = new Markdown::View(_card);
     _body->addWidget(_view);
     bindArticleAudio(_view);
-    connect(_view, &Markdown::View::videoRequested, this,
-            [this](const QJsonObject &block, Markdown::VideoCard *card) { openArticleVideo(_view, block, card); });
+    bindArticleVideo(_view);
     _view->setStyle(markdownStyle(_metrics));
     _toc->setBlocks({});
     connect(_view, &Markdown::View::anchorCopyRequested, this, &ArticlePage::copyLink);

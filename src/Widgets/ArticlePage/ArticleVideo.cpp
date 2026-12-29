@@ -1,147 +1,173 @@
 #include "ArticleVideo.h"
+#include "ArticleMedia.h"
+#include "EmbeddedPlayer.h"
 #include "InlineVideo.h"
 #include "Widgets/Markdown/VideoCard.h"
-#include "ArticleMedia.h"
-#include "Widgets/Markdown/MediaControls.h"
 #include "Widgets/Markdown/View.h"
+#include <QEvent>
 #include <QJsonDocument>
-#include <QMouseEvent>
-#include <QPainter>
-#include <algorithm>
-#ifdef Q_OS_WASM
-#include <emscripten/val.h>
-#elif defined(QT_WEBVIEW_LIB)
-#include <QtWebView/QWebView>
-#endif
+#include <QPainterPath>
+#include <QAbstractScrollArea>
+#include <memory>
 
-#if defined(Q_OS_WASM) || defined(QT_WEBVIEW_LIB)
 namespace
 {
     using namespace Markdown;
-    using namespace Markdown::Metrics;
-
-    // 第三方平台共用同一静态播放页。地址片段只交给播放器，不进入站点请求参数。
-    QUrl playerUrl(const QJsonObject &block)
+#if defined(Q_OS_WASM) || defined(QT_WEBVIEW_LIB)
+    // 与静态播放页共用平台白名单。文章参数放在片段内，不发送给站点服务器。
+    QUrl playerUrl(const QJsonObject &block, bool autoplay)
     {
         auto url = AppResources::instance().resourceUrl(QUrl("player.html"));
-        const auto config = QJsonDocument(block).toJson(QJsonDocument::Compact);
-        url.setFragment(QString::fromUtf8(config), QUrl::DecodedMode);
+        QJsonObject config = block;
+        config.insert("autoplay", autoplay);
+        url.setFragment(QString::fromUtf8(QJsonDocument(config).toJson(QJsonDocument::Compact)), QUrl::DecodedMode);
         return url;
     }
 
-    class VideoOverlay final : public MediaOverlay
+    // 只裁切平台画面，不改变播放器的内部视口。滚动时视频内容和控制条一起移出屏幕。
+    QPolygon playerMask(VideoCard *card, const QRect &bounds)
+    {
+        const auto *window = card->window();
+        const QRect local(QPoint(), bounds.size());
+        const QPoint origin = -bounds.topLeft();
+        QPainterPath mask;
+        mask.addRoundedRect(local, Metrics::Gap, Metrics::Gap);
+        // 浮动的阅读按钮、顶栏和弹层可能是半透明控件，visibleRegion 不会扣除它们。
+        for (QWidget *child = card; child != window; child = child->parentWidget())
+        {
+            auto *parent = child->parentWidget();
+            auto *scroll = qobject_cast<QAbstractScrollArea *>(parent->parentWidget());
+            if (parent != window && !(scroll && parent == scroll->viewport()))
+                continue;
+            const QPoint offset = parent->mapTo(window, QPoint()) + origin;
+            const QRect viewport = parent->rect().translated(offset);
+            if (!viewport.contains(local))
+            {
+                QPainterPath clip;
+                clip.addRect(viewport);
+                mask = mask.intersected(clip);
+            }
+            const auto &layers = parent->children();
+            for (auto i = layers.indexOf(child) + 1; i < layers.size(); ++i)
+            {
+                auto *panel = qobject_cast<QWidget *>(layers[i]);
+                if (!panel || !panel->isVisible() || panel->isWindow())
+                    continue;
+                const QRect rect = panel->geometry().translated(offset);
+                if (!local.intersects(rect))
+                    continue;
+                QPainterPath cover;
+                if (qobject_cast<QAbstractButton *>(panel))
+                    cover.addEllipse(rect);
+                else
+                    cover.addRect(rect);
+                mask = mask.subtracted(cover);
+            }
+        }
+        return mask.toFillPolygon().toPolygon();
+    }
+
+    class EmbeddedVideo final : public QObject
     {
     public:
-        VideoOverlay(View *view, const QJsonObject &block, const Style &style) :
-            MediaOverlay(view),
-            _style(style),
-            _title(block["title"].toString()),
-            _close(new MediaButton(this, _style, Icon::Close, tr("关闭视频"))),
-            _source(new MediaButton(this, _style, Icon::Link, tr("打开视频来源")))
+        EmbeddedVideo(View *view, VideoCard *card, const QJsonObject &block) :
+            QObject(card),
+            _card(card),
+            _block(block),
+            _preload(block["preload"] == "auto")
         {
-            setAccessibleName(_title);
-            connect(_close, &QAbstractButton::clicked, this, &QWidget::close);
-            connect(_source, &QAbstractButton::clicked, view,
-                    [view, href = block["href"].toString()] { emit view->linkActivated(href); });
-            connect(view, &View::playbackStopped, this, &QWidget::close);
-            const auto url = playerUrl(block);
-#ifdef Q_OS_WASM
-            const auto document = emscripten::val::global("document");
-            _frame = document.call<emscripten::val>("createElement", std::string("iframe"));
-            _frame.set("title", _title.toStdString());
-            _frame.set("allow", std::string("autoplay; fullscreen; picture-in-picture; encrypted-media"));
-            _frame.set("src", url.toEncoded().toStdString());
-            document["body"].call<void>("appendChild", _frame);
-#else
-            auto *player = new QWebView;
-            _frame = QWidget::createWindowContainer(player, this);
-            player->setUrl(url);
-#endif
+            card->installEventFilter(this);
+            card->window()->installEventFilter(this);
+            connect(view, &View::videoRequested, this, [this](const QJsonObject &, VideoCard *target) {
+                if (target == _card)
+                    open(true);
+            });
+            connect(view, &View::playbackStopped, this, &EmbeddedVideo::stop);
+            connect(view, &View::audioRequested, this, &EmbeddedVideo::stop);
         }
-
-#ifdef Q_OS_WASM
-        ~VideoOverlay() override
-        {
-            _frame.call<void>("remove");
-        }
-#endif
 
     private:
-        static constexpr int BarHeight = 56, ButtonSize = 40;
-        void resizeEvent(QResizeEvent *) override
+        void open(bool autoplay)
         {
-            const int inset = _style.compact ? Small : Large;
-            const int w =
-                qMax(1, std::min({width() - inset * 2, 64 * _style.rem, (height() - inset * 2 - BarHeight) * 16 / 9}));
-            _panel = QRect(0, 0, w, BarHeight + w * 9 / 16);
-            _panel.moveCenter(rect().center());
-            const int right = _panel.right() - Small - ButtonSize;
-            _close->setGeometry(right, _panel.top() + Small, ButtonSize, ButtonSize);
-            _source->setGeometry(right - ButtonSize, _panel.top() + Small, ButtonSize, ButtonSize);
-            const auto stage = _panel.adjusted(0, BarHeight, 0, 0);
+            _player = std::make_unique<EmbeddedPlayer>(_card->window(), playerUrl(_block, autoplay),
+                                                       _block["title"].toString());
+            _card->update();
+        }
+
+        void stop()
+        {
+            _player.reset();
+        }
+
+        void updatePosition()
+        {
+            if (!_preload && !_player)
+                return;
+            auto *window = _card->window();
+            const auto stage = _card->stageRect();
+            QRect bounds(_card->mapTo(window, stage.topLeft()), stage.size());
+            const auto margin = Metrics::VideoPreloadMargin;
+            // 只在进入预加载范围时打开，避免切换媒体后下一次重绘立即重新加载。
+            const bool nearViewport = window->rect().adjusted(0, -margin, 0, margin).intersects(bounds);
+            if (_preload && nearViewport && !_nearViewport && !_player)
+                open(false);
+            _nearViewport = nearViewport;
+            if (!_player)
+                return;
+
+            const auto mask = window->rect().intersects(bounds) ? playerMask(_card, bounds) : QPolygon();
 #ifdef Q_OS_WASM
-            const auto topLeft = mapToGlobal(stage.topLeft());
-            const auto css =
-                QStringLiteral("position:fixed;z-index:10;border:0;left:%1px;top:%2px;width:%3px;height:%4px;"
-                               "border-radius:0 0 %5px %5px;background:black")
-                    .arg(topLeft.x())
-                    .arg(topLeft.y())
-                    .arg(stage.width())
-                    .arg(stage.height())
-                    .arg(Gap);
-            _frame["style"].set("cssText", css.toStdString());
-#else
-            _frame->setGeometry(stage);
+            bounds.translate(window->mapToGlobal(QPoint()));
 #endif
+            _player->place(bounds, mask);
         }
 
-        void mousePressEvent(QMouseEvent *event) override
+        bool eventFilter(QObject *object, QEvent *event) override
         {
-            if (!_panel.contains(event->pos()))
-                close();
-            event->accept();
+            if (object == _card && event->type() == QEvent::Hide)
+            {
+                _player.reset();
+                _nearViewport = false;
+            }
+            // Qt 将滚动、排版和弹层动画合并到窗口刷新，不为每个播放器设定时器。
+            if (event->type() == QEvent::UpdateRequest && _card->isVisible())
+                updatePosition();
+            return false;
         }
 
-        void paintEvent(QPaintEvent *) override
-        {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing);
-            p.fillRect(rect(), QColor(0, 0, 0, 160));
-            p.setPen(Qt::NoPen);
-            p.setBrush(_style.container);
-            p.drawRoundedRect(_panel, Gap, Gap);
-            p.setFont(_style.font);
-            p.setPen(_style.text);
-            const QRect title(_panel.left() + Gap, _panel.top(), _panel.width() - 2 * (ButtonSize + Gap), BarHeight);
-            p.drawText(title, Qt::AlignVCenter, p.fontMetrics().elidedText(_title, Qt::ElideRight, title.width()));
-        }
-
-        Style _style;
-        QString _title;
-        MediaButton *_close, *_source;
-        QRect _panel;
-#ifdef Q_OS_WASM
-        emscripten::val _frame = emscripten::val::undefined();
-#else
-        QWidget *_frame;
-#endif
+        VideoCard *_card;
+        QJsonObject _block;
+        const bool _preload;
+        bool _nearViewport = false;
+        std::unique_ptr<EmbeddedPlayer> _player;
     };
+#endif
 } // namespace
-#endif
 
-void openArticleVideo(Markdown::View *view, const QJsonObject &block, Markdown::VideoCard *card)
+void bindArticleVideo(Markdown::View *view)
 {
-    if (block["provider"] == "artplayer")
-    {
-        auto *video = new InlineVideo(card, articleMediaUrl(block["src"].toString()));
-        QObject::connect(view, &Markdown::View::playbackStopped, video, &QWidget::close);
-        QObject::connect(view, &Markdown::View::audioRequested, video, &QWidget::close);
-        return;
-    }
 #if defined(Q_OS_WASM) || defined(QT_WEBVIEW_LIB)
-    auto *player = new VideoOverlay(view, block, card->mediaStyle());
-    player->open();
+    const bool canEmbed = EmbeddedPlayer::supported();
+    if (canEmbed)
+    {
+        QObject::connect(view, &View::videoCardCreated, view, [view](const QJsonObject &block, Markdown::VideoCard *card) {
+            if (block["provider"] != "artplayer")
+                new EmbeddedVideo(view, card, block);
+        });
+    }
 #else
-    emit view->linkActivated(block["href"].toString());
+    constexpr bool canEmbed = false;
 #endif
+    QObject::connect(view, &View::videoRequested, view,
+                     [view, canEmbed](const QJsonObject &block, Markdown::VideoCard *card) {
+                         if (block["provider"] != "artplayer")
+                         {
+                             if (!canEmbed)
+                                 emit view->linkActivated(block["href"].toString());
+                             return;
+                         }
+                         auto *video = new InlineVideo(card, articleMediaUrl(block["src"].toString()));
+                         QObject::connect(view, &Markdown::View::playbackStopped, video, &QWidget::close);
+                         QObject::connect(view, &Markdown::View::audioRequested, video, &QWidget::close);
+                     });
 }

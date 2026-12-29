@@ -66,6 +66,7 @@ namespace Markdown
         inline constexpr qreal SpoilerOpacity = .12;
         inline constexpr qreal CodeSize = 0.875, CaptionSize = 0.75;
         inline constexpr int RetrySize = 48, VideoControlSize = 36;
+        inline constexpr int VideoPreloadMargin = 240;
         inline constexpr qreal SpeakerSize = 1.5;
         inline constexpr qreal ImageRatio = 1.6;
     } // namespace Metrics

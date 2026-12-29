@@ -33,6 +33,7 @@ namespace Markdown
         int revealAnchor(const QString &id);
 
     signals:
+        void videoCardCreated(const QJsonObject &block, VideoCard *card);
         void videoRequested(const QJsonObject &block, VideoCard *card);
         void audioRequested(const QString &url);
         void playbackStopped();
