@@ -259,7 +259,7 @@ void PostCard::createLinks()
 
 void PostCard::setCover(const QPixmap &cover)
 {
-    _cover->setSource(cover.toImage());
+    _cover->setSource(cover.toImage(), cover.isNull());
     emit appearanceChanged();
 }
 

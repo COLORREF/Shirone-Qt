@@ -7,6 +7,7 @@
 
 namespace Markdown
 {
+    class MediaButton;
     struct Photo
     {
         QString url, caption;
@@ -47,10 +48,12 @@ namespace Markdown
             QSize size;
             QRect frame, caption;
             QImage image;
-            bool requested = false, loaded = false;
+            bool requested = false;
+            MediaButton *retry = nullptr;
         };
         QRect imageFrame(int index) const;
         void request(int index);
+        void placeRetry(Tile &tile);
         int hit(QPoint pos) const;
 
         QList<Tile> _tiles;

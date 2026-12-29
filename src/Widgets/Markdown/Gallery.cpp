@@ -1,4 +1,5 @@
 #include "Gallery.h"
+#include "MediaControls.h"
 #include <QJsonObject>
 #include <QMouseEvent>
 #include <QPainter>
@@ -91,8 +92,10 @@ namespace Markdown
                 if (tile.url != url)
                 {
                     tile.url = url;
+                    if (tile.retry)
+                        tile.retry->hide();
                     tile.image = {};
-                    tile.requested = tile.loaded = false;
+                    tile.requested = false;
                 }
                 int left = qRound(col * stride);
                 int w = qMax(1, qRound((col + 1) * stride) - left - Medium);
@@ -108,6 +111,8 @@ namespace Markdown
                         ratio = double(tile.size.width()) / tile.size.height();
                 }
                 tile.frame = {left, top, w, qMax(1, qRound(w / ratio))};
+                if (tile.retry)
+                    placeRetry(tile);
                 int y = tile.frame.bottom() + 1;
                 if (!tile.title.isEmpty())
                 {
@@ -125,10 +130,18 @@ namespace Markdown
         return bottom;
     }
 
+    void Gallery::placeRetry(Tile &tile)
+    {
+        const int size = qMin(RetrySize, qMin(tile.frame.width(), tile.frame.height()));
+        QRect button(0, 0, size, size);
+        button.moveCenter(tile.frame.center() + QPoint(0, tile.frame.height() >= size + 2 * Large ? Medium : 0));
+        tile.retry->setGeometry(button);
+    }
+
     void Gallery::request(int index)
     {
         auto &tile = _tiles[index];
-        if (tile.requested || tile.loaded)
+        if (tile.requested)
             return;
         tile.requested = true;
         // 仅在进入视口时索取原图，避免大图集一次解码占满 WASM 内存。
@@ -137,11 +150,25 @@ namespace Markdown
 
     void Gallery::setImage(const QString &url, const QImage &image)
     {
-        for (auto &tile: _tiles)
+        for (int i = 0; i < _tiles.size(); ++i)
         {
+            auto &tile = _tiles[i];
             if (!tile.requested || tile.url != url)
                 continue;
-            tile.loaded = true;
+            if (image.isNull() && !tile.url.isEmpty() && !tile.retry)
+            {
+                tile.retry = new MediaButton(this, _style, Icon::Restart, tr("重新加载图片"));
+                connect(tile.retry, &QAbstractButton::clicked, this, [this, i] {
+                    auto &failed = _tiles[i];
+                    failed.retry->hide();
+                    failed.requested = false;
+                    request(i);
+                    update(failed.frame);
+                });
+                placeRetry(tile);
+            }
+            if (tile.retry)
+                tile.retry->setVisible(image.isNull() && !tile.url.isEmpty());
             tile.image = image;
             if (!_columns && tile.size.isEmpty() && !image.isNull())
             {
@@ -158,7 +185,7 @@ namespace Markdown
             if (!tile.image.isNull() && !region.intersects(tile.frame))
             {
                 tile.image = {};
-                tile.requested = tile.loaded = false;
+                tile.requested = false;
             }
     }
 
@@ -183,7 +210,16 @@ namespace Markdown
                 p.fillPath(path, _style.high);
             if (!tile.image.isNull())
                 p.drawImage(imageFrame(i), tile.image);
-            else if (tile.loaded)
+            else if (tile.retry && !tile.retry->isHidden())
+            {
+                auto label = tile.frame;
+                label.setBottom(tile.retry->y() - 1);
+                const auto text = tile.alt.isEmpty() ? tr("图片加载失败") : tile.alt;
+                if (label.height() >= fontMetrics().height())
+                    p.drawText(label, Qt::AlignHCenter | Qt::AlignBottom,
+                               fontMetrics().elidedText(text, Qt::ElideRight, label.width()));
+            }
+            else if (tile.url.isEmpty())
                 p.drawText(tile.frame, Qt::AlignCenter | Qt::TextWordWrap, tile.alt);
             p.restore();
         }

@@ -26,8 +26,9 @@ PostCover::PostCover(QWidget *parent) :
     connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, this, &PostCover::transition);
 }
 
-void PostCover::setSource(const QImage &image)
+void PostCover::setSource(const QImage &image, bool failed)
 {
+    _failed = failed;
     _image.setSource(image);
     _image.rebuild(size(), devicePixelRatioF());
     update();
@@ -104,6 +105,11 @@ void PostCover::paintEvent(QPaintEvent *)
         QRectF target(QPointF(), area.size() * _zoom);
         target.moveCenter(area.center());
         p.drawPixmap(target, _image.pixmap(), QRectF(_image.pixmap().rect()));
+    }
+    else if (_failed)
+    {
+        p.setPen(colors[ColorRole::OnSurfaceVariant]);
+        p.drawText(rect(), Qt::AlignCenter, tr("封面加载失败"));
     }
     if (_glow > 0)
     {

@@ -87,6 +87,12 @@ namespace Markdown
                              updateFrame(true);
                          }),
                   button(Icon::Restart, tr("重置视图"), [this] { reset(); })};
+        _retry = button(Icon::Restart, tr("重新加载图片"), [this] {
+            _failed.remove(_photos[_index].url);
+            _retry->hide();
+            fetch();
+            _decorations->update(_viewport);
+        });
         _play = button(Icon::Play, tr("自动播放"), [this] { togglePlay(); });
         _fullscreen = button(Icon::Fullscreen, tr("进入全屏"), [this] { toggleFullscreen(); });
         _actions = {_play, _fullscreen,
@@ -174,6 +180,9 @@ namespace Markdown
         const int captionHeight = _photos[_index].caption.isEmpty() ? 0 : fontMetrics().height() + 2 * margin;
         _caption = QRect(2 * margin, bottom - captionHeight, width() - 4 * margin, captionHeight);
         _viewport = rect().adjusted(margin, top + size + 2 * margin, -margin, _caption.y() - height() - margin);
+        _retry->setGeometry(_viewport.center().x() - RetrySize / 2, _viewport.center().y() + Small, RetrySize,
+                            RetrySize);
+        _retry->setVisible(_failed.contains(_photos[_index].url));
         _view->setGeometry(rect());
         _decorations->setGeometry(rect());
         _view->setPhoto(_photos[_index].image, direction);
@@ -244,6 +253,7 @@ namespace Markdown
                 photo.image = image;
         if (url == _photos[_index].url)
         {
+            _retry->setVisible(image.isNull());
             _view->setPhoto(image);
             updateFrame();
             _decorations->update(_viewport);
@@ -432,7 +442,7 @@ namespace Markdown
         p.setFont(font());
         const auto &photo = _photos[_index];
         if (photo.image.isNull())
-            p.drawText(_viewport, Qt::AlignCenter,
+            p.drawText(_viewport.translated(0, -Medium), Qt::AlignCenter,
                        _pending.contains(photo.url) ? QStringLiteral("…") : tr("图片加载失败"));
         QLinearGradient top(0, 0, 0, _viewport.y());
         top.setColorAt(0, QColor(0, 0, 0, 128));

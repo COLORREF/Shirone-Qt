@@ -59,7 +59,7 @@ namespace Markdown
         QHash<QString, QImage> _thumbnails;
         QSet<QString> _pending, _failed;
         QList<MediaButton *> _tools, _actions;
-        MediaButton *_play, *_fullscreen, *_prev, *_next;
+        MediaButton *_retry, *_play, *_fullscreen, *_prev, *_next;
         QRect _viewport, _strip, _caption;
         int _first = 0, _visible = 0, _thumb = 0, _hover = -1;
         bool _showThumbs, _drag = false;

@@ -14,7 +14,7 @@ public:
         Left
     };
     explicit PostCover(QWidget *parent);
-    void setSource(const QImage &image);
+    void setSource(const QImage &image, bool failed = false);
     void place(QRect area, Edge edge, int radius);
 
 protected:
@@ -28,6 +28,7 @@ protected:
 private:
     void transition();
     ImageRenderCache _image;
+    bool _failed = false;
     Edge _edge = Edge::Right;
     int _radius = 0;
     QPointF _pointer;
