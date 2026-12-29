@@ -2,29 +2,17 @@
 from __future__ import annotations
 
 import re
-from html.parser import HTMLParser
 
 from markdown_it.tree import SyntaxTreeNode
 
 from .article_links import link_style
+from .html_content import HtmlContent, mdx_text
 from .code_blocks import code_block
 from .markdown_extensions import container, make_parser, snippet
 
 _PARSER = make_parser()
 _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
 _WIDTH = re.compile(r"(?<!\S)w-(\d{1,3})%(?!\S)")
-
-
-class _Images(HTMLParser):
-    """仅提取 HTML 图片属性，不下发可执行 HTML。"""
-    def __init__(self):
-        super().__init__()
-        self.images = []
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == "img" and attrs.get("src"):
-            self.images.append(attrs)
 
 
 def _plain(spans):
@@ -38,7 +26,8 @@ class Article:
         self.snippets = snippets
         self.headings = set()
 
-    def parse(self, body):
+    def parse(self, body, *, mdx=False):
+        self.mdx = mdx
         env = {}
         root = SyntaxTreeNode(_PARSER.parse(body, env))
         self.footnotes = env.get("footnotes", {}).get("list", {})
@@ -54,8 +43,8 @@ class Article:
             self.note_pattern = re.compile("(" + "|".join(terms) + ")")
         return {"blocks": self.blocks(root.children)}
 
-    def heading_id(self, spans):
-        base = re.sub(r"[^\w -]", "", _plain(spans).lower()).replace(" ", "-") or "section"
+    def heading_id(self, spans, preferred=None):
+        base = preferred or re.sub(r"[^\w -]", "", _plain(spans).lower()).replace(" ", "-") or "section"
         slug = base
         index = 0
         while slug in self.headings:
@@ -74,13 +63,10 @@ class Article:
         return {"type": "image", **self.image(attrs["src"]), "alt": alt,
                 "title": attrs.get("title") or "", "percent": percent}
 
-    def html_images(self, text):
-        parser = _Images()
-        parser.feed(text)
-        for attrs in parser.images:
-            yield self.picture(attrs, attrs.get("alt") or "")
-
     def inline(self, nodes, **style):
+        if any(node.type == "html_inline" for node in nodes):
+            yield from HtmlContent(self).mixed(nodes, style)
+            return
         for node in nodes:
             kind = node.type
             if kind in _INLINES:
@@ -91,11 +77,6 @@ class Article:
                 yield from self.inline(node.children, **{**style, **link_style(node.attrs, self.directory)})
             elif kind == "image":
                 yield {**style, **self.picture(node.attrs, _plain(self.inline(node.children)))}
-            elif kind == "html_inline":
-                if re.fullmatch(r"<br\s*/?>", node.content, re.I):
-                    yield {"text": "\n"}
-                else:
-                    yield from self.html_images(node.content)
             elif kind == "directive":
                 yield {**style, **node.meta}
             elif kind == "footnote_ref":
@@ -109,10 +90,11 @@ class Article:
             elif kind in ("softbreak", "hardbreak"):
                 yield {**style, "text": " " if kind == "softbreak" else "\n"}
             elif node.content:
+                text = mdx_text(node.content) if self.mdx and not style.get("code") else node.content
                 if not self.note_pattern or "href" in style:
-                    yield {**style, "text": node.content}
+                    yield {**style, "text": text}
                     continue
-                for part in self.note_pattern.split(node.content):
+                for part in self.note_pattern.split(text):
                     if part in self.notes:
                         yield {**style, "text": "ⓘ" if part.startswith("[+") else part,
                                "tooltip": self.notes[part]}
@@ -120,12 +102,20 @@ class Article:
                         yield {**style, "text": part}
 
     def spans(self, inline):
+        return self.text_spans(self.inline(inline.children))
+
+    @staticmethod
+    def text_spans(items):
         # 表格单元格及标题只有行内内容，内嵌图片降级为替代文字。
-        return [{"text": item["alt"], **link_style(item)} if "alt" in item else item for item in self.inline(inline.children)]
+        return [{"text": item["alt"], **link_style(item)} if "alt" in item else item for item in items]
 
     def paragraph(self, inline):
+        yield from self.paragraph_items(self.inline(inline.children))
+
+    @staticmethod
+    def paragraph_items(items):
         spans = []
-        for item in self.inline(inline.children):
+        for item in items:
             if item.get("type") == "image":
                 if _plain(spans).strip():
                     yield {"type": "paragraph", "spans": spans}
@@ -200,4 +190,4 @@ class Article:
                 child.headings = self.headings
                 yield from child.parse(text)["blocks"]
             else:
-                yield from self.html_images(node.content)
+                yield from HtmlContent(self).parse(node.content)

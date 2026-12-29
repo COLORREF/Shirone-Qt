@@ -4,7 +4,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 
 def link_style(attrs, directory=""):
-    href = attrs.get("href", "").strip()
+    href = (attrs.get("href") or "").strip()
     try:
         url = urlsplit(href)
     except ValueError:

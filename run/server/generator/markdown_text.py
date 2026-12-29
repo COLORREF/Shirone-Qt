@@ -14,6 +14,7 @@ from .directives import directive_text
 _FENCE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
 _HTML_COMMENT = re.compile(r"(?s)<!--.*?-->")
 _MODULE_START = re.compile(r"(?m)^[ \t]*(?:import|export)\b")
+_HIDDEN = re.compile(r"<(script|style|template|head)\b[^>]*>.*?</\1\s*>", re.I | re.S)
 _HTML_TAG = re.compile(r"<[^>]+>")
 _IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
@@ -138,6 +139,7 @@ def strip_markup(markdown: str) -> str:
 
     text = _strip_fenced_code(markdown)
     text = _HTML_COMMENT.sub(" ", text)
+    text = _HIDDEN.sub(" ", text)
     text = _strip_mdx_modules(text)
     text = directive_text(text)
     text = _IMAGE.sub(" ", text)
