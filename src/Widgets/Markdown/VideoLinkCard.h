@@ -1,6 +1,7 @@
 #pragma once
 #include "Style.h"
 #include <QAbstractButton>
+#include <QImage>
 
 namespace Markdown
 {
@@ -11,6 +12,10 @@ namespace Markdown
     public:
         VideoLinkCard(const QJsonObject &data, const Style &style, QWidget *parent);
         int heightForWidth(int width) const override;
+        void setLogo(const QString &url, const QImage &image);
+
+    signals:
+        void imageRequested(const QString &url);
 
     private:
         void paintLogo(QPainter &p, const QRect &tile);
@@ -18,5 +23,8 @@ namespace Markdown
         void keyPressEvent(QKeyEvent *event) override;
         const Style &_style;
         const QString _host;
+        const QString _logoUrl;
+        QImage _logo;
+        bool _requested = false;
     };
 } // namespace Markdown

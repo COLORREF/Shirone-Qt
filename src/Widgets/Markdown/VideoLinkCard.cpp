@@ -2,6 +2,7 @@
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QPainter>
+#include <QTimer>
 #include <QUrl>
 
 namespace Markdown
@@ -11,7 +12,8 @@ namespace Markdown
     VideoLinkCard::VideoLinkCard(const QJsonObject &data, const Style &style, QWidget *parent) :
         QAbstractButton(parent),
         _style(style),
-        _host(QUrl(data["href"].toString()).host())
+        _host(QUrl(data["href"].toString()).host()),
+        _logoUrl(data["logo_url"].toString())
     {
         setText(data["title"].toString());
         setToolTip(data["href"].toString());
@@ -27,13 +29,34 @@ namespace Markdown
         return 2 * Gap + 3 * _style.rem;
     }
 
+    void VideoLinkCard::setLogo(const QString &url, const QImage &image)
+    {
+        if (_logoUrl.isEmpty() || url != _logoUrl)
+            return;
+        // 同一平台的其他卡片可能已发起请求，尚未滚入视口的卡片也能复用结果。
+        _requested = true;
+        _logo = image;
+        update();
+    }
+
     void VideoLinkCard::paintLogo(QPainter &p, const QRect &tile)
     {
+        if (!_requested && !_logoUrl.isEmpty())
+        {
+            _requested = true;
+            QTimer::singleShot(0, this, [this] { emit imageRequested(_logoUrl); });
+        }
         p.setPen(Qt::NoPen);
-        p.setBrush(_style.primaryContainer);
+        p.setBrush(_logo.isNull() ? _style.primaryContainer : _style.lowest);
         p.drawRoundedRect(tile, Radius, Radius);
-        const int inset = tile.width() / 4;
-        _style.icon(p, Icon::Video, tile.adjusted(inset, inset, -inset, -inset), _style.onPrimaryContainer);
+        if (_logo.isNull())
+        {
+            const int inset = tile.width() / 4;
+            _style.icon(p, Icon::Video, tile.adjusted(inset, inset, -inset, -inset), _style.onPrimaryContainer);
+            return;
+        }
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(tile.adjusted(Small, Small, -Small, -Small), _logo);
     }
 
     void VideoLinkCard::keyPressEvent(QKeyEvent *event)

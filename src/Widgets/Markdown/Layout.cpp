@@ -87,6 +87,7 @@ namespace Markdown
             else if (type == "video" && node.data["provider"] != "artplayer" && !embedPlatformVideos)
             {
                 auto *link = new VideoLinkCard(node.data, style, view);
+                QObject::connect(link, &VideoLinkCard::imageRequested, view, &View::imageRequested);
                 QObject::connect(link, &QAbstractButton::clicked, view,
                                  [this, url = node.data["href"].toString()] { emit view->linkActivated(url); });
                 node.widget = link;

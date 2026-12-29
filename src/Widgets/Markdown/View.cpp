@@ -6,6 +6,7 @@
 #include "Diagram.h"
 #include "Table.h"
 #include "RepositoryCard.h"
+#include "VideoLinkCard.h"
 #include <algorithm>
 #include <QApplication>
 #include <QClipboard>
@@ -94,6 +95,8 @@ namespace Markdown
             _layout->lightbox->setImage(url, image);
         for (auto *card: findChildren<RepositoryCard *>())
             card->setAvatar(url, image);
+        for (auto *card: findChildren<VideoLinkCard *>())
+            card->setLogo(url, image);
         for (auto *gallery: findChildren<Gallery *>())
             gallery->setImage(url, image);
     }
