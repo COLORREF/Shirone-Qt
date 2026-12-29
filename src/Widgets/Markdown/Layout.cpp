@@ -88,9 +88,9 @@ namespace Markdown
                 auto *card = new VideoCard(node.data, style, view);
                 QObject::connect(card, &VideoCard::sourceRequested, view,
                                  [this, url = node.data["href"].toString()] { emit view->linkActivated(url); });
-                QObject::connect(card, &QAbstractButton::clicked, view, [this, data = node.data] {
+                QObject::connect(card, &QAbstractButton::clicked, view, [this, card, data = node.data] {
                     emit view->playbackStopped();
-                    emit view->videoRequested(data);
+                    emit view->videoRequested(data, card);
                 });
                 node.widget = card;
             }

@@ -67,6 +67,11 @@ namespace Markdown
         return qRound(width / Ratio) + CaptionHeight;
     }
 
+    QRect VideoCard::stageRect() const
+    {
+        return rect().adjusted(0, 0, 0, -CaptionHeight);
+    }
+
     void VideoCard::resizeEvent(QResizeEvent *)
     {
         const int w = qMin(width() / 2, QFontMetrics(captionFont(_style)).horizontalAdvance(_source->text()) + Medium);
@@ -77,7 +82,7 @@ namespace Markdown
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        const QRect stage(1, 1, width() - 2, height() - CaptionHeight - 2);
+        const auto stage = stageRect().adjusted(1, 1, -1, -1);
         const bool focused = hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange);
         p.setPen(focused ? QPen(_style.primary, 2) : QPen(Qt::NoPen));
         p.setBrush(underMouse() ? _style.highest : _style.high);

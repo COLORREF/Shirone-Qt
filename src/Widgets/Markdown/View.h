@@ -6,6 +6,7 @@
 
 namespace Markdown
 {
+    class VideoCard;
     // 文档只消费静态块和图片，不依赖网络、站点数据模型或主题单例。
     class View final : public QWidget
     {
@@ -32,7 +33,7 @@ namespace Markdown
         int revealAnchor(const QString &id);
 
     signals:
-        void videoRequested(const QJsonObject &block);
+        void videoRequested(const QJsonObject &block, VideoCard *card);
         void audioRequested(const QString &url);
         void playbackStopped();
         void repositoryRequested(const QString &repo);

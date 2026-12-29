@@ -8,6 +8,7 @@
 #include "Core/UiFont.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Widgets/Markdown/View.h"
+#include "Widgets/Markdown/VideoCard.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QApplication>
 #include <QClipboard>
@@ -69,7 +70,7 @@ namespace
                                       Kind::FullscreenExit, Kind::RotateLeft,  Kind::RotateRight, Kind::FlipX,
                                       Kind::FlipY,          Kind::Restart,     Kind::Play,        Kind::Pause,
                                       Kind::GridView,       Kind::ActualSize,  Kind::GitHub,      Kind::RepoStar,
-                                      Kind::RepoFork,       Kind::RepoLicense, Kind::Volume};
+                                      Kind::RepoFork,       Kind::RepoLicense, Kind::Volume,      Kind::Muted};
             static_assert(std::size(icons) == static_cast<int>(Markdown::Icon::Count));
             SvgIcon::paint(painter, icons[static_cast<int>(icon)], rect, color);
         };
@@ -175,7 +176,7 @@ void ArticlePage::loadBody()
     _body->addWidget(_view);
     bindArticleAudio(_view);
     connect(_view, &Markdown::View::videoRequested, this,
-            [this](const QJsonObject &block) { openArticleVideo(_view, block, markdownStyle(_metrics)); });
+            [this](const QJsonObject &block, Markdown::VideoCard *card) { openArticleVideo(_view, block, card); });
     _view->setStyle(markdownStyle(_metrics));
     _toc->setBlocks({});
     connect(_view, &Markdown::View::anchorCopyRequested, this, &ArticlePage::copyLink);

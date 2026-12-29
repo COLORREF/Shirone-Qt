@@ -1,5 +1,7 @@
 #include "ArticleVideo.h"
-#include "Core/AppResources/AppResources.h"
+#include "InlineVideo.h"
+#include "Widgets/Markdown/VideoCard.h"
+#include "ArticleMedia.h"
 #include "Widgets/Markdown/MediaControls.h"
 #include "Widgets/Markdown/View.h"
 #include <QJsonDocument>
@@ -18,7 +20,7 @@ namespace
     using namespace Markdown;
     using namespace Markdown::Metrics;
 
-    // 两个平台共用同一静态播放页。地址片段只交给播放器，不进入站点请求参数。
+    // 第三方平台共用同一静态播放页。地址片段只交给播放器，不进入站点请求参数。
     QUrl playerUrl(const QJsonObject &block)
     {
         auto url = AppResources::instance().resourceUrl(QUrl("player.html"));
@@ -127,13 +129,19 @@ namespace
 } // namespace
 #endif
 
-void openArticleVideo(Markdown::View *view, const QJsonObject &block, const Markdown::Style &style)
+void openArticleVideo(Markdown::View *view, const QJsonObject &block, Markdown::VideoCard *card)
 {
+    if (block["provider"] == "artplayer")
+    {
+        auto *video = new InlineVideo(card, articleMediaUrl(block["src"].toString()));
+        QObject::connect(view, &Markdown::View::playbackStopped, video, &QWidget::close);
+        QObject::connect(view, &Markdown::View::audioRequested, video, &QWidget::close);
+        return;
+    }
 #if defined(Q_OS_WASM) || defined(QT_WEBVIEW_LIB)
-    auto *player = new VideoOverlay(view, block, style);
+    auto *player = new VideoOverlay(view, block, card->mediaStyle());
     player->open();
 #else
-    Q_UNUSED(style);
     emit view->linkActivated(block["href"].toString());
 #endif
 }
