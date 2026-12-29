@@ -9,6 +9,9 @@
         html, body, iframe { width: 100%; height: 100%; margin: 0; border: 0; }
         body { background: black; color: white; display: grid; place-items: center; font: 1rem system-ui; }
         iframe { display: block; }
+        html.article { scrollbar-width: none; }
+        html.article body { display: block; height: 500vh; }
+        html.article iframe { position: sticky; top: 0; height: 100vh; }
         p { text-align: center; padding: 0 1rem; }
         button { font: inherit; color: inherit; background: transparent; border: 1px solid;
                  border-radius: 1.5rem; padding: .4rem 1rem; cursor: pointer; }
@@ -31,7 +34,33 @@
         retry.addEventListener('click', () => location.reload());
         const panel = document.createElement('div');
         panel.append(message, retry);
+        document.documentElement.classList.remove('article');
         document.body.replaceChildren(panel);
+    }
+
+    // 跨源播放器无法向 Qt 传递滚轮事件。让本页接收浏览器向外传递的滚动，
+    // 播放器固定在视口内，只将页面的位移交给 Qt。桌面 WebView 没有外层 iframe。
+    function bindArticleScroll() {
+        if (!window.frameElement) return;
+        const canvas = parent.document.getElementById('qt-shadow-container')?.shadowRoot?.querySelector('canvas');
+        if (!canvas) return;
+
+        document.documentElement.classList.add('article');
+        // 上下各留两屏，回到中点后两个方向都能继续滚动。
+        const center = () => scrollTo(0, 2 * innerHeight);
+        center();
+        window.addEventListener('resize', center);
+        window.addEventListener('scroll', () => {
+            const deltaY = scrollY - 2 * innerHeight;
+            if (Math.abs(deltaY) < 1) return;
+            center();
+            const bounds = window.frameElement.getBoundingClientRect();
+            canvas.dispatchEvent(new parent.WheelEvent('wheel', {
+                bubbles: true, cancelable: true, deltaY,
+                clientX: bounds.left + bounds.width / 2,
+                clientY: bounds.top + bounds.height / 2
+            }));
+        });
     }
 
     function createPlayer({provider, src, title, autoplay = true}) {
@@ -50,11 +79,11 @@
         const permissions = 'fullscreen; picture-in-picture; encrypted-media';
         player.allow = autoplay ? 'autoplay; ' + permissions : permissions;
         player.referrerPolicy = 'strict-origin-when-cross-origin';
-        player.allowFullscreen = true;
         player.title = title;
         player.addEventListener('error', unavailable, {once: true});
         player.src = url.href;
         document.body.replaceChildren(player);
+        bindArticleScroll();
     }
 
     try {

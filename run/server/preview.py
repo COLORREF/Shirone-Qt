@@ -1,5 +1,6 @@
 """本机静态预览。只读取 www，支持 Qt WebAssembly 多线程。"""
 import argparse
+import json
 from pathlib import Path
 
 from flask import Flask, abort, send_from_directory
@@ -12,10 +13,22 @@ def create_app(root=WWW):
     root = root.resolve()
     app = Flask(__name__, static_folder=None)
 
+    def single_thread_page(response):
+        if response.mimetype != "text/html":
+            return False
+        # 两个预设共用发布目录，运行期间也可切换。不缓存当前构建类型。
+        try:
+            build = json.loads((root / "wasm-build.json").read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            return False
+        return build.get("variant") == "singlethread"
+
     @app.after_request
     def isolation_headers(response):
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
-        response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+        # 单线程不需要 SharedArrayBuffer，允许没有 credentialless iframe 的浏览器嵌入平台页。
+        if not single_thread_page(response):
+            response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         return response
 
