@@ -24,11 +24,15 @@
 
 正文支持标题、段落、强调、删除线、行内代码、链接、脚注、引用、分隔线、嵌套列表、任务列表、可横向滚动的表格、围栏和缩进代码。代码支持标题、行号、行及片段标记、diff、ANSI、折叠、复制和软换行。示例见 [expressive-code.md](../run/server/content/posts/expressive-code.md)。
 
+当表格宽于正文时，悬停或用 Tab 聚焦可在右上角看到“放大表格”，以触摸为主的设备直接显示按钮。点击后表格会在独立弹窗内按列宽折行，列数或行数较多时可继续横向和纵向滚动。按 Esc、点关闭按钮或点遮罩退出，正文保留原来的横向滚动位置。
+
 生成器通过 [highlight.mjs](../run/server/generator/highlight.mjs) 批量调用与参考项目同版本的 Expressive Code 和 Shiki，按 `github-light`、`github-dark` 的顺序保存前景色和背景色。标记上的文字已按背景调整对比度。未知语言以纯文本展示。Qt 根据明暗模式选择颜色，[CodeStyle.h](../src/Widgets/Markdown/CodeStyle.h) 管理标记、行号和分隔线样式，代码框背景、标题栏底色及选区沿用站点调色板。
 
 图片可用 `![示意图 w-50%](./cover.jpeg "图注")` 限制宽度。图组使用 [:::grid](../run/server/content/posts/image-grid-demo/index.md)，支持列数、比例、居中裁剪和等比完整显示。封面与正文散图按文档顺序轮播，每个网格单独分组。单击打开查看器，左右方向键、横向滑动、侧边箭头和缩略图均可切图。到达末尾后循环播放。
 
 正文图片、封面和图组请求失败后保留原有位置，并提供手动重试。查看器内也可单独重试当前图片。重试期间隐藏按钮，加载成功后恢复预览。列表封面保留文章跳转功能，失败时显示提示，再次显示卡片时重新请求。
+
+正文和查看器按图片自身的帧间隔和循环次数播放 GIF 与动态 WebP，写法与静态图相同。正文图片离开可见区域后暂停，远离视口时释放资源。查看器只播放当前图片，缩放和旋转时保持播放。桌面发布需保留 Qt 的 `imageformats/qgif` 和 `imageformats/qwebp` 插件。
 
 查看器支持滚轮或双指缩放、拖动平移、原始尺寸、左右旋转、水平和垂直镜像、重置、自动播放、全屏和隐藏缩略图。切图时重置当前变换。单张图片隐藏轮播按钮。按 Esc、Delete、Backspace，点击空白或在适配状态下竖向滑动可关闭。
 
@@ -52,7 +56,71 @@
 
 ## 扩展支持
 
-提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 不执行脚本或交互组件。文件树按列表或代码展示，多文件代码用选项卡展示。参考项目的系列导航、评论和分享面板不属于正文组件。
+提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 仍按静态内容处理，不执行脚本或交互组件。升级时需同时发布客户端、重新生成的文章索引和正文。
+
+### 文件树和代码树
+
+文件树支持嵌套列表和语言为 `file-tree` 的终端输出围栏。带子项的目录默认展开，名称末尾加 `/` 让目录初始折叠。点击目录或聚焦后按空格可切换状态。用 `++` 和 `--` 标记增删，名称后接 ` # ` 和注释，`icon="simple"` 可切换到简洁图标。
+
+```markdown
+:::file-tree{title="目录结构"}
+- src
+  - widgets/
+    - ++ Viewer.ts # 新增预览
+    - -- Legacy.ts # 已移除
+  - **index.ts**
+:::
+```
+
+在 `:::code-tree` 内放多段代码围栏，用每段的 `title` 指定路径。用容器的 `entry` 或围栏的 `:active` 指定初始文件。宽屏左右分栏，窄屏目录移到代码上方。右上角可放大查看，返回后保留当前文件。
+
+````markdown
+:::code-tree{title="示例" entry="src/index.ts" height="380px"}
+```ts title="src/index.ts"
+export const title = "Shirone"
+```
+
+```json title="package.json"
+{ "name": "demo" }
+```
+:::
+````
+
+要在构建时导入目录，将要公开的源文件放进 [`content/code-trees/`](../run/server/content/code-trees/)。下例读取该目录下的 `src/config/`，首屏展示 `siteConfig.ts`。
+
+```markdown
+@[code-tree title="Site Configuration" entry="siteConfig.ts"](/src/config)
+```
+
+路径有无前导斜杠均以 `code-trees/` 为根。生成器递归读取 UTF-8 文本，跳过隐藏项、符号链接、`node_modules`、`dist`、`__pycache__`、二进制文件和大于 256 KiB 的文件。目录不存在或越界会中止生成。被引用的文件全文会随公开文章发布，源文件变化后需重新生成。更多示例见 [markdown-enhancements.md](../run/server/content/posts/markdown-enhancements.md)。
+
+### 字段卡片和注解
+
+把同组参数写在 `:::: field-group` 中，也可以单独使用 `::: field`。字段名写在起始行，类型、默认值及状态逐行标注，用空行分隔 Markdown 描述。状态可选 `@required`、`@optional` 或 `@deprecated`。
+
+```markdown
+:::: field-group
+::: field retries
+@type number
+@default `3`
+@optional
+
+请求失败后允许的重试次数。
+:::
+::::
+```
+
+用 `[+标签]` 引用定义，后续段落缩进两个空格。点击加号或聚焦后按回车打开注解，支持链接、列表、行内代码和围栏代码。同名定义按顺序编号。按 Esc 或点击外部可关闭。示例见 [markdown-fields.md](../run/server/content/posts/markdown-fields.md) 与 [content-annotations.md](../run/server/content/posts/content-annotations.md)。
+
+```markdown
+构建时会高亮源码 [+highlight]。
+
+[+highlight]:
+  **支持两种主题**
+
+  - 高亮结果保存在文章 JSON 中。
+  - 参见 [Shiki](https://shiki.style/) 和 `github-dark`。
+```
 
 ## 生成依赖、数学公式与 Mermaid
 
@@ -114,7 +182,7 @@ WASM 使用 16∶9 的官方嵌入页，封面和播放控件由平台提供。�
 [Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
-2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
+2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，多帧图片用 `setImage(url, 首帧, 原始编码字节)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 平台视频默认通过 `linkActivated` 打开。支持平台嵌入的宿主可在解析文章前调用 `setPlatformVideoEmbedding(true)`，在 `videoCardCreated(block, card)` 中绑定平台播放器。连接 `audioRequested` 和 `videoRequested(block, card)` 处理正文播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。
 4. 将文章 JSON 的 `blocks` 数组传给 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [article.py](../run/server/generator/article.py) 和 [code_blocks.py](../run/server/generator/code_blocks.py)。
 

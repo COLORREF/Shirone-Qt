@@ -32,6 +32,7 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 - Qt 内置图标位于 `resource/icons/MaterialSymbols`，取自参考环境 `@iconify-json/material-symbols` 1.2.101。文章的字数、时间、更新、链接和目录图标沿用这套资源。代码复制图标保留参考项目 `src/plugins/expressive-code/custom-copy-button.ts` 的路径和 viewBox。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，映射见 `src/Core/Defs.h` 的 `IconPaths`。
 - 图表与图片查看器的更多、缩放、适配、全屏、旋转、镜像、原始尺寸和重置图标同样提取自 @iconify-json/material-symbols 1.2.101。垂直镜像图标将 flip-rounded 旋转 90°，播放、暂停、缩略图及翻页复用已有资源。
 - 文章等宽字体沿用参考项目的 JetBrains Mono 字族。静态版 2.304 Regular 和 SemiBold 来自本机 JetBrains Runtime 的 `lib/fonts/`，未修改字形。代码块使用 SemiBold 补偿 Qt 在小字号下较细的笔画。[字体与 OFL 1.1 许可](../run/server/www/font/Shirone/JetBrainsMono-LICENSE.txt)随站点发布。
+- 文件树和代码树按 Shirone `15242f73` 的 `src/plugins/markdown/core/file-tree-icons.mjs` 选择图标与颜色。新增的 6 枚 Material Symbols 和 17 枚 Simple Icons 分别取自该项目锁定的 `@iconify-json/material-symbols` 1.2.102 和 `@iconify-json/simple-icons` 1.2.106，随 `rcc.qrc` 打包。Simple Icons 图标集采用 CC0 1.0，各商标归原权利人。目录导入示例的 3 个配置文件来自相同版本的 `src/config/`，逐项记录在[迁移清单](../run/server/archive/manifest.json)。
 - 顶部栏与抽屉使用 `TopAppBar.astro` 和 `navBarConfig.ts` 的图标，按参考项目 `pnpm-lock.yaml` 的完整性摘要校验后提取 21 个 SVG，复用现有的 GitHub 和外链图标。
 
 - CategoryBar 的首页图标提取为 `home.svg`，对应参考 `CategoryBar.astro` 中的 `material-symbols:home`。
