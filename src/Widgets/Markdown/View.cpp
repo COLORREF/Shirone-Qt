@@ -27,6 +27,11 @@ namespace Markdown
 
     View::~View() = default;
 
+    void View::setPlatformVideoEmbedding(bool enabled)
+    {
+        _layout->embedPlatformVideos = enabled;
+    }
+
     void View::setBlocks(const QJsonArray &blocks)
     {
         if (_layout->lightbox)

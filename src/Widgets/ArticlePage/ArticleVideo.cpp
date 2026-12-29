@@ -1,9 +1,11 @@
 #include "ArticleVideo.h"
 #include "ArticleMedia.h"
-#include "EmbeddedPlayer.h"
 #include "InlineVideo.h"
 #include "Widgets/Markdown/VideoCard.h"
 #include "Widgets/Markdown/View.h"
+
+#ifdef Q_OS_WASM
+#include "EmbeddedPlayer.h"
 #include <QEvent>
 #include <QJsonDocument>
 #include <QPainterPath>
@@ -13,7 +15,6 @@
 namespace
 {
     using namespace Markdown;
-#if defined(Q_OS_WASM) || defined(QT_WEBVIEW_LIB)
     // 与静态播放页共用平台白名单。文章参数放在片段内，不发送给站点服务器。
     QUrl playerUrl(const QJsonObject &block, bool autoplay)
     {
@@ -89,8 +90,7 @@ namespace
     private:
         void open(bool autoplay)
         {
-            _player = std::make_unique<EmbeddedPlayer>(_card->window(), playerUrl(_block, autoplay),
-                                                       _block["title"].toString());
+            _player = std::make_unique<EmbeddedPlayer>(playerUrl(_block, autoplay), _block["title"].toString());
             _card->update();
         }
 
@@ -116,9 +116,7 @@ namespace
                 return;
 
             const auto mask = window->rect().intersects(bounds) ? playerMask(_card, bounds) : QPolygon();
-#ifdef Q_OS_WASM
             bounds.translate(window->mapToGlobal(QPoint()));
-#endif
             _player->place(bounds, mask);
         }
 
@@ -141,31 +139,25 @@ namespace
         bool _nearViewport = false;
         std::unique_ptr<EmbeddedPlayer> _player;
     };
-#endif
 } // namespace
+#endif
 
 void bindArticleVideo(Markdown::View *view)
 {
-#if defined(Q_OS_WASM) || defined(QT_WEBVIEW_LIB)
-    const bool canEmbed = EmbeddedPlayer::supported();
-    if (canEmbed)
+#ifdef Q_OS_WASM
+    if (EmbeddedPlayer::supported())
     {
+        view->setPlatformVideoEmbedding(true);
         QObject::connect(view, &View::videoCardCreated, view, [view](const QJsonObject &block, Markdown::VideoCard *card) {
             if (block["provider"] != "artplayer")
                 new EmbeddedVideo(view, card, block);
         });
     }
-#else
-    constexpr bool canEmbed = false;
 #endif
-    QObject::connect(view, &View::videoRequested, view,
-                     [view, canEmbed](const QJsonObject &block, Markdown::VideoCard *card) {
+    QObject::connect(view, &Markdown::View::videoRequested, view,
+                     [view](const QJsonObject &block, Markdown::VideoCard *card) {
                          if (block["provider"] != "artplayer")
-                         {
-                             if (!canEmbed)
-                                 emit view->linkActivated(block["href"].toString());
                              return;
-                         }
                          auto *video = new InlineVideo(card, articleMediaUrl(block["src"].toString()));
                          QObject::connect(view, &Markdown::View::playbackStopped, video, &QWidget::close);
                          QObject::connect(view, &Markdown::View::audioRequested, video, &QWidget::close);

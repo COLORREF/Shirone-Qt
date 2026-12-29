@@ -14,6 +14,8 @@ namespace Markdown
     public:
         explicit View(QWidget *parent = nullptr);
         ~View() override;
+        // 宿主在 setBlocks 前声明是否能嵌入平台播放器，默认按普通外链处理。
+        void setPlatformVideoEmbedding(bool enabled);
         void setBlocks(const QJsonArray &blocks);
         void setStyle(const Style &style);
         void setDiagram(const QString &url, const QByteArray &svg);

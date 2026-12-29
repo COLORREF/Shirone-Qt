@@ -66,6 +66,7 @@ namespace Markdown
 
         View *view;
         Style style;
+        bool embedPlatformVideos = false;
         QList<Node> roots;
         QSet<QWidget *> visible;
         QMultiHash<QString, MediaButton *> speakers;

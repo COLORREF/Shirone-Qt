@@ -1,10 +1,8 @@
 #include "EmbeddedPlayer.h"
 
-#if defined(Q_OS_WASM) || defined(QT_WEBVIEW_LIB)
-#include <QUrl>
-#include <QWidget>
-
 #ifdef Q_OS_WASM
+#include <QUrl>
+
 using emscripten::val;
 
 bool EmbeddedPlayer::supported()
@@ -16,10 +14,9 @@ bool EmbeddedPlayer::supported()
     return !frame["credentialless"].isUndefined();
 }
 
-EmbeddedPlayer::EmbeddedPlayer(QWidget *window, const QUrl &url, const QString &title) :
+EmbeddedPlayer::EmbeddedPlayer(const QUrl &url, const QString &title) :
     _frame(val::global("document").call<val>("createElement", std::string("iframe")))
 {
-    Q_UNUSED(window)
     _frame.set("title", title.toStdString());
     _frame.set("allow", std::string("autoplay; fullscreen; picture-in-picture; encrypted-media"));
     _frame["style"].set("cssText", std::string("position:fixed;z-index:10;border:0;visibility:hidden"));
@@ -59,39 +56,4 @@ void EmbeddedPlayer::place(const QRect &bounds, const QPolygon &mask)
     }
 }
 
-#else
-#include <QtWebView/QWebView>
-
-bool EmbeddedPlayer::supported()
-{
-    return true;
-}
-
-EmbeddedPlayer::EmbeddedPlayer(QWidget *window, const QUrl &url, const QString &title) :
-    _frame(new QWebView(window->windowHandle()))
-{
-    _frame->setTitle(title);
-    _frame->setUrl(url);
-}
-
-EmbeddedPlayer::~EmbeddedPlayer()
-{
-    delete _frame.data();
-}
-
-void EmbeddedPlayer::place(const QRect &bounds, const QPolygon &mask)
-{
-    if (_bounds != bounds)
-    {
-        _frame->setGeometry(bounds);
-        _bounds = bounds;
-    }
-    if (_mask == mask)
-        return;
-    _mask = mask;
-    if (!mask.isEmpty())
-        _frame->setMask(QRegion(mask));
-    _frame->setVisible(!mask.isEmpty());
-}
-#endif
 #endif

@@ -19,7 +19,7 @@
 </head>
 <body>
 <script type="module">
-    // 同一播放页供 Qt WebView 和 WASM 使用，绝不执行文章中的 HTML。
+    // WASM 播放页只接受指定平台的嵌入地址，不执行文章中的 HTML。
     const platforms = {
         youtube: 'https://www.youtube-nocookie.com',
         bilibili: 'https://player.bilibili.com',
@@ -39,7 +39,7 @@
     }
 
     // 跨源播放器无法向 Qt 传递滚轮事件。让本页接收浏览器向外传递的滚动，
-    // 播放器固定在视口内，只将页面的位移交给 Qt。桌面 WebView 没有外层 iframe。
+    // 播放器固定在视口内，只将页面的位移交给 Qt。
     function bindArticleScroll() {
         if (!window.frameElement) return;
         const canvas = parent.document.getElementById('qt-shadow-container')?.shadowRoot?.querySelector('canvas');

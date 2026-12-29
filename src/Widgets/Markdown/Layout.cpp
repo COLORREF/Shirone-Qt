@@ -7,6 +7,7 @@
 #include "Table.h"
 #include "RepositoryCard.h"
 #include "VideoCard.h"
+#include "VideoLinkCard.h"
 #include <QPainter>
 #include <QLabel>
 #include <QScrollArea>
@@ -82,6 +83,13 @@ namespace Markdown
                 label->setAutoFillBackground(false);
                 label->setAccessibleName(node.data["text"].toString());
                 node.widget = area;
+            }
+            else if (type == "video" && node.data["provider"] != "artplayer" && !embedPlatformVideos)
+            {
+                auto *link = new VideoLinkCard(node.data, style, view);
+                QObject::connect(link, &QAbstractButton::clicked, view,
+                                 [this, url = node.data["href"].toString()] { emit view->linkActivated(url); });
+                node.widget = link;
             }
             else if (type == "video")
             {

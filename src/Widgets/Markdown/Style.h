@@ -39,6 +39,8 @@ namespace Markdown
         License,
         Volume,
         Muted,
+        Video,
+        Outward,
         Count
     };
 

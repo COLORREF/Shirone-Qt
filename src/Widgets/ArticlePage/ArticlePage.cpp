@@ -69,7 +69,8 @@ namespace
                                       Kind::FullscreenExit, Kind::RotateLeft,  Kind::RotateRight, Kind::FlipX,
                                       Kind::FlipY,          Kind::Restart,     Kind::Play,        Kind::Pause,
                                       Kind::GridView,       Kind::ActualSize,  Kind::GitHub,      Kind::RepoStar,
-                                      Kind::RepoFork,       Kind::RepoLicense, Kind::Volume,      Kind::Muted};
+                                      Kind::RepoFork,       Kind::RepoLicense, Kind::Volume,      Kind::Muted,
+                                      Kind::Anime,          Kind::Outward};
             static_assert(std::size(icons) == static_cast<int>(Markdown::Icon::Count));
             SvgIcon::paint(painter, icons[static_cast<int>(icon)], rect, color);
         };
