@@ -72,7 +72,7 @@
 
 用 `:audio-reader[片段名]{src="/assets/audio/Baka.wav"}` 或带 `src` 的 HTML `audio` 插入语音。播放器接受站点根路径和 HTTPS，站点子目录由客户端补齐。点击标签旁的扬声器播放、暂停或重试。同一篇文章只播放一段，换文或退出阅读会停止播放。表格单元格中保留来源链接。
 
-WebAssembly 使用浏览器的音频接口。桌面构建自动检测 Qt Multimedia，缺少该模块时用系统打开来源。
+桌面和 WebAssembly 都使用 Qt Multimedia 的 `QMediaPlayer` 和 `QAudioOutput`。语音按钮跟随播放状态更新，切换视频或离开文章时自动释放当前播放器。
 
 ## 视频
 
@@ -82,20 +82,22 @@ WebAssembly 使用浏览器的音频接口。桌面构建自动检测 Qt Multime
 ::youtube{id="5gIf0_xpFPI" title="YouTube video"}
 ::bilibili{bvid="BV1fK4y1s7Qf" p=1 title="Bilibili video"}
 ::acfun{acid="ac48649632" title="AcFun video"}
-::artplayer{src="/videos/example.mp4" title="站内视频" preload="auto"}
+::artplayer{src="/videos/example.mp4" title="站内视频"}
 ```
 
-- 卡片采用 16∶9 比例，点击后打开站内播放层。右侧的来源链接可独立打开。关闭播放层或离开文章会释放播放器。
+- 卡片采用 16∶9 比例，右侧的来源链接可独立打开。点击后才创建播放器。关闭视频、切换媒体或离开文章会停止播放。
 - 原生视频接受 HTTPS 地址和从站点根目录开始的路径。示例中的 `/videos/example.mp4` 需自行放入 `www/videos/`。导入文章不会自动复制音视频。资源会公开发布。
-- 将 `www/player.html` 与 WASM 一起部署。播放器只在读者点击时创建，原生视频支持 `preload="none"` 和 `preload="auto"`。跨源隔离站点需浏览器支持无凭据 iframe，跨域视频服务器需允许相应的跨域请求。第三方平台限制嵌入时可打开来源。
-- Windows 桌面版使用 Qt 6.11 及以上的可选 WebView 模块和 WebView2，未编入该模块的平台直接打开来源。两种 WASM 构建均使用浏览器播放器。
+- `artplayer` 是兼容已有文章的指令名。正文直链和 HTML 视频都由 Qt Multimedia 加载，`QVideoSink` 将视频帧交给正文卡片绘制。已有 `preload` 字段可以保留，客户端在用户点击时才创建播放器。
+- 视频可随正文滚动，支持暂停、跳转、静音、重试和窗口内全屏。视频获得焦点后，按空格切换播放，按 Esc 退出全屏或关闭视频。
+- 使用 URL 按需读取媒体。建议服务器支持 HTTP Range。WASM 的格式支持受浏览器限制，跨站视频需要对当前站点开放 CORS，多线程部署还需满足跨源隔离要求。详见 [WASM 音视频](wasm.md#正文音视频)。
+- YouTube、Bilibili 和 AcFun 仍使用 `www/player.html` 的平台白名单。请将该文件与站点一起部署。WASM 通过 iframe 嵌入，跨源隔离时需要浏览器支持无凭据 iframe。Windows 使用可选的 Qt WebView 和 WebView2，其他没有嵌入能力的平台打开来源。第三方平台拒绝嵌入时可点击来源链接。
 
 ## 嵌入其他 Qt 程序
 
 [Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
-2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `audioRequested` 和 `videoRequested` 处理播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
+2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `audioRequested` 和 `videoRequested(block, card)` 处理播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 将文章 JSON 的 `blocks` 数组传给 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [article.py](../run/server/generator/article.py) 和 [code_blocks.py](../run/server/generator/code_blocks.py)。
 
 站点适配集中在 [ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp)，负责将 `Palette`、`UiFont`、`SvgIcon` 和 `AppResources` 接入正文。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。

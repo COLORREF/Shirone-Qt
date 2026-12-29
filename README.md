@@ -26,8 +26,8 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 ## 技术栈
 
 - C++20
-- Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg。需要同版本的 GuiPrivate 和 WidgetsPrivate 开发头文件，分别用于查询线程绘图能力和复用 Qt 的文字阴影滤镜。
-- CMake 3.16+
+- Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg、Multimedia。需要同版本的 GuiPrivate 和 WidgetsPrivate 开发头文件，分别用于查询线程绘图能力和复用 Qt 的文字阴影滤镜。
+- CMake 3.21+、Ninja、Git
 - Qt for WebAssembly
 - Python + Flask
 
@@ -55,7 +55,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - Python 部署前导出首页各部分独立 JSON、公开文章摘要及统计
 - 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片，`NetworkManager` 负责异步下载。`ContentWidget` 协调首页分页和归档导航，`ArchivePage` 展示分组卡片和分类、系列、标签索引，`CalendarCard` 从日历计数生成年度热力图，按发布日期关联文章摘要
 - 首页控件由数据驱动：分类栏筛选、文章分页、日历切月、统计/分类/系列/标签/公告/音乐/资料卡动态更新
-- [Markdown 阅读](docs/markdown.md)支持按需加载 GitHub 仓库信息、行内语音及视频播放。桌面端可选安装 Qt Multimedia 和 Windows Qt WebView（Qt 6.11 及以上）
+- [Markdown 阅读](docs/markdown.md)支持按需加载 GitHub 仓库信息、行内语音及视频播放。正文语音和直链视频统一使用 Qt Multimedia。第三方嵌入页在 WASM 中使用 iframe，Windows 可选用 Qt WebView（Qt 6.11 及以上）。见 [WASM 补丁与实测](docs/wasm.md#正文音视频)
 - Windows 桌面端与 WebAssembly 运行路径的基础适配
 
 计划中：
@@ -152,8 +152,8 @@ cd reference/Shirone
 
 准备环境：
 
-1. 当前本机使用 Qt 6.12.1，路径为 `D:/ProgramFiles/Qt/6.12.1`，桌面套件为 `msvc2022_64`，包含 Widgets、Network、Svg 模块。
-2. 如需构建 WebAssembly 版本，安装 Qt WebAssembly kit 和 Emscripten 环境。
+1. 当前本机使用 Qt 6.12.1，路径为 `D:/ProgramFiles/Qt/6.12.1`，桌面套件为 `msvc2022_64`，需安装 Widgets、Network、Svg、Multimedia 等桌面模块。
+2. WebAssembly 使用 Qt 6.12.1 套件及匹配的 Emscripten，构建需要 CMake 3.21 或以上版本、Ninja 和 Git。CMake 在每个预设的构建目录内自动准备 Qt Multimedia。优先用同版本的 Qt 源码，没有源码时首次配置会下载并校验官方归档。已有预设无需增加本机路径。
 3. 安装 Python，并在 `run/server` 下安装预览与内容生成依赖。
 
 预览与内容生成依赖安装示例：
