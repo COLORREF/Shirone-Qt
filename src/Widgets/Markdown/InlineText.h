@@ -22,7 +22,7 @@ namespace Markdown
         };
 
         InlineText(const QJsonArray &spans, const Style &style, int level = 0, bool cell = false, bool header = false);
-        void layout(int width, Qt::Alignment alignment = Qt::AlignLeft);
+        void layout(int width, Qt::Alignment alignment = Qt::AlignLeft, bool wrapCell = false);
         void paint(QPainter &p, const Style &style, QPoint origin, int from = 0, int to = 0, int hovered = -1) const;
         int cursor(QPoint point, bool exact = false) const;
         const Span *spanAt(int position) const;

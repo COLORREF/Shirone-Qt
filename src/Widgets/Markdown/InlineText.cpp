@@ -179,7 +179,7 @@ namespace Markdown
                 anchors.insert(span.id, top + qRound(_text->lineForTextPosition(span.start).y()));
     }
 
-    void InlineText::layout(int width, Qt::Alignment alignment)
+    void InlineText::layout(int width, Qt::Alignment alignment, bool wrapCell)
     {
         if (!_formulas.isEmpty())
         {
@@ -198,7 +198,7 @@ namespace Markdown
             _text->setFormats(formats);
         }
         QTextOption options(alignment);
-        options.setWrapMode(_cell ? QTextOption::NoWrap : QTextOption::WrapAtWordBoundaryOrAnywhere);
+        options.setWrapMode(_cell && !wrapCell ? QTextOption::NoWrap : QTextOption::WrapAtWordBoundaryOrAnywhere);
         _text->setTextOption(options);
         _text->beginLayout();
         qreal y = 0;

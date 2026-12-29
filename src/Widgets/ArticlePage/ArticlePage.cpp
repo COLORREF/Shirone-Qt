@@ -5,6 +5,7 @@
 #include "ArticleToc.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
+#include "Core/SizeManager/Interaction.h"
 #include "Core/UiFont.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Widgets/Markdown/View.h"
@@ -23,6 +24,7 @@ namespace
         const auto &p = Palette::instance();
         Markdown::Style s;
         s.rem = metrics.rootFontSize();
+        s.touchTarget = Interaction::target(0);
         s.compact = metrics.compact;
         s.narrow = metrics.narrowArchive;
         s.singleColumn = metrics.singleImageColumn;

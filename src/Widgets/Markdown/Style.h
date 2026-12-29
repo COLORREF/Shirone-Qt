@@ -77,6 +77,7 @@ namespace Markdown
     struct Style
     {
         int rem = 16;
+        int touchTarget = 0;
         bool compact = false, singleColumn = false, narrow = false, dark = false, reduceMotion = false;
         QFont font, mono;
         QColor text, muted, primary, secondary, tertiary, error, surface, high, highest, outline;

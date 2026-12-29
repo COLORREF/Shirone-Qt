@@ -1,11 +1,15 @@
 #pragma once
 
 #include "InlineText.h"
+#include <QPointer>
 #include <QWidget>
 
+class QAbstractButton;
 class QScrollBar;
 namespace Markdown
 {
+    class TableDialog;
+
     class Table final : public QWidget
     {
         Q_OBJECT
@@ -22,8 +26,12 @@ namespace Markdown
         void mouseMoveEvent(QMouseEvent *event) override;
         void mouseReleaseEvent(QMouseEvent *event) override;
         void wheelEvent(QWheelEvent *event) override;
+        void hideEvent(QHideEvent *) override;
+        void keyPressEvent(QKeyEvent *event) override;
 
     private:
+        friend class TableDialog;
+        Table(const QJsonArray &rows, const QJsonArray &align, QWidget *parent);
         struct Cell
         {
             QPoint position;
@@ -34,7 +42,9 @@ namespace Markdown
         QList<Cell> _cells;
         QList<int> _edges;
         Style _style;
-        QScrollBar *_scroll;
+        QScrollBar *_scroll = nullptr;
+        QAbstractButton *_expand = nullptr;
+        QPointer<TableDialog> _dialog;
         int _tableWidth = 0;
     };
 } // namespace Markdown
