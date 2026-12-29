@@ -5,6 +5,7 @@
 #include "Gallery.h"
 #include "Diagram.h"
 #include "Table.h"
+#include "RepositoryCard.h"
 #include <QPainter>
 #include <QLabel>
 #include <QScrollArea>
@@ -66,6 +67,14 @@ namespace Markdown
                 label->setAutoFillBackground(false);
                 label->setAccessibleName(node.data["text"].toString());
                 node.widget = area;
+            }
+            else if (type == "github")
+            {
+                auto *card = new RepositoryCard(node.data["repo"].toString(), style, view);
+                QObject::connect(card, &RepositoryCard::requested, view, &View::repositoryRequested);
+                QObject::connect(card, &QAbstractButton::clicked, view,
+                                 [this, card] { emit view->linkActivated("https://github.com/" + card->repo()); });
+                node.widget = card;
             }
             else if (type == "table")
             {

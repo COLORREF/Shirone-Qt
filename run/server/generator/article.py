@@ -6,6 +6,7 @@ import re
 from markdown_it.tree import SyntaxTreeNode
 
 from .article_links import link_style
+from .directives import embed
 from .html_content import HtmlContent, mdx_text
 from .code_blocks import code_block
 from .markdown_extensions import container, make_parser, snippet
@@ -110,7 +111,10 @@ class Article:
         return [{"text": item["alt"], **link_style(item)} if "alt" in item else item for item in items]
 
     def paragraph(self, inline):
-        yield from self.paragraph_items(self.inline(inline.children))
+        if card := embed(inline.content):
+            yield card
+        else:
+            yield from self.paragraph_items(self.inline(inline.children))
 
     @staticmethod
     def paragraph_items(items):

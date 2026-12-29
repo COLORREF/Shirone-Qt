@@ -1,4 +1,4 @@
-"""无法嵌入的扩展组件只输出可读标签与公开链接，不读取目录或执行表达式。"""
+"""将指令转换为独立内容块或行内标签，不读取目录或执行表达式。"""
 import re
 
 from .article_links import link_style
@@ -22,6 +22,18 @@ def attributes(spec):
     return {k: value.strip("\"'") for k, value in re.findall(
         r"""([\w-]+)=("[^"]*"|'[^']*'|[^\s}]+)""", spec
     )}
+
+
+def embed(text):
+    """只将独占段落的指令提升为卡片，句中、标题和表格内仍然使用链接。"""
+    match = _DIRECTIVE.fullmatch(text.strip())
+    if not match or not match["block"]:
+        return None
+    attrs = attributes(match["args"])
+    if match["block"] == "github":
+        repo = attrs.get("repo", "")
+        if re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII) and not {".", ".."}.intersection(repo.split("/")):
+            return {"type": "github", "repo": repo}
 
 
 def _fallback(match):

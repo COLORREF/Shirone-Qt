@@ -16,6 +16,7 @@ namespace Markdown
         void setBlocks(const QJsonArray &blocks);
         void setStyle(const Style &style);
         void setDiagram(const QString &url, const QByteArray &svg);
+        void setRepository(const QString &repo, const QJsonObject &details);
         void setImage(const QString &url, const QImage &image);
         void retainImagesAround(int top, int viewportHeight);
         int blockAt(int y) const;
@@ -24,6 +25,7 @@ namespace Markdown
         int revealAnchor(const QString &id);
 
     signals:
+        void repositoryRequested(const QString &repo);
         void diagramRequested(const QString &url);
         void imageRequested(const QString &url);
         void linkActivated(const QString &href);

@@ -52,7 +52,7 @@
 
 ## 扩展支持
 
-提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 不执行脚本或交互组件。文件树按列表或代码展示，多文件代码用选项卡展示，视频与仓库链接不加载第三方播放器或实时信息。参考项目的系列导航、评论和分享面板不属于正文组件。
+提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 不执行脚本或交互组件。文件树按列表或代码展示，多文件代码用选项卡展示。参考项目的系列导航、评论和分享面板不属于正文组件。
 
 ## 生成依赖、数学公式与 Mermaid
 
@@ -64,12 +64,16 @@
 - 图表按源码、依赖锁文件、字体和转换脚本缓存到 `www/Images/Diagrams/*.json`。升级后重新安装锁定依赖，生成站点并同步客户端、正文、文章索引及图表目录。旧版成对 PNG 会在生成时清理。
 - 语法错误时保留对应源码并输出警告。浏览器或依赖不可用时生成中止。模板保留静态矢量内容，不执行图内脚本。复杂 HTML 样式、外部嵌入资源及浏览器专用 SVG 特效可能无法保留。
 
+## 仓库卡片
+
+单独一段的 `::github{repo="LyraVoid/Shirone"}` 生成 GitHub 卡片。静态生成不需要访问 GitHub。卡片首次绘制时请求公开仓库 API，成功结果在当前阅读页会话内复用，头像沿用文章图片加载流程。接口不可用时仍可点击仓库名打开来源。行内指令仍显示为普通链接。
+
 ## 嵌入其他 Qt 程序
 
 [Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
-2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
+2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 将文章 JSON 的 `blocks` 数组传给 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [article.py](../run/server/generator/article.py) 和 [code_blocks.py](../run/server/generator/code_blocks.py)。
 
 站点适配集中在 [ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp)，负责将 `Palette`、`UiFont`、`SvgIcon` 和 `AppResources` 接入正文。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。

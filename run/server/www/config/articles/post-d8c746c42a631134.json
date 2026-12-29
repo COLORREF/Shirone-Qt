@@ -1,7 +1,7 @@
 {"blocks":[
 {"type":"heading","level":2,"id":"github-repository-cards","spans":[{"text":"GitHub Repository Cards"}]},
 {"type":"paragraph","spans":[{"text":"You can add dynamic cards that link to GitHub repositories, on page load, the repository information is pulled from the GitHub API."}]},
-{"type":"paragraph","spans":[{"text":"Fabrizz/MMM-OnSpotify","href":"https://github.com/Fabrizz/MMM-OnSpotify"}]},
+{"type":"github","repo":"Fabrizz/MMM-OnSpotify"},
 {"type":"paragraph","spans":[{"text":"Create a GitHub repository card with the code "},{"text":"::github{repo=\"<owner>/<repo>\"}","code":true},{"text":"."}]},
 {"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"::github{repo=\"saicaca/fuwari\"}","fg":["#24292E","#E1E4E8"]}]}]},
 {"type":"heading","level":2,"id":"mermaid-diagrams","spans":[{"text":"Mermaid Diagrams"}]},

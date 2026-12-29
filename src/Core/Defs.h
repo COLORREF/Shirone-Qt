@@ -317,6 +317,9 @@ namespace UiMetrics
         SearchOff,
         SearchRounded,
         ArchiveChevron,
+        RepoStar,
+        RepoFork,
+        RepoLicense,
         Count // 校验图标路径数量
     };
 
@@ -433,6 +436,9 @@ namespace UiMetrics
         "MaterialSymbols/search-off-rounded",
         "MaterialSymbols/search-rounded",
         "MaterialSymbols/keyboard-arrow-down",
+        "Octicons/star",
+        "Octicons/repo-forked",
+        "Octicons/law",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 

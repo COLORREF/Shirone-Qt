@@ -3,6 +3,7 @@
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include "Widgets/TransitionStackedWidget/TransitionStackedWidget.h"
 #include <QHash>
+#include <QJsonObject>
 
 class ArticleHeader;
 class ArticleToc;
@@ -59,6 +60,7 @@ private:
     Home::PostSummary _current;
     QString _target, _anchor;
     QHash<QUrl, QString> _imageRequests;
+    QHash<QString, QJsonObject> _repositories;
     ResponsiveLayout::Metrics _metrics;
     ShironeCard *_card;
     ArticleHeader *_header;

@@ -33,6 +33,11 @@ namespace Markdown
         Pause,
         Thumbs,
         ActualSize,
+        GitHub,
+        Star,
+        Fork,
+        License,
+        Volume,
         Count
     };
 

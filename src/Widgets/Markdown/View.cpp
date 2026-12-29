@@ -4,6 +4,7 @@
 #include "Gallery.h"
 #include "Diagram.h"
 #include "Table.h"
+#include "RepositoryCard.h"
 #include <algorithm>
 #include <QApplication>
 #include <QClipboard>
@@ -56,10 +57,22 @@ namespace Markdown
             diagram->setDiagram(url, svg);
     }
 
+    void View::setRepository(const QString &repo, const QJsonObject &details)
+    {
+        for (auto *card: findChildren<RepositoryCard *>())
+            if (card->repo() == repo)
+                card->setDetails(details);
+        _layout->reflow();
+        if (const auto avatar = details["owner"].toObject()["avatar_url"].toString(); avatar.startsWith("https://"))
+            emit imageRequested(avatar);
+    }
+
     void View::setImage(const QString &url, const QImage &image)
     {
         if (_layout->lightbox)
             _layout->lightbox->setImage(url, image);
+        for (auto *card: findChildren<RepositoryCard *>())
+            card->setAvatar(url, image);
         for (auto *gallery: findChildren<Gallery *>())
             gallery->setImage(url, image);
     }

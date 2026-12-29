@@ -51,7 +51,7 @@
 {"type":"heading","level":2,"id":"6-markdown-extension-compatibility","spans":[{"text":"6. Markdown Extension Compatibility"}]},
 {"type":"paragraph","spans":[{"text":"Shirone's SSOT unified plugin pipeline preserves full compatibility with all Markdown extensions:"}]},
 {"type":"heading","level":3,"id":"61-github-repository-cards","spans":[{"text":"6.1 GitHub Repository Cards"}]},
-{"type":"paragraph","spans":[{"text":"saicaca/fuwari","href":"https://github.com/saicaca/fuwari"}]},
+{"type":"github","repo":"saicaca/fuwari"},
 {"type":"heading","level":3,"id":"62-mermaid-architecture-diagrams","spans":[{"text":"6.2 Mermaid Architecture Diagrams"}]},
 {"type":"diagram","url":"Images/Diagrams/195d1077916aec2228bff3ba.json","width":196,"height":782,"title":""},
 {"type":"heading","level":3,"id":"63-mathematical-expressions-latex--katex","spans":[{"text":"6.3 Mathematical Expressions (LaTeX / KaTeX)"}]},

@@ -61,12 +61,13 @@ namespace
         s.errorContainer = p[ColorRole::ErrorContainer];
         s.icon = [](QPainter &painter, Markdown::Icon icon, const QRectF &rect, QColor color) {
             using Kind = SvgIcon::Kind;
-            constexpr Kind icons[] = {Kind::Copy,           Kind::Check,      Kind::ArrowDown,   Kind::Close,
-                                      Kind::ChevronLeft,    Kind::Chevron,    Kind::Link,        Kind::More,
-                                      Kind::ZoomIn,         Kind::ZoomOut,    Kind::FitScreen,   Kind::Fullscreen,
-                                      Kind::FullscreenExit, Kind::RotateLeft, Kind::RotateRight, Kind::FlipX,
-                                      Kind::FlipY,          Kind::Restart,    Kind::Play,        Kind::Pause,
-                                      Kind::GridView,       Kind::ActualSize};
+            constexpr Kind icons[] = {Kind::Copy,           Kind::Check,       Kind::ArrowDown,   Kind::Close,
+                                      Kind::ChevronLeft,    Kind::Chevron,     Kind::Link,        Kind::More,
+                                      Kind::ZoomIn,         Kind::ZoomOut,     Kind::FitScreen,   Kind::Fullscreen,
+                                      Kind::FullscreenExit, Kind::RotateLeft,  Kind::RotateRight, Kind::FlipX,
+                                      Kind::FlipY,          Kind::Restart,     Kind::Play,        Kind::Pause,
+                                      Kind::GridView,       Kind::ActualSize,  Kind::GitHub,      Kind::RepoStar,
+                                      Kind::RepoFork,       Kind::RepoLicense, Kind::Volume};
             static_assert(std::size(icons) == static_cast<int>(Markdown::Icon::Count));
             SvgIcon::paint(painter, icons[static_cast<int>(icon)], rect, color);
         };
@@ -194,6 +195,22 @@ void ArticlePage::loadBody()
             [this](QObject *receiver, const QUrl &url, const QImage &image) {
                 if (receiver == _view)
                     _view->setImage(_imageRequests.take(url), image);
+            });
+    connect(_view, &Markdown::View::repositoryRequested, _view,
+            [this, requested = QSet<QString>()](const QString &repo) mutable {
+                if (requested.contains(repo))
+                    return;
+                requested.insert(repo);
+                if (_repositories.contains(repo))
+                    return _view->setRepository(repo, _repositories.value(repo));
+                const QUrl url("https://api.github.com/repos/" + repo);
+                AppResources::instance().requestJson(url, _view, [this, repo](const QJsonObject &data) {
+                    if (data.contains("stargazers_count"))
+                    {
+                        _repositories.insert(repo, data);
+                        _view->setRepository(repo, data);
+                    }
+                });
             });
     connect(_view, &Markdown::View::diagramRequested, _view, [this](const QString &url) {
         AppResources::instance().requestJson(QUrl(url), _view, [this, url](const QJsonObject &doc) {
