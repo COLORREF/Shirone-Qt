@@ -160,6 +160,8 @@ namespace Markdown
                 tile.retry = new MediaButton(this, _style, Icon::Restart, tr("重新加载图片"));
                 connect(tile.retry, &QAbstractButton::clicked, this, [this, i] {
                     auto &failed = _tiles[i];
+                    // 先交还焦点，避免隐藏按钮时滚动区自动跳到下一个可聚焦控件。
+                    setFocus(Qt::OtherFocusReason);
                     failed.retry->hide();
                     failed.requested = false;
                     request(i);

@@ -89,6 +89,7 @@ namespace Markdown
                   button(Icon::Restart, tr("重置视图"), [this] { reset(); })};
         _retry = button(Icon::Restart, tr("重新加载图片"), [this] {
             _failed.remove(_photos[_index].url);
+            setFocus(Qt::OtherFocusReason);
             _retry->hide();
             fetch();
             _decorations->update(_viewport);
