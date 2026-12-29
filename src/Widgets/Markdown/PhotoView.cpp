@@ -43,7 +43,7 @@ namespace Markdown
         }
     } // namespace
 
-    // 保留原图供场景图重建使用，只有换图时才重新上传纹理。
+    // 保留当前帧供场景图重建使用，视图变换本身不重新上传纹理。
     class PhotoView::TextureLayer final : public QQuickItem
     {
     public:
@@ -241,6 +241,12 @@ namespace Markdown
         _direction = direction;
         if (slide)
             _slide.start();
+    }
+
+    void PhotoView::setMovieFrame(const QImage &image)
+    {
+        // 只替换当前纹理，保持切图、缩放与翻转的变换状态。
+        _current->setImage(image);
     }
 
     void PhotoView::setFrame(const QRectF &frame, int rotation, int flipX, int flipY, bool animate)

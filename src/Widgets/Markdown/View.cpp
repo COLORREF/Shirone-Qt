@@ -89,16 +89,16 @@ namespace Markdown
             emit imageRequested(avatar);
     }
 
-    void View::setImage(const QString &url, const QImage &image)
+    void View::setImage(const QString &url, const QImage &image, const QByteArray &animation)
     {
         if (_layout->lightbox)
-            _layout->lightbox->setImage(url, image);
+            _layout->lightbox->setImage(url, image, animation);
         for (auto *card: findChildren<RepositoryCard *>())
             card->setAvatar(url, image);
         for (auto *card: findChildren<VideoLinkCard *>())
             card->setLogo(url, image);
         for (auto *gallery: findChildren<Gallery *>())
-            gallery->setImage(url, image);
+            gallery->setImage(url, image, animation);
     }
 
     void View::Layout::preview(Gallery *source, int index)

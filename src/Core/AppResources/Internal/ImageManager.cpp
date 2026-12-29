@@ -1,6 +1,8 @@
 #include "ImageManager.h"
 #include "Core/NetworkManager/NetworkManager.h"
 #include <QApplication>
+#include <QBuffer>
+#include <QImageReader>
 #if QT_CONFIG(thread)
 #include <QFutureWatcher>
 #include <QtConcurrent/QtConcurrentRun>
@@ -34,28 +36,39 @@ QNetworkReply *ImageManager::requestImage(const QUrl &url, QObject *requester, b
 void ImageManager::decodeImage(const QByteArray &bytes, const QPointer<QObject> &requester, const QUrl &url,
                                bool needPixmap)
 {
+    const auto decode = [bytes] {
+        QBuffer data;
+        data.setData(bytes);
+        data.open(QIODevice::ReadOnly);
+        QImageReader reader(&data);
+        Decoded result{reader.read(), {}};
+        // 由格式插件判断帧数，兼容无扩展名地址和静态 WebP。
+        if (!result.image.isNull() && reader.supportsAnimation() && reader.imageCount() > 1)
+            result.animation = bytes;
+        return result;
+    };
 #if QT_CONFIG(thread)
-    auto *watcher = new QFutureWatcher<QImage>(this);
-    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, requester, url, needPixmap] {
+    auto *watcher = new QFutureWatcher<Decoded>(this);
+    connect(watcher, &QFutureWatcher<Decoded>::finished, this, [this, watcher, requester, url, needPixmap] {
         watcher->deleteLater();
         deliverImage(watcher->result(), requester, url, needPixmap);
     });
-    watcher->setFuture(QtConcurrent::run([bytes] { return QImage::fromData(bytes); }));
+    watcher->setFuture(QtConcurrent::run(decode));
 #else
     // 单线程套件没有工作线程，直接在下载完成的回调中解码。
-    deliverImage(QImage::fromData(bytes), requester, url, needPixmap);
+    deliverImage(decode(), requester, url, needPixmap);
 #endif
 }
 
-void ImageManager::deliverImage(const QImage &image, const QPointer<QObject> &requester, const QUrl &url,
+void ImageManager::deliverImage(const Decoded &result, const QPointer<QObject> &requester, const QUrl &url,
                                 bool needPixmap)
 {
     if (!requester)
         return;
-    emit imageReady(requester, url, image);
+    emit imageReady(requester, url, result.image, result.animation);
     // 接收 imageReady 的槽可能销毁请求者，此时不再安排转换。
     if (needPixmap && requester)
-        convertPixmap(image, requester, url);
+        convertPixmap(result.image, requester, url);
 }
 
 void ImageManager::convertPixmap(const QImage &image, const QPointer<QObject> &requester, const QUrl &url)

@@ -1,7 +1,9 @@
 #include "Gallery.h"
 #include "MediaControls.h"
+#include <QBuffer>
 #include <QJsonObject>
 #include <QMouseEvent>
+#include <QMovie>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTimer>
@@ -21,11 +23,22 @@ namespace Markdown
         }
     } // namespace
 
+    QMovie *createMovie(const QByteArray &data, QObject *parent)
+    {
+        // 可回绕的设备让 QMovie 按原帧间隔和循环次数解码，无需缓存全部帧。
+        auto *movie = new QMovie(parent);
+        auto *buffer = new QBuffer(movie);
+        buffer->setData(data);
+        buffer->open(QIODevice::ReadOnly);
+        movie->setDevice(buffer);
+        return movie;
+    }
+
     QList<Photo> Gallery::photos() const
     {
         QList<Photo> photos;
         for (const auto &tile: _tiles)
-            photos.append({tile.url, tile.title.isEmpty() ? tile.alt : tile.title, tile.image});
+            photos.append({tile.url, tile.title.isEmpty() ? tile.alt : tile.title, tile.image, tile.animation});
         return photos;
     }
 
@@ -96,8 +109,7 @@ namespace Markdown
                     tile.url = url;
                     if (tile.retry)
                         tile.retry->hide();
-                    tile.image = {};
-                    tile.requested = false;
+                    tile.release();
                 }
                 int left = qRound(col * stride);
                 int w = qMax(1, qRound((col + 1) * stride) - left - Medium);
@@ -147,15 +159,19 @@ namespace Markdown
             return;
         tile.requested = true;
         // 仅在进入视口时索取原图，避免大图集一次解码占满 WASM 内存。
-        QTimer::singleShot(0, this, [this, index] { emit imageRequested(_tiles[index].url); });
+        QTimer::singleShot(0, this, [this, index] {
+            const auto &tile = _tiles.at(index);
+            if (tile.requested)
+                emit imageRequested(tile.url);
+        });
     }
 
-    void Gallery::setImage(const QString &url, const QImage &image)
+    void Gallery::setImage(const QString &url, const QImage &image, const QByteArray &animation)
     {
         for (int i = 0; i < _tiles.size(); ++i)
         {
             auto &tile = _tiles[i];
-            if (!tile.requested || tile.url != url)
+            if (!tile.requested || tile.url != url || !tile.image.isNull())
                 continue;
             if (image.isNull() && !tile.url.isEmpty() && !tile.retry)
             {
@@ -174,6 +190,7 @@ namespace Markdown
             if (tile.retry)
                 tile.retry->setVisible(image.isNull() && !tile.url.isEmpty());
             tile.image = image;
+            tile.animation = animation;
             if (!_columns && tile.size.isEmpty() && !image.isNull())
             {
                 tile.size = image.size();
@@ -183,14 +200,42 @@ namespace Markdown
         }
     }
 
+    void Gallery::play(int index)
+    {
+        auto &tile = _tiles[index];
+        if (tile.movie)
+        {
+            // 有限循环结束后保持最后一帧，不能因重绘重新播放。
+            if (tile.movie->state() == QMovie::Paused)
+                tile.movie->setPaused(false);
+            return;
+        }
+        tile.movie = createMovie(tile.animation, this);
+        connect(tile.movie, &QMovie::frameChanged, this, [this, index] {
+            auto &current = _tiles[index];
+            current.image = current.movie->currentImage();
+            if (visibleRegion().intersects(current.frame))
+                update(current.frame);
+            else
+                current.movie->setPaused(true);
+        });
+        tile.movie->start();
+    }
+
+    void Gallery::Tile::release()
+    {
+        delete movie;
+        movie = nullptr;
+        animation.clear();
+        image = {};
+        requested = false;
+    }
+
     void Gallery::releaseOutside(const QRect &region)
     {
         for (auto &tile: _tiles)
-            if (!tile.image.isNull() && !region.intersects(tile.frame))
-            {
-                tile.image = {};
-                tile.requested = false;
-            }
+            if (tile.requested && !region.intersects(tile.frame) && (!tile.retry || tile.retry->isHidden()))
+                tile.release();
     }
 
     void Gallery::paintEvent(QPaintEvent *event)
@@ -206,6 +251,8 @@ namespace Markdown
             if (!event->rect().intersects(tile.frame))
                 continue;
             request(i);
+            if (!tile.animation.isEmpty())
+                play(i);
             QPainterPath path;
             path.addRoundedRect(tile.frame, Radius, Radius);
             p.save();

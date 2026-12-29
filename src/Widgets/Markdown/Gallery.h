@@ -5,13 +5,18 @@
 #include <QJsonArray>
 #include <QWidget>
 
+class QMovie;
+
 namespace Markdown
 {
     class MediaButton;
+    QMovie *createMovie(const QByteArray &data, QObject *parent);
+
     struct Photo
     {
         QString url, caption;
         QImage image;
+        QByteArray animation;
     };
 
     class Gallery final : public QWidget
@@ -20,7 +25,7 @@ namespace Markdown
     public:
         explicit Gallery(const QJsonObject &block, QWidget *parent);
         int arrange(int width, const Style &style);
-        void setImage(const QString &url, const QImage &image);
+        void setImage(const QString &url, const QImage &image, const QByteArray &animation = {});
         bool isGrid() const
         {
             return _columns > 0;
@@ -49,11 +54,16 @@ namespace Markdown
             QSize size;
             QRect frame, caption;
             QImage image;
+            QByteArray animation;
+            QMovie *movie = nullptr;
             bool requested = false;
             MediaButton *retry = nullptr;
+
+            void release();
         };
         QRect imageFrame(int index) const;
         void request(int index);
+        void play(int index);
         void placeRetry(Tile &tile);
         int hit(QPoint pos) const;
 

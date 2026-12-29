@@ -13,6 +13,7 @@ namespace Markdown
         void reveal(const QRectF &source, const QImage &controls);
         void finishAnimations();
         void setPhoto(const QImage &image, int direction = 0);
+        void setMovieFrame(const QImage &image);
         void setFrame(const QRectF &frame, int rotation, int flipX, int flipY, bool animate);
 
     signals:

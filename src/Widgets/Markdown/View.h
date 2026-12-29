@@ -27,7 +27,7 @@ namespace Markdown
         };
         void setAudioState(const QString &url, AudioState state);
         void setRepository(const QString &repo, const QJsonObject &details);
-        void setImage(const QString &url, const QImage &image);
+        void setImage(const QString &url, const QImage &image, const QByteArray &animation = {});
         void retainImagesAround(int top, int viewportHeight);
         int blockAt(int y) const;
         int blockTop(int index) const;

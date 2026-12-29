@@ -197,9 +197,9 @@ void ArticlePage::loadBody()
         resources.requestImage(resolved, _view, false);
     });
     connect(&resources, &AppResources::imageReady, _view,
-            [this](QObject *receiver, const QUrl &url, const QImage &image) {
+            [this](QObject *receiver, const QUrl &url, const QImage &image, const QByteArray &animation) {
                 if (receiver == _view)
-                    _view->setImage(_imageRequests.take(url), image);
+                    _view->setImage(_imageRequests.take(url), image, animation);
             });
     connect(_view, &Markdown::View::repositoryRequested, _view,
             [this, requested = QSet<QString>()](const QString &repo) mutable {

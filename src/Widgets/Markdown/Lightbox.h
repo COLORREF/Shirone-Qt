@@ -13,7 +13,7 @@ namespace Markdown
     public:
         Lightbox(QWidget *owner, const Style &style, QList<Photo> photos, int index, int preload);
         void open(const QRectF &source = {});
-        void setImage(const QString &url, const QImage &image);
+        void setImage(const QString &url, const QImage &image, const QByteArray &animation = {});
         void setStyle(const Style &style);
 
     signals:
@@ -34,6 +34,7 @@ namespace Markdown
         void arrange(int direction = 0);
         void select(int index);
         void fetch();
+        void present(int direction = 0);
         void reset();
         void resetTransform();
         void updateFrame(bool animate = false);
@@ -52,6 +53,7 @@ namespace Markdown
         int thumbAt(QPoint point) const;
 
         PhotoView *_view;
+        QMovie *_movie = nullptr;
         Decorations *_decorations;
         Style _style;
         QList<Photo> _photos;

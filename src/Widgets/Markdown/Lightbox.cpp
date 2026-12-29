@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
+#include <QMovie>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPinchGesture>
@@ -186,8 +187,7 @@ namespace Markdown
         _retry->setVisible(_failed.contains(_photos[_index].url));
         _view->setGeometry(rect());
         _decorations->setGeometry(rect());
-        _view->setPhoto(_photos[_index].image, direction);
-        updateFrame();
+        present(direction);
         fetch();
         _decorations->update();
     }
@@ -220,7 +220,10 @@ namespace Markdown
             }
             const int distance = qAbs(i - _index);
             if (qMin(distance, count - distance) > _preload)
+            {
                 photo.image = {};
+                photo.animation.clear();
+            }
         }
         // 当前页优先。限制并发解码，避免宽屏缩略图条同时索取几十张大图。
         auto request = [this](int index) {
@@ -243,7 +246,23 @@ namespace Markdown
                 request(i);
     }
 
-    void Lightbox::setImage(const QString &url, const QImage &image)
+    void Lightbox::present(int direction)
+    {
+        const auto &photo = _photos[_index];
+        if (!_movie)
+        {
+            _view->setPhoto(photo.image, direction);
+            if (!photo.animation.isEmpty())
+            {
+                _movie = createMovie(photo.animation, this);
+                connect(_movie, &QMovie::frameChanged, this, [this] { _view->setMovieFrame(_movie->currentImage()); });
+                _movie->start();
+            }
+        }
+        updateFrame();
+    }
+
+    void Lightbox::setImage(const QString &url, const QImage &image, const QByteArray &animation)
     {
         if (!_pending.remove(url))
             return;
@@ -251,12 +270,14 @@ namespace Markdown
             _failed.insert(url);
         for (auto &photo: _photos)
             if (photo.url == url)
+            {
                 photo.image = image;
+                photo.animation = animation;
+            }
         if (url == _photos[_index].url)
         {
             _retry->setVisible(image.isNull());
-            _view->setPhoto(image);
-            updateFrame();
+            present();
             _decorations->update(_viewport);
         }
         QTimer::singleShot(0, this, [this] {
@@ -271,6 +292,8 @@ namespace Markdown
         const int next = (index + count) % count;
         if (next == _index)
             return;
+        delete _movie;
+        _movie = nullptr;
         const int direction = index > _index ? 1 : -1;
         _index = next;
         setAccessibleName(_photos[_index].caption);

@@ -52,7 +52,8 @@ signals:
 
     void pixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 
-    void imageReady(QObject *requester, const QUrl &url, const QImage &image);
+    // image 是静态图或首帧。仅多帧图片附带编码数据，供需要播放的接收者使用。
+    void imageReady(QObject *requester, const QUrl &url, const QImage &image, const QByteArray &animation);
 
 private:
     AppResources();
