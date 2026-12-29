@@ -218,12 +218,14 @@ namespace Markdown
             }
             const QRect tab(x + left, y, w, row);
             const bool selected = i == node.selected;
-            actions.append({tab, [this, &node, i, id] {
+            actions.append({tab,
+                            [this, &node, i, id] {
                                 node.selected = i;
                                 if (!id.isEmpty())
                                     tabValues.insert(id, node.children[i].data.value("value").toString());
                                 reflow();
-                            }});
+                            },
+                            fm.horizontalAdvance(title) > w - Small ? title : QString()});
             decorations.append({tab, [=, this](QPainter &p) {
                                     p.setFont(font);
                                     p.setPen(selected ? style.primary : style.muted);

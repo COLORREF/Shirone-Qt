@@ -154,6 +154,7 @@ namespace Markdown
             if (action.bounds.contains(point))
             {
                 view->setCursor(Qt::PointingHandCursor);
+                view->setToolTip(action.tooltip);
                 return;
             }
         for (const auto &line: paragraphs)

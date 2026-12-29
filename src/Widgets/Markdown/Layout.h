@@ -37,6 +37,7 @@ namespace Markdown
         {
             QRect bounds;
             std::function<void()> run;
+            QString tooltip{};
         };
         struct Decoration
         {

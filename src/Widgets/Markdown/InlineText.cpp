@@ -208,8 +208,13 @@ namespace Markdown
                 QRectF rect(qMin(x, right) - 1, i * _lineHeight + (_lineHeight - h) / 2, qAbs(right - x) + 2, h);
                 if (span.code || span.spoiler || (hover && !span.href.isEmpty()))
                 {
-                    QColor background = span.spoiler ? s.high : s.inlineCode;
-                    if (_cell || (hover && !span.href.isEmpty()))
+                    QColor background = s.inlineCode;
+                    if (span.spoiler)
+                    {
+                        background = s.text;
+                        background.setAlphaF(SpoilerOpacity);
+                    }
+                    else if (_cell || (hover && !span.href.isEmpty()))
                     {
                         background = hover ? s.primary : s.text;
                         background.setAlphaF(0.08);

@@ -57,6 +57,7 @@ namespace Markdown
         inline constexpr qreal Line = 1.75, ParagraphGap = 1.25, ListIndent = 1.625;
         inline constexpr qreal HeadingSize[] = {1, 1.875, 1.5, 1.25, 1, 1, 1};
         inline constexpr qreal HeadingLine[] = {Line, 2.25, 2, 2, 1.5, Line, Line};
+        inline constexpr qreal SpoilerOpacity = .12;
         inline constexpr qreal CodeSize = 0.875, CaptionSize = 0.75;
         inline constexpr qreal ImageRatio = 1.6;
     } // namespace Metrics
