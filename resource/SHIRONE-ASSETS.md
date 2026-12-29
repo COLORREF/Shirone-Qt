@@ -1,5 +1,7 @@
 # Shirone 资源映射
 
+- MDX 加载指示器的[形状数据](../src/Widgets/Markdown/Mdx/LoadingShapes.h)来自 Shirone `15242f73` 的 `src/components/atoms/feedback/loadingShapes.ts`。保留上游通过 `androidx.graphics.shapes` 匹配的三次贝塞尔曲线坐标，Qt 在本地完成形状插值。按钮、开关与复选框复用资源文件中的勾选和关闭图标。
+
 - `icons/FontAwesomeBrands/{x-twitter,steam,github}.svg`：从参考环境
   `@iconify-json/fa7-brands` 1.2.4 提取，供资料卡三个社交按钮使用。
   作者、上游和 CC BY 4.0 许可链接见该目录的 README.md；保留原始路径，统一由 SvgIcon 着色。

@@ -37,6 +37,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 
 - 首页主体框架与响应式尺寸计算
 - 从首页卡片和归档时间轴进入[文章阅读页](docs/markdown.md)。支持按需加载 Markdown 正文、标题目录、GIF 和动态 WebP、图组轮播、数学公式、随主题变化的可缩放 Mermaid 矢量图、代码高亮与复制、宽表格预览，以及[文件树、代码树、字段卡片和富文本注解](docs/markdown.md#扩展支持)
+- 桌面与 WASM 共用 [MDX 原生组件](docs/markdown.md#mdx-原生组件)，支持 Shirone 示例中的 14 种组件及静态数据映射
 - 页脚信息 UI，桌面端跟随文章列表，单列布局移至侧栏之后，支持主题配色和窄屏换行
 - 固定顶部栏 UI，支持横幅透明态、实色栏与胶囊导航、桌面下拉菜单、窄屏抽屉、桌面悬停搜索与移动端全屏搜索、调色板及深浅色模式切换
 - [显示设置](docs/static-home.md) 按配色、背景、布局分栏，窄屏从底部展开。支持九种配色风格、两套 Material 规范、横幅开关、可调尺寸与浓度的[背景纹理](docs/page-textures.md)、列表与双列网格和减少动效。更改仅保留到本次浏览结束
@@ -85,7 +86,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 | 轮播尺寸、QML 动画初值、波浪和打字机 | `UiMetrics::Banner`、`Wave`、`Typing` |
 | 调色板、背景纹理和通用动效 | `UiMetrics::Display`、`Motion` |
 | 文章卡片、资料卡、侧栏、分类栏和分页 | `UiMetrics::Post`、`Profile`、`ProfileLinks`、`Avatar`、`Sidebar`、`TagChip`、`Category`、`Pagination`、`Archive` |
-| 文章页与正文 | `UiMetrics::Article`、[Markdown 样式](src/Widgets/Markdown/Style.h)、[代码样式](src/Widgets/Markdown/CodeStyle.h)、[树形视图样式](src/Widgets/Markdown/TreeStyle.h) |
+| 文章页与正文 | `UiMetrics::Article`、[Markdown 样式](src/Widgets/Markdown/Style.h)、[代码样式](src/Widgets/Markdown/CodeStyle.h)、[树形视图样式](src/Widgets/Markdown/TreeStyle.h)、[MDX 布局](src/Widgets/Markdown/Mdx/BoxStyle.cpp)与[控件样式](src/Widgets/Markdown/Mdx/ControlStyle.h) |
 | 日历、音乐、公告和统计 | `UiMetrics::Calendar`、`Music`、`Announcement`、`Stats` |
 
 - 按控件和用途命名。两个控件的字号或圆角恰好相同，也保留各自的定义，只有需要联动的参数才共享

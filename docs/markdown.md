@@ -56,7 +56,38 @@
 
 ## 扩展支持
 
-提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。MDX 仍按静态内容处理，不执行脚本或交互组件。升级时需同时发布客户端、重新生成的文章索引和正文。
+提示块、步骤、折叠面板、同一篇内的联动选项卡、标记、剧透、缩写和片段引用由生成器转换。升级时需同时发布客户端、重新生成的文章索引和正文。
+
+### MDX 原生组件
+
+桌面端和 WASM 使用相同的 Qt 控件渲染 [mdx-showcase.mdx](../run/server/content/posts/mdx-showcase.mdx)。已有生成环境需在 `run/server/` 执行 `python -m pip install -r requirements-generator.txt` 更新依赖，然后运行 `python -m generator.build`。Tree-sitter 及其 TSX 语法包仅用于构建。客户端不需要 WebView、WebEngine 或 Svelte 运行时。
+
+| 用途 | 支持的组件 |
+| --- | --- |
+| 卡片与装饰 | `Card`、`AccentBar`、`Badge`、`Divider`、`Skeleton` |
+| 加载与进度 | `LoadingIndicator`、`ProgressIndicator`（线性进度） |
+| 按钮与选择 | `Button`、`Chips`、`SegmentedButton`、`Switch`、`Checkbox` |
+| 输入 | `Slider`、`TextField` |
+
+在文件开头按示例路径导入组件。在正文中单独成块书写 JSX，或用 `div` 组合多个控件。例如下面的两个控件在窄屏下纵向排列。
+
+```mdx
+import Switch from "@components/atoms/selection/Switch.svelte";
+import Slider from "@components/atoms/selection/Slider.svelte";
+
+export const defaults = { enabled: true, level: 60 };
+
+初始值为 {defaults.level}。
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-6">
+  <Switch client:visible checked={defaults.enabled} icons label="启用通知" />
+  <Slider client:visible value={defaults.level} label="音量" />
+</div>
+```
+
+[生成器](../run/server/generator/mdx.py)按导入路径识别组件，支持常量、对象属性、数组、整数或字符串加法，以及示例中的 `数组.map((项, 索引) => JSX)`。它将结果写入正文的 `mdx` 块，保留显示属性和子节点，不加载作者模块或执行事件脚本。未适配的组件保留正文、标签或替代文字，无法静态解析的内容显示为 `〔动态内容〕`。代码示例和公式沿用原有处理流程。
+
+[原生布局](../src/Widgets/Markdown/Mdx/Block.cpp)支持示例用到的网格、横纵排列、换行、间距与主题色类。筛选、选择、拖动和输入只更新当前文章内的控件状态，调整宽度或主题时保留状态，重新加载正文时恢复初始值。加载动画和骨架屏在离开可见区域时暂停，并遵循“减少动效”设置。支持范围限于示例使用的属性和布局方式，不提供通用 CSS、任意 JSX 或跨组件脚本绑定。
 
 ### 文件树和代码树
 
