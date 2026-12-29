@@ -84,6 +84,7 @@ namespace Markdown
         QColor secondaryContainer, onSecondaryContainer, selection, inlineCode, codeBackground, codeHeader;
         QColor lowest, low, container, inverseText, primaryContainer, onPrimary, onPrimaryContainer, onSecondary;
         QColor tertiaryContainer, onTertiary, onTertiaryContainer, errorContainer, shadow;
+        QColor baseSurface, strongOutline, onError;
         std::function<void(QPainter &, Icon, const QRectF &, QColor)> icon;
         BodyStyle body;
     };

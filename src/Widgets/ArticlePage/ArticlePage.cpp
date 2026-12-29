@@ -41,6 +41,9 @@ namespace
         s.secondary = p[ColorRole::Secondary];
         s.tertiary = p[ColorRole::Tertiary];
         s.error = p[ColorRole::Error];
+        s.onError = p[ColorRole::OnError];
+        s.baseSurface = p[ColorRole::Surface];
+        s.strongOutline = p[ColorRole::Outline];
         s.surface = p[ColorRole::CardBg];
         s.high = p[ColorRole::SurfaceContainerHigh];
         s.highest = p[ColorRole::SurfaceContainerHighest];

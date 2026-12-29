@@ -4,6 +4,7 @@
 #include <QTimer>
 #include "CodeBlock.h"
 #include "TreeBlock.h"
+#include "Mdx/Block.h"
 #include "Gallery.h"
 #include "Diagram.h"
 #include "Table.h"
@@ -76,6 +77,13 @@ namespace Markdown
                 auto *diagram = new Diagram(node.data, heading, view);
                 QObject::connect(diagram, &Diagram::requested, view, &View::diagramRequested);
                 node.widget = diagram;
+            }
+            else if (type == "mdx")
+            {
+                auto *block = Mdx::createBlock(node.data["root"].toObject(), view);
+                QObject::connect(block, &Mdx::Atom::heightChanged, view, [this] { reflow(); });
+                QObject::connect(block, &Mdx::Atom::linkActivated, view, &View::linkActivated);
+                node.widget = block;
             }
             else if (type == "file-tree" || type == "code-tree")
             {
@@ -210,6 +218,8 @@ namespace Markdown
         }
         else if (auto *diagram = qobject_cast<Diagram *>(node.widget))
             height = diagram->arrange(width, style);
+        else if (auto *block = qobject_cast<Mdx::Atom *>(node.widget))
+            height = block->measure(width, style).height();
         else if (auto *gallery = qobject_cast<Gallery *>(node.widget))
             height = gallery->arrange(width, style);
         else
@@ -266,6 +276,8 @@ namespace Markdown
                 before = after = qRound(1.6 * style.rem);
             if (type == "image")
                 before = after = data["title"].toString().isEmpty() ? 2 * style.rem : Large;
+            if (type == "mdx")
+                before = after = qRound(1.5 * style.rem);
             if (type == "rule")
                 before = after = 3 * style.rem;
             if (previous >= 0)
