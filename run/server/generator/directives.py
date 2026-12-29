@@ -5,7 +5,7 @@ from .article_links import link_style
 
 _DIRECTIVE = re.compile(
     r'::(?P<block>[\w-]+)\{(?P<args>[^{}\n]*)}'
-    r'|:audio-reader\[(?P<label>[^]\n]*)]\{(?P<audio>[^{}\n]*)}'
+    r'|:(?P<inline>[\w-]+)\[(?P<label>[^]\n]*)]\{(?P<options>[^{}\n]*)}'
     r'|@\[code-tree(?P<tree>(?:\s+[^]\n]*)?)]\([^)\n]*\)'
 )
 _MEDIA = {
@@ -28,8 +28,8 @@ def _fallback(match):
     if match["tree"] is not None:
         attrs = attributes(match["tree"])
         return {"text": attrs.get("title") or attrs.get("entry") or "代码目录", "bold": True}
-    kind = match["block"] or "audio-reader"
-    attrs = attributes(match["args"] or match["audio"] or "")
+    kind = match["block"] or match["inline"]
+    attrs = attributes(match["args"] or match["options"] or "")
     label = match["label"] or attrs.get("title")
     if kind not in _MEDIA:
         return {"text": label or kind}

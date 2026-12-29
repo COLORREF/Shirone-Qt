@@ -12,9 +12,8 @@ from mdit_py_plugins.gfm import gfm_plugin
 from .directives import attributes, directive
 from .markdown_text import visible_text
 
-_CONTAINERS = ("note", "info", "tip", "important", "warning", "caution", "details",
-               "grid", "steps", "collapse", "tabs", "code-tree", "file-tree", "field-group", "field")
-_CONTAINER = re.compile(r"^\s*(" + "|".join(_CONTAINERS) + r")(?=[\s#{\[]|$)")
+_ADMONITIONS = {"note", "info", "tip", "important", "warning", "caution", "details"}
+_CONTAINER = re.compile(r"^\s*([a-zA-Z][\w-]*)(?=[\s#{\[]|$)")
 _MARKER = re.compile(r"==([^\n]+?)==(?:\{\.(primary|secondary|tertiary|error|tip)})?")
 _DEFINITION = re.compile(r"(?:\*\[([\w.+-]+)]|\[\+([\w-]+)]):[ \t]*(.*)")
 _INCLUDE = re.compile(r"<!--\s*@include:\s*(?:src/content/)?snippets/([^#{}]+\.md)"
@@ -184,13 +183,14 @@ def container(info, blocks):
             ]}]
     elif kind == "field-group":
         return blocks
-    elif kind in ("file-tree", "field"):
+    elif kind in _ADMONITIONS:
+        return [{"type": "admonition", "kind": kind, "title": title, "blocks": blocks}]
+    else:
+        # 目录、字段和未实现的容器保留标题及已解析的正文。
         if kind == "field" and blocks:
             for span in blocks[0].get("spans", []):
                 if not span.get("code"):
                     span["text"] = re.sub(r"^@(type|default|required|optional|deprecated)\b", r"\1", span["text"])
         if title:
             return [{"type": "paragraph", "spans": [{"text": title, "bold": True}]}, *blocks]
-    else:
-        return [{"type": "admonition", "kind": kind, "title": title, "blocks": blocks}]
     return blocks
