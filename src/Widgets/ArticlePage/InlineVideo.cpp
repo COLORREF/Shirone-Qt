@@ -102,6 +102,7 @@ InlineVideo::InlineVideo(VideoCard *card, const QUrl &source) :
     connect(_player, &QMediaPlayer::playbackStateChanged, this, &InlineVideo::updatePlayback);
     connect(_player, &QMediaPlayer::errorOccurred, this, &InlineVideo::updatePlayback);
     connect(_player, &QMediaPlayer::durationChanged, this, &InlineVideo::updatePlayback);
+    connect(_player, &QMediaPlayer::seekableChanged, this, &InlineVideo::updatePlayback);
     connect(_player, &QMediaPlayer::positionChanged, this, [this](qint64 position) {
         if (!_seek->isSliderDown() && _player->duration() > 0)
             _seek->setValue(int(position * SeekSteps / _player->duration()));
@@ -133,7 +134,7 @@ void InlineVideo::updatePlayback()
         _play->setAction(Icon::Pause, tr("暂停"));
     else
         _play->setAction(Icon::Play, tr("播放"));
-    _seek->setEnabled(_player->duration() > 0 && _player->error() == QMediaPlayer::NoError);
+    _seek->setEnabled(_player->duration() > 0 && _player->isSeekable() && _player->error() == QMediaPlayer::NoError);
     update();
 }
 
