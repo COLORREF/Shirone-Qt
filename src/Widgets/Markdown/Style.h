@@ -40,6 +40,29 @@ namespace Markdown
         Volume,
         Muted,
         Video,
+        FileTree,
+        CodeTree,
+        TreeFolder,
+        TreeFile,
+        DataObject,
+        MarkdownFile,
+        Npm,
+        Git,
+        Docker,
+        TypeScript,
+        JavaScript,
+        Svelte,
+        Astro,
+        Vue,
+        Css,
+        Stylus,
+        Html5,
+        Python,
+        Go,
+        Rust,
+        Bash,
+        Yaml,
+        Svg,
         Outward,
         Count
     };
@@ -53,7 +76,7 @@ namespace Markdown
         QColor text, muted, primary, secondary, tertiary, error, surface, high, highest, outline;
         QColor secondaryContainer, onSecondaryContainer, selection, inlineCode, codeBackground, codeHeader;
         QColor lowest, low, container, inverseText, primaryContainer, onPrimary, onPrimaryContainer, onSecondary;
-        QColor tertiaryContainer, onTertiary, onTertiaryContainer, errorContainer;
+        QColor tertiaryContainer, onTertiary, onTertiaryContainer, errorContainer, shadow;
         std::function<void(QPainter &, Icon, const QRectF &, QColor)> icon;
     };
 

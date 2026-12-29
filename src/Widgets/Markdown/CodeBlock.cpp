@@ -183,8 +183,9 @@ namespace Markdown
         int header = 0, step = 0, padding = 0, textLeft = 0, numberPadding = 0;
     };
 
-    CodeBlock::CodeBlock(const QJsonObject &block, QWidget *parent) :
+    CodeBlock::CodeBlock(const QJsonObject &block, QWidget *parent, bool embedded) :
         QWidget(parent),
+        _embedded(embedded),
         _copy(new CodeButton(Icon::Copy, _style, this)),
         _scroll(new QScrollBar(Qt::Horizontal, this)),
         _layout(std::make_unique<Layout>(block))
@@ -201,7 +202,8 @@ namespace Markdown
             feedback->start(CopyFeedbackMs);
         });
         connect(feedback, &QTimer::timeout, this, [this] { _copy->setChecked(false); });
-        if (_layout->lines.size() >= CollapseThreshold)
+        // 代码树自己负责边框与滚动，内嵌长文件无需二次折叠。
+        if (!_embedded && _layout->lines.size() >= CollapseThreshold)
         {
             _toggle = new CodeButton(Icon::Expand, _style, this);
             connect(_toggle, &QAbstractButton::clicked, this, &CodeBlock::toggleFold);
@@ -501,7 +503,7 @@ namespace Markdown
         QPainter painter(this);
         painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
         QPainterPath frame;
-        const qreal radius = RadiusRem * _style.rem + BorderWidth;
+        const qreal radius = _embedded ? 0 : RadiusRem * _style.rem + BorderWidth;
         frame.addRoundedRect(rect(), radius, radius);
         painter.setClipPath(frame);
         painter.fillPath(frame, _style.codeBackground);

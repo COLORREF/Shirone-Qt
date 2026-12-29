@@ -61,6 +61,7 @@ namespace
         s.onTertiary = p[ColorRole::OnTertiary];
         s.onTertiaryContainer = p[ColorRole::OnTertiaryContainer];
         s.errorContainer = p[ColorRole::ErrorContainer];
+        s.shadow = p[ColorRole::Shadow];
         s.icon = [](QPainter &painter, Markdown::Icon icon, const QRectF &rect, QColor color) {
             using Kind = SvgIcon::Kind;
             constexpr Kind icons[] = {Kind::Copy,           Kind::Check,       Kind::ArrowDown,   Kind::Close,
@@ -70,7 +71,13 @@ namespace
                                       Kind::FlipY,          Kind::Restart,     Kind::Play,        Kind::Pause,
                                       Kind::GridView,       Kind::ActualSize,  Kind::GitHub,      Kind::RepoStar,
                                       Kind::RepoFork,       Kind::RepoLicense, Kind::Volume,      Kind::Muted,
-                                      Kind::Anime,          Kind::Outward};
+                                      Kind::Anime,          Kind::FileTree,     Kind::CodeTree,      Kind::TreeFolder,
+                                      Kind::TreeFile,       Kind::DataObject,   Kind::MarkdownFile,  Kind::Npm,
+                                      Kind::Git,            Kind::Docker,       Kind::TypeScript,    Kind::JavaScript,
+                                      Kind::Svelte,         Kind::Astro,        Kind::Vue,           Kind::Css,
+                                      Kind::Stylus,         Kind::Html5,        Kind::Python,        Kind::Go,
+                                      Kind::Rust,           Kind::Bash,         Kind::Yaml,          Kind::Svg,
+                                      Kind::Outward};
             static_assert(std::size(icons) == static_cast<int>(Markdown::Icon::Count));
             SvgIcon::paint(painter, icons[static_cast<int>(icon)], rect, color);
         };

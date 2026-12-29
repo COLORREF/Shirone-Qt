@@ -5,6 +5,29 @@
         <file>icons/MaterialSymbols/article-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/forum-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/folder-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/account-tree-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/code-rounded.svg</file>
+        <file>icons/MaterialSymbols/folder-rounded.svg</file>
+        <file>icons/MaterialSymbols/draft-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/data-object-rounded.svg</file>
+        <file>icons/MaterialSymbols/markdown-outline-rounded.svg</file>
+        <file>icons/SimpleIcons/npm.svg</file>
+        <file>icons/SimpleIcons/git.svg</file>
+        <file>icons/SimpleIcons/docker.svg</file>
+        <file>icons/SimpleIcons/typescript.svg</file>
+        <file>icons/SimpleIcons/javascript.svg</file>
+        <file>icons/SimpleIcons/svelte.svg</file>
+        <file>icons/SimpleIcons/astro.svg</file>
+        <file>icons/SimpleIcons/vuedotjs.svg</file>
+        <file>icons/SimpleIcons/css.svg</file>
+        <file>icons/SimpleIcons/stylus.svg</file>
+        <file>icons/SimpleIcons/html5.svg</file>
+        <file>icons/SimpleIcons/python.svg</file>
+        <file>icons/SimpleIcons/go.svg</file>
+        <file>icons/SimpleIcons/rust.svg</file>
+        <file>icons/SimpleIcons/gnubash.svg</file>
+        <file>icons/SimpleIcons/yaml.svg</file>
+        <file>icons/SimpleIcons/svg.svg</file>
         <file>icons/MaterialSymbols/tag-rounded.svg</file>
         <file>icons/MaterialSymbols/book-2-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/auto-stories-outline-rounded.svg</file>

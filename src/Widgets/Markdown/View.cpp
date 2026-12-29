@@ -2,6 +2,7 @@
 #include "MediaControls.h"
 #include "Lightbox.h"
 #include "CodeBlock.h"
+#include "TreeBlock.h"
 #include "Gallery.h"
 #include "Diagram.h"
 #include "Table.h"
@@ -55,7 +56,9 @@ namespace Markdown
         d.style = style;
         if (d.lightbox)
             d.lightbox->setStyle(style);
-        for (auto *code: findChildren<CodeBlock *>())
+        for (auto *tree: findChildren<TreeBlock *>(Qt::FindDirectChildrenOnly))
+            tree->setStyle(style);
+        for (auto *code: findChildren<CodeBlock *>(Qt::FindDirectChildrenOnly))
             code->setStyle(style);
         d.reflow();
     }

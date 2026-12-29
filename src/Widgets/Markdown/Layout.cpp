@@ -2,6 +2,7 @@
 #include "MediaControls.h"
 #include <QTimer>
 #include "CodeBlock.h"
+#include "TreeBlock.h"
 #include "Gallery.h"
 #include "Diagram.h"
 #include "Table.h"
@@ -63,6 +64,12 @@ namespace Markdown
                 auto *diagram = new Diagram(node.data, heading, view);
                 QObject::connect(diagram, &Diagram::requested, view, &View::diagramRequested);
                 node.widget = diagram;
+            }
+            else if (type == "file-tree" || type == "code-tree")
+            {
+                auto *tree = new TreeBlock(node.data, style, view);
+                QObject::connect(tree, &TreeBlock::heightChanged, view, [this] { reflow(); });
+                node.widget = tree;
             }
             else if (type == "code")
             {
@@ -240,7 +247,7 @@ namespace Markdown
             if (type == "heading")
                 after = Small;
             if (type == "video" || type == "diagram" || type == "grid" || type == "admonition" || type == "collapse" ||
-                data["steps"].toBool())
+                type == "file-tree" || type == "code-tree" || data["steps"].toBool())
                 before = after = Large;
             if (type == "quote")
                 before = after = qRound(1.6 * style.rem);

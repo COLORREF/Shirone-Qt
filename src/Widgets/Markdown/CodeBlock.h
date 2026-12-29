@@ -18,7 +18,7 @@ namespace Markdown
         Q_OBJECT
 
     public:
-        explicit CodeBlock(const QJsonObject &block, QWidget *parent = nullptr);
+        explicit CodeBlock(const QJsonObject &block, QWidget *parent = nullptr, bool embedded = false);
         ~CodeBlock() override;
         void setStyle(const Style &style);
         int heightForWidth(int width) const override;
@@ -52,6 +52,7 @@ namespace Markdown
         };
 
         Style _style;
+        const bool _embedded;
         QAbstractButton *_copy;
         QAbstractButton *_toggle = nullptr;
         QHash<int, Section> _sections;
