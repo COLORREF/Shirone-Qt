@@ -24,6 +24,10 @@ find_package(Qt6 REQUIRED COMPONENTS                                    # 查找
         Svg
 )
 
+if (NOT EMSCRIPTEN)
+    find_package(Qt6 QUIET COMPONENTS Multimedia)
+endif ()
+
 # ── 源文件列表 ──────────────────────────────────────
 file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
         "${PROJECT_SOURCE_DIR}/src/*.h"
@@ -53,6 +57,9 @@ function(shirone_add_application)
             Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::WidgetsPrivate Qt6::Network
             Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg
     )
+    if (TARGET Qt6::Multimedia)
+        target_link_libraries(Shirone-Qt PRIVATE Qt6::Multimedia)
+    endif ()
     if (EMSCRIPTEN)
         set_target_properties(Shirone-Qt PROPERTIES QT_WASM_INITIAL_MEMORY "80MB")
     endif ()

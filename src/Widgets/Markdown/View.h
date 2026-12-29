@@ -16,6 +16,13 @@ namespace Markdown
         void setBlocks(const QJsonArray &blocks);
         void setStyle(const Style &style);
         void setDiagram(const QString &url, const QByteArray &svg);
+        enum class AudioState
+        {
+            Paused,
+            Playing,
+            Error
+        };
+        void setAudioState(const QString &url, AudioState state);
         void setRepository(const QString &repo, const QJsonObject &details);
         void setImage(const QString &url, const QImage &image);
         void retainImagesAround(int top, int viewportHeight);
@@ -25,6 +32,8 @@ namespace Markdown
         int revealAnchor(const QString &id);
 
     signals:
+        void audioRequested(const QString &url);
+        void playbackStopped();
         void repositoryRequested(const QString &repo);
         void diagramRequested(const QString &url);
         void imageRequested(const QString &url);

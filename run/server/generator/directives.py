@@ -1,5 +1,6 @@
 """将指令转换为独立内容块或行内标签，不读取目录或执行表达式。"""
 import re
+from urllib.parse import urlsplit
 
 from .article_links import link_style
 
@@ -22,6 +23,25 @@ def attributes(spec):
     return {k: value.strip("\"'") for k, value in re.findall(
         r"""([\w-]+)=("[^"]*"|'[^']*'|[^\s}]+)""", spec
     )}
+
+
+def media_source(value):
+    """播放器仅接受站点根目录资源和 HTTPS 地址。"""
+    if not value or "\\" in value:
+        return False
+    if value.startswith("/"):
+        return not value.startswith("//")
+    try:
+        url = urlsplit(value)
+        return url.scheme == "https" and bool(url.hostname)
+    except ValueError:
+        return False
+
+
+def audio_span(label, src):
+    if label and media_source(src):
+        return {"text": label, "href": src, "audio": True}
+    return {"text": label or src, **link_style({"href": src})}
 
 
 def embed(text):
@@ -49,6 +69,8 @@ def _fallback(match):
     target = attrs.get(key, "")
     if not target:
         return {"text": label or kind}
+    if kind == "audio-reader":
+        return audio_span(label, target)
     url = prefix + target
     if kind == "bilibili" and attrs.get("p", "").isdigit():
         url += "?p=" + attrs["p"]

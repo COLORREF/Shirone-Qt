@@ -68,6 +68,12 @@
 
 单独一段的 `::github{repo="LyraVoid/Shirone"}` 生成 GitHub 卡片。静态生成不需要访问 GitHub。卡片首次绘制时请求公开仓库 API，成功结果在当前阅读页会话内复用，头像沿用文章图片加载流程。接口不可用时仍可点击仓库名打开来源。行内指令仍显示为普通链接。
 
+## 行内语音
+
+用 `:audio-reader[片段名]{src="/assets/audio/Baka.wav"}` 或带 `src` 的 HTML `audio` 插入语音。播放器接受站点根路径和 HTTPS，站点子目录由客户端补齐。点击标签旁的扬声器播放、暂停或重试。同一篇文章只播放一段，换文或退出阅读会停止播放。表格单元格中保留来源链接。
+
+WebAssembly 使用浏览器的音频接口。桌面构建自动检测 Qt Multimedia，缺少该模块时用系统打开来源。
+
 ## 嵌入其他 Qt 程序
 
 [Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。

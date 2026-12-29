@@ -9,6 +9,7 @@
 
 namespace Markdown
 {
+    class MediaButton;
     class Gallery;
     class Lightbox;
 
@@ -24,6 +25,7 @@ namespace Markdown
             QJsonObject data;
             QList<Node> children;
             QWidget *widget = nullptr;
+            QList<MediaButton *> speakers;
             int selected = 0;
         };
         struct Paragraph
@@ -52,7 +54,7 @@ namespace Markdown
         QList<Gallery *> articleImages;
         QPointer<Lightbox> lightbox;
         int flow(QList<Node> &nodes, int x, int y, int width, bool compact = false);
-        int paragraph(const QJsonObject &data, int x, int y, int width);
+        int paragraph(const Node &node, int x, int y, int width);
         int list(Node &node, int x, int y, int width);
         int admonition(Node &node, int x, int y, int width);
         int tabs(Node &node, int x, int y, int width);
@@ -66,6 +68,7 @@ namespace Markdown
         Style style;
         QList<Node> roots;
         QSet<QWidget *> visible;
+        QMultiHash<QString, MediaButton *> speakers;
         QHash<QString, int> anchors;
         QList<int> blockTops;
         QHash<QString, QString> tabValues;

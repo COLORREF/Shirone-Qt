@@ -5,6 +5,7 @@ import re
 
 from .article_links import link_style
 from .code_blocks import code_block
+from .directives import audio_span
 
 _VOID = set("area base br col embed hr img input link meta param source track wbr".split())
 _SKIP = {"script", "style", "template", "head"}
@@ -72,7 +73,9 @@ class HtmlContent(HTMLParser):
             elif tag in ("video", "audio", "iframe", "embed"):
                 src = attrs.get("src") or next((e.attrs.get("src") for e in node.children
                                                 if isinstance(e, Element) and e.tag == "source"), None)
-                if src and (link := link_style({"href": src})):
+                if tag == "audio" and src:
+                    yield {**style, **audio_span(attrs.get("title") or src, src)}
+                elif src and (link := link_style({"href": src})):
                     yield {**style, **link, "text": attrs.get("title") or src}
                 yield from self.inline(node.children, style)
             else:

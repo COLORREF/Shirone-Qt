@@ -1,5 +1,6 @@
 #include "ArticlePage.h"
 #include "ArticleHeader.h"
+#include "ArticleAudio.h"
 #include "ArticleToc.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
@@ -171,6 +172,7 @@ void ArticlePage::loadBody()
     _imageRequests.clear();
     _view = new Markdown::View(_card);
     _body->addWidget(_view);
+    bindArticleAudio(_view);
     _view->setStyle(markdownStyle(_metrics));
     _toc->setBlocks({});
     connect(_view, &Markdown::View::anchorCopyRequested, this, &ArticlePage::copyLink);

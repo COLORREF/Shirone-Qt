@@ -28,6 +28,7 @@ namespace Markdown
         {
             return _text->text();
         }
+        QList<QRect> speakerFrames() const;
         int height() const
         {
             return _height;
@@ -50,6 +51,7 @@ namespace Markdown
             QString source;
         };
         QList<Formula> _formulas;
+        QList<int> _speakers;
         QList<Span> _spans;
         qreal _lineHeight;
         int _height = 0;

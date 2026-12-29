@@ -66,7 +66,8 @@ namespace Markdown
             if (code)
                 text += QChar(0x202f);
             const int end = text.size();
-            const auto href = span["href"].toString();
+            const bool audio = !_cell && span["audio"].toBool();
+            const auto href = audio ? QString() : span["href"].toString();
             const auto tooltip = span["tooltip"].toString();
             const auto mark = span["mark"].toString();
             auto f = code ? s.mono : font;
@@ -102,10 +103,39 @@ namespace Markdown
             formats.append({start, end - start, format});
             _spans.append({start, end, href, tooltip, span["id"].toString(),
                            mark.isEmpty() ? QColor() : accent(s, mark), code, span["spoiler"].toBool()});
+            if (audio)
+            {
+                // 为可聚焦的行内按钮保留一个不可拆分的空位。
+                _speakers.append(end);
+                const QChar space(0x2007);
+                text += space;
+                auto buttonFont = font;
+                buttonFont.setLetterSpacing(QFont::AbsoluteSpacing, s.rem * Metrics::SpeakerSize -
+                                                                        QFontMetricsF(font).horizontalAdvance(space));
+                QTextCharFormat button;
+                button.setFont(buttonFont);
+                formats.append({end, 1, button});
+                _spans.append({end, end + 1, {}, {}, {}, {}, false, false});
+            }
         }
         _text = std::make_shared<QTextLayout>(text.replace('\n', QChar::LineSeparator), font);
         _text->setFormats(formats);
         _text->setCacheEnabled(true);
+    }
+
+    QList<QRect> InlineText::speakerFrames() const
+    {
+        QList<QRect> frames;
+        for (int index: _speakers)
+        {
+            const auto line = _text->lineForTextPosition(index);
+            const int x = qRound(line.cursorToX(index));
+            const int end = qRound(line.cursorToX(index + 1));
+            const int side = qAbs(end - x);
+            const int y = qRound((line.lineNumber() + .5) * _lineHeight - side / 2.);
+            frames.append({qMin(x, end), y, side, side});
+        }
+        return frames;
     }
 
     void InlineText::collectAnchors(QHash<QString, int> &anchors, int top) const

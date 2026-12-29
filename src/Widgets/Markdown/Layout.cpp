@@ -24,6 +24,20 @@ namespace Markdown
             Node node;
             node.data = value.toObject();
             const auto type = node.data["type"].toString();
+            for (const auto valueSpan: node.data["spans"].toArray())
+            {
+                const auto span = valueSpan.toObject();
+                if (!span["audio"].toBool())
+                    continue;
+                const auto url = span["href"].toString();
+                auto *button = new MediaButton(view, style, Icon::Volume, View::tr("播放语音"));
+                button->setAccessibleDescription(span["text"].toString());
+                button->hide();
+                QObject::connect(button, &QAbstractButton::clicked, view,
+                                 [this, url] { emit view->audioRequested(url); });
+                speakers.insert(url, button);
+                node.speakers.append(button);
+            }
             if (type == "heading")
             {
                 heading.clear();
@@ -165,8 +179,9 @@ namespace Markdown
         return y + height;
     }
 
-    int View::Layout::paragraph(const QJsonObject &data, int x, int y, int width)
+    int View::Layout::paragraph(const Node &node, int x, int y, int width)
     {
+        const auto &data = node.data;
         const auto id = data["id"].toString();
         if (!id.isEmpty())
             anchors.insert(id, y);
@@ -174,6 +189,14 @@ namespace Markdown
         InlineText text(data["spans"].toArray(), style, level);
         text.layout(width);
         text.collectAnchors(anchors, y);
+        const auto frames = text.speakerFrames();
+        for (int i = 0; i < frames.size(); ++i)
+        {
+            auto *button = node.speakers[i];
+            button->setGeometry(frames[i].translated(x, y));
+            button->show();
+            visible.insert(button);
+        }
         paragraphs.append(
             {{x, y, width, text.height()}, text, level ? style.text : style.muted, int(plainText.size())});
         plainText += text.string() + '\n';
@@ -212,7 +235,7 @@ namespace Markdown
             if (type == "heading" && node.widget)
             {
                 const int side = qMin(2 * style.rem, width);
-                const int bottom = paragraph(data, x, y, qMax(1, width - side - Small));
+                const int bottom = paragraph(node, x, y, qMax(1, width - side - Small));
                 node.widget->setGeometry(x + width - side, y, side, side);
                 node.widget->show();
                 visible.insert(node.widget);
@@ -221,7 +244,7 @@ namespace Markdown
             else if (node.widget)
                 y = embed(node, x, y, width);
             else if (type == "paragraph" || type == "heading")
-                y = paragraph(data, x, y, width);
+                y = paragraph(node, x, y, width);
             else if (type == "list")
                 y = list(node, x, y, width);
             else if (type == "tabs")

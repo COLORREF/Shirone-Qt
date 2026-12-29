@@ -14,7 +14,7 @@ namespace Markdown
         if (!title.isEmpty())
         {
             const QJsonArray spans{QJsonObject{{"text", title}, {"bold", true}}};
-            y = paragraph({{"spans", spans}}, x, y, width) + Gap;
+            y = paragraph(Node{QJsonObject{{"spans", spans}}}, x, y, width) + Gap;
         }
         int number = node.data["start"].toInt(1);
         for (auto &item: node.children)

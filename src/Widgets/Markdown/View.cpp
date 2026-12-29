@@ -1,4 +1,5 @@
 #include "Layout.h"
+#include "MediaControls.h"
 #include "Lightbox.h"
 #include "CodeBlock.h"
 #include "Gallery.h"
@@ -30,6 +31,8 @@ namespace Markdown
     {
         if (_layout->lightbox)
             _layout->lightbox->close();
+        emit playbackStopped();
+        _layout->speakers.clear();
         _layout->articleImages.clear();
         qDeleteAll(findChildren<QWidget *>(Qt::FindDirectChildrenOnly));
         auto &d = *_layout;
@@ -55,6 +58,19 @@ namespace Markdown
     {
         for (auto *diagram: findChildren<Diagram *>())
             diagram->setDiagram(url, svg);
+    }
+
+    void View::setAudioState(const QString &url, AudioState state)
+    {
+        for (auto *speaker: _layout->speakers.values(url))
+        {
+            if (state == AudioState::Playing)
+                speaker->setAction(Icon::Pause, tr("暂停语音"));
+            else if (state == AudioState::Error)
+                speaker->setAction(Icon::Restart, tr("重试播放"));
+            else
+                speaker->setAction(Icon::Volume, tr("播放语音"));
+        }
     }
 
     void View::setRepository(const QString &repo, const QJsonObject &details)
@@ -100,6 +116,7 @@ namespace Markdown
 
     void View::hideEvent(QHideEvent *)
     {
+        emit playbackStopped();
         if (_layout->lightbox)
             _layout->lightbox->close();
     }
@@ -275,7 +292,8 @@ namespace Markdown
             auto text = d.plainText.mid(qMin(d.start, d.cursor), qAbs(d.cursor - d.start));
             for (auto it = d.paragraphs.crbegin(); it != d.paragraphs.crend(); ++it)
                 it->text.restoreFormulas(text, it->offset - qMin(d.start, d.cursor));
-            QApplication::clipboard()->setText(text.remove(QChar(0x202f)).replace(QChar::LineSeparator, '\n'));
+            QApplication::clipboard()->setText(
+                text.remove(QChar(0x202f)).remove(QChar(0x2007)).replace(QChar::LineSeparator, '\n'));
         }
         else if (event->matches(QKeySequence::SelectAll))
         {
