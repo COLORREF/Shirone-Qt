@@ -1,0 +1,99 @@
+#include "VideoCard.h"
+#include <QJsonObject>
+#include <QPainter>
+
+namespace Markdown
+{
+    using namespace Metrics;
+    namespace
+    {
+        constexpr qreal Ratio = 16. / 9.;
+        constexpr int CaptionHeight = Gap * 2 + Small;
+
+        QFont captionFont(const Style &style)
+        {
+            auto font = style.font;
+            font.setPixelSize(qRound(CodeSize * style.rem));
+            font.setWeight(QFont::Medium);
+            return font;
+        }
+
+        class SourceButton final : public QAbstractButton
+        {
+        public:
+            SourceButton(const Style &style, QWidget *parent) :
+                QAbstractButton(parent),
+                _style(style)
+            {
+                setCursor(Qt::PointingHandCursor);
+                setAttribute(Qt::WA_Hover);
+                setFocusPolicy(Qt::StrongFocus);
+            }
+
+        private:
+            void paintEvent(QPaintEvent *) override
+            {
+                QPainter p(this);
+                p.setPen(_style.primary);
+                auto font = captionFont(_style);
+                font.setUnderline(underMouse() || hasFocus());
+                p.setFont(font);
+                p.drawText(rect().adjusted(0, 0, -Bar, 0), Qt::AlignRight | Qt::AlignVCenter,
+                           p.fontMetrics().elidedText(text(), Qt::ElideMiddle, width() - Bar));
+            }
+            const Style &_style;
+        };
+    } // namespace
+
+    VideoCard::VideoCard(const QJsonObject &data, const Style &style, QWidget *parent) :
+        QAbstractButton(parent),
+        _style(style),
+        _title(data["title"].toString()),
+        _source(new SourceButton(style, this))
+    {
+        setAttribute(Qt::WA_Hover);
+        setFocusPolicy(Qt::StrongFocus);
+        setCursor(Qt::PointingHandCursor);
+        setAccessibleName(tr("播放视频 %1").arg(_title));
+        setToolTip(_title);
+        _source->setText(data["label"].toString());
+        _source->setToolTip(data["href"].toString());
+        _source->setAccessibleName(tr("打开视频来源 %1").arg(_source->text()));
+        connect(_source, &QAbstractButton::clicked, this, &VideoCard::sourceRequested);
+    }
+
+    int VideoCard::heightForWidth(int width) const
+    {
+        return qRound(width / Ratio) + CaptionHeight;
+    }
+
+    void VideoCard::resizeEvent(QResizeEvent *)
+    {
+        const int w = qMin(width() / 2, QFontMetrics(captionFont(_style)).horizontalAdvance(_source->text()) + Medium);
+        _source->setGeometry(width() - w, height() - CaptionHeight, w, CaptionHeight);
+    }
+
+    void VideoCard::paintEvent(QPaintEvent *)
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRect stage(1, 1, width() - 2, height() - CaptionHeight - 2);
+        const bool focused = hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange);
+        p.setPen(focused ? QPen(_style.primary, 2) : QPen(Qt::NoPen));
+        p.setBrush(underMouse() ? _style.highest : _style.high);
+        p.drawRoundedRect(stage, Gap, Gap);
+        p.setPen(Qt::NoPen);
+        p.setBrush(isDown() ? _style.secondary : _style.primary);
+        const int radius = qMin(stage.height() / 2, qRound(_style.rem * 1.5));
+        p.drawEllipse(stage.center(), radius, radius);
+        QRect icon(0, 0, radius, radius);
+        icon.moveCenter(stage.center());
+        _style.icon(p, Icon::Play, icon, _style.onPrimary);
+        auto font = captionFont(_style);
+        font.setWeight(QFont::DemiBold);
+        p.setFont(font);
+        p.setPen(_style.text);
+        const QRect caption(Bar, height() - CaptionHeight, _source->x() - Medium, CaptionHeight);
+        p.drawText(caption, Qt::AlignVCenter, p.fontMetrics().elidedText(_title, Qt::ElideRight, caption.width()));
+    }
+} // namespace Markdown

@@ -9,7 +9,7 @@ from markdown_it.rules_inline import StateInline
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.gfm import gfm_plugin
 
-from .directives import attributes, directive
+from .directives import attributes, directive, embed_rule
 from .markdown_text import visible_text
 
 _ADMONITIONS = {"note", "info", "tip", "important", "warning", "caution", "details"}
@@ -72,6 +72,7 @@ def make_parser():
     md = MarkdownIt("commonmark").use(gfm_plugin, dollarmath=True)
     md.use(container_plugin, "shirone", validate=lambda info, _: _CONTAINER.match(info))
     md.block.ruler.before("reference", "notes", _definition)
+    md.block.ruler.before("paragraph", "embed", embed_rule, {"alt": ["paragraph"]})
     md.inline.ruler.before("emphasis", "directive", directive)
     md.inline.ruler.before("emphasis", "highlight", _emphasis)
     return md

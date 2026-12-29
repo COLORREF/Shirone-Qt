@@ -55,6 +55,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - Python 部署前导出首页各部分独立 JSON、公开文章摘要及统计
 - 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片，`NetworkManager` 负责异步下载。`ContentWidget` 协调首页分页和归档导航，`ArchivePage` 展示分组卡片和分类、系列、标签索引，`CalendarCard` 从日历计数生成年度热力图，按发布日期关联文章摘要
 - 首页控件由数据驱动：分类栏筛选、文章分页、日历切月、统计/分类/系列/标签/公告/音乐/资料卡动态更新
+- [Markdown 阅读](docs/markdown.md)支持按需加载 GitHub 仓库信息、行内语音及视频播放。桌面端可选安装 Qt Multimedia 和 Windows Qt WebView（Qt 6.11 及以上）
 - Windows 桌面端与 WebAssembly 运行路径的基础适配
 
 计划中：

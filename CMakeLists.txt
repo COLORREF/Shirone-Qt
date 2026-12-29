@@ -26,6 +26,9 @@ find_package(Qt6 REQUIRED COMPONENTS                                    # 查找
 
 if (NOT EMSCRIPTEN)
     find_package(Qt6 QUIET COMPONENTS Multimedia)
+    if (WIN32)
+        find_package(Qt6 6.11 QUIET COMPONENTS WebView)
+    endif ()
 endif ()
 
 # ── 源文件列表 ──────────────────────────────────────
@@ -57,7 +60,10 @@ function(shirone_add_application)
             Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::WidgetsPrivate Qt6::Network
             Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg
     )
-    if (TARGET Qt6::Multimedia)
+    if (WIN32 AND NOT EMSCRIPTEN AND TARGET Qt6::WebView AND Qt6_VERSION VERSION_GREATER_EQUAL 6.11)
+        target_link_libraries(Shirone-Qt PRIVATE Qt6::WebView)
+    endif ()
+    if (NOT EMSCRIPTEN AND TARGET Qt6::Multimedia)
         target_link_libraries(Shirone-Qt PRIVATE Qt6::Multimedia)
     endif ()
     if (EMSCRIPTEN)

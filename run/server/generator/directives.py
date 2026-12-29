@@ -1,6 +1,6 @@
 """将指令转换为独立内容块或行内标签，不读取目录或执行表达式。"""
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from .article_links import link_style
 
@@ -9,14 +9,7 @@ _DIRECTIVE = re.compile(
     r'|:(?P<inline>[\w-]+)\[(?P<label>[^]\n]*)]\{(?P<options>[^{}\n]*)}'
     r'|@\[code-tree(?P<tree>(?:\s+[^]\n]*)?)]\([^)\n]*\)'
 )
-_MEDIA = {
-    "github": ("repo", "https://github.com/"),
-    "youtube": ("id", "https://www.youtube.com/watch?v="),
-    "bilibili": ("bvid", "https://www.bilibili.com/video/"),
-    "acfun": ("acid", "https://www.acfun.cn/v/"),
-    "artplayer": ("src", ""),
-    "audio-reader": ("src", ""),
-}
+_TARGET_KEYS = {"youtube": "id", "bilibili": "bvid", "acfun": "acid", "artplayer": "src"}
 
 
 def attributes(spec):
@@ -44,16 +37,93 @@ def audio_span(label, src):
     return {"text": label or src, **link_style({"href": src})}
 
 
+def video_block(kind, attrs):
+    title = attrs.get("title") or ""
+    preload = (attrs.get("preload") or "none").lower()
+    if preload not in ("none", "auto"):
+        return None
+    if kind == "youtube":
+        key = attrs.get("id", "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", key):
+            return None
+        source = "https://www.youtube.com/watch?v=" + key
+        player = f"https://www.youtube-nocookie.com/embed/{key}?rel=0&modestbranding=1&autoplay=1"
+        label = "YouTube"
+    elif kind == "bilibili":
+        key, part = attrs.get("bvid", ""), attrs.get("p", "1")
+        if not re.fullmatch(r"BV[1-9A-HJ-NP-Za-km-z]{10}", key) or not re.fullmatch(r"[1-9][0-9]{0,14}", part):
+            return None
+        source = f"https://www.bilibili.com/video/{key}?p={part}"
+        player = f"https://player.bilibili.com/player.html?bvid={key}&p={part}&high_quality=1&danmaku=0&autoplay=1"
+        label = "Bilibili"
+    elif kind == "acfun":
+        key = attrs.get("acid", "").lower()
+        if not re.fullmatch(r"ac[1-9][0-9]*", key):
+            return None
+        source = "https://www.acfun.cn/v/" + key
+        player = "https://www.acfun.cn/player/" + key
+        label = "AcFun"
+    elif kind == "artplayer":
+        source = player = attrs.get("src", "")
+        if not media_source(source):
+            return None
+        label = urlsplit(source).hostname or "视频源"
+    else:
+        return None
+    return {"type": "video", "title": title or label, "provider": kind, "label": label,
+            "href": source, "src": player, "preload": preload}
+
+
+def html_video(tag, src, attrs):
+    """第三方 iframe 只复用已知平台的标识，链接及播放参数由本站构造。"""
+    if tag == "iframe" and src.startswith("//"):
+        src = "https:" + src
+    if not media_source(src):
+        return None
+    if tag == "video":
+        preload = "auto" if attrs.get("preload") == "auto" else "none"
+        return video_block("artplayer", {**attrs, "src": src, "preload": preload})
+    url = urlsplit(src)
+    title = attrs.get("title")
+    if url.hostname in ("www.youtube.com", "www.youtube-nocookie.com") and url.path.startswith("/embed/"):
+        return video_block("youtube", {"id": url.path[7:], "title": title})
+    if url.hostname == "player.bilibili.com" and url.path == "/player.html":
+        query = parse_qs(url.query)
+        bvid, part = query.get("bvid", [""])[0], query.get("p", ["1"])[0]
+        return video_block("bilibili", {"bvid": bvid, "p": part, "title": title})
+    if url.hostname == "www.acfun.cn" and url.path.startswith("/player/"):
+        return video_block("acfun", {"acid": url.path[8:], "title": title})
+
+
+def repository_name(attrs):
+    repo = attrs.get("repo", "")
+    if re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII) and not {".", ".."}.intersection(repo.split("/")):
+        return repo
+
+
 def embed(text):
-    """只将独占段落的指令提升为卡片，句中、标题和表格内仍然使用链接。"""
+    """解析单行卡片，句中、标题和表格内仍然使用链接。"""
     match = _DIRECTIVE.fullmatch(text.strip())
     if not match or not match["block"]:
         return None
     attrs = attributes(match["args"])
-    if match["block"] == "github":
-        repo = attrs.get("repo", "")
-        if re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII) and not {".", ".."}.intersection(repo.split("/")):
-            return {"type": "github", "repo": repo}
+    if match["block"] == "github" and (repo := repository_name(attrs)):
+        return {"type": "github", "repo": repo}
+    return video_block(match["block"], attrs)
+
+
+def embed_rule(state, start, end, silent):
+    if state.is_code_block(start):
+        return False
+    line = state.src[state.bMarks[start] + state.tShift[start]:state.eMarks[start]]
+    if not line.startswith("::") or not (block := embed(line)):
+        return False
+    if not silent:
+        token = state.push("embed", "", 0)
+        token.meta = block
+        token.map = [start, start + 1]
+        state.line = start + 1
+    return True
 
 
 def _fallback(match):
@@ -63,19 +133,15 @@ def _fallback(match):
     kind = match["block"] or match["inline"]
     attrs = attributes(match["args"] or match["options"] or "")
     label = match["label"] or attrs.get("title")
-    if kind not in _MEDIA:
-        return {"text": label or kind}
-    key, prefix = _MEDIA[kind]
-    target = attrs.get(key, "")
-    if not target:
-        return {"text": label or kind}
     if kind == "audio-reader":
-        return audio_span(label, target)
-    url = prefix + target
-    if kind == "bilibili" and attrs.get("p", "").isdigit():
-        url += "?p=" + attrs["p"]
-    link = link_style({"href": url})
-    return {"text": label or (target if link else kind), **link}
+        return audio_span(label, attrs.get("src", "")) if attrs.get("src") else {"text": label or kind}
+    if kind == "github":
+        if repo := repository_name(attrs):
+            return {"text": label or repo, "href": "https://github.com/" + repo}
+        return {"text": label or attrs.get("repo") or "GitHub"}
+    if video := video_block(kind, attrs):
+        return {"text": label or attrs[_TARGET_KEYS[kind]], "href": video["href"]}
+    return {"text": label or kind}
 
 
 def directive(state, silent):

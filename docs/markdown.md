@@ -66,7 +66,7 @@
 
 ## 仓库卡片
 
-单独一段的 `::github{repo="LyraVoid/Shirone"}` 生成 GitHub 卡片。静态生成不需要访问 GitHub。卡片首次绘制时请求公开仓库 API，成功结果在当前阅读页会话内复用，头像沿用文章图片加载流程。接口不可用时仍可点击仓库名打开来源。行内指令仍显示为普通链接。
+单独一行的 `::github{repo="LyraVoid/Shirone"}` 生成 GitHub 卡片。静态生成不需要访问 GitHub。卡片首次绘制时请求公开仓库 API，成功结果在当前阅读页会话内复用，头像沿用文章图片加载流程。接口不可用时仍可点击仓库名打开来源。行内指令仍显示为普通链接。
 
 ## 行内语音
 
@@ -74,12 +74,28 @@
 
 WebAssembly 使用浏览器的音频接口。桌面构建自动检测 Qt Multimedia，缺少该模块时用系统打开来源。
 
+## 视频
+
+每个视频单独占一行。支持以下指令，也可以使用同平台的 HTML 嵌入地址或 `<video>` 与 `<source>`。
+
+```markdown
+::youtube{id="5gIf0_xpFPI" title="YouTube video"}
+::bilibili{bvid="BV1fK4y1s7Qf" p=1 title="Bilibili video"}
+::acfun{acid="ac48649632" title="AcFun video"}
+::artplayer{src="/videos/example.mp4" title="站内视频" preload="auto"}
+```
+
+- 卡片采用 16∶9 比例，点击后打开站内播放层。右侧的来源链接可独立打开。关闭播放层或离开文章会释放播放器。
+- 原生视频接受 HTTPS 地址和从站点根目录开始的路径。示例中的 `/videos/example.mp4` 需自行放入 `www/videos/`。导入文章不会自动复制音视频。资源会公开发布。
+- 将 `www/player.html` 与 WASM 一起部署。播放器只在读者点击时创建，原生视频支持 `preload="none"` 和 `preload="auto"`。跨源隔离站点需浏览器支持无凭据 iframe，跨域视频服务器需允许相应的跨域请求。第三方平台限制嵌入时可打开来源。
+- Windows 桌面版使用 Qt 6.11 及以上的可选 WebView 模块和 WebView2，未编入该模块的平台直接打开来源。两种 WASM 构建均使用浏览器播放器。
+
 ## 嵌入其他 Qt 程序
 
 [Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
-2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
+2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `audioRequested` 和 `videoRequested` 处理播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 将文章 JSON 的 `blocks` 数组传给 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [article.py](../run/server/generator/article.py) 和 [code_blocks.py](../run/server/generator/code_blocks.py)。
 
 站点适配集中在 [ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp)，负责将 `Palette`、`UiFont`、`SvgIcon` 和 `AppResources` 接入正文。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。

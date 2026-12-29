@@ -2,11 +2,11 @@
 {"type":"paragraph","spans":[{"text":"Just copy the embed code from YouTube or other platforms, and paste it in the markdown file."}]},
 {"type":"code","language":"yaml","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"---","fg":["#6F42C1","#B392F0"]}]},{"spans":[{"text":"title","fg":["#1E7734","#85E89D"]},{"text":": ","fg":["#24292E","#E1E4E8"]},{"text":"Include Video in the Post","fg":["#032F62","#9ECBFF"]}]},{"spans":[{"text":"published","fg":["#1E7734","#85E89D"]},{"text":": ","fg":["#24292E","#E1E4E8"]},{"text":"2023-10-19","fg":["#005CC5","#79B8FF"]}]},{"spans":[{"text":"// ...","fg":["#032F62","#9ECBFF"]}]},{"spans":[{"text":"---","fg":["#6F42C1","#B392F0"]}]},{"spans":[]},{"spans":[{"text":"<iframe width=\"100%\" height=\"468\" src=\"https://www.youtube.com/embed/5gIf0_xpFPI?si=N1WTorLKL0uwLsU_\" title=\"YouTube video player\" frameborder=\"0\" allowfullscreen></iframe>","fg":["#032F62","#9ECBFF"]}]}]},
 {"type":"heading","level":2,"id":"youtube","spans":[{"text":"YouTube"}]},
-{"type":"paragraph","spans":[{"text":"YouTube video","href":"https://www.youtube.com/watch?v=5gIf0_xpFPI"}]},
+{"type":"video","title":"YouTube video","provider":"youtube","label":"YouTube","href":"https://www.youtube.com/watch?v=5gIf0_xpFPI","src":"https://www.youtube-nocookie.com/embed/5gIf0_xpFPI?rel=0&modestbranding=1&autoplay=1","preload":"auto"},
 {"type":"heading","level":2,"id":"bilibili","spans":[{"text":"Bilibili"}]},
-{"type":"paragraph","spans":[{"text":"Bilibili video","href":"https://www.bilibili.com/video/BV1fK4y1s7Qf?p=1"}]},
+{"type":"video","title":"Bilibili video","provider":"bilibili","label":"Bilibili","href":"https://www.bilibili.com/video/BV1fK4y1s7Qf?p=1","src":"https://player.bilibili.com/player.html?bvid=BV1fK4y1s7Qf&p=1&high_quality=1&danmaku=0&autoplay=1","preload":"auto"},
 {"type":"heading","level":2,"id":"acfun","spans":[{"text":"AcFun"}]},
-{"type":"paragraph","spans":[{"text":"AcFun video","href":"https://www.acfun.cn/v/ac48649632"}]},
+{"type":"video","title":"AcFun video","provider":"acfun","label":"AcFun","href":"https://www.acfun.cn/v/ac48649632","src":"https://www.acfun.cn/player/ac48649632","preload":"auto"},
 {"type":"heading","level":2,"id":"artplayer","spans":[{"text":"ArtPlayer"}]},
-{"type":"paragraph","spans":[{"text":"Sintel trailer","href":"https://www.pexels.com/download/video/38538991/"}]}
+{"type":"video","title":"Sintel trailer","provider":"artplayer","label":"www.pexels.com","href":"https://www.pexels.com/download/video/38538991/","src":"https://www.pexels.com/download/video/38538991/","preload":"auto"}
 ]}

@@ -6,7 +6,6 @@ import re
 from markdown_it.tree import SyntaxTreeNode
 
 from .article_links import link_style
-from .directives import embed
 from .html_content import HtmlContent, mdx_text
 from .code_blocks import code_block
 from .markdown_extensions import container, make_parser, snippet
@@ -107,20 +106,18 @@ class Article:
 
     @staticmethod
     def text_spans(items):
-        # 表格单元格及标题只有行内内容，内嵌图片降级为替代文字。
-        return [{"text": item["alt"], **link_style(item)} if "alt" in item else item for item in items]
+        # 表格单元格及标题只有行内内容，内嵌图片和视频使用替代文字与来源链接。
+        return [{"text": item.get("alt") or item["title"], **link_style(item)}
+                if item.get("type") in ("image", "video") else item for item in items]
 
     def paragraph(self, inline):
-        if card := embed(inline.content):
-            yield card
-        else:
-            yield from self.paragraph_items(self.inline(inline.children))
+        yield from self.paragraph_items(self.inline(inline.children))
 
     @staticmethod
     def paragraph_items(items):
         spans = []
         for item in items:
-            if item.get("type") == "image":
+            if item.get("type") in ("image", "video"):
                 if _plain(spans).strip():
                     yield {"type": "paragraph", "spans": spans}
                 spans = []
@@ -137,6 +134,8 @@ class Article:
         kind = node.type
         if kind == "paragraph":
             yield from self.paragraph(node[0])
+        elif kind == "embed":
+            yield node.meta
         elif kind == "heading":
             spans = self.spans(node[0])
             yield {"type": "heading", "level": int(node.tag[1]), "id": self.heading_id(spans), "spans": spans}

@@ -32,6 +32,7 @@ namespace Markdown
         int revealAnchor(const QString &id);
 
     signals:
+        void videoRequested(const QJsonObject &block);
         void audioRequested(const QString &url);
         void playbackStopped();
         void repositoryRequested(const QString &repo);

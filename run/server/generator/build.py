@@ -290,6 +290,7 @@ def publication(output, config, files):
         if re.fullmatch(r"post-[0-9a-f]{16}\.json", path.name):
             plan.setdefault(path, None)
     plan[output / "index.html"] = render_index(output, config["site"])
+    plan[output / "player.html"] = (OUTPUT / "player.html").read_text(encoding="utf-8")
     return plan
 
 

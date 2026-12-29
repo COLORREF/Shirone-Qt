@@ -6,6 +6,7 @@
 #include "Diagram.h"
 #include "Table.h"
 #include "RepositoryCard.h"
+#include "VideoCard.h"
 #include <QPainter>
 #include <QLabel>
 #include <QScrollArea>
@@ -81,6 +82,17 @@ namespace Markdown
                 label->setAutoFillBackground(false);
                 label->setAccessibleName(node.data["text"].toString());
                 node.widget = area;
+            }
+            else if (type == "video")
+            {
+                auto *card = new VideoCard(node.data, style, view);
+                QObject::connect(card, &VideoCard::sourceRequested, view,
+                                 [this, url = node.data["href"].toString()] { emit view->linkActivated(url); });
+                QObject::connect(card, &QAbstractButton::clicked, view, [this, data = node.data] {
+                    emit view->playbackStopped();
+                    emit view->videoRequested(data);
+                });
+                node.widget = card;
             }
             else if (type == "github")
             {
@@ -217,7 +229,7 @@ namespace Markdown
                 before = after = compact ? Medium : qRound(ParagraphGap * style.rem);
             if (type == "heading")
                 after = Small;
-            if (type == "diagram" || type == "grid" || type == "admonition" || type == "collapse" ||
+            if (type == "video" || type == "diagram" || type == "grid" || type == "admonition" || type == "collapse" ||
                 data["steps"].toBool())
                 before = after = Large;
             if (type == "quote")
