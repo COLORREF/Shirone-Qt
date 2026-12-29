@@ -167,9 +167,14 @@ void ContentWidget::setScrollArea(QScrollArea *area)
     };
     connect(
         _article, &ArticlePage::scrollRequested, this,
-        [this, origin](int y) {
-            if (currentArticle())
-                emit scrollRequested(origin() + y);
+        [this, area, origin](int y) {
+            if (!currentArticle())
+                return;
+            // 正文异步加载后，先把新高度传给滚动区域，避免按加载前的滚动上限截断锚点。
+            for (QWidget *w = _article->card(); w && w != area->viewport(); w = w->parentWidget())
+                if (auto *layout = w->layout())
+                    layout->activate();
+            emit scrollRequested(origin() + y);
         },
         Qt::QueuedConnection);
     const auto track = [this, area, origin] {
