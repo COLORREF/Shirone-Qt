@@ -66,6 +66,7 @@ namespace Markdown
         QList<Node> roots;
         QSet<QWidget *> visible;
         QHash<QString, int> anchors;
+        QList<int> blockTops;
         QHash<QString, QString> tabValues;
         QList<Paragraph> paragraphs;
         QList<Decoration> decorations;

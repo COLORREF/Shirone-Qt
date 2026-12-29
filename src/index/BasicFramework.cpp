@@ -11,6 +11,7 @@
 #include "Core/DisplaySettings/DisplaySettings.h"
 
 #include <QApplication>
+#include <QKeyEvent>
 #include <QDebug>
 #include <QGlyphRun>
 #include <QGridLayout>
@@ -88,6 +89,13 @@ BasicFramework::BasicFramework(QWidget *parent) :
         AppResources::instance().initialize();
 }
 
+void BasicFramework::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Escape && _content && _content->reading())
+        return _content->leaveReading();
+    ScrollArea::keyPressEvent(event);
+}
+
 bool BasicFramework::eventFilter(QObject *watched, QEvent *event)
 {
     const bool handled = ScrollArea::eventFilter(watched, event);
@@ -116,15 +124,16 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
         return;
     // 文章页在 lg 以下采用无横幅布局，顶部栏和正文必须同时切换。
     auto page = metrics;
-    if (_content->currentArticle() && metrics.stacked)
+    _topBar->setVisible(!_content->reading());
+    if (_content->reading() || (_content->currentArticle() && metrics.stacked))
         page.bannerHeight = 0;
     _topBar->applyLayout(page);
     const auto &display = DisplaySettings::instance().options();
     const bool banner = display.banner && page.bannerHeight > 0;
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
     _bannerCarousel->setVisible(banner);
-    _bannerSpace->changeSize(0, banner ? page.bannerHeight - page.bannerPanelOverlap : 0,
-                             QSizePolicy::Minimum, QSizePolicy::Fixed);
+    _bannerSpace->changeSize(0, banner ? page.bannerHeight - page.bannerPanelOverlap : 0, QSizePolicy::Minimum,
+                             QSizePolicy::Fixed);
     _vboxLayout->invalidate();
     _content->applyLayout(page);
     _wave->setCompact(metrics.compact);
@@ -271,6 +280,11 @@ void BasicFramework::initMainUI()
 
     auto *backToTop = new BackToTopButton(this);
     backToTop->stackUnder(_topBar);
+    connect(_content, &ContentWidget::readingChanged, this, [this, backToTop] {
+        backToTop->setSuppressed(_content->reading());
+        applyLayout(SizeManager::manager()->metrics());
+        updateBannerPlayback();
+    });
     connect(backToTop, &QAbstractButton::clicked, this, [this] { scrollTo(0); });
     // 等新一页布局更新后再平滑定位。
     connect(_content, &ContentWidget::scrollRequested, this, &BasicFramework::scrollTo, Qt::QueuedConnection);

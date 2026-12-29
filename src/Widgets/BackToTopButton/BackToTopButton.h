@@ -11,6 +11,7 @@ class BackToTopButton final : public QAbstractButton
     Q_OBJECT
 public:
     explicit BackToTopButton(QScrollArea *area);
+    void setSuppressed(bool suppressed);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -24,6 +25,7 @@ private:
     void updateShadow();
 
     QScrollArea *_area;
+    bool _suppressed = false;
     QGraphicsDropShadowEffect *_shadow;
     QVariantAnimation _motion;
     QEasingCurve _travel{QEasingCurve::BezierSpline};

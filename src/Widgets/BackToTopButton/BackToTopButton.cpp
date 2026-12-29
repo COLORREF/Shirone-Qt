@@ -13,7 +13,9 @@
 namespace Metrics = UiMetrics::BackToTop;
 
 BackToTopButton::BackToTopButton(QScrollArea *area) :
-    QAbstractButton(area->viewport()), _area(area), _shadow(new QGraphicsDropShadowEffect(this))
+    QAbstractButton(area->viewport()),
+    _area(area),
+    _shadow(new QGraphicsDropShadowEffect(this))
 {
     setAccessibleName(tr("返回顶部"));
     setToolTip(accessibleName());
@@ -68,6 +70,12 @@ void BackToTopButton::resizeToViewport()
     trackScroll(_area->verticalScrollBar()->value());
 }
 
+void BackToTopButton::setSuppressed(bool suppressed)
+{
+    _suppressed = suppressed;
+    trackScroll(_area->verticalScrollBar()->value());
+}
+
 void BackToTopButton::trackScroll(int position)
 {
     // 移动端累计足够的滚动距离后才改变方向，避免触控板微小抖动反复显隐。
@@ -81,7 +89,7 @@ void BackToTopButton::trackScroll(int position)
         _hiddenOnScroll = position > _anchor;
         _anchor = position;
     }
-    setShown(!_hiddenOnScroll && position > parentWidget()->height() * Metrics::Threshold);
+    setShown(!_suppressed && !_hiddenOnScroll && position > parentWidget()->height() * Metrics::Threshold);
 }
 
 void BackToTopButton::setShown(bool shown)

@@ -94,6 +94,7 @@ namespace Markdown
     {
         auto previous = std::move(visible);
         anchors.clear();
+        blockTops.clear();
         paragraphs.clear();
         plainText.clear();
         actions.clear();
@@ -177,6 +178,8 @@ namespace Markdown
             if (previous >= 0)
                 y += qMax(previous, before);
             previous = after;
+            if (&nodes == &roots)
+                blockTops.append(y);
 
             if (node.widget)
                 y = embed(node, x, y, width);

@@ -5,7 +5,13 @@
 #include "Widgets/Markdown/View.h"
 #include "Widgets/ScrollArea/ScrollArea.h"
 #include <QAbstractButton>
+#include "Core/SizeManager/Interaction.h"
+#include "Core/SizeManager/ResponsiveLayout.h"
+#include "Widgets/Overlay.h"
+#include "Widgets/UiMotion.h"
 #include <QEvent>
+#include <QGraphicsOpacityEffect>
+#include <QWindow>
 #include <QJsonObject>
 #include <QPainter>
 #include <QTextLayout>
@@ -33,9 +39,9 @@ namespace
             setCheckable(true);
             setAutoExclusive(true);
             setFont(UiFont::make(TocFont));
-            setFixedHeight(fontMetrics().horizontalAdvance(title) > textWidth(Sidebar::WrapWidth)
-                               ? 2 * (TocLine + TocPadding)
-                               : TocRow);
+            setFixedHeight(Interaction::target(fontMetrics().horizontalAdvance(title) > textWidth(Sidebar::WrapWidth)
+                                                   ? 2 * (TocLine + TocPadding)
+                                                   : TocRow));
             connect(&Palette::instance(), &Palette::appColorChange, this, qOverload<>(&QWidget::update));
         }
 
@@ -43,6 +49,13 @@ namespace
         int textWidth(int width) const
         {
             return width - _indent - TocMark - 2 * Sidebar::RowInset;
+        }
+
+        void keyPressEvent(QKeyEvent *event) override
+        {
+            if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+                return click();
+            QAbstractButton::keyPressEvent(event);
         }
 
         void paintEvent(QPaintEvent *) override
@@ -59,11 +72,18 @@ namespace
                 p.setBrush(background);
                 p.drawRoundedRect(rect(), Sidebar::RowRadius, Sidebar::RowRadius);
             }
+            if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange))
+            {
+                p.setBrush(Qt::NoBrush);
+                p.setPen(QPen(colors[ColorRole::Primary], Sidebar::ItemFocusWidth));
+                p.drawRoundedRect(rect().adjusted(1, 1, -1, -1), Sidebar::RowRadius, Sidebar::RowRadius);
+                p.setPen(Qt::NoPen);
+            }
             const QRect mark(_indent, (height() - TocMark) / 2, TocMark, TocMark);
             if (_number)
             {
                 p.setBrush(colors[isChecked() ? ColorRole::Primary : ColorRole::SecondaryContainer]);
-                p.drawRoundedRect(mark, Sidebar::BadgeRadius, Sidebar::BadgeRadius);
+                p.drawRoundedRect(mark, TocMark / 2, TocMark / 2);
                 p.setPen(colors[isChecked() ? ColorRole::OnPrimary : ColorRole::OnSecondaryContainer]);
                 p.setFont(UiFont::make(TocNumberFont, QFont::Bold));
                 p.drawText(mark, Qt::AlignCenter, QString::number(_number));
@@ -105,78 +125,99 @@ namespace
 ArticleToc::ArticleToc(QWidget *parent) :
     SidebarCard(tr("文章目录"), parent),
     _scroll(new ScrollArea(this)),
-    _close(new CardButton(SvgIcon::Kind::Close, tr("关闭"), CardButton::Style::Plain,
-                          2 * UiMetrics::Viewport::NormalRem, this))
+    _close(new CardButton(SvgIcon::Kind::Close, tr("关闭"), CardButton::Style::Plain, ControlSize, this))
 {
     _scroll->setFrameShape(QFrame::NoFrame);
     _scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     _scroll->setWidgetResizable(true);
     contentLayout->addWidget(_scroll);
-    connect(_close, &QAbstractButton::clicked, this, [this] { togglePopup(false); });
-    connect(this, &ArticleToc::anchorRequested, this, [this] { togglePopup(false); });
+    connect(_close, &QAbstractButton::clicked, this, &ArticleToc::closePopup);
+    connect(this, &ArticleToc::anchorRequested, this, &ArticleToc::closePopup);
     _close->hide();
     hide();
 }
 
-void ArticleToc::attachToViewport(QWidget *viewport)
+void ArticleToc::openPopup(QAbstractButton *trigger, QWidget *anchor)
 {
+    for (auto *scroller: QScroller::activeScrollers())
+        scroller->stop();
+    _toggle = trigger;
+    _anchor = anchor;
     _dock = parentWidget()->layout();
-    _toggle =
-        new CardButton(SvgIcon::Kind::Toc, tr("文章目录"), CardButton::Style::Filled, TocPopupRadius * 2, viewport);
-    _toggle->hide();
-    viewport->installEventFilter(this);
-    connect(_toggle, &QAbstractButton::clicked, this, [this] { togglePopup(!_popup); });
-}
-
-void ArticleToc::setFloating(bool floating)
-{
-    if (!_toggle)
-        return;
-    if (!floating)
-        togglePopup(false);
-    _toggle->setVisible(floating && !_entries.isEmpty());
+    // 遮罩挂在顶层窗口，覆盖滚动条，目录仍复用侧栏中的条目和选中状态。
+    _popup = new QWidget(window());
+    auto color = Palette::instance()[ColorRole::Scrim];
+    color.setAlphaF(UiMetrics::TopBar::ScrimOpacity);
+    auto palette = _popup->palette();
+    palette.setColor(QPalette::Window, color);
+    _popup->setPalette(palette);
+    _popup->setAutoFillBackground(true);
+    setParent(_popup);
+    setAttribute(Qt::WA_NoMousePropagation, true);
+    setHeaderVisible(false);
+    _close->show();
     placePopup();
+    auto *effect = new QGraphicsOpacityEffect(_popup);
+    _popup->setGraphicsEffect(effect);
+    auto *fade = new UiMotion(effect, UiMetrics::Motion::ShortMs, UiMetrics::Motion::Decelerate);
+    connect(fade, &UiMotion::valueChanged, effect, [effect](const QVariant &v) { effect->setOpacity(v.toReal()); });
+    _popup->show();
+    show();
+    fade->play(0, 1);
+    qApp->installEventFilter(this);
+    _close->setFocus(Qt::PopupFocusReason);
+    for (const auto &entry: std::as_const(_entries))
+        if (entry.button->isChecked())
+            _scroll->ensureWidgetVisible(entry.button, 0, TocPadding);
 }
 
 void ArticleToc::placePopup()
 {
-    namespace B = UiMetrics::BackToTop;
-    auto *viewport = _toggle->parentWidget();
-    const auto rem = viewport->width() < UiMetrics::Viewport::Medium ? UiMetrics::Viewport::CompactRem
-                                                                     : UiMetrics::Viewport::NormalRem;
-    const int side = qRound(B::SizeRem * rem);
-    _toggle->setFixedSize(side, side);
-    _toggle->move(viewport->width() - side - B::Right, viewport->height() - 2 * side - B::Bottom - TocHeaderPadding);
-    if (_popup)
-    {
-        const int w = qMin(UiMetrics::SidebarWidth, viewport->width() - 2 * TocHeaderPadding);
-        const int h = sizeHint().height();
-        setGeometry(viewport->width() - w - TocHeaderPadding, viewport->height() - h - TocHeaderPadding, w, h);
-    }
+    if (!_popup)
+        return;
+    if (_toggle->isHidden())
+        return closePopup();
+    auto *host = window();
+    _popup->setGeometry(host->rect());
+    const auto safe = host->rect().marginsRemoved(host->windowHandle()->safeAreaMargins());
+    const auto bounds = safe.adjusted(TocHeaderPadding, TocHeaderPadding, -TocHeaderPadding, -TocHeaderPadding);
+    const int rem = ResponsiveLayout::forWidth(host->width()).rootFontSize();
+    const QRect anchor(_anchor->mapTo(host, QPoint()), _anchor->size());
+    const int w = qMin(TocPopupWidthRem * rem, bounds.width());
+    const int x = _anchor == _toggle ? anchor.right() + 1 - w : anchor.center().x() - w / 2;
+    const int header = ControlPadding + _close->height() + 2 * TocPadding;
+    const int bottom = qMax(bounds.top() + header + TocRow + TocHeaderPadding, anchor.top() - TocHeaderPadding);
+    const int limit =
+        qMin(bottom - bounds.top(), qMin(qRound(host->height() * TocPopupRatio), rem * TocPopupHeightRem));
+    layout()->setContentsMargins(TocHeaderPadding, header, TocHeaderPadding, TocHeaderPadding);
+    const int h = qMin(limit, header + _scroll->widget()->sizeHint().height() + TocHeaderPadding);
+    _scroll->setFixedHeight(qMax(0, h - header - TocHeaderPadding));
+    layout()->activate();
+    setGeometry(qBound(bounds.left(), x, bounds.right() + 1 - w), bottom - h, w, h);
+    _close->move(w - ControlPadding - _close->width(), ControlPadding);
 }
 
-void ArticleToc::togglePopup(bool open)
+void ArticleToc::closePopup()
 {
-    if (_popup == open)
+    if (!_popup)
         return;
-    _popup = open;
-    setHeaderVisible(!open);
-    _close->setVisible(open);
-    if (open)
-        setParent(_toggle->parentWidget());
-    else
-        _dock->addWidget(this);
+    qApp->removeEventFilter(this);
+    _popup->hide();
+    _popup->deleteLater();
+    _popup = nullptr;
+    setAttribute(Qt::WA_NoMousePropagation, false);
+    _close->hide();
+    setHeaderVisible(true);
+    _dock->addWidget(this);
     updateHeight();
-    placePopup();
-    setVisible(!_entries.isEmpty());
-    if (open)
-        raise();
-    update();
+    show();
+    if (_toggle->isVisible())
+        _toggle->setFocus(Qt::PopupFocusReason);
 }
 
 void ArticleToc::setBlocks(const QJsonArray &blocks)
 {
-    togglePopup(false);
+    closePopup();
     // 深度相对文章中最浅标题计算，缩进仍按实际 h1…h6。
     int base = 6;
     QList<QJsonObject> headings;
@@ -192,7 +233,8 @@ void ArticleToc::setBlocks(const QJsonArray &blocks)
     auto *list = new QWidget;
     auto *rows = new QVBoxLayout(list);
     rows->setSpacing(TocGap);
-    rows->setContentsMargins(0, TocPadding, TocGap, TocPadding);
+    rows->setContentsMargins(0, 0, 0, 0);
+    rows->setAlignment(Qt::AlignTop);
     int number = 0;
     for (const auto &heading: std::as_const(headings))
     {
@@ -213,7 +255,8 @@ void ArticleToc::setBlocks(const QJsonArray &blocks)
     if (!_entries.isEmpty())
         _entries.first().button->setChecked(true);
     updateHeight();
-    setVisible(!_entries.isEmpty());
+    setVisible(hasEntries());
+    emit entriesChanged();
 }
 
 void ArticleToc::updateScroll(int y, const Markdown::View *view)
@@ -238,45 +281,25 @@ void ArticleToc::updateHeight()
 {
     if (!_scroll->widget())
         return;
-    int available = window()->height() - TocReservedHeight;
     if (_popup)
-    {
-        const int rem = window()->width() < UiMetrics::Viewport::Medium ? UiMetrics::Viewport::CompactRem
-                                                                        : UiMetrics::Viewport::NormalRem;
-        _close->setFixedSize(2 * rem, 2 * rem);
-        _close->move(width() - Sidebar::Padding - _close->width(), TocHeaderPadding);
-        const int header = _close->height() + 2 * TocHeaderPadding;
-        const int padding = Sidebar::RowInset;
-        layout()->setContentsMargins(padding, header + padding, padding, padding);
-        available = qMin(qRound(window()->height() * TocPopupRatio), rem * TocPopupHeightRem) - header - 2 * padding;
-    }
-    else
-    {
-        layout()->setContentsMargins(Sidebar::Padding, Sidebar::Padding, Sidebar::Padding, Sidebar::Padding);
-    }
+        return placePopup();
+    layout()->setContentsMargins(Sidebar::Padding, Sidebar::Padding, Sidebar::Padding, Sidebar::Padding);
+    const int available = window()->height() - TocReservedHeight;
     _scroll->setFixedHeight(qMin(qMax(TocRow, available), _scroll->widget()->sizeHint().height()));
 }
 
-void ArticleToc::resizeEvent(QResizeEvent *event)
+void ArticleToc::paintEvent(QPaintEvent *)
 {
-    SidebarCard::resizeEvent(event);
-    if (_popup)
-        _close->move(width() - Sidebar::Padding - _close->width(), TocHeaderPadding);
-}
-
-void ArticleToc::paintEvent(QPaintEvent *event)
-{
-    if (!_popup)
-        return SidebarCard::paintEvent(event);
-
     const auto &colors = Palette::instance();
-    const int header = _close->height() + 2 * TocHeaderPadding;
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.setBrush(colors[ColorRole::SurfaceContainerHigh]);
-    painter.setPen(colors[ColorRole::OutlineVariant]);
-    painter.drawRoundedRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5), TocPopupRadius, TocPopupRadius);
-    painter.drawLine(0, header, width(), header);
+    painter.setBrush(colors[_popup ? ColorRole::SurfaceContainerHigh : ColorRole::SurfaceContainerLow]);
+    painter.setPen(Qt::NoPen);
+    const int radius = _popup ? TocPopupRadius : cornerRadius();
+    painter.drawRoundedRect(rect(), radius, radius);
+    if (!_popup)
+        return;
+    const int header = _close->height() + 2 * ControlPadding;
     SvgIcon::paint(painter, SvgIcon::Kind::Toc, QRect(Sidebar::Padding, (header - TocMark) / 2, TocMark, TocMark),
                    colors[ColorRole::Primary]);
     const int left = Sidebar::Padding + TocMark + Sidebar::RowInset;
@@ -294,12 +317,17 @@ void ArticleToc::showEvent(QShowEvent *event)
 
 bool ArticleToc::eventFilter(QObject *watched, QEvent *event)
 {
+    if (_popup)
+    {
+        if ((watched == _popup && event->type() == QEvent::MouseButtonPress) ||
+            (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape))
+        {
+            closePopup();
+            return true;
+        }
+        return Overlay::filter(this, true, watched, event);
+    }
     if (watched == window() && event->type() == QEvent::Resize)
         updateHeight();
-    if (_toggle && watched == _toggle->parentWidget() && event->type() == QEvent::Resize)
-    {
-        updateHeight();
-        placePopup();
-    }
     return SidebarCard::eventFilter(watched, event);
 }

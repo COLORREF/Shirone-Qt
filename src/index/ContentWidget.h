@@ -26,6 +26,7 @@ class CalendarCard;
 class CategoryBar;
 class PostCard;
 class ArticlePage;
+class ReadingControls;
 class PostListWidget;
 class Pagination;
 class FooterBar;
@@ -45,6 +46,8 @@ public:
 
     void setScrollArea(QScrollArea *area);
     void setScrolling(bool active);
+    bool reading() const;
+    void leaveReading();
     [[nodiscard]] const Home::PostSummary *currentArticle() const;
 
 public slots:
@@ -55,6 +58,7 @@ public slots:
     void selectCategory(const QString &id);
 
 signals:
+    void readingChanged();
     void pageChanged();
     void scrollRequested(int y);
     void activeLinkChanged(const QUrl &url);
@@ -112,6 +116,8 @@ private:
     StickyRegion *_tocRegion;
     QList<QWidget *> _hiddenOnArticle;
     ProfileCard *_profileCard = nullptr;
+    ReadingControls *_controls = nullptr;
+    bool _hasLeft = false;
     bool _hasRight = false;
     Home::PostList _postList;
     AnnouncementCard *_announcementCard;

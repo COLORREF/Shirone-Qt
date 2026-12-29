@@ -108,32 +108,11 @@ ArticlePage::ArticlePage(const Home::HomeData &data, QWidget *, QWidget *parent)
     refreshStyle();
 }
 
-QWidget *ArticlePage::toc() const
-{
-    return _toc;
-}
-
-void ArticlePage::attachToViewport(QWidget *viewport)
-{
-    _toc->attachToViewport(viewport);
-}
-
-void ArticlePage::showEvent(QShowEvent *)
-{
-    _toc->setFloating(!_metrics.rightVisible);
-}
-
-void ArticlePage::hideEvent(QHideEvent *)
-{
-    _toc->setFloating(false);
-}
-
 void ArticlePage::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     const bool changed = metrics.compact != _metrics.compact || metrics.narrowArchive != _metrics.narrowArchive ||
                          metrics.singleImageColumn != _metrics.singleImageColumn;
     _metrics = metrics;
-    _toc->setFloating(isVisible() && !_metrics.rightVisible);
     if (changed)
         refreshStyle();
 }
@@ -200,7 +179,6 @@ void ArticlePage::loadBody()
     _body->addWidget(_view);
     _view->setStyle(markdownStyle(_metrics));
     _toc->setBlocks({});
-    _toc->setFloating(false);
     connect(_view, &Markdown::View::linkActivated, this, &ArticlePage::openLink);
     if (_current.encrypted)
         return showMessage(tr("本文已加密，暂不支持解密阅读。"));
@@ -239,7 +217,6 @@ void ArticlePage::loadBody()
             blocks.prepend(cover);
         }
         _toc->setBlocks(blocks);
-        _toc->setFloating(isVisible() && !_metrics.rightVisible);
         _view->setBlocks(blocks);
         if (!_anchor.isEmpty())
             QTimer::singleShot(0, _view, [this] { scrollToAnchor(_anchor); });
@@ -252,14 +229,20 @@ void ArticlePage::updateScroll(int localY)
         return;
     const int y = localY - _view->mapTo(this, QPoint()).y();
     _view->retainImagesAround(y, window()->height());
-    _toc->updateScroll(y + qRound(window()->height() * .35), _view);
+    // 定位到标题时优先显示目标章节，避免阅读基线提前选中紧接着的子标题。
+    const int baseline = y + qRound(window()->height() * .35);
+    const int target = _view->anchorY(_anchor);
+    _toc->updateScroll(target >= 0 && target >= y && target <= baseline ? target : baseline, _view);
 }
 
 void ArticlePage::scrollToAnchor(const QString &anchor)
 {
     const int y = _view->anchorY(anchor);
     if (y >= 0)
+    {
+        _anchor = anchor;
         emit scrollRequested(_view->mapTo(this, QPoint(0, y)).y());
+    }
 }
 
 void ArticlePage::openLink(const QString &href)

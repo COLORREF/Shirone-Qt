@@ -29,8 +29,14 @@ public:
     {
         return _card;
     }
-    QWidget *toc() const;
-    void attachToViewport(QWidget *viewport);
+    ArticleToc *toc() const
+    {
+        return _toc;
+    }
+    Markdown::View *body() const
+    {
+        return _view;
+    }
 
 signals:
     void postRequested(const QString &id, const QString &anchor);
@@ -47,8 +53,6 @@ private:
     void openLink(const QString &href);
     void scrollToAnchor(const QString &anchor);
     void showMessage(const QString &message, bool retry = false);
-    void showEvent(QShowEvent *) override;
-    void hideEvent(QHideEvent *) override;
 
     QHash<QString, Home::PostSummary> _posts;
     Home::PostSummary _current;

@@ -68,7 +68,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 
 所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`footer.json`、`display.json`、`post_list.json`、`sidebar.json`、`posts.json`、`archive.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。归档按文章 ID 引用摘要，首页分页复用卡片，布局中只放当前页的文章（默认每页 8 篇）。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。分页使用连体按钮，容器宽度不足 640px 时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
 
-音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。文章页沿用首页框架和分类筛选，宽屏右栏提供章节目录，窄屏通过浮动按钮打开目录。
+音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。文章页沿用首页框架和分类筛选，宽屏右栏提供章节目录，窄屏通过浮动按钮打开目录。进入[阅读模式](docs/markdown.md)可隐藏页面导航、横幅和侧栏，底部工具栏提供目录、宽度切换和退出。
 
 [SidebarCard](src/Widgets/SidebarCards/SidebarCards.h) 管理标题、标题栏操作、正文和可选的底部入口。分类、系列、标签由 `DirectoryCard` 统一读取索引，超过展示上限时显示总览入口。[CardFlow](src/Widgets/CardControls/CardFlow.h) 负责社交按钮与标签的换行布局。侧栏卡片只发出操作信号，由 `ContentWidget` 处理导航。
 

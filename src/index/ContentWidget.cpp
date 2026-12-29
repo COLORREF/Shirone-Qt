@@ -13,6 +13,11 @@
 #include "Core/SizeManager/SizeManager.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
 #include "Widgets/ArticlePage/ArticlePage.h"
+#include "Widgets/ArticlePage/ArticleToc.h"
+#include "Widgets/ArticlePage/ReadingControls.h"
+#include "Widgets/Markdown/View.h"
+#include <QScroller>
+#include <QTimer>
 #include "Widgets/CalendarCard/CalendarCard.h"
 #include "Widgets/CategoryBar/CategoryBar.h"
 #include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
@@ -85,7 +90,11 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _parcelLayout->setSpacing(UiMetrics::Gap);
     const bool banner = DisplaySettings::instance().options().banner && metrics.bannerHeight > 0;
     const int top = banner ? 0 : qRound(metrics.rootFontSize() * UiMetrics::Display::SolidTopRem);
-    _parcelLayout->setContentsMargins(metrics.margin, top, metrics.margin, 0);
+    namespace A = UiMetrics::Article;
+    const bool focused = reading();
+    _parcel->setMaximumWidth(focused ? _controls->widthRem() * metrics.rootFontSize() : UiMetrics::PageWidth);
+    _parcelLayout->setContentsMargins(metrics.margin, focused ? A::ReadingInset : top, metrics.margin,
+                                      focused ? A::ReadingBottomRem * metrics.rootFontSize() : 0);
     _bannerOverlap = banner ? metrics.bannerPanelOverlap : 0;
     update();
     _leftBarLayout->setSpacing(UiMetrics::Gap);
@@ -109,7 +118,10 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _stacked = metrics.stacked;
     placeFooter();
     _footer->applyLayout(metrics);
-    _rightBar->setVisible(_hasRight && metrics.rightVisible);
+    _leftBar->setVisible(_hasLeft && !focused);
+    _rightBar->setVisible(_hasRight && metrics.rightVisible && !focused);
+    _categoryBar->setVisible(!focused && (_pages->currentWidget() != _archive || !_archive->isIndex()));
+    _footer->setVisible(!focused);
     // Below lg, Shirone places the primary sidebar after the main content.
     _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     _parcelLayout->removeWidget(_leftBar);
@@ -124,14 +136,32 @@ void ContentWidget::setScrollArea(QScrollArea *area)
 {
     _leftSticky->setScrollArea(area);
     _tocRegion->setScrollArea(area);
-    _article->attachToViewport(area->viewport());
+    _controls = new ReadingControls(_article->toc(), area->viewport());
+    connect(_controls, &ReadingControls::modeChanged, this, [this, area] {
+        QScroller::scroller(area->viewport())->stop();
+        // 宽度变化会让前面的段落重新换行，用视口上方三分之一处的正文块保持阅读位置。
+        auto *body = _article->body();
+        auto *bar = area->verticalScrollBar();
+        const int previous = bar->value();
+        const int line = area->viewport()->height() / 3;
+        const int block = body && previous ? body->blockAt(body->mapFrom(area->viewport(), QPoint(0, line)).y()) : -1;
+        const int top = block >= 0 ? body->mapTo(area->viewport(), QPoint(0, body->blockTop(block))).y() : 0;
+        emit readingChanged();
+        if (body && currentArticle())
+            QTimer::singleShot(0, body, [body, block, top, area, bar, previous] {
+                const int y =
+                    block < 0 ? previous : body->mapTo(area->widget(), QPoint(0, body->blockTop(block))).y() - top;
+                bar->setValue(y);
+            });
+    });
     _texture->setViewport(area->viewport());
     connect(area->verticalScrollBar(), &QScrollBar::valueChanged, _texture, &PageTexture::refreshBackground);
 
     // 标题定位和目录高亮使用同一条阅读基线，避开固定的顶部导航栏。
     const auto origin = [this, area] {
         const auto &metrics = SizeManager::manager()->metrics();
-        return _article->mapTo(area->widget(), QPoint()).y() - metrics.topBarHeight - metrics.rootFontSize();
+        return _article->mapTo(area->widget(), QPoint()).y() - (reading() ? 0 : metrics.topBarHeight) -
+               metrics.rootFontSize();
     };
     connect(
         _article, &ArticlePage::scrollRequested, this,
@@ -146,6 +176,16 @@ void ContentWidget::setScrollArea(QScrollArea *area)
     };
     connect(area->verticalScrollBar(), &QScrollBar::valueChanged, this, track);
     connect(area->verticalScrollBar(), &QScrollBar::rangeChanged, this, track);
+}
+
+bool ContentWidget::reading() const
+{
+    return _controls && _controls->active();
+}
+
+void ContentWidget::leaveReading()
+{
+    _controls->leave();
 }
 
 void ContentWidget::setScrolling(bool active)
@@ -246,7 +286,7 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _pages = new TransitionStackedWidget(_middleBar);
     connect(_pages, &TransitionStackedWidget::fadingOutChanged, _texture, &PageTexture::setFadingOut);
     connect(_pages, &TransitionStackedWidget::pageChanged, this, [this] {
-        _categoryBar->setVisible(_pages->currentWidget() != _archive || !_archive->isIndex());
+        _categoryBar->setVisible(!reading() && (_pages->currentWidget() != _archive || !_archive->isIndex()));
         if (const auto *post = currentArticle())
         {
             _categoryBar->setSelectedCategory(post->category.id, CategoryBar::Highlight::Article);
@@ -275,9 +315,11 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _pages->addWidget(_article);
     connect(_pages, &TransitionStackedWidget::currentChanged, this, [this] {
         // 文章页保留日历，目录在其下方吸顶。恢复时尊重未启用或已关闭的侧栏卡片。
-        const bool reading = currentArticle() != nullptr;
-        _tocRegion->setVisible(reading);
-        if (reading)
+        const bool article = currentArticle() != nullptr;
+        if (_controls)
+            _controls->setArticleVisible(article);
+        _tocRegion->setVisible(article);
+        if (article)
         {
             for (auto *card: QList<QWidget *>{_statsCard, _announcementCard})
                 if (!card->isHidden())
@@ -406,7 +448,8 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
     const bool sticky = place(bar.sticky, _leftSticky->contentLayout());
     _leftBarLayout->addWidget(_leftSticky, 1);
     _leftSticky->setVisible(sticky);
-    _leftBar->setVisible(left || sticky);
+    _hasLeft = left || sticky;
+    _leftBar->setVisible(_hasLeft);
     _hasRight = place(bar.right, _rightBar->layout());
     auto *right = static_cast<QVBoxLayout *>(_rightBar->layout());
     right->addWidget(_tocRegion, 1);

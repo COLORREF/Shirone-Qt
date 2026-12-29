@@ -4,6 +4,7 @@
 #include "Gallery.h"
 #include "Diagram.h"
 #include "Table.h"
+#include <algorithm>
 #include <QApplication>
 #include <QClipboard>
 #include <QKeyEvent>
@@ -88,6 +89,17 @@ namespace Markdown
     {
         if (_layout->lightbox)
             _layout->lightbox->close();
+    }
+
+    int View::blockAt(int y) const
+    {
+        const auto &tops = _layout->blockTops;
+        return int(std::upper_bound(tops.cbegin(), tops.cend(), y) - tops.cbegin()) - 1;
+    }
+
+    int View::blockTop(int index) const
+    {
+        return _layout->blockTops.value(index);
     }
 
     int View::anchorY(const QString &id) const

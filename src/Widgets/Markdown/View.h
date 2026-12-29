@@ -18,6 +18,8 @@ namespace Markdown
         void setDiagram(const QString &url, const QByteArray &svg);
         void setImage(const QString &url, const QImage &image);
         void retainImagesAround(int top, int viewportHeight);
+        int blockAt(int y) const;
+        int blockTop(int index) const;
         int anchorY(const QString &id) const;
 
     signals:

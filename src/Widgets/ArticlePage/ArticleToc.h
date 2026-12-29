@@ -15,23 +15,26 @@ class ArticleToc final : public SidebarCard
 public:
     explicit ArticleToc(QWidget *parent = nullptr);
     void setBlocks(const QJsonArray &blocks);
-    void attachToViewport(QWidget *viewport);
-    void setFloating(bool floating);
+    bool hasEntries() const
+    {
+        return !_entries.isEmpty();
+    }
+    void openPopup(QAbstractButton *trigger, QWidget *anchor);
+    void placePopup();
     void updateScroll(int y, const Markdown::View *view);
 
 signals:
+    void entriesChanged();
     void anchorRequested(const QString &id);
 
 protected:
     void showEvent(QShowEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void updateHeight();
-    void togglePopup(bool open);
-    void placePopup();
+    void closePopup();
     struct Entry
     {
         QString id;
@@ -42,5 +45,6 @@ private:
     QAbstractButton *_close;
     QAbstractButton *_toggle = nullptr;
     QLayout *_dock = nullptr;
-    bool _popup = false;
+    QWidget *_popup = nullptr;
+    QWidget *_anchor = nullptr;
 };
