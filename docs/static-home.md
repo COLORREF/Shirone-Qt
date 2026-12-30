@@ -64,7 +64,7 @@ npm ci --ignore-scripts
 两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
-- `www/config/` 下有 18 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。除 `site` 外的 10 个设置栏目生成同名文件，`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
+- `www/config/` 下有 18 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余 10 个栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
 - `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
 - 本次升级新增 `post_list` 和 `sidebar`，字体清单结构也有变化。首次部署需要同步更新 Qt 程序和公开文件。以后只改配置值或原稿无需重编译。
