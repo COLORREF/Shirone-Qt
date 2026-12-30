@@ -24,7 +24,8 @@ namespace Markdown
         Q_OBJECT
     public:
         explicit Gallery(const QJsonObject &block, QWidget *parent);
-        int arrange(int width, const Style &style);
+        int arrange(int width, const Style &style, QSize inlineExtent = {});
+        QSize inlineSize(int available) const;
         void setImage(const QString &url, const QImage &image, const QByteArray &animation = {});
         bool isGrid() const
         {
@@ -70,6 +71,7 @@ namespace Markdown
         QList<Tile> _tiles;
         Style _style;
         int _columns, _percent;
+        QSize _display;
         double _aspect;
         bool _contain;
         int _hover = -1;

@@ -45,7 +45,7 @@ def _list_entries(items):
     result = []
     for item in items:
         spans = [span for block in item["blocks"] for span in block.get("spans", [])]
-        entry = _entry("".join(span["text"] for span in spans))
+        entry = _entry("".join(span.get("text", span.get("alt", "")) for span in spans))
         if any(span.get("bold") for span in spans):
             entry["bold"] = True
         for child in item["blocks"]:

@@ -35,6 +35,8 @@ namespace Markdown
             for (int i = 0; i < spans.size(); ++i)
             {
                 const auto span = spans.at(i).toObject();
+                if (auto *image = node.items.images.value(i))
+                    connectGallery(image);
                 auto *control = node.items.controls.value(i);
                 if (const auto note = span["note"].toObject(); !note.isEmpty())
                 {
@@ -152,18 +154,14 @@ namespace Markdown
             {
                 auto *table = new Table(node.data, view);
                 QObject::connect(table, &Table::linkActivated, view, &View::linkActivated);
+                QObject::connect(table, &Table::imageRequested, view, &View::imageRequested);
+                QObject::connect(table, &Table::heightChanged, view, [this] { reflow(); });
                 node.widget = table;
             }
             else if (type == "image" || type == "grid")
             {
                 auto *gallery = new Gallery(node.data, view);
-                if (!gallery->isGrid())
-                    articleImages.append(gallery);
-                QObject::connect(gallery, &Gallery::activated, view,
-                                 [this, gallery](int index) { preview(gallery, index); });
-                QObject::connect(gallery, &Gallery::linkActivated, view, &View::linkActivated);
-                QObject::connect(gallery, &Gallery::imageRequested, view, &View::imageRequested);
-                QObject::connect(gallery, &Gallery::heightChanged, view, [this] { reflow(); });
+                connectGallery(gallery);
                 node.widget = gallery;
             }
             else if (type == "list" || type == "tabs" || type == "collapse")
@@ -184,6 +182,17 @@ namespace Markdown
             nodes.append(std::move(node));
         }
         return nodes;
+    }
+
+    void View::Layout::connectGallery(Gallery *gallery)
+    {
+        if (!gallery->isGrid())
+            articleImages.append(gallery);
+        QObject::connect(gallery, &Gallery::activated, view,
+                         [this, gallery](int index) { preview(gallery, index); });
+        QObject::connect(gallery, &Gallery::linkActivated, view, &View::linkActivated);
+        QObject::connect(gallery, &Gallery::imageRequested, view, &View::imageRequested);
+        QObject::connect(gallery, &Gallery::heightChanged, view, [this] { reflow(); });
     }
 
     void View::Layout::reflow()
@@ -257,7 +266,9 @@ namespace Markdown
             button->show();
             visible.insert(button);
         }
-        text.place({x, y});
+        text.place({x, y}, style);
+        for (auto *gallery: node.items.images)
+            visible.insert(gallery);
         for (auto *button: node.items.buttons)
             visible.insert(button);
         if (anchor)

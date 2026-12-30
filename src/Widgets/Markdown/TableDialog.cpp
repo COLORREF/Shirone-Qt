@@ -29,6 +29,8 @@ namespace Markdown
         _table->setAutoFillBackground(false);
         QScroller::grabGesture(_area->viewport(), QScroller::TouchGesture);
         connect(_close, &QAbstractButton::clicked, this, &QWidget::close);
+        connect(_table, &Table::imageRequested, owner, &Table::imageRequested);
+        connect(_table, &Table::heightChanged, this, &TableDialog::arrange);
         connect(_table, &Table::linkActivated, owner, [this, owner](const QString &href) {
             close();
             emit owner->linkActivated(href);

@@ -22,6 +22,17 @@ namespace Markdown
                 spoiler->hide();
                 buttons.append(spoiler);
             }
+            if (span["type"] == "image")
+            {
+                auto *image = new Gallery(span, parent);
+                image->hide();
+                images.insert(i, image);
+                if (id)
+                {
+                    spoiler->addContent(image);
+                    image->setAttribute(Qt::WA_TransparentForMouseEvents);
+                }
+            }
             group = id;
             if (id)
                 controls.insert(i, spoiler);
@@ -44,8 +55,23 @@ namespace Markdown
         }
     }
 
-    void InlineText::place(QPoint origin) const
+    void InlineText::place(QPoint origin, const Style &style) const
     {
+        for (const auto &object: _objects)
+        {
+            auto *gallery = object.gallery;
+            if (!gallery)
+                continue;
+            const auto &span = _spans[object.spanIndex];
+            const auto line = _text->lineForTextPosition(span.start);
+            const int x = qRound(qMin(line.cursorToX(span.start), line.cursorToX(span.end)));
+            const auto size = object.extent.toSize();
+            const int y = qRound(center(line.lineNumber()) - size.height() / 2.);
+            gallery->arrange(size.width(), style, size);
+            gallery->setGeometry(QRect(origin + QPoint(x, y), size));
+            gallery->setVisible(!span.control || span.control->exposed());
+        }
+
         QHash<InlineButton *, QRegion> regions;
         for (const auto &span: _spans)
         {
@@ -60,9 +86,8 @@ namespace Markdown
                 const int a = qMax(span.start, line.textStart());
                 const int b = qMin(span.end, line.textStart() + line.textLength());
                 const qreal x = line.cursorToX(a), right = line.cursorToX(b);
-                const qreal h = qMin(_lineHeight, _codeHeight);
-                region +=
-                    QRectF(qMin(x, right), i * _lineHeight + (_lineHeight - h) / 2, qAbs(right - x), h).toAlignedRect();
+                const qreal h = span.control->isCheckable() ? _tops[i + 1] - _tops[i] : _baseLineHeight;
+                region += QRectF(qMin(x, right), center(i) - h / 2, qAbs(right - x), h).toAlignedRect();
             }
         }
         for (auto it = regions.begin(); it != regions.end(); ++it)

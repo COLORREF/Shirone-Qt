@@ -114,6 +114,8 @@ namespace Markdown
             card->setAvatar(url, image);
         for (auto *card: findChildren<VideoLinkCard *>())
             card->setLogo(url, image);
+        for (auto *table: findChildren<Table *>(Qt::FindDirectChildrenOnly))
+            table->setPreviewImage(url, image, animation);
         for (auto *gallery: findChildren<Gallery *>())
             gallery->setImage(url, image, animation);
     }
@@ -178,8 +180,8 @@ namespace Markdown
     {
         // 只保留当前视口及上下各一屏，长图集滚动不会累积整篇原图。
         const QRect region(0, top - viewportHeight, width(), viewportHeight * 3);
-        for (auto *gallery: findChildren<Gallery *>(Qt::FindDirectChildrenOnly))
-            gallery->releaseOutside(region.translated(-gallery->pos()));
+        for (auto *gallery: findChildren<Gallery *>())
+            gallery->releaseOutside(region.translated(-gallery->mapTo(this, QPoint())));
     }
 
     void View::resizeEvent(QResizeEvent *event)
@@ -317,7 +319,7 @@ namespace Markdown
         {
             auto text = d.plainText.mid(qMin(d.start, d.cursor), qAbs(d.cursor - d.start));
             for (auto it = d.paragraphs.crbegin(); it != d.paragraphs.crend(); ++it)
-                it->text.restoreFormulas(text, it->offset - qMin(d.start, d.cursor));
+                it->text.restoreObjects(text, it->offset - qMin(d.start, d.cursor));
             QApplication::clipboard()->setText(
                 text.remove(QChar(0x202f)).remove(QChar(0x2007)).replace(QChar::LineSeparator, '\n'));
         }

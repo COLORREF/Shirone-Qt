@@ -16,9 +16,12 @@ namespace Markdown
     public:
         explicit Table(const QJsonObject &block, QWidget *parent);
         int arrange(int width, const Style &style);
+        void setPreviewImage(const QString &url, const QImage &image, const QByteArray &animation);
         void collectAnchors(QHash<QString, int> &anchors, int top) const;
 
     signals:
+        void imageRequested(const QString &url);
+        void heightChanged();
         void linkActivated(const QString &href);
 
     protected:
@@ -45,6 +48,7 @@ namespace Markdown
         QJsonArray _rows, _align;
         QList<Cell> _cells;
         QList<InlineItems> _items;
+        void createItems(const QJsonArray &spans);
         void placeItems();
         int _tableHeight = 0;
         Style _style;

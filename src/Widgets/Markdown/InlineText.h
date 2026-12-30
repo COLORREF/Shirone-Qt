@@ -51,30 +51,33 @@ namespace Markdown
         }
         qreal preciseHeight() const
         {
-            return _text->lineCount() * _lineHeight;
+            return _tops.last();
         }
         int idealWidth() const
         {
             return qCeil(_text->maximumWidth());
         }
         void collectAnchors(QHash<QString, int> &anchors, int top) const;
-        void place(QPoint origin) const;
-        void restoreFormulas(QString &text, int offset) const;
+        void place(QPoint origin, const Style &style) const;
+        void restoreObjects(QString &text, int offset) const;
 
     private:
         std::shared_ptr<QTextLayout> _text;
         QString _plain;
-        struct Formula
+        struct Object
         {
             int formatIndex, spanIndex;
             QImage image;
             QSizeF size;
             QString source;
+            Gallery *gallery = nullptr;
+            QSizeF extent;
         };
-        QList<Formula> _formulas;
+        QList<Object> _objects;
+        QList<qreal> _tops{0};
+        qreal center(int i) const { return (_tops[i] + _tops[i + 1]) / 2; }
         QList<int> _buttons;
         QList<Span> _spans;
-        qreal _lineHeight;
         qreal _baseLineHeight, _codeHeight;
         bool _cell;
     };

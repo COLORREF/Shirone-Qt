@@ -80,8 +80,13 @@ class Article:
                 percent = int(match[1])
                 alt = " ".join((alt[:match.start()] + alt[match.end():]).split())
                 break
-        return {"type": "image", **self.image(attrs["src"]), "alt": alt,
-                "title": attrs.get("title") or "", "percent": percent}
+        image = {"type": "image", **self.image(attrs["src"]), "alt": alt,
+                 "title": attrs.get("title") or "", "percent": percent}
+        for dimension in ("width", "height"):
+            value = attrs.get(dimension) or ""
+            if re.fullmatch(r"[1-9]\d{0,4}", value):
+                image["display_" + dimension] = int(value)
+        return image
 
     def inline(self, nodes, **style):
         if any(node.type == "html_inline" for node in nodes):
@@ -131,30 +136,34 @@ class Article:
 
     @staticmethod
     def text_spans(items):
-        # 表格单元格及标题只有行内内容，内嵌图片和视频使用替代文字与来源链接。
         return [{"text": item.get("alt") or item["title"], **link_style(item)}
-                if item.get("type") in ("image", "video") else item for item in items]
+                if item.get("type") == "video" else item for item in items]
 
     def paragraph(self, inline):
         yield from self.paragraph_items(self.inline(inline.children))
 
     @staticmethod
     def paragraph_items(items):
+        # 纯图片段落仍进入画廊和 grid，图文混排交给行内排版器。视频始终独立占块。
+        def paragraph(spans):
+            if any(s.get("text", "").strip() or s.get("spoiler") for s in spans):
+                yield {"type": "paragraph", "spans": spans}
+                return
+            for span in spans:
+                if span.get("type") == "image":
+                    yield span
+                elif span.get("id"):
+                    yield {"type": "anchor", "id": span["id"]}
+
         spans = []
         for item in items:
-            if item.get("type") in ("image", "video"):
-                if _plain(spans).strip():
-                    yield {"type": "paragraph", "spans": spans}
+            if item.get("type") == "video":
+                yield from paragraph(spans)
                 spans = []
                 yield item
             else:
                 spans.append(item)
-        if _plain(spans).strip():
-            yield {"type": "paragraph", "spans": spans}
-        else:
-            for span in spans:
-                if span.get("id"):
-                    yield {"type": "anchor", "id": span["id"]}
+        yield from paragraph(spans)
 
     def blocks(self, nodes):
         return [block for node in nodes for block in self.block(node)]

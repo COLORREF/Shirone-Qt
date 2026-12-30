@@ -62,6 +62,7 @@ namespace Markdown
         QWidget(parent),
         _columns(block["columns"].toInt()),
         _percent(block["percent"].toInt()),
+        _display(block["display_width"].toInt(), block["display_height"].toInt()),
         _aspect(block["aspect"].toDouble(ImageRatio)),
         _contain(block["fit"] == "contain")
     {
@@ -87,7 +88,23 @@ namespace Markdown
             setAccessibleName(_tiles.first().alt);
     }
 
-    int Gallery::arrange(int width, const Style &style)
+    QSize Gallery::inlineSize(int available) const
+    {
+        const auto size = _tiles.first().size;
+        const qreal ratio = size.isEmpty() ? _aspect : qreal(size.width()) / size.height();
+        const int w = _percent            ? qRound(available * _percent / 100.)
+                      : _display.width()  ? _display.width()
+                      : _display.height() ? qRound(_display.height() * ratio)
+                      : size.isEmpty()    ? available
+                                          : size.width();
+        const int h = _display.height() ? _display.height() : qRound(w / ratio);
+        const auto natural = QSize(qMax(1, w), qMax(1, h));
+        return natural.width() <= available
+                   ? natural
+                   : QSize(available, qMax(1, qRound(qreal(available) * natural.height() / natural.width())));
+    }
+
+    int Gallery::arrange(int width, const Style &style, QSize inlineExtent)
     {
         _style = style;
         auto captionFont = style.font;
@@ -113,22 +130,19 @@ namespace Markdown
                 }
                 int left = qRound(col * stride);
                 int w = qMax(1, qRound((col + 1) * stride) - left - Medium);
-                double ratio = _aspect;
-                if (!_columns)
+                if (_columns)
+                    tile.frame = {left, top, w, qMax(1, qRound(w / _aspect))};
+                else
                 {
-                    if (_percent)
-                        w = qRound(width * _percent / 100.);
-                    else if (!tile.size.isEmpty())
-                        w = qMin(width, tile.size.width());
+                    const auto size = inlineExtent.isEmpty() ? inlineSize(width) : inlineExtent;
+                    w = size.width();
                     left = (width - w) / 2;
-                    if (!tile.size.isEmpty())
-                        ratio = double(tile.size.width()) / tile.size.height();
+                    tile.frame = {QPoint(left, top), size};
                 }
-                tile.frame = {left, top, w, qMax(1, qRound(w / ratio))};
                 if (tile.retry)
                     placeRetry(tile);
                 int y = tile.frame.bottom() + 1;
-                if (!tile.title.isEmpty())
+                if (inlineExtent.isEmpty() && !tile.title.isEmpty())
                 {
                     const int h =
                         fontMetrics()

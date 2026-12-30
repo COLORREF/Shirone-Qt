@@ -1,5 +1,7 @@
 #include "InlineText.h"
 #include "InlineButton.h"
+#include "Gallery.h"
+#include <algorithm>
 #include "Typography.h"
 #include <QJsonObject>
 #include <QPainter>
@@ -86,8 +88,10 @@ namespace Markdown
 
     InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header, bool anchor,
                            const InlineItems *items) :
-        _lineHeight((cell ? 1.5 : level ? HeadingLine[level] : s.body.line) * s.rem),
-        _baseLineHeight(_lineHeight),
+        _baseLineHeight((cell    ? 1.5
+                         : level ? HeadingLine[level]
+                                 : s.body.line) *
+                        s.rem),
         _cell(cell)
     {
         const auto size = s.rem * (cell ? CodeSize : level ? HeadingSize[level] : s.body.size);
@@ -118,7 +122,8 @@ namespace Markdown
                 // 整个标记占一个不可拆分的字符，保留复制时的加号。
                 text += '+';
                 auto marker = font;
-                marker.setLetterSpacing(QFont::AbsoluteSpacing, NoteSize + Bar - QFontMetricsF(font).horizontalAdvance('+'));
+                marker.setLetterSpacing(QFont::AbsoluteSpacing,
+                                        NoteSize + Bar - QFontMetricsF(font).horizontalAdvance('+'));
                 QTextCharFormat format;
                 format.setFont(marker);
                 format.setForeground(Qt::transparent);
@@ -128,14 +133,15 @@ namespace Markdown
                     _buttons.append(start);
                 continue;
             }
-            const bool code = span["code"].toBool();
+            auto *gallery = items ? items->images.value(i) : nullptr;
+            const bool code = !gallery && span["code"].toBool();
             if (code)
                 text += QChar(0x202f);
             QImage mask;
             if (span.contains("mask"))
                 mask = formulaImage(span, s.text);
-            // 单个占位字符让 QTextLayout 将公式作为不可拆分的整体换行。
-            text += mask.isNull() ? span["text"].toString() : QStringLiteral("M");
+            // 单个占位字符使公式和图片作为整体换行，复制时还原源码或替代文字。
+            text += gallery || !mask.isNull() ? QStringLiteral("M") : span["text"].toString(span["alt"].toString());
             if (code)
                 text += QChar(0x202f);
             const int end = text.size();
@@ -174,10 +180,12 @@ namespace Markdown
             }
             if (code)
                 spacing(start, codeInset);
-            if (!mask.isNull())
+            if (gallery || !mask.isNull())
             {
                 const auto extent = QSizeF(mask.size()) * (size / 32.);
-                _formulas.append({int(formats.size()), int(_spans.size()), mask, extent, span["text"].toString()});
+                _objects.append({int(formats.size()), int(_spans.size()), mask, extent,
+                                 gallery ? span["alt"].toString() : span["text"].toString(), gallery});
+                format.setFontUnderline(false);
                 format.setForeground(Qt::transparent);
                 format.clearProperty(QTextFormat::TextOutline);
             }
@@ -225,7 +233,7 @@ namespace Markdown
             const int x = qRound(line.cursorToX(index));
             const int end = qRound(line.cursorToX(index + 1));
             const int side = qAbs(end - x);
-            const int y = qRound((line.lineNumber() + .5) * _lineHeight - side / 2.);
+            const int y = qRound(center(line.lineNumber()) - side / 2.);
             frames.append({qMin(x, end), y, side, side});
         }
         return frames;
@@ -243,19 +251,22 @@ namespace Markdown
 
     void InlineText::layout(int width, Qt::Alignment alignment, bool wrapCell)
     {
-        if (!_formulas.isEmpty())
+        if (!_objects.isEmpty())
         {
             auto formats = _text->formats();
-            _lineHeight = _baseLineHeight;
-            for (const auto &formula: _formulas)
+            const int available = qMax(1, width - 1);
+            for (auto &object: _objects)
             {
-                auto &format = formats[formula.formatIndex].format;
+                auto &format = formats[object.formatIndex].format;
                 auto font = format.font();
                 font.setLetterSpacing(QFont::AbsoluteSpacing, 0);
-                const auto w = qMin(formula.size.width(), qreal(qMax(1, width - 1)));
-                font.setLetterSpacing(QFont::AbsoluteSpacing, w - QFontMetricsF(font).horizontalAdvance('M'));
+                if (object.gallery)
+                    object.extent = object.gallery->inlineSize(available);
+                else
+                    object.extent = object.size * qMin(1., available / object.size.width());
+                font.setLetterSpacing(QFont::AbsoluteSpacing,
+                                      object.extent.width() - QFontMetricsF(font).horizontalAdvance('M'));
                 format.setFont(font);
-                _lineHeight = qMax(_lineHeight, w * formula.size.height() / formula.size.width());
             }
             _text->setFormats(formats);
         }
@@ -263,12 +274,17 @@ namespace Markdown
         options.setWrapMode(_cell && !wrapCell ? QTextOption::NoWrap : QTextOption::WrapAtWordBoundaryOrAnywhere);
         _text->setTextOption(options);
         _text->beginLayout();
-        qreal y = 0;
+        _tops = {0};
+        int next = 0;
         for (auto line = _text->createLine(); line.isValid(); line = _text->createLine())
         {
             line.setLineWidth(qMax(1, width));
-            line.setPosition({0, y + (_lineHeight - line.height()) / 2});
-            y += _lineHeight;
+            qreal height = _baseLineHeight;
+            while (next < _objects.size() &&
+                   _spans[_objects[next].spanIndex].start < line.textStart() + line.textLength())
+                height = qMax(height, _objects[next++].extent.height());
+            line.setPosition({0, _tops.last() + (height - line.height()) / 2});
+            _tops.append(_tops.last() + height);
         }
         _text->endLayout();
     }
@@ -277,7 +293,8 @@ namespace Markdown
     {
         if (!_text->lineCount())
             return -1;
-        const int i = qBound(0, qFloor(point.y() / _lineHeight), _text->lineCount() - 1);
+        const int i = qBound(0, int(std::upper_bound(_tops.cbegin(), _tops.cend(), point.y()) - _tops.cbegin()) - 1,
+                             _text->lineCount() - 1);
         const auto line = _text->lineAt(i);
         if (exact && (point.y() < 0 || point.y() >= height() || point.x() < line.naturalTextRect().left() ||
                       point.x() >= line.naturalTextRect().right()))
@@ -293,9 +310,9 @@ namespace Markdown
         return nullptr;
     }
 
-    void InlineText::restoreFormulas(QString &text, int offset) const
+    void InlineText::restoreObjects(QString &text, int offset) const
     {
-        for (auto it = _formulas.crbegin(); it != _formulas.crend(); ++it)
+        for (auto it = _objects.crbegin(); it != _objects.crend(); ++it)
         {
             const int index = offset + _spans[it->spanIndex].start;
             if (index >= 0 && index < text.size())
@@ -327,15 +344,16 @@ namespace Markdown
                 hidden += region;
         }
         if (!hidden.isEmpty())
-            p.setClipRegion(QRegion(_text->boundingRect().toAlignedRect().adjusted(-Bar,-Bar,Bar,Bar)) - hidden, Qt::IntersectClip);
+            p.setClipRegion(QRegion(_text->boundingRect().toAlignedRect().adjusted(-Bar, -Bar, Bar, Bar)) - hidden,
+                            Qt::IntersectClip);
         QList<QTextLayout::FormatRange> selections;
         for (const auto &span: _spans)
         {
             if (_cell && !span.note.isEmpty())
             {
                 const auto line = _text->lineForTextPosition(span.start);
-                paintNoteMarker(p, s, {(line.cursorToX(span.start) + line.cursorToX(span.end)) / 2,
-                                       (line.lineNumber() + .5) * _lineHeight});
+                paintNoteMarker(
+                    p, s, {(line.cursorToX(span.start) + line.cursorToX(span.end)) / 2, center(line.lineNumber())});
                 continue;
             }
             const bool hover = hovered >= span.start && hovered < span.end;
@@ -352,7 +370,7 @@ namespace Markdown
                 const qreal x = line.cursorToX(a), right = line.cursorToX(b);
                 const qreal h = span.code ? _codeHeight : s.rem * (_cell ? 1.125 : 1.375);
                 const int pad = span.code ? 0 : 1;
-                QRectF rect(qMin(x, right) - pad, i * _lineHeight + (_lineHeight - h) / 2, qAbs(right - x) + 2 * pad, h);
+                QRectF rect(qMin(x, right) - pad, center(i) - h / 2, qAbs(right - x) + 2 * pad, h);
                 if (span.code || (hover && !span.href.isEmpty()))
                 {
                     QColor background = s.inlineCode;
@@ -367,8 +385,8 @@ namespace Markdown
                 if (!_cell && !span.href.isEmpty())
                 {
                     const qreal baseline = line.y() + line.ascent();
-                    p.fillRect(QRectF(qMin(x, right), baseline + s.rem * .22, qAbs(right - x),
-                                      qMax(1., s.rem * .09)), hover ? s.primary : s.headingInk());
+                    p.fillRect(QRectF(qMin(x, right), baseline + s.rem * .22, qAbs(right - x), qMax(1., s.rem * .09)),
+                               hover ? s.primary : s.headingInk());
                 }
                 if (span.marker.isValid())
                 {
@@ -388,14 +406,16 @@ namespace Markdown
         p.setPen(textPen);
         _text->draw(&p, {}, selections);
         p.setRenderHint(QPainter::SmoothPixmapTransform);
-        for (const auto &formula: _formulas)
+        for (const auto &formula: _objects)
         {
+            if (formula.gallery)
+                continue;
             const auto &span = _spans[formula.spanIndex];
             const auto line = _text->lineForTextPosition(span.start);
             const auto x = line.cursorToX(span.start);
             const auto right = line.cursorToX(span.end);
             const auto size = formula.size * (qAbs(right - x) / formula.size.width());
-            const auto y = line.lineNumber() * _lineHeight + (_lineHeight - size.height()) / 2;
+            const auto y = center(line.lineNumber()) - size.height() / 2;
             p.drawImage(QRectF(QPointF(qMin(x, right), y), size), formula.image);
         }
         p.restore();

@@ -1,4 +1,6 @@
 #include "Table.h"
+#include "Gallery.h"
+#include "Lightbox.h"
 #include "NotePopup.h"
 #include "TableDialog.h"
 #include <QJsonObject>
@@ -98,7 +100,10 @@ namespace Markdown
         setAttribute(Qt::WA_Hover);
         _scroll = new QScrollBar(Qt::Horizontal, this);
         _expand = new ExpandButton(this, _style);
-        connect(_scroll, &QScrollBar::valueChanged, this, [this] { placeItems(); update(); });
+        connect(_scroll, &QScrollBar::valueChanged, this, [this] {
+            placeItems();
+            update();
+        });
         connect(_expand, &QAbstractButton::clicked, this, [this] {
             if (!_dialog)
                 _dialog = new TableDialog(this);
@@ -123,17 +128,17 @@ namespace Markdown
                 const auto spans = data.isArray() ? data.toArray() : meta["spans"].toArray();
                 const bool header = meta["header"].toBool(row == 0);
                 const auto align = meta["align"].toString(_align.at(col).toString());
-                const auto alignment = align == "center" ? Qt::AlignHCenter :
-                                       align == "right" ? Qt::AlignRight : Qt::AlignLeft;
+                const auto alignment = align == "center"  ? Qt::AlignHCenter
+                                       : align == "right" ? Qt::AlignRight
+                                                          : Qt::AlignLeft;
                 const int index = _cells.size();
                 if (index == _items.size())
-                    _items.emplaceBack().create(spans, _style, this);
+                    createItems(spans);
                 InlineText text(spans, style, 0, true, header, false, &_items.at(index));
                 text.layout(width);
                 const int down = qBound(1, meta["rowspan"].toInt(1), int(_rows.size()) - row);
                 const int across = qBound(1, meta["colspan"].toInt(1), columns - col);
-                _cells.append({{}, text, row, col, down, across,
-                               header, alignment, {}});
+                _cells.append({{}, text, row, col, down, across, header, alignment, {}});
             }
         }
         // 先满足普通单元格的自然尺寸，再把合并格缺少的空间分摊给覆盖的行或列。
@@ -163,7 +168,8 @@ namespace Markdown
                 {
                     const int w = left[cell.column + cell.columns] - left[cell.column];
                     cell.text.layout(qMax(1, w - 2 * Gap), cell.alignment, preview);
-                    distribute(heights, cell.row, cell.rows, cell.text.height() + 2 * (cell.header ? Medium : Small) + 1);
+                    distribute(heights, cell.row, cell.rows,
+                               cell.text.height() + 2 * (cell.header ? Medium : Small) + 1);
                 }
         QList<int> top(heights.size() + 1, 0);
         std::partial_sum(heights.cbegin(), heights.cend(), top.begin() + 1);
@@ -198,11 +204,34 @@ namespace Markdown
         return y + (overflow ? Small : 0);
     }
 
+    void Table::createItems(const QJsonArray &spans)
+    {
+        auto &items = _items.emplaceBack();
+        items.create(spans, _style, this);
+        for (auto *image: std::as_const(items.images))
+        {
+            connect(image, &Gallery::imageRequested, this, &Table::imageRequested);
+            connect(image, &Gallery::heightChanged, this, &Table::heightChanged);
+            connect(image, &Gallery::linkActivated, this, &Table::linkActivated);
+            connect(image, &Gallery::activated, this, [this, image](int index) {
+                auto *preview = new Lightbox(this, _style, image->photos(), index, 2);
+                preview->open(image->previewFrame(index));
+            });
+        }
+    }
+
+    void Table::setPreviewImage(const QString &url, const QImage &image, const QByteArray &animation)
+    {
+        if (_dialog)
+            for (auto *gallery: _dialog->findChildren<Gallery *>())
+                gallery->setImage(url, image, animation);
+    }
+
     void Table::placeItems()
     {
         const QPoint offset(_scroll ? _scroll->value() : 0, 0);
         for (const auto &cell: std::as_const(_cells))
-            cell.text.place(cell.position - offset);
+            cell.text.place(cell.position - offset, _style);
     }
 
     void Table::collectAnchors(QHash<QString, int> &anchors, int top) const
