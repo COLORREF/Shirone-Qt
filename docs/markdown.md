@@ -25,7 +25,7 @@
 
 正文支持标题、段落、强调、删除线、行内代码、链接、脚注、引用、分隔线、嵌套列表、任务列表、可横向滚动的表格、围栏和缩进代码。代码支持标题、行号、行及片段标记、diff、ANSI、折叠、复制和软换行。示例见 [expressive-code.md](../run/server/content/posts/expressive-code.md)。
 
-Markdown 与 MDX 共用[字体度量](../src/Widgets/Markdown/Typography.h)和[正文布局](../src/Widgets/Markdown/Layout.cpp)。二至四级标题与紧随的段落、列表或 MDX 组件之间保留 8 像素。行内代码在标题中随标题字号缩放。悬停标题或用 Tab 聚焦时，标题末尾会显示链接按钮，点击可复制章节链接。正文、标题和列表标记的浅色与深色值在 [ColorProfile.json](../resource/Profiles/Palette/ColorProfile.json) 的 `ProseBody`、`ProseHeading` 和 `ProseMarker` 中配置，链接和组件的主题色继续跟随站点配色。
+Markdown 与 MDX 共用[字体度量](../src/Widgets/Markdown/Typography.h)和[正文布局](../src/Widgets/Markdown/Layout.cpp)。二至四级标题与紧随的段落、列表或 MDX 组件之间保留 8 像素。行内代码在标题中随标题字号缩放。悬停标题或用 Tab 聚焦时，标题末尾会显示链接按钮，点击可复制章节链接。[ColorProfile.json](../resource/Profiles/Palette/ColorProfile.json) 分别配置明暗主题下的正文、标题与列表标记（`ProseBody`、`ProseHeading`、`ProseMarker`），以及 HTML 表格中预格式文本的前景与背景（`ProsePreText`、`ProsePreBackground`）。链接和组件的主题色继续跟随站点配色。
 
 当表格宽于正文时，悬停或用 Tab 聚焦可在右上角看到“放大表格”，以触摸为主的设备直接显示按钮。点击后表格会在独立弹窗内按列宽折行，列数或行数较多时可继续横向和纵向滚动。按 Esc、点关闭按钮或点遮罩退出，正文保留原来的横向滚动位置。
 
@@ -90,7 +90,7 @@ license:
 - `:spoiler[文字和 **强调**]` 内的内容一起显示或隐藏。点击、轻触、回车或空格都可切换。用 `*[API]: Application Programming Interface` 定义缩写，聚焦后按回车或空格查看释义，按 Esc 关闭。术语用字母或数字开头，最长 48 个字符，重复定义保留原文。
 - 语义高亮的类型名忽略大小写，例如 `==提示=={.TIP}`。未知类型、空白内容和三等号保持原样。
 - 图片可与正文混排，也能放在标题或表格里。复制文字时用替代文字表示图片。一张图片独占一行时保留图注，同一行多图按行内对象排版。图组会提取图片，说明文字请放在网格外。HTML 图片可指定 `width="45%"`，加上 `data-no-enhance` 会保留原始替代文字，标题只用作提示。标题锚点不包含图片替代文字。
-- HTML 支持 `sup`、`sub`、`u`、`ins`、`abbr`、元素 ID 和命名锚点。表格支持 `rowspan`、`colspan` 和单元格对齐，放大预览时保留合并关系。表格内可留空行，单元格中的段落和列表项分行显示，`pre` 保留缩进。
+- HTML 支持 `sup`、`sub`、`u`、`ins`、`abbr`、元素 ID 和命名锚点。表格支持 `rowspan`、`colspan` 和单元格对齐，放大预览时保留合并关系。表格内可留空行，单元格中的段落和列表项分块排版。`ul` 显示圆点，`ol` 按 `start` 编号，嵌套列表逐级缩进。`pre` 保留换行和缩进，整块使用同一圆角背景，行内 `code` 仍按文字宽度着色。
 - [选项卡](../run/server/content/posts/option-groups.md)用左右方向键循环切换，Home 和 End 跳到首尾，窄屏可横向滑动。用 `tabs#组名` 或 `tabs{sync="组名"}` 按值联动。标题可用 `@tab **标签**#value`，标题与正文之间留空行。紧贴文字的 `#` 指定选项值，空格后的 `#` 属于标题。组内值重复或缺少正文时按普通内容显示。客户端在本机或浏览器中记住手动选择，未命名的组独立使用。已保存的值不存在时采用首个 `@tab:active` 或第一项。
 - 提示框、`:::details` 和 HTML `<summary>` 标题支持行内格式。在 `<details>` 中用空行分隔标签和 Markdown 正文。按 Tab 聚焦折叠标题，按回车或空格切换。
 - [折叠面板](../run/server/content/posts/collapse-panels.md)使用无序列表，标题和正文之间留一行。标题保留行内样式。`expand` 默认展开，`:+` 指定展开，`:-` 指定收起。手风琴模式优先展开第一个 `:+`，没有指定项时才由 `expand` 决定是否展开第一项。
