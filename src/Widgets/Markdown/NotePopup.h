@@ -45,5 +45,6 @@ namespace Markdown
         QRect _anchor, _panel;
         QScrollArea *_area;
         View *_content;
+        bool _abbr;
     };
 } // namespace Markdown

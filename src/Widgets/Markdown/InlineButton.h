@@ -3,6 +3,7 @@
 #include <QAbstractButton>
 #include <QKeyEvent>
 #include <QPainter>
+#include <QToolTip>
 
 namespace Markdown
 {
@@ -44,6 +45,19 @@ namespace Markdown
         }
 
     protected:
+        void focusInEvent(QFocusEvent *event) override
+        {
+            QAbstractButton::focusInEvent(event);
+            if (!toolTip().isEmpty() &&
+                (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason))
+                QToolTip::showText(mapToGlobal(rect().bottomLeft()), toolTip(), this);
+        }
+        void focusOutEvent(QFocusEvent *event) override
+        {
+            if (!toolTip().isEmpty())
+                QToolTip::hideText();
+            QAbstractButton::focusOutEvent(event);
+        }
         void enterEvent(QEnterEvent *) override
         {
             if (_spoiler && !_style.touchTarget)

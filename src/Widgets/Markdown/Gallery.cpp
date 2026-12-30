@@ -242,6 +242,7 @@ namespace Markdown
         movie = nullptr;
         animation.clear();
         image = {};
+        thumbnail = {};
         requested = false;
     }
 
@@ -258,7 +259,7 @@ namespace Markdown
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
         for (int i = 0; i < _tiles.size(); ++i)
         {
-            const auto &tile = _tiles.at(i);
+            auto &tile = _tiles[i];
             p.setPen(_style.muted);
             if (!tile.caption.isEmpty())
                 p.drawText(tile.caption, Qt::AlignCenter | Qt::TextWrapAnywhere | Qt::TextWordWrap, tile.title);
@@ -274,7 +275,19 @@ namespace Markdown
             if (_columns || tile.image.isNull())
                 p.fillPath(path, _style.high);
             if (!tile.image.isNull())
-                p.drawImage(imageFrame(i), tile.image);
+            {
+                const auto target = imageFrame(i);
+                const auto pixels = target.size() * devicePixelRatioF();
+                // 大幅缩小时先做面积采样，避免小尺寸行内图出现锯齿。动画保持逐帧绘制。
+                if (tile.animation.isEmpty() && tile.image.width() > 2 * pixels.width() && !pixels.isEmpty())
+                {
+                    if (tile.thumbnail.size() != pixels)
+                        tile.thumbnail = tile.image.scaled(pixels, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                    p.drawImage(target, tile.thumbnail);
+                }
+                else
+                    p.drawImage(target, tile.image);
+            }
             else if (tile.retry && !tile.retry->isHidden())
             {
                 auto label = tile.frame;

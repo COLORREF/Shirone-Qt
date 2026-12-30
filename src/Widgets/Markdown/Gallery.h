@@ -54,7 +54,7 @@ namespace Markdown
             QString url, lightUrl, darkUrl, alt, title, href, tooltip;
             QSize size;
             QRect frame, caption;
-            QImage image;
+            QImage image, thumbnail;
             QByteArray animation;
             QMovie *movie = nullptr;
             bool requested = false;

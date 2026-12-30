@@ -47,7 +47,8 @@ namespace Markdown
                 QObject::connect(button, &QAbstractButton::clicked, button, [button, name, definition, &style] {
                     const QJsonArray spans{QJsonObject{{"text", definition}}};
                     const QJsonArray blocks{QJsonObject{{"type", "paragraph"}, {"spans", spans}}};
-                    NotePopup::open(button, button->rect(), {{"label", name}, {"blocks", blocks}}, style);
+                    NotePopup::open(button, button->rect(), {{"label", name}, {"blocks", blocks}, {"abbr", true}},
+                                    style);
                 });
                 buttons.append(button);
                 controls.insert(i, button);

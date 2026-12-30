@@ -83,7 +83,7 @@ namespace Markdown
         QFont font, mono;
         QColor text, muted, primary, secondary, tertiary, error, surface, high, highest, outline;
         QColor secondaryContainer, onSecondaryContainer, selection, inlineCode, codeBackground, codeHeader;
-        QColor lowest, low, container, inverseText, primaryContainer, onPrimary, onPrimaryContainer, onSecondary;
+        QColor lowest, low, container, inverseSurface, inverseText, primaryContainer, onPrimary, onPrimaryContainer, onSecondary;
         QColor tertiaryContainer, onTertiary, onTertiaryContainer, errorContainer, shadow;
         QColor baseSurface, strongOutline, onError;
         QColor prose, heading, marker;
@@ -109,6 +109,8 @@ namespace Markdown
         inline constexpr int NoteSize = 20, NoteWidthRem = 22, NoteHeightRem = 24;
         inline constexpr BodyStyle PanelBody{1, 1.5, Medium, Large, false};
         inline constexpr BodyStyle FieldBody{1, 1.5, Small, Large, false};
+        inline constexpr int AbbreviationWidthRem = 18;
+        inline constexpr BodyStyle AbbreviationBody{CaptionSize, 1.375, 0, 0, false};
         inline constexpr BodyStyle NoteBody{CodeSize, CodeLine, Medium, NoteSize, false};
         inline constexpr int RetrySize = 48, VideoControlSize = 36;
         inline constexpr int VideoPreloadMargin = 240;

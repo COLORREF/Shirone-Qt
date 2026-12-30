@@ -64,7 +64,8 @@ namespace Markdown
         _source(source),
         _anchor(anchor),
         _area(new QScrollArea(this)),
-        _content(new View)
+        _content(new View),
+        _abbr(note["abbr"].toBool())
     {
         setAccessibleName(note["label"].toString());
         _area->setFrameShape(QFrame::NoFrame);
@@ -95,7 +96,8 @@ namespace Markdown
         // 复用正文的排版与选择逻辑，代码块可以独立换行、复制和折叠。
         auto blocks = note["blocks"].toArray();
         const QJsonArray title{QJsonObject{{"text", accessibleName()}, {"bold", true}}};
-        blocks.prepend(QJsonObject{{"type", "paragraph"}, {"spans", title}});
+        if (!_abbr)
+            blocks.prepend(QJsonObject{{"type", "paragraph"}, {"spans", title}});
         setStyle(style);
         _content->setBlocks(blocks);
         connect(_content, &View::layoutChanged, this, &NotePopup::arrange);
@@ -104,8 +106,8 @@ namespace Markdown
     void NotePopup::setStyle(const Style &style)
     {
         _style = style;
-        _style.body = NoteBody;
-        _style.muted = style.text;
+        _style.body = _abbr ? AbbreviationBody : NoteBody;
+        _style.muted = _abbr ? style.inverseText : style.text;
         _area->verticalScrollBar()->setStyleSheet(
             QString("QScrollBar{background:transparent;width:%1px} "
                     "QScrollBar::handle{background:%2;border-radius:%3px;min-height:%4px} "
@@ -121,7 +123,9 @@ namespace Markdown
     {
         if (!_source)
             return;
-        int w = qMin(NoteWidthRem * _style.rem, width() - 2 * Gap);
+        const int dx = _abbr ? Small : Gap, dy = _abbr ? Bar : Gap;
+        const int limit = _abbr ? AbbreviationWidthRem : NoteWidthRem;
+        int w = qMin(limit * _style.rem, width() - 2 * Gap);
         // 短注解按文本自然宽度展开。嵌有列表、代码等容器时用足可用空间。
         const auto &layout = *_content->_layout;
         if (std::all_of(layout.roots.cbegin(), layout.roots.cend(),
@@ -130,11 +134,11 @@ namespace Markdown
             int ideal = 0;
             for (const auto &paragraph: layout.paragraphs)
                 ideal = qMax(ideal, paragraph.text.idealWidth());
-            w = qMin(w, ideal + 2 * Gap + 2);
+            w = qMin(w, ideal + 2 * dx + 2);
         }
         const int maxHeight = qMin(NoteHeightRem * _style.rem, qMax(2 * Gap + 1, height() - 2 * (Large + Gap)));
-        _content->setFixedWidth(qMax(1, w - 2 * Gap));
-        const int h = qMin(_content->height() + 2 * Gap, maxHeight);
+        _content->setFixedWidth(qMax(1, w - 2 * dx));
+        const int h = qMin(_content->height() + 2 * dy, maxHeight);
         const QRect anchor(_source->mapTo(parentWidget(), _anchor.topLeft()), _anchor.size());
         int x = anchor.left() + Gap;
         if (x + w + Gap > width())
@@ -142,8 +146,14 @@ namespace Markdown
         int y = anchor.bottom() + Small;
         if (y + h + Gap > height())
             y = anchor.top() - Small - h;
+        if (_abbr)
+        {
+            x = anchor.center().x() - w / 2;
+            if (anchor.top() - Small - h >= Gap)
+                y = anchor.top() - Small - h;
+        }
         _panel = QRect(qBound(Gap, x, width() - Gap - w), qBound(Gap, y, qMax(Gap, height() - Gap - h)), w, h);
-        _area->setGeometry(_panel.adjusted(Gap, Gap, -Small, -Gap));
+        _area->setGeometry(_panel.adjusted(dx, dy, -Small, -dy));
         update();
     }
 
@@ -175,6 +185,12 @@ namespace Markdown
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(Qt::NoPen);
+        if (_abbr)
+        {
+            p.setBrush(_style.inverseSurface);
+            p.drawRoundedRect(_panel, Bar, Bar);
+            return;
+        }
         auto shadow = _style.shadow;
         const QRect offset = _panel.translated(0, Bar);
         for (int i = Small; i > 0; --i)

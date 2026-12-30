@@ -62,6 +62,7 @@ namespace
         s.lowest = p[ColorRole::SurfaceContainerLowest];
         s.low = p[ColorRole::SurfaceContainerLow];
         s.container = p[ColorRole::SurfaceContainer];
+        s.inverseSurface = p[ColorRole::InverseSurface];
         s.inverseText = p[ColorRole::InverseOnSurface];
         s.onPrimary = p[ColorRole::OnPrimary];
         s.onPrimaryContainer = p[ColorRole::OnPrimaryContainer];
