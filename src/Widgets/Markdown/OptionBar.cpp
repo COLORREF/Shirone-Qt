@@ -1,4 +1,6 @@
 #include "OptionBar.h"
+#include "InlineText.h"
+#include <optional>
 #include <QAbstractButton>
 #include <QKeyEvent>
 #include <QPainter>
@@ -36,10 +38,14 @@ namespace Markdown
     class OptionBar::Tab final : public QAbstractButton
     {
     public:
-        Tab(const QString &title, const Style &style, QWidget *parent) :
+        Tab(const QJsonObject &item, const Style &style, QWidget *parent) :
             QAbstractButton(parent),
-            _style(style)
+            _style(style),
+            _spans(item["spans"].toArray())
         {
+            const auto title = item["title"].toString();
+            if (_spans.isEmpty())
+                _spans.append(QJsonObject{{"text", title}});
             setText(title);
             setAccessibleName(title);
             setCursor(Qt::PointingHandCursor);
@@ -50,6 +56,20 @@ namespace Markdown
         int padding() const
         {
             return _style.narrow ? Small : Medium;
+        }
+
+        int measure()
+        {
+            auto style = _style;
+            style.font.setWeight(QFont::Medium);
+            style.text = isChecked() ? style.primary : style.muted;
+            // 与表格共用单行小字号排版，按同一个 QTextLayout 的实际字宽取整。
+            _label.emplace(_spans, style, 0, true);
+            const int limit = TabWidthRem * style.rem;
+            _label->layout(limit);
+            const int natural = _label->idealWidth();
+            setToolTip(natural > limit ? text() : QString());
+            return qMin(natural, limit) + 2 * padding();
         }
 
         void paintEvent(QPaintEvent *) override
@@ -65,16 +85,33 @@ namespace Markdown
             }
             const auto label = rect().adjusted(padding(), 0, -padding(), 0);
             p.setPen(color);
-            p.drawText(label, Qt::AlignCenter, fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
+            const QPoint origin(label.x(), (height() - _label->height()) / 2);
+            if (_label->idealWidth() > label.width())
+            {
+                auto font = _style.font;
+                font.setPixelSize(qRound(_style.rem * CodeSize));
+                p.setFont(font);
+                const auto ellipsis = QString(QChar(0x2026));
+                const int end = label.width() - QFontMetrics(font).horizontalAdvance(ellipsis);
+                p.drawText(label, Qt::AlignRight | Qt::AlignVCenter, ellipsis);
+                p.save();
+                p.setClipRect(label.adjusted(0, 0, end - label.width(), 0));
+                _label->paint(p, _style, origin);
+                p.restore();
+            }
+            else
+                _label->paint(p, _style, origin);
             if (isChecked())
-                p.fillRect(label.x(), height() - 3, label.width(), 3, color);
+                p.fillRect(label.x(), height() - TabIndicator, label.width(), TabIndicator, color);
         }
 
     private:
         const Style &_style;
+        QJsonArray _spans;
+        std::optional<InlineText> _label;
     };
 
-    OptionBar::OptionBar(const QStringList &titles, const Style &style, QWidget *parent) :
+    OptionBar::OptionBar(const QJsonArray &items, const Style &style, QWidget *parent) :
         QScrollArea(parent),
         _style(style)
     {
@@ -86,9 +123,9 @@ namespace Markdown
         widget()->setAutoFillBackground(false);
         viewport()->setAutoFillBackground(false);
         QScroller::grabGesture(viewport(), QScroller::TouchGesture);
-        for (const auto &title: titles)
+        for (const auto &item: items)
         {
-            auto *tab = new Tab(title, style, widget());
+            auto *tab = new Tab(item.toObject(), style, widget());
             tab->installEventFilter(this);
             connect(tab, &Tab::clicked, this, [this, index = int(_tabs.size())] { emit chosen(index); });
             _tabs.append(tab);
@@ -98,22 +135,14 @@ namespace Markdown
     void OptionBar::arrange(const QRect &bounds, int selected)
     {
         setGeometry(bounds);
-        auto font = _style.font;
-        font.setPixelSize(qRound(_style.rem * CodeSize));
-        font.setWeight(QFont::Medium);
-        const QFontMetrics fm(font);
         const int inset = _style.narrow ? Bar : Small;
         int x = inset;
         for (int i = 0; i < _tabs.size(); ++i)
         {
             auto *tab = _tabs[i];
-            const int natural = fm.horizontalAdvance(tab->text());
-            const int label = qMin(natural, 11 * _style.rem);
-            tab->setFont(font);
-            tab->setToolTip(natural > label ? tab->text() : QString());
-            tab->setGeometry(x, Small, label + 2 * tab->padding(), height() - 2 * Small);
-            tab->setFocusPolicy(i == selected ? Qt::StrongFocus : Qt::ClickFocus);
             tab->setChecked(i == selected);
+            tab->setGeometry(x, Small, tab->measure(), height() - 2 * Small);
+            tab->setFocusPolicy(i == selected ? Qt::StrongFocus : Qt::ClickFocus);
             x += tab->width();
         }
         widget()->resize(x + inset, height());

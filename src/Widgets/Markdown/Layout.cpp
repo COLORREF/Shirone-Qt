@@ -170,7 +170,10 @@ namespace Markdown
                 if (type == "tabs")
                     for (int i = 0; i < node.children.size(); ++i)
                         if (node.children[i].data["open"].toBool())
+                        {
                             node.selected = i;
+                            break;
+                        }
             }
             else
             {
@@ -202,7 +205,6 @@ namespace Markdown
         blockTops.clear();
         paragraphs.clear();
         plainText.clear();
-        actions.clear();
         decorations.clear();
         hover = -1;
         const int bottom = qCeil(flow(roots, 0, 0, view->width()));
@@ -354,6 +356,8 @@ namespace Markdown
             int y = top;
             if (type == "tabs")
                 y = tabs(node, x, y, width);
+            else if (type == "admonition")
+                y = admonition(node, x, y, width);
             else if (node.widget)
                 y = embed(node, x, y, width);
             else if (type == "collapse")
@@ -362,8 +366,6 @@ namespace Markdown
                 y = fieldGroup(node, x, y, width);
             else if (type == "field")
                 y = field(node, x, y, width, previousField);
-            else if (type == "admonition")
-                y = admonition(node, x, y, width);
             else if (type == "rule")
             {
                 const QRect line(x, y++, width, 1);

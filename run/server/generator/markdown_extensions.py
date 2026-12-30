@@ -203,29 +203,59 @@ def _panels(items, spec):
     return [{"type": "collapse", "accordion": accordion, "items": panels}]
 
 
-def _tabs(blocks, spec):
-    items = []
+def _tab_label(spans):
+    """只裁剪首尾文本中的控制标记，留下标题内部的行内样式。"""
+    label = [span.copy() for span in spans if span.get("text")]
+    if not label or not (marker := re.match(r"@tab(:active)?[ \t]+", label[0]["text"])):
+        return None
+    label[0]["text"] = label[0]["text"][marker.end():]
+    title = "".join(s["text"] for s in label)
+    value = ""
+    if suffix := re.search(r"(?<=\S)#([^#\n]+)$", title):
+        length = len(suffix[0])
+        if length <= len(label[-1]["text"]):
+            value = suffix[1].strip()
+            label[-1]["text"] = label[-1]["text"][:-length].rstrip()
+            title = title[:-length]
+    title = title.strip()
+    return {"title": title, "spans": [s for s in label if s["text"]], "value": value or title,
+            "open": bool(marker[1]), "blocks": []}
+
+
+def _tabs(nodes, blocks, group):
+    # 软换行进入普通段落后会变为空格，须先确认标记独占一段。
+    for node in nodes:
+        if node.type == "paragraph" and re.match(r"@tab\b", node[0].content) and "\n" in node[0].content:
+            return None
+    items, values = [], set()
+    selected = False
     for block in blocks:
-        text = "".join(s.get("text", "") for s in block.get("spans", []))
-        tab = re.fullmatch(r"@tab(:active)?\s+([^#]+)(?:#(.+))?", text)
+        tab = _tab_label(block["spans"]) if block["type"] == "paragraph" else None
         if tab:
-            items.append({"title": tab[2], "value": tab[3] or tab[2], "open": bool(tab[1]), "blocks": []})
+            if not tab["title"] or tab["value"] in values:
+                return None
+            values.add(tab["value"])
+            tab["open"] = tab["open"] and not selected
+            selected |= tab["open"]
+            items.append(tab)
         elif not items:
             return None
         else:
             items[-1]["blocks"].append(block)
     if len(items) >= 2 and all(item["blocks"] for item in items):
-        return {"type": "tabs", "id": spec.removeprefix("#"), "items": items}
+        return {"type": "tabs", "id": group, "items": items}
 
 
-def container(node, render, tree_root=None):
+def container(node, article):
+    render, tree_root = article.blocks, article.tree_root
     kind = _CONTAINER.match(node.info)[1].lower()
     spec = node.info.strip()[len(kind):].strip()
     if kind.lower() == "field":
         return [_field(spec, node.children, render)]
     blocks = render(node.children)
     attrs = attributes(spec)
-    title = attrs.get("title") or visible_text(spec.split("{", 1)[0].strip("[]"))
+    source = attrs.get("title") or spec.split("{", 1)[0].strip().removeprefix("[").removesuffix("]")
+    title = visible_text(source)
     if kind == "grid":
         if blocks and all(block["type"] == "image" for block in blocks):
             return [_grid(attrs, blocks)]
@@ -238,7 +268,8 @@ def container(node, render, tree_root=None):
             elif kind == "collapse" and not blocks[0]["ordered"]:
                 return _panels(blocks[0]["items"], spec) or blocks
     elif kind == "tabs":
-        if group := _tabs(blocks, spec):
+        key = spec[1:] if spec.startswith("#") else attrs.get("sync", "").strip()
+        if group := _tabs(node.children, blocks, key):
             return [group]
     elif kind == "file-tree":
         if len(blocks) == 1 and blocks[0]["type"] == "list":
@@ -248,7 +279,9 @@ def container(node, render, tree_root=None):
     elif kind.lower() == "field-group":
         return [{"type": "field-group", "blocks": blocks}]
     elif kind in _ADMONITIONS:
-        return [{"type": "admonition", "kind": kind, "title": title, "blocks": blocks}]
+        spans = article.title_spans(source) if source else []
+        return [{"type": "admonition", "kind": kind, "title": "".join(s.get("text", "") for s in spans),
+                 "spans": spans, "blocks": blocks}]
     elif title:
         return [{"type": "paragraph", "spans": [{"text": title, "bold": True}]}, *blocks]
     return blocks

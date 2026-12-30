@@ -234,13 +234,6 @@ namespace Markdown
                 line.anchor->setRevealed(line.bounds.contains(point));
         view->setToolTip({});
         view->setCursor(Qt::ArrowCursor);
-        for (const auto &action: actions)
-            if (action.bounds.contains(point))
-            {
-                view->setCursor(Qt::PointingHandCursor);
-                view->setToolTip(action.tooltip);
-                return;
-            }
         for (const auto &line: paragraphs)
         {
             if (!line.bounds.contains(point))
@@ -258,14 +251,6 @@ namespace Markdown
 
     void View::Layout::activate(QPoint point)
     {
-        for (const auto &action: std::as_const(actions))
-            if (action.bounds.contains(point))
-            {
-                // 动作可能重排文档并替换当前命中区域。
-                auto run = action.run;
-                run();
-                return;
-            }
         for (auto &line: paragraphs)
         {
             if (!line.bounds.contains(point))

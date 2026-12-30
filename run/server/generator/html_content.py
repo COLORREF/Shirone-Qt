@@ -145,8 +145,9 @@ class HtmlContent(HTMLParser):
         elif tag == "details":
             summary = next(_elements(children, "summary"), None)
             body = [child for child in children if child is not summary]
+            spans = self.article.text_spans(self.inline(summary.children, {})) if summary else []
             yield {"type": "admonition", "kind": "details", "open": "open" in attrs,
-                   "title": _text(summary.children).strip() if summary else "",
+                   "title": "".join(s.get("text", "") for s in spans).strip(), "spans": spans,
                    "blocks": list(self.blocks(body))}
         elif tag in ("ol", "ul"):
             start = attrs.get("start") or ""

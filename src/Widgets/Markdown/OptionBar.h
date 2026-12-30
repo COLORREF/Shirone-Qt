@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Style.h"
+#include <QJsonArray>
 #include <QScrollArea>
 
 namespace Markdown
@@ -9,7 +10,7 @@ namespace Markdown
     {
         Q_OBJECT
     public:
-        explicit OptionBar(const QStringList &titles, const Style &style, QWidget *parent);
+        explicit OptionBar(const QJsonArray &items, const Style &style, QWidget *parent);
         void arrange(const QRect &bounds, int selected);
         static QString preference(const QString &group);
         static void remember(const QString &group, const QString &value);

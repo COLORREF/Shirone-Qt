@@ -40,12 +40,6 @@ namespace Markdown
             int offset;
             MediaButton *anchor;
         };
-        struct Action
-        {
-            QRect bounds;
-            std::function<void()> run;
-            QString tooltip{};
-        };
         struct Decoration
         {
             QRect bounds;
@@ -65,6 +59,7 @@ namespace Markdown
         int fieldGroup(Node &node, int x, int y, int width);
         int field(Node &node, int x, int y, int width, bool separated);
         qreal list(Node &node, int x, qreal y, int width);
+        void disclosure(Node &item, const QString &title, const QRect &header, Node *accordion = nullptr);
         int admonition(Node &node, int x, int y, int width);
         int tabs(Node &node, int x, int y, int width);
         int collapse(Node &node, int x, int y, int width);
@@ -84,7 +79,6 @@ namespace Markdown
         QHash<QString, QString> tabValues;
         QList<Paragraph> paragraphs;
         QList<Decoration> decorations;
-        QList<Action> actions;
         QString plainText;
         int hover = -1, start = 0, cursor = 0;
         QPoint press;

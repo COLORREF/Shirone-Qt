@@ -109,6 +109,7 @@ namespace Markdown
         inline constexpr int NoteSize = 20, NoteWidthRem = 22, NoteHeightRem = 24;
         inline constexpr BodyStyle PanelBody{1, 1.5, Medium, Large, false};
         inline constexpr BodyStyle FieldBody{1, 1.5, Small, Large, false};
+        inline constexpr int TabWidthRem = 11, TabIndicator = 3;
         inline constexpr int AbbreviationWidthRem = 18;
         inline constexpr BodyStyle AbbreviationBody{CaptionSize, 1.375, 0, 0, false};
         inline constexpr BodyStyle NoteBody{CodeSize, CodeLine, Medium, NoteSize, false};

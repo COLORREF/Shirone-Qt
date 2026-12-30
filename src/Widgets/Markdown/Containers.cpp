@@ -94,6 +94,30 @@ namespace Markdown
         return y;
     }
 
+    void View::Layout::disclosure(Node &item, const QString &title, const QRect &header, Node *accordion)
+    {
+        if (!item.widget)
+        {
+            auto *button = new InlineButton(style, view);
+            button->setAccessibleName(title);
+            button->setCheckable(true);
+            QObject::connect(button, &QAbstractButton::clicked, view, [this, &item, accordion](bool open) {
+                if (accordion)
+                    for (auto &other: accordion->children)
+                        other.selected = false;
+                item.selected = open;
+                reflow();
+            });
+            item.widget = button;
+        }
+        auto *button = static_cast<InlineButton *>(item.widget);
+        button->setChecked(item.selected);
+        button->setGeometry(header);
+        button->lower();
+        button->show();
+        visible.insert(button);
+    }
+
     int View::Layout::admonition(Node &node, int x, int y, int width)
     {
         const auto kind = node.data["kind"].toString();
@@ -104,15 +128,22 @@ namespace Markdown
             title = kind.left(1).toUpper() + kind.mid(1);
         const int padding = style.narrow ? Medium : Gap;
         const int indent = padding + Small + (style.narrow ? Small : Medium);
-        auto font = style.font;
-        font.setWeight(QFont::DemiBold);
         const int room = qMax(1, width - indent - padding - (details ? Gap : 0));
-        const int h = QFontMetrics(font)
-                          .boundingRect(QRect(0, 0, room, 0), Qt::TextWordWrap | Qt::TextWrapAnywhere, title)
-                          .height();
-        const QRect header(x, y, width, qMax(2 * Gap + Small, h + Gap));
+        if (node.data["spans"].toArray().isEmpty())
+            node.data.insert("spans", QJsonArray{QJsonObject{{"text", title}}});
         const int layer = decorations.size();
-        int bottom = y + header.height();
+        int bottom;
+        {
+            QScopedValueRollback body(style.body, PanelBody);
+            QScopedValueRollback normal(style.muted, color);
+            QScopedValueRollback strong(style.text, color);
+            QScopedValueRollback font(style.font);
+            style.font.setWeight(QFont::DemiBold);
+            bottom = qCeil(paragraph(node, x + indent, y + Small, room)) + Small;
+        }
+        const QRect header(x, y, width, bottom - y);
+        if (details)
+            disclosure(node, title, header);
         if (expanded)
         {
             const int left = style.narrow ? padding : indent;
@@ -134,10 +165,6 @@ namespace Markdown
                                           p.setPen(Qt::NoPen);
                                           p.setBrush(color);
                                           p.drawEllipse(QPoint(x + padding + Bar, header.center().y()), Bar, Bar);
-                                          p.setPen(color);
-                                          p.setFont(font);
-                                          p.drawText(QRect(x + indent, y, room, header.height()),
-                                                     Qt::AlignVCenter | Qt::TextWordWrap | Qt::TextWrapAnywhere, title);
                                           if (details)
                                           {
                                               if (expanded)
@@ -148,11 +175,6 @@ namespace Markdown
                                               style.icon(p, Icon::Expand, QRect(-Small, -Small, Gap, Gap), color);
                                           }
                                       }});
-        if (details)
-            actions.append({header, [this, &node] {
-                                node.selected = !node.selected;
-                                reflow();
-                            }});
         return bottom;
     }
 
@@ -203,32 +225,12 @@ namespace Markdown
         for (auto &item: node.children)
         {
             const auto title = item.data["title"].toString();
-            if (!item.widget)
-            {
-                auto *button = new InlineButton(style, view);
-                button->setAccessibleName(title);
-                button->setCheckable(true);
-                QObject::connect(button, &QAbstractButton::clicked, view, [this, &node, &item] {
-                    const bool open = !item.selected;
-                    if (node.data["accordion"].toBool())
-                        for (auto &other: node.children)
-                            other.selected = false;
-                    item.selected = open;
-                    reflow();
-                });
-                item.widget = button;
-            }
             const int room = qMax(1, width - indent - inset);
             if (!item.data.contains("spans"))
                 item.data.insert("spans", QJsonArray{QJsonObject{{"text", title}}});
             const int h = qCeil(paragraph(item, x + indent, y + Medium, room)) - y + Medium;
             const QRect header(x, y, width, h);
-            auto *button = static_cast<InlineButton *>(item.widget);
-            button->setChecked(item.selected);
-            button->setGeometry(header);
-            button->lower();
-            button->show();
-            visible.insert(button);
+            disclosure(item, title, header, node.data["accordion"].toBool() ? &node : nullptr);
             const bool expanded = item.selected;
             decorations.append({header, [=, this](QPainter &p) {
                                     if (expanded)
@@ -266,10 +268,7 @@ namespace Markdown
         const auto id = node.data.value("id").toString();
         if (!node.widget)
         {
-            QStringList titles;
-            for (const auto &child: std::as_const(node.children))
-                titles.append(child.data["title"].toString());
-            auto *bar = new OptionBar(titles, style, view);
+            auto *bar = new OptionBar(node.data["items"].toArray(), style, view);
             QObject::connect(bar, &OptionBar::chosen, view, [this, &node, id](int index) {
                 node.selected = index;
                 if (!id.isEmpty())

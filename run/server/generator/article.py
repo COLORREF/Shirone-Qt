@@ -133,6 +133,10 @@ class Article:
                     elif part:
                         yield {**style, "text": part}
 
+    def title_spans(self, source):
+        root = SyntaxTreeNode(_PARSER.parseInline(source))
+        return self.spans(root[0])
+
     def spans(self, inline):
         return self.text_spans(self.inline(inline.children))
 
@@ -200,7 +204,7 @@ class Article:
             yield {"type": "admonition", "kind": node.meta["kind"].lower(), "title": "",
                    "blocks": self.blocks(node[1:])}
         elif kind == "container_shirone":
-            yield from container(node, self.blocks, self.tree_root)
+            yield from container(node, self)
         elif kind in ("bullet_list", "ordered_list"):
             items = []
             for item in node.children:
