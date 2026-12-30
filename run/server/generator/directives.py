@@ -9,7 +9,7 @@ _DIRECTIVE = re.compile(
     r'|:(?P<inline>[\w-]+)\[(?P<label>[^]\n]*)]\{(?P<options>[^{}\n]*)}'
     r'|(?:@\[|\[@)code-tree(?P<tree>(?:\s+[^]\n]*)?)]\((?P<dir>[^)\n]+)\)'
 )
-_TARGET_KEYS = {"youtube": "id", "bilibili": "bvid", "acfun": "acid", "artplayer": "src"}
+_VIDEO_KINDS = {"youtube", "bilibili", "acfun", "artplayer"}
 # 官网首页或应用清单公布的图标。导出时只写入地址，不下载图片。
 _VIDEO_LOGOS = {
     "youtube": "https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png",
@@ -110,6 +110,11 @@ def repository_name(attrs):
         return repo
 
 
+def _video_directive(kind, attrs):
+    if attrs.get("title", "").strip():
+        return video_block(kind, attrs)
+
+
 def embed(text):
     """解析单行卡片，句中、标题和表格内仍然使用链接。"""
     match = _DIRECTIVE.fullmatch(text.strip())
@@ -124,7 +129,7 @@ def embed(text):
         return {"type": "code-tree", "attrs": attrs}
     if match["block"] == "github" and (repo := repository_name(attrs)):
         return {"type": "github", "repo": repo}
-    return video_block(match["block"], attrs)
+    return _video_directive(match["block"], attrs)
 
 
 def embed_rule(state, start, end, silent):
@@ -149,13 +154,18 @@ def _fallback(match):
     attrs = attributes(match["args"] or match["options"] or "")
     label = match["label"] or attrs.get("title")
     if kind == "audio-reader":
-        return audio_span(label, attrs.get("src", "")) if attrs.get("src") else {"text": label or kind}
+        src = attrs.get("src", "").strip()
+        if match["inline"] and label and label.strip() and media_source(src):
+            return audio_span(label.strip(), src)
+        return {"text": match[0]}
     if kind == "github":
         if repo := repository_name(attrs):
             return {"text": label or repo, "href": "https://github.com/" + repo}
         return {"text": label or attrs.get("repo") or "GitHub"}
-    if video := video_block(kind, attrs):
-        return {"text": label or attrs[_TARGET_KEYS[kind]], "href": video["href"]}
+    if kind in _VIDEO_KINDS:
+        if video := _video_directive(kind, attrs):
+            return {"text": label, "href": video["href"]}
+        return {"text": match[0]}
     return {"text": label or kind}
 
 

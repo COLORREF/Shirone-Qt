@@ -114,7 +114,7 @@ class Article:
                 index = node.meta["id"] + 1
                 ref = node.meta.get("subId", 0) + 1
                 yield {**style, "text": f"[{index}]", "href": f"#fn-{index}", "id": f"fnref-{index}-{ref}"}
-            elif kind == "math_inline":
+            elif kind in ("math_inline", "math_inline_double"):
                 yield {**style, "text": node.content, "formula": True}
             elif kind == "code_inline":
                 yield {**style, "text": node.content, "code": True}

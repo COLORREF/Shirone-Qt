@@ -7,23 +7,27 @@ from markdown_it import MarkdownIt
 from markdown_it.rules_block import StateBlock
 from markdown_it.rules_inline import StateInline, emphasis, strikethrough
 from mdit_py_plugins.container import container_plugin
+from mdit_py_plugins.dollarmath import dollarmath_plugin
 from mdit_py_plugins.gfm import gfm_plugin
 
 from .directives import attributes, directive, embed_rule
-from .markdown_text import visible_text
+from .markdown_text import is_cjk, visible_text
 from .mdx import component_rule
 from .trees import code_tree, file_tree
 
 _ADMONITIONS = {"note", "info", "tip", "important", "warning", "caution", "details"}
 _CONTAINER = re.compile(r"^\s*([a-zA-Z][\w-]*)(?=[\s#{\[]|$)")
-_MARKER = re.compile(r"==([^\n]+?)==(?:\{\.(primary|secondary|tertiary|error|tip)})?")
-_DEFINITION = re.compile(r'(?:\*\[([\w.+-]+)]|\[\+([^]\s"{}=]+)]):[ \t]*(.*)')
+_MARKER = re.compile(r"(?<!=)==(?!=)((?:[^=\n]|=(?!=))+)==(?!=)(?:\{\.([^}\n]*)})?")
+_MARKS = {"primary", "secondary", "tertiary", "error", "tip"}
+_DEFINITION = re.compile(r'(?:\*\[([^\W_][\w.+-]{0,47})]:[ \t]+|\[\+([^]\s"{}=]+)]:[ \t]*)(.*)')
 _FIELD_TAG = re.compile(r"@(name|type|default|required|optional|deprecated|description)(?:\s+(.+))?", re.I)
+_ASCII_OPEN = "([{\"'`"
+_ASCII_CLOSE = ")]}\"'`.,:;!?"
 _CJK_PUNCT = re.compile(r"[、。〈-】〔-〟！-／：-＠［-｀｛-～“”‘’…—·]")
 
 
 def _cjk_delimiters(tokenize):
-    """保留原生的嵌套、转义与配对规则，仅放宽全角标点一侧的定界条件。"""
+    """保留原生的嵌套、转义与配对规则，仅放宽全角标点和紧邻中日韩文字的半角标点。"""
     def rule(state, silent):
         pos, count = state.pos, len(state.delimiters)
         if not tokenize(state, silent):
@@ -31,9 +35,9 @@ def _cjk_delimiters(tokenize):
         left = state.src[pos - 1] if pos else " "
         right = state.src[state.pos] if state.pos < state.posMax else " "
         for marker in state.delimiters[count:]:
-            if _CJK_PUNCT.fullmatch(right):
+            if _CJK_PUNCT.fullmatch(right) or (is_cjk(left) and right in _ASCII_OPEN):
                 marker.open = True
-            if _CJK_PUNCT.fullmatch(left):
+            if _CJK_PUNCT.fullmatch(left) or (is_cjk(right) and left in _ASCII_CLOSE):
                 marker.close = True
         return True
     return rule
@@ -48,11 +52,17 @@ def _definition(state: StateBlock, start: int, end: int, silent: bool) -> bool:
     term, label, text = match.groups()
     line_no = start + 1
     if term:
-        if not text or term in state.env.get("notes", {}):
+        if not text.strip():
             return False
         if silent:
             return True
-        state.env.setdefault("notes", {})[term] = text
+        notes = state.env.setdefault("notes", {})
+        if term in notes:
+            token = state.push("embed", "", 0)
+            token.meta = {"type": "paragraph", "spans": [{"text": line}]}
+            token.map = [start, line_no]
+        else:
+            notes[term] = text.strip()
     else:
         # 只移除定义自身的缩进，保留列表、段落和围栏代码内部的相对缩进。
         lines = [text]
@@ -83,7 +93,13 @@ def _emphasis(state: StateInline, silent: bool) -> bool:
         after, attrs = end + 1, {"spoiler": True}
     elif match := _MARKER.match(src, pos, limit):
         start, end = match.span(1)
-        after, attrs = match.end(), {"mark": match[2] or "primary"}
+        variant = match[2].lower() if match[2] is not None else "primary"
+        if not match[1].strip() or match[1].endswith("\\") or variant not in _MARKS:
+            if not silent:
+                state.pending += match[0]
+            state.pos = match.end()
+            return True
+        after, attrs = match.end(), {"mark": variant}
     else:
         return False
     if not silent:
@@ -95,9 +111,23 @@ def _emphasis(state: StateInline, silent: bool) -> bool:
     return True
 
 
+def _container_header(info, _):
+    match = _CONTAINER.match(info)
+    if not match:
+        return False
+    if match[1].lower() != "collapse":
+        return True
+    spec = info[match.end():].strip().lower()
+    if spec.startswith("{") and spec.endswith("}"):
+        spec = spec[1:-1]
+    return all(re.fullmatch(r"""(?:accordion|expand)(?:=(true|false|"true"|"false"|'true'|'false'))?""", flag)
+               for flag in spec.split())
+
+
 def make_parser():
-    md = MarkdownIt("commonmark").use(gfm_plugin, dollarmath=True)
-    md.use(container_plugin, "shirone", validate=lambda info, _: _CONTAINER.match(info))
+    md = MarkdownIt("commonmark").use(gfm_plugin)
+    md.use(dollarmath_plugin, allow_blank_lines=False, double_inline=True)
+    md.use(container_plugin, "shirone", validate=_container_header)
     md.block.ruler.before("reference", "notes", _definition, {"alt": ["paragraph"]})
     md.block.ruler.before("html_block", "mdx", component_rule, {"alt": ["paragraph"]})
     md.block.ruler.before("paragraph", "embed", embed_rule, {"alt": ["paragraph"]})

@@ -162,7 +162,7 @@ def summary_from_markdown(markdown: str, limit: int = 160) -> str:
     return visible_text(markdown)[:limit]
 
 
-def _is_cjk(char: str) -> bool:
+def is_cjk(char: str) -> bool:
     code = ord(char)
     return any(start <= code <= end for start, end in _CJK_RANGES)
 
@@ -173,7 +173,7 @@ def count_words(markdown: str) -> int:
     total = 0
     in_latin_run = False
     for char in strip_markup(markdown):
-        if _is_cjk(char):
+        if is_cjk(char):
             total += 1
             in_latin_run = False
         elif char.isalnum():
