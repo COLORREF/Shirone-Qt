@@ -34,6 +34,28 @@ namespace Markdown
         const auto mask = QImage::fromData(QByteArray::fromBase64(span["mask"].toString().toLatin1()), "PNG");
         if (mask.isNull())
             return {};
+        if (span.contains("whiteInk"))
+        {
+            const auto white = QImage::fromData(QByteArray::fromBase64(span["whiteInk"].toString().toLatin1()), "PNG")
+                                   .convertToFormat(QImage::Format_ARGB32);
+            // 黑、白前景间按主题色分通道插值，保留 KaTeX 指定的颜色、透明边缘和底色。
+            auto result = mask.convertToFormat(QImage::Format_ARGB32);
+            if (white.size() != result.size())
+                return result;
+            for (int y = 0; y < result.height(); ++y)
+            {
+                auto *dst = reinterpret_cast<QRgb *>(result.scanLine(y));
+                const auto *src = reinterpret_cast<const QRgb *>(white.constScanLine(y));
+                for (int x = 0; x < result.width(); ++x)
+                {
+                    const auto a = dst[x], b = src[x];
+                    dst[x] = qRgba(qRed(a) + (qRed(b) - qRed(a)) * color.red() / 255,
+                                   qGreen(a) + (qGreen(b) - qGreen(a)) * color.green() / 255,
+                                   qBlue(a) + (qBlue(b) - qBlue(a)) * color.blue() / 255, qAlpha(a));
+                }
+            }
+            return result;
+        }
         QImage tinted(mask.size(), QImage::Format_ARGB32_Premultiplied);
         tinted.fill(color);
         QPainter painter(&tinted);

@@ -1,4 +1,5 @@
 #include "Diagram.h"
+#include "CodeBlock.h"
 #include "DiagramTheme.h"
 #include "MediaControls.h"
 #include <QApplication>
@@ -298,6 +299,7 @@ namespace Markdown
     Diagram::Diagram(const QJsonObject &block, const QString &heading, QWidget *parent) :
         QWidget(parent),
         _url(block["url"].toString()),
+        _fallback(block["fallback"].toObject()),
         _data(std::make_shared<DiagramData>())
     {
         _data->size = QSizeF(block["width"].toDouble(), block["height"].toDouble());
@@ -313,6 +315,13 @@ namespace Markdown
     int Diagram::arrange(int width, const Style &style)
     {
         _data->style = style;
+        if (_source)
+        {
+            _source->setStyle(style);
+            const int h = _source->heightForWidth(width);
+            _source->setGeometry(0, 0, width, h);
+            return h;
+        }
         _data->dirty = true;
         const auto w = qMax(1, width - 2 * Inset);
         const auto h = qMax(1, qRound(_data->size.height() * qMin(1., w / _data->size.width())));
@@ -327,10 +336,25 @@ namespace Markdown
 
     void Diagram::setDiagram(const QString &url, const QByteArray &svg)
     {
-        if (url != _url)
+        if (url != _url || _source)
             return;
         _data->svg = svg;
         _data->dirty = _data->loaded = true;
+        _data->prepare();
+        if (!_data->renderer.isValid() && !_fallback.isEmpty())
+        {
+            if (_dialog)
+                _dialog->close();
+            qApp->removeEventFilter(this);
+            _canvas->hide();
+            _more->hide();
+            _toolbar->hide();
+            _source = new CodeBlock(_fallback, this);
+            connect(_source, &CodeBlock::heightChanged, this, &Diagram::heightChanged);
+            _source->show();
+            emit heightChanged();
+            return;
+        }
         _canvas->update();
         if (_dialog)
             _dialog->update();
@@ -338,6 +362,8 @@ namespace Markdown
 
     void Diagram::paintEvent(QPaintEvent *)
     {
+        if (_source)
+            return;
         if (!_requested)
         {
             _requested = true;

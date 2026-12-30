@@ -76,6 +76,7 @@ namespace Markdown
             {
                 auto *diagram = new Diagram(node.data, heading, view);
                 QObject::connect(diagram, &Diagram::requested, view, &View::diagramRequested);
+                QObject::connect(diagram, &Diagram::heightChanged, view, [this] { reflow(); });
                 node.widget = diagram;
             }
             else if (type == "mdx")

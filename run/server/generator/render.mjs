@@ -47,6 +47,7 @@ try {
             const diagram = await page.evaluate(async ({kind, source}) => {
                 const root = document.querySelector("main");
                 root.replaceChildren();
+                root.style.color = "";
                 if (kind === "diagram") return renderDiagram(root, source);
                 katex.render(source, root, {displayMode: kind === "display", trust: false});
                 await document.fonts.ready;
@@ -55,8 +56,15 @@ try {
                 console.log(JSON.stringify(diagram));
                 continue;
             }
-            const png = await page.locator("main").screenshot({omitBackground: true, animations: "disabled"});
-            console.log(JSON.stringify({png: png.toString("base64")}));
+            const root = page.locator("main");
+            const snapshot = async () => (await root.screenshot({omitBackground: true, animations: "disabled"})).toString("base64");
+            const result = {mask: await snapshot()};
+            // 两次采样只改变继承色，显式颜色和背景不变。普通公式仍只保存一张图。
+            if (await root.locator('[style*="color"]').count()) {
+                await root.evaluate(element => element.style.color = "white");
+                result.whiteInk = await snapshot();
+            }
+            console.log(JSON.stringify(result));
         } catch (error) {
             console.log(JSON.stringify({error: error.message}));
         }

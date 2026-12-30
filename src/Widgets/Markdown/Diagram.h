@@ -1,5 +1,6 @@
 #pragma once
 #include "Style.h"
+#include <QJsonObject>
 #include <QPointer>
 #include <QWidget>
 #include <memory>
@@ -7,6 +8,7 @@
 namespace Markdown
 {
     class DiagramCanvas;
+    class CodeBlock;
     class DiagramDialog;
     struct DiagramData;
 
@@ -20,6 +22,7 @@ namespace Markdown
 
     signals:
         void requested(const QString &url);
+        void heightChanged();
 
     private:
         void paintEvent(QPaintEvent *) override;
@@ -29,6 +32,8 @@ namespace Markdown
         void openDialog();
 
         QString _url;
+        QJsonObject _fallback;
+        CodeBlock *_source = nullptr;
         std::shared_ptr<DiagramData> _data;
         DiagramCanvas *_canvas;
         QWidget *_more, *_toolbar;

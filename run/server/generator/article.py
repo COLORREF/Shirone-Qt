@@ -165,7 +165,7 @@ class Article:
         elif kind == "hr":
             yield {"type": "rule"}
         elif kind in ("fence", "code_block"):
-            if node.info.strip() == "mermaid":
+            if (fields := node.info.split(maxsplit=1)) and fields[0].casefold() == "mermaid":
                 yield {"type": "diagram", "mermaid": node.content}
             else:
                 block = code_block(node.info, node.content)

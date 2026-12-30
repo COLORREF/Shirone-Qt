@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from .code_blocks import code_block
+
 _RENDER = Path(__file__).with_name("render.mjs")
 
 
@@ -68,7 +70,7 @@ def render_figures(articles, output):
             if "error" in result:
                 print(f"排版失败，保留源码 {key[1][:48]}: {result['error'][:200]}", file=sys.stderr)
             elif key[0] in ("inline", "display"):
-                masks[key] = result["png"]
+                masks[key] = result
             else:
                 images[tasks[key]] = (json.dumps(result, ensure_ascii=False) + "\n").encode()
 
@@ -76,7 +78,7 @@ def render_figures(articles, output):
         if node.pop("formula", False):
             key = ("display" if node.get("type") == "equation" else "inline", node["text"])
             if key in masks:
-                node["mask"] = masks[key]
+                node.update(masks[key])
             elif node.get("type") == "equation":
                 node.update(type="paragraph", spans=[{"text": node.pop("text"), "code": True}])
             else:
@@ -86,9 +88,9 @@ def render_figures(articles, output):
         path = output / node["url"]
         if path in images:
             diagram = json.loads(images[path])
-            node.update(width=diagram["width"], height=diagram["height"], title=diagram.get("title", ""))
+            node.update(width=diagram["width"], height=diagram["height"], title=diagram.get("title", ""),
+                        fallback=code_block("mermaid", source))
         else:
-            from .code_blocks import code_block
             node.clear()
             node.update(code_block("mermaid", source))
     return images
