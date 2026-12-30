@@ -18,8 +18,9 @@ _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
 _WIDTH = re.compile(r"(?<!\S)w-(\d{1,3})%(?!\S)")
 
 
-def _plain(spans):
-    return "".join(s.get("text", s.get("alt", "")) for s in spans)
+def _alt_text(nodes):
+    """替代文字只取标签内容，不创建注解、缩写等交互对象。"""
+    return "".join(_alt_text(n.children) if n.children else n.content for n in nodes if n.type != "html_inline")
 
 
 class Article:
@@ -64,7 +65,8 @@ class Article:
         return {"label": key[2:-1], "blocks": blocks}
 
     def heading_id(self, spans, preferred=None):
-        base = preferred or re.sub(r"[^\w -]", "", _plain(spans).lower()).replace(" ", "-") or "section"
+        text = "".join(s.get("text", "") for s in spans)
+        base = preferred or re.sub(r"[^\w -]", "", text.lower()).replace(" ", "-") or "section"
         slug = base
         index = 0
         while slug in self.headings:
@@ -105,7 +107,7 @@ class Article:
             elif kind == "link":
                 yield from self.inline(node.children, **{**style, **link_style(node.attrs, self.directory)})
             elif kind == "image":
-                yield {**style, **self.picture(node.attrs, _plain(self.inline(node.children)))}
+                yield {**style, **self.picture(node.attrs, _alt_text(node.children))}
             elif kind == "directive":
                 yield {**style, **node.meta}
             elif kind == "footnote_ref":
@@ -166,6 +168,8 @@ class Article:
         yield from paragraph(spans)
 
     def blocks(self, nodes):
+        if any(node.type == "html_block" for node in nodes):
+            return list(HtmlContent(self).parse(nodes))
         return [block for node in nodes for block in self.block(node)]
 
     def block(self, node):
@@ -228,5 +232,3 @@ class Article:
                     body[-1]["spans"].append({"text": "  ↩" + (str(ref) if count > 1 else ""),
                                               "href": f"#fnref-{index}-{ref}", "tooltip": f"返回引用 {ref}"})
                 yield from body
-        elif kind == "html_block":
-            yield from HtmlContent(self).parse(node.content)

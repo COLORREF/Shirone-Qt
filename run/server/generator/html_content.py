@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 import re
 
+from markdown_it.tree import SyntaxTreeNode
+
 from .article_links import link_style
 from .code_blocks import code_block
 from .directives import audio_span, html_video
@@ -100,8 +102,13 @@ class HtmlContent(HTMLParser):
                     yield {**inner, "text": label}
                 yield from self.inline(node.children, inner)
 
-    def parse(self, text):
-        self.feed(text)
+    def parse(self, nodes):
+        # 空行会切断 html_block，而不一定关闭 HTML 容器。保留同层开闭标签之间的 Markdown 子树。
+        for node in nodes:
+            if node.type == "html_block":
+                self.feed(node.content)
+            else:
+                self.stack[-1].children.append(node)
         self.close()
         if self.article.mdx:
             _collapse_expressions(self.root)
@@ -110,12 +117,15 @@ class HtmlContent(HTMLParser):
     def blocks(self, children):
         pending = []
         for node in children:
-            if not isinstance(node, Element) or node.tag not in _BLOCKS:
+            if isinstance(node, str) or (isinstance(node, Element) and node.tag not in _BLOCKS):
                 pending.append(node)
                 continue
             yield from self.article.paragraph_items(self.inline(pending, {}))
             pending.clear()
-            yield from self.block(node)
+            if isinstance(node, SyntaxTreeNode):
+                yield from self.article.block(node)
+            else:
+                yield from self.block(node)
         yield from self.article.paragraph_items(self.inline(pending, {}))
 
     def block(self, node):
@@ -141,7 +151,7 @@ class HtmlContent(HTMLParser):
         elif tag in ("ol", "ul"):
             start = attrs.get("start") or ""
             yield {"type": "list", "ordered": tag == "ol", "start": int(start) if re.fullmatch(r"\d{1,9}", start) else 1,
-                   "items": [{"blocks": list(self.blocks(li.children))} for li in _elements(children, "li")]}
+                   "items": [{"blocks": list(self.block(li))} for li in _elements(children, "li")]}
         elif tag == "table":
             for caption in _elements(children, "caption"):
                 yield from self.blocks(caption.children)
@@ -161,6 +171,16 @@ class HtmlContent(HTMLParser):
         else:
             yield from self.blocks(children)
 
+    def cell_spans(self, children):
+        """单元格复用行内排版，块之间保留换行，预格式文本保留空格。"""
+        spans = []
+
+        for row in _cell_lines(self.blocks(children)):
+            if spans and not spans[-1].get("id") and not row[0].get("id"):
+                spans.append({"text": "\n"})
+            spans.extend(self.article.text_spans(row))
+        return spans
+
     def table_rows(self, group):
         """合并格只在左上角保存内容，其余位置留空。rowspan=0 延伸到当前行组末尾。"""
         occupied = []
@@ -175,7 +195,7 @@ class HtmlContent(HTMLParser):
                 css = re.search(r"(?:^|;)\s*text-align:\s*(left|right|center)\b", cell.attrs.get("style") or "", re.I)
                 if css:
                     align = css[1].lower()
-                spans = self.article.text_spans(self.inline(cell.children, {}))
+                spans = self.cell_spans(cell.children)
                 for anchor in (cell.attrs.get("id"), tr.attrs.get("id") if not row else None):
                     if anchor:
                         spans.insert(0, {"text": "", "id": anchor})
@@ -185,6 +205,24 @@ class HtmlContent(HTMLParser):
                 occupied[col:col + across] = [index + down] * across
                 col += across
             yield row + [None] * (len(occupied) - len(row))
+
+
+def _cell_lines(blocks):
+    for block in blocks:
+        kind = block["type"]
+        if kind == "anchor":
+            yield [{"text": "", "id": block["id"]}]
+        elif kind == "code":
+            yield [{"text": block["code"].removesuffix("\n"), "code": True}]
+        elif kind == "list":
+            for item in block["items"]:
+                yield from _cell_lines(item["blocks"])
+        elif block.get("spans"):
+            yield block["spans"]
+        elif "blocks" in block:
+            yield from _cell_lines(block["blocks"])
+        elif kind in ("image", "video", "equation"):
+            yield [block]
 
 
 def _span(value, minimum, maximum):
@@ -206,9 +244,9 @@ def _collapse_expressions(parent):
     depth = 0
     result = []
     for child in parent.children:
-        if isinstance(child, Element):
+        if not isinstance(child, str):
             if not depth:
-                if child.tag not in ("code", "pre"):
+                if isinstance(child, Element) and child.tag not in ("code", "pre"):
                     _collapse_expressions(child)
                 result.append(child)
             continue
