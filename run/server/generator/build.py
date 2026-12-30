@@ -19,6 +19,7 @@ import yaml
 from PIL import Image, UnidentifiedImageError
 
 from .article import Article
+from .reading import add_reading_links, license_override
 from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
 from .figures import render_figures
@@ -148,7 +149,7 @@ def prepare(source: Path, output: Path, config, now=None):
     for path in sorted((source / "series").glob("*.md")):
         definitions[path.stem] = read_post(path)[0]
 
-    posts, articles, imported = [], {}, {}
+    posts, articles, imported, series_order = [], {}, {}, {}
     for path in sorted((source / "posts").rglob("*")):
         if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
             continue
@@ -161,6 +162,8 @@ def prepare(source: Path, output: Path, config, now=None):
         series_id = meta.get("series")
         if series_id not in definitions:
             series_id = None
+        elif isinstance(meta.get("seriesOrder"), (int, float)):
+            series_order[post_id] = meta["seriesOrder"]
         category = str(meta.get("category") or definitions.get(series_id, {}).get("defaultCategory") or "未分类").strip()
         category = unicodedata.normalize("NFC", category)
         tags = sorted({unicodedata.normalize("NFC", str(tag).strip()) for tag in (meta.get("tags") or []) if str(tag).strip()})
@@ -197,6 +200,8 @@ def prepare(source: Path, output: Path, config, now=None):
             "pinned": bool(meta.get("pinned")), "encrypted": encrypted,
             "cover_url": cover_url, "body_url": body_url,
         })
+        if meta.get("license") is not None:
+            posts[-1]["license"] = license_override(meta["license"], data["article"], post_id)
     figures = render_figures(articles, output)
     highlight_code(articles)
     figures.update(imported)
@@ -208,6 +213,8 @@ def prepare(source: Path, output: Path, config, now=None):
     if len({p["id"] for p in posts}) != len(posts):
         raise ValueError("文章 ID 重复，请检查 index.md 与同名文章")
 
+    add_reading_links(posts, series_order, data["article"])
+    data["post_list"]["article"] = data["article"]
     categories = Counter(p["category_name"] for p in posts)
     tags = Counter(t for p in posts for t in p["tags"])
     series = Counter(p["series_id"] for p in posts if p["series_id"])

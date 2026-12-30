@@ -93,6 +93,17 @@ SECTIONS = {
         **{f"show_{key}": Field("显示" + label, "bool") for key, label in
            dict(cover="封面", date="日期", category="分类", word_count="字数", description="摘要", tags="标签").items()},
     }),
+    "article": ("文章详情", {
+        "license_enabled": Field("显示版权声明", "bool"),
+        "license_name": text("默认许可协议"),
+        "license_url": Field("许可协议链接", "url", required=True),
+        "share": Field("显示文章分享", "bool"),
+        "include_cover": Field("分享海报使用封面", "bool"),
+        "related_count": Field("相关阅读数量", "recommendations", hint="0 表示隐藏"),
+        "random_count": Field("随机阅读数量", "recommendations", hint="0 表示隐藏"),
+        "last_updated": Field("显示更新提醒", "bool"),
+        "minimum_age_days": Field("更新提醒天数", "age", hint="0 表示立即显示"),
+    }),
     "sidebar": ("侧栏", {
         "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
         "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
@@ -133,13 +144,16 @@ SECTIONS = {
     }),
 }
 
-BOUNDS = {"count": (1, 10000), "hue": (0, 360), "duration": (-1, 86400), "fraction": (0, 1), "scale": (0.5, 8)}
+BOUNDS = {"count": (1, 10000), "hue": (0, 360), "duration": (-1, 86400), "fraction": (0, 1), "scale": (0.5, 8),
+          "recommendations": (0, 6), "age": (0, 36500)}
 
 
 def load_config(source=SOURCE):
     result = {}
     for key in SECTIONS:
         path = source / "config" / f"{key}.json"
+        if key == "article" and not path.exists():
+            path = SOURCE / "config" / "article.json"
         try:
             result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
