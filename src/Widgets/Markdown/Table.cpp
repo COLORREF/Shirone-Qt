@@ -108,7 +108,6 @@ namespace Markdown
     int Table::arrange(int width, const Style &style)
     {
         _style = style;
-        _edges.clear();
         _cells.clear();
         const int columns = _rows.first().toArray().size();
         QList<int> widths(columns, 0);
@@ -117,37 +116,61 @@ namespace Markdown
             const auto cells = _rows[row].toArray();
             for (int col = 0; col < columns; ++col)
             {
-                InlineText text(cells.at(col).toArray(), style, 0, true, row == 0);
+                const auto data = cells.at(col);
+                if (data.isNull())
+                    continue;
+                const auto meta = data.toObject();
+                const auto spans = data.isArray() ? data.toArray() : meta["spans"].toArray();
+                const bool header = meta["header"].toBool(row == 0);
+                const auto align = meta["align"].toString(_align.at(col).toString());
+                const auto alignment = align == "center" ? Qt::AlignHCenter :
+                                       align == "right" ? Qt::AlignRight : Qt::AlignLeft;
+                InlineText text(spans, style, 0, true, header);
                 text.layout(width);
-                widths[col] = qMax(widths[col], text.idealWidth() + Gap * 2);
-                _cells.append({{}, text});
+                const int down = qBound(1, meta["rowspan"].toInt(1), int(_rows.size()) - row);
+                const int across = qBound(1, meta["colspan"].toInt(1), columns - col);
+                _cells.append({{}, text, row, col, down, across,
+                               header, alignment, {}});
             }
         }
+        // 先满足普通单元格的自然尺寸，再把合并格缺少的空间分摊给覆盖的行或列。
+        const auto distribute = [](QList<int> &sizes, int first, int count, int wanted) {
+            for (int i = 0; i < count; ++i)
+                wanted -= sizes[first + i];
+            for (int i = 0; wanted > 0 && i < count; ++i)
+            {
+                int part = wanted / (count - i);
+                sizes[first + i] += part;
+                wanted -= part;
+            }
+        };
+        for (bool merged: {false, true})
+            for (const auto &cell: std::as_const(_cells))
+                if ((cell.columns > 1) == merged)
+                    distribute(widths, cell.column, cell.columns, cell.text.idealWidth() + Gap * 2);
+
         const bool preview = !_scroll;
         fitColumns(widths, width, preview ? qRound(MinColumnRem * style.rem) : 0);
-
-        int y = 0;
-        for (int row = 0; row < _rows.size(); ++row)
+        QList<int> left(columns + 1, 0), heights(_rows.size(), 0);
+        std::partial_sum(widths.cbegin(), widths.cend(), left.begin() + 1);
+        _tableWidth = left.last();
+        for (bool merged: {false, true})
+            for (auto &cell: _cells)
+                if ((cell.rows > 1) == merged)
+                {
+                    const int w = left[cell.column + cell.columns] - left[cell.column];
+                    cell.text.layout(qMax(1, w - 2 * Gap), cell.alignment, preview);
+                    distribute(heights, cell.row, cell.rows, cell.text.height() + 2 * (cell.header ? Medium : Small) + 1);
+                }
+        QList<int> top(heights.size() + 1, 0);
+        std::partial_sum(heights.cbegin(), heights.cend(), top.begin() + 1);
+        for (auto &cell: _cells)
         {
-            const int padding = row ? Small : Medium;
-            int rowHeight = 0, x = 0;
-            for (int col = 0; col < columns; ++col)
-            {
-                auto &cell = _cells[row * columns + col];
-                const auto align = _align.at(col).toString();
-                cell.position = {x + Gap, y + padding};
-                cell.text.layout(widths[col] - Gap * 2,
-                                 align == "center"  ? Qt::AlignHCenter
-                                 : align == "right" ? Qt::AlignRight
-                                                    : Qt::AlignLeft,
-                                 preview);
-                x += widths[col];
-                rowHeight = qMax(rowHeight, cell.text.height());
-            }
-            _tableWidth = x;
-            y += rowHeight + 2 * padding + 1;
-            _edges.append(y);
+            const int x = left[cell.column], y = top[cell.row];
+            cell.bounds = {x, y, left[cell.column + cell.columns] - x, top[cell.row + cell.rows] - y};
+            cell.position = {x + Gap, y + (cell.bounds.height() - cell.text.height()) / 2};
         }
+        const int y = _tableHeight = top.last();
         update();
         if (preview)
             return y;
@@ -178,21 +201,22 @@ namespace Markdown
 
     void Table::paintEvent(QPaintEvent *)
     {
-        if (_edges.isEmpty())
+        if (!_tableHeight)
             return;
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         QPainterPath path;
-        path.addRoundedRect(QRectF(.5, .5, width() - 1, _edges.last() - 1), Radius, Radius);
+        path.addRoundedRect(QRectF(.5, .5, width() - 1, _tableHeight - 1), Radius, Radius);
         p.setClipPath(path);
-        p.fillRect(0, 0, width(), _edges.first(), _style.high);
-        p.setPen(_style.outline);
-        for (auto edge: _edges)
-            p.drawLine(0, edge, width(), edge);
         const QPoint offset(_scroll ? _scroll->value() : 0, 0);
         for (const auto &cell: _cells)
         {
-            p.setPen(cell.position.y() < _edges.first() ? _style.text : _style.muted);
+            const auto rect = cell.bounds.translated(-offset);
+            if (cell.header)
+                p.fillRect(rect, _style.high);
+            p.setPen(_style.outline);
+            p.drawLine(rect.bottomLeft(), rect.bottomRight());
+            p.setPen(cell.header ? _style.text : _style.muted);
             cell.text.paint(p, _style, cell.position - offset);
         }
         p.setClipping(false);

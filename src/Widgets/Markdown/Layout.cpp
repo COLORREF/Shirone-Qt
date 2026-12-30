@@ -273,6 +273,13 @@ namespace Markdown
         {
             const auto &data = node.data;
             const auto type = data["type"].toString();
+            if (type == "anchor")
+            {
+                if (&nodes == &roots)
+                    blockTops.append(qRound(position));
+                anchors.insert(data["id"].toString(), qRound(position));
+                continue;
+            }
             qreal before = Gap, after = Gap;
             if (type == "paragraph" || type == "list")
                 before = after = style.body.gap ? style.body.gap : compact ? Medium : ParagraphGap * style.rem;

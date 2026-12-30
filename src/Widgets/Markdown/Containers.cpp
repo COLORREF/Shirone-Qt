@@ -164,6 +164,11 @@ namespace Markdown
         for (const auto span: node.data["spans"].toArray())
             if (span.toObject()["id"] == id)
                 return true;
+        for (const auto row: node.data["rows"].toArray())
+            for (const auto cell: row.toArray())
+                for (const auto span: cell.isArray() ? cell.toArray() : cell.toObject()["spans"].toArray())
+                    if (span.toObject()["id"] == id)
+                        return true;
         for (int i = 0; i < node.children.size(); ++i)
         {
             auto &child = node.children[i];

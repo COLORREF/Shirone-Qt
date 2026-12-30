@@ -146,6 +146,10 @@ class Article:
                 spans.append(item)
         if _plain(spans).strip():
             yield {"type": "paragraph", "spans": spans}
+        else:
+            for span in spans:
+                if span.get("id"):
+                    yield {"type": "anchor", "id": span["id"]}
 
     def blocks(self, nodes):
         return [block for node in nodes for block in self.block(node)]

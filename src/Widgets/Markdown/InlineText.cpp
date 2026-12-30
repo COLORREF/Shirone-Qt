@@ -149,8 +149,12 @@ namespace Markdown
             if (span["italic"].toBool())
                 f.setItalic(true);
             f.setStrikeOut(span["strike"].toBool());
+            f.setUnderline(span["underline"].toBool());
             QTextCharFormat format;
             format.setFont(f);
+            if (const auto script = span["script"].toString(); !script.isEmpty())
+                format.setVerticalAlignment(script == "sup" ? QTextCharFormat::AlignSuperScript
+                                                            : QTextCharFormat::AlignSubScript);
             auto ink = s.bodyInk();
             if (code || strong)
                 ink = cell ? s.text : s.headingInk();
@@ -228,7 +232,10 @@ namespace Markdown
     {
         for (const auto &span: _spans)
             if (!span.id.isEmpty())
-                anchors.insert(span.id, top + qRound(_text->lineForTextPosition(span.start).y()));
+            {
+                const auto line = _text->lineForTextPosition(span.start);
+                anchors.insert(span.id, top + (line.isValid() ? qRound(line.y()) : 0));
+            }
     }
 
     void InlineText::layout(int width, Qt::Alignment alignment, bool wrapCell)

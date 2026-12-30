@@ -10,7 +10,8 @@ from .directives import audio_span, html_video
 _VOID = set("area base br col embed hr img input link meta param source track wbr".split())
 _SKIP = {"script", "style", "template", "head"}
 _STYLE = {"b": "bold", "strong": "bold", "i": "italic", "em": "italic",
-          "s": "strike", "del": "strike", "code": "code", "kbd": "code"}
+          "s": "strike", "del": "strike", "strike": "strike", "u": "underline", "ins": "underline",
+          "code": "code", "kbd": "code"}
 _HEADINGS = {f"h{i}" for i in range(1, 7)}
 _BLOCKS = _HEADINGS | set("address article aside blockquote details div dl dt dd figure figcaption footer header "
                           "hr li main ol p pre section summary table ul".split())
@@ -66,6 +67,9 @@ class HtmlContent(HTMLParser):
                 yield from self.article.inline([node], **style)
                 continue
             tag, attrs = node.tag, node.attrs
+            anchor = attrs.get("id") or (tag == "a" and attrs.get("name"))
+            if anchor:
+                yield {"text": "", "id": anchor}
             if tag == "br":
                 yield {**style, "text": "\n"}
             elif tag == "img" and attrs.get("src"):
@@ -84,6 +88,8 @@ class HtmlContent(HTMLParser):
                 inner = style
                 if tag in _STYLE:
                     inner = {**style, _STYLE[tag]: True}
+                elif tag in ("sub", "sup"):
+                    inner = {**style, "script": tag}
                 elif tag == "a":
                     inner = {**style, **link_style(attrs, self.article.directory)}
                 elif tag == "mark":
@@ -112,6 +118,8 @@ class HtmlContent(HTMLParser):
 
     def block(self, node):
         tag, attrs, children = node.tag, node.attrs, node.children
+        if tag not in _HEADINGS and attrs.get("id"):
+            yield {"type": "anchor", "id": attrs["id"]}
         if tag in _HEADINGS:
             spans = self.article.text_spans(self.inline(children, {}))
             yield {"type": "heading", "level": int(tag[1]), "spans": spans,
@@ -135,17 +143,52 @@ class HtmlContent(HTMLParser):
         elif tag == "table":
             for caption in _elements(children, "caption"):
                 yield from self.blocks(caption.children)
-            rows = []
-            for group in _elements(children, "tr", "thead", "tbody", "tfoot"):
-                for row in [group] if group.tag == "tr" else _elements(group.children, "tr"):
-                    rows.append([self.article.text_spans(self.inline(cell.children, {}))
-                                 for cell in _elements(row.children, "td", "th")])
-            columns = max(map(len, rows), default=0)
-            if columns:
-                yield {"type": "table", "align": ["left"] * columns,
-                       "rows": [row + [[]] * (columns - len(row)) for row in rows]}
+            groups = []
+            for element in _elements(children, "tr", "thead", "tbody", "tfoot"):
+                if element.tag == "tr":
+                    if not groups or groups[-1][0] != "tr":
+                        groups.append(("tr", []))
+                    groups[-1][1].append(element)
+                else:
+                    groups.append((element.tag, list(_elements(element.children, "tr"))))
+            rows = [row for _, group in groups for row in self.table_rows(group)]
+            width = max(map(len, rows), default=0)
+            if width:
+                yield {"type": "table", "align": ["left"] * width,
+                       "rows": [row + [None] * (width - len(row)) for row in rows]}
         else:
             yield from self.blocks(children)
+
+    def table_rows(self, group):
+        """合并格只在左上角保存内容，其余位置留空。rowspan=0 延伸到当前行组末尾。"""
+        occupied = []
+        for index, tr in enumerate(group):
+            row, col = [], 0
+            for cell in _elements(tr.children, "td", "th"):
+                while col < len(occupied) and occupied[col] > index:
+                    col += 1
+                across = _span(cell.attrs.get("colspan"), 1, 1000)
+                down = _span(cell.attrs.get("rowspan"), 0, len(group) - index) or len(group) - index
+                align = (cell.attrs.get("align") or tr.attrs.get("align") or "").lower()
+                css = re.search(r"(?:^|;)\s*text-align:\s*(left|right|center)\b", cell.attrs.get("style") or "", re.I)
+                if css:
+                    align = css[1].lower()
+                spans = self.article.text_spans(self.inline(cell.children, {}))
+                for anchor in (cell.attrs.get("id"), tr.attrs.get("id") if not row else None):
+                    if anchor:
+                        spans.insert(0, {"text": "", "id": anchor})
+                row.extend([None] * (col - len(row)))
+                row.append({"spans": spans, "header": cell.tag == "th", "align": align,
+                            "rowspan": down, "colspan": across})
+                occupied[col:col + across] = [index + down] * across
+                col += across
+            yield row + [None] * (len(occupied) - len(row))
+
+
+def _span(value, minimum, maximum):
+    if not value or not re.fullmatch(r"\d{1,5}", value):
+        return 1
+    return min(maximum, max(minimum, int(value)))
 
 
 def _elements(children, *tags):

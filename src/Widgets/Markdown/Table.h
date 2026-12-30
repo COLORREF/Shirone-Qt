@@ -36,11 +36,15 @@ namespace Markdown
         {
             QPoint position;
             InlineText text;
+            int row, column, rows, columns;
+            bool header;
+            Qt::Alignment alignment;
+            QRect bounds;
         };
         const InlineText::Span *hit(QPoint position) const;
         QJsonArray _rows, _align;
         QList<Cell> _cells;
-        QList<int> _edges;
+        int _tableHeight = 0;
         Style _style;
         QScrollBar *_scroll = nullptr;
         QAbstractButton *_expand = nullptr;
