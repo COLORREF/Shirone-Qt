@@ -166,7 +166,7 @@ def _summary_spans(spans):
             hidden = True
         else:
             hidden = False
-            if not span.get("note") and not span.get("formula"):
+            if not span.get("note") and not span.get("formula") and not span.get("pre"):
                 parts.append(span.get("text", ""))
     return "".join(parts)
 

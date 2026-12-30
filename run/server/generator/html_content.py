@@ -183,14 +183,20 @@ class HtmlContent(HTMLParser):
             yield from self.blocks(children)
 
     def cell_spans(self, children):
-        """单元格复用行内排版，块之间保留换行，预格式文本保留空格。"""
-        spans = []
-
-        for row in _cell_lines(self.blocks(children)):
-            if spans and not spans[-1].get("id") and not row[0].get("id"):
-                spans.append({"text": "\n"})
-            spans.extend(self.article.text_spans(row))
-        return spans
+        """保留平铺文本供摘要与锚点使用，将块边界与行内换行区分开。"""
+        spans, anchors = [], []
+        for row, layout in _cell_lines(self.blocks(children)):
+            if layout is None:
+                anchors.extend(row)
+                continue
+            if spans:
+                spans.append({"text": "\n", "blockBreak": True})
+            line = self.article.text_spans(row)
+            line[0].update(layout)
+            spans.extend(anchors)
+            anchors.clear()
+            spans.extend(line)
+        return spans + anchors
 
     def table_rows(self, group):
         """合并格只在左上角保存内容，其余位置留空。rowspan=0 延伸到当前行组末尾。"""
@@ -218,22 +224,29 @@ class HtmlContent(HTMLParser):
             yield row + [None] * (len(occupied) - len(row))
 
 
-def _cell_lines(blocks):
+def _cell_lines(blocks, depth=0):
+    layout = {"listDepth": depth} if depth else {}
     for block in blocks:
         kind = block["type"]
         if kind == "anchor":
-            yield [{"text": "", "id": block["id"]}]
+            yield [{"text": "", "id": block["id"]}], None
         elif kind == "code":
-            yield [{"text": block["code"].removesuffix("\n"), "code": True}]
+            yield [{"text": block["code"].removesuffix("\n"), "pre": True}], layout
         elif kind == "list":
-            for item in block["items"]:
-                yield from _cell_lines(item["blocks"])
+            for number, item in enumerate(block["items"], block["start"]):
+                marker = {"number": number} if block["ordered"] else {"bullet": True}
+                for row, child in _cell_lines(item["blocks"], depth + 1):
+                    # 嵌套列表有自己的标记，锚点与同一项的后续段落不占用编号。
+                    if marker and child and child["listDepth"] == depth + 1:
+                        child = {**child, **marker}
+                        marker = None
+                    yield row, child
         elif block.get("spans"):
-            yield block["spans"]
+            yield block["spans"], layout
         elif "blocks" in block:
-            yield from _cell_lines(block["blocks"])
+            yield from _cell_lines(block["blocks"], depth)
         elif kind in ("image", "video", "equation"):
-            yield [block]
+            yield [block], layout
 
 
 def _span(value, minimum, maximum):
