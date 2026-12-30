@@ -1,5 +1,6 @@
 #include "ArticlePage.h"
 #include "ArticleHeader.h"
+#include "ArticleEnd.h"
 #include "ArticleAudio.h"
 #include "ArticleVideo.h"
 #include "ArticleToc.h"
@@ -98,15 +99,18 @@ ArticlePage::ArticlePage(const Home::HomeData &data, QWidget *, QWidget *parent)
     _card(new ShironeCard(this)),
     _header(new ArticleHeader(_card)),
     _toc(new ArticleToc(this)),
+    _options(data.article),
+    _author(data.profile.name),
+    _avatar(data.profile.avatarUrl),
+    _site(data.topBar.title),
+    _outer(new QVBoxLayout(this)),
     _body(new QVBoxLayout(_card))
 {
     for (const auto &post: data.posts)
         _posts.insert(post.id, post);
-    auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-    outer->setSpacing(UiMetrics::Gap);
-    outer->addWidget(_card);
-    outer->addStretch();
+    _outer->setContentsMargins(0, 0, 0, 0);
+    _outer->addWidget(_card);
+    _outer->addStretch();
     _card->setBorderVisible(false);
     _body->setSizeConstraints(QLayout::SetDefaultConstraint, QLayout::SetFixedSize);
     _body->setSpacing(0);
@@ -134,8 +138,15 @@ void ArticlePage::refreshStyle()
     using namespace UiMetrics::Article;
     const int rem = _metrics.rootFontSize();
     const int side = qRound((_metrics.compact ? CompactPaddingRem : PaddingRem) * rem);
-    _body->setContentsMargins(side, qRound(1.5 * rem), side, qRound(2.5 * rem));
+    _outer->setSpacing(rem);
+    _outer->setContentsMargins(0, 0, 0, rem);
+    _body->setContentsMargins(side, qRound(1.5 * rem), side, rem);
     _header->setRem(rem);
+    if (_details)
+    {
+        _details->applyLayout(_metrics);
+        _navigation->applyLayout(_metrics);
+    }
     if (_view)
         _view->setStyle(markdownStyle(_metrics));
 }
@@ -165,6 +176,18 @@ void ArticlePage::commitContent()
 {
     _current = _posts.value(_target);
     _header->setPost(_current);
+    delete _details;
+    delete _navigation;
+    const ArticleEnd::Context context{_current, _options, _author, _avatar, _site, articleUrl()};
+    _details = ArticleEnd::details(_card, context, _posts);
+    _navigation = ArticleEnd::navigation(this, context, _posts);
+    _body->addWidget(_details);
+    _outer->insertWidget(1, _navigation);
+    for (auto *section: {_details, _navigation})
+    {
+        section->applyLayout(_metrics);
+        connect(section, &ArticleEnd::Section::linkRequested, this, &ArticlePage::linkRequested, Qt::QueuedConnection);
+    }
     loadBody();
 }
 
@@ -188,7 +211,7 @@ void ArticlePage::loadBody()
     delete _view;
     _imageRequests.clear();
     _view = new Markdown::View(_card);
-    _body->addWidget(_view);
+    _body->insertWidget(1, _view);
     bindArticleAudio(_view);
     bindArticleVideo(_view);
     _view->setStyle(markdownStyle(_metrics));
@@ -276,7 +299,7 @@ void ArticlePage::scrollToAnchor(const QString &anchor)
     }
 }
 
-void ArticlePage::copyLink(const QString &anchor) const
+QUrl ArticlePage::articleUrl(const QString &anchor) const
 {
     auto url = AppResources::instance().resourceUrl(QUrl("."));
     QUrlQuery query;
@@ -284,7 +307,12 @@ void ArticlePage::copyLink(const QString &anchor) const
     url.setQuery(query);
     if (!anchor.isEmpty())
         url.setFragment(anchor, QUrl::DecodedMode);
-    QApplication::clipboard()->setText(url.toString(QUrl::FullyEncoded));
+    return url;
+}
+
+void ArticlePage::copyLink(const QString &anchor) const
+{
+    QApplication::clipboard()->setText(articleUrl(anchor).toString(QUrl::FullyEncoded));
 }
 
 void ArticlePage::openLink(const QString &href)

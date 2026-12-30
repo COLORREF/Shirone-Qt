@@ -5,7 +5,7 @@ if (SHIRONE_EMSDK)
     set(ENV{EMSDK} "${SHIRONE_EMSDK}")
 endif ()
 
-project(Shirone-Qt VERSION 0.1 LANGUAGES CXX)                            # 项目名称、版本、语言
+project(Shirone-Qt VERSION 0.1 LANGUAGES C CXX)                          # 项目名称、版本、语言
 
 set(CMAKE_AUTOUIC ON)                                                   # 自动编译 .ui 文件
 set(CMAKE_AUTOMOC ON)                                                   # 自动调用 moc 处理 Q_OBJECT 宏
@@ -53,8 +53,13 @@ function(shirone_add_application)
 
     qt_add_executable(Shirone-Qt
             MANUAL_FINALIZATION
+            "${PROJECT_SOURCE_DIR}/third_party/qrcodegen/qrcodegen.c"
             ${PROJECT_SOURCES}
     )
+    target_include_directories(Shirone-Qt PRIVATE "${PROJECT_SOURCE_DIR}/third_party/qrcodegen")
+    if (WIN32 AND MSVC)
+        target_link_libraries(Shirone-Qt PRIVATE windowsapp)
+    endif ()
     target_include_directories(Shirone-Qt PRIVATE "${PROJECT_SOURCE_DIR}/src")
     set_target_properties(Shirone-Qt PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"

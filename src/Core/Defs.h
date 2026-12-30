@@ -346,6 +346,15 @@ namespace UiMetrics
         Yaml,
         Svg,
         RepoLicense,
+        ShareOutline,
+        Share,
+        ShareImage,
+        Hub,
+        ExploreOutline,
+        History,
+        Download,
+        Refresh,
+        CreativeCommons,
         Count // 校验图标路径数量
     };
 
@@ -488,6 +497,15 @@ namespace UiMetrics
         "SimpleIcons/yaml",
         "SimpleIcons/svg",
         "Octicons/law",
+        "MaterialSymbols/share-outline-rounded",
+        "MaterialSymbols/share-rounded",
+        "MaterialSymbols/image-outline-rounded",
+        "MaterialSymbols/hub-outline-rounded",
+        "MaterialSymbols/explore-outline-rounded",
+        "MaterialSymbols/history-rounded",
+        "MaterialSymbols/download-rounded",
+        "MaterialSymbols/refresh-rounded",
+        "FontAwesomeBrands/creative-commons",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 

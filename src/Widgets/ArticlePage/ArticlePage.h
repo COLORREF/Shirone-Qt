@@ -9,6 +9,10 @@ class ArticleHeader;
 class ArticleToc;
 class ShironeCard;
 class QVBoxLayout;
+namespace ArticleEnd
+{
+    class Section;
+}
 namespace Markdown
 {
     class View;
@@ -51,6 +55,7 @@ private:
     QList<Item> transitionItems() const override;
     void refreshStyle();
     void loadBody();
+    QUrl articleUrl(const QString &anchor = {}) const;
     void openLink(const QString &href);
     void copyLink(const QString &anchor = {}) const;
     void scrollToAnchor(const QString &anchor);
@@ -65,6 +70,10 @@ private:
     ShironeCard *_card;
     ArticleHeader *_header;
     ArticleToc *_toc;
+    Home::ArticleOptions _options;
+    QString _author, _avatar, _site;
+    ArticleEnd::Section *_details = nullptr, *_navigation = nullptr;
+    QVBoxLayout *_outer;
     QVBoxLayout *_body;
     Markdown::View *_view = nullptr;
 };

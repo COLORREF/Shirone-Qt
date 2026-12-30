@@ -16,6 +16,7 @@
 #include <QStringList>
 #include <QUrl>
 #include <QVector>
+#include <optional>
 
 namespace Home
 {
@@ -24,6 +25,26 @@ namespace Home
         QString id;
         QString name;
         int count = 0;
+    };
+
+    struct License
+    {
+        bool enabled = true;
+        QString name, url, author, authorUrl, source;
+    };
+
+    struct ArticleOptions
+    {
+        License license;
+        bool share = true;
+        bool includeCover = true;
+        int minimumAgeDays = 90; // -1 表示关闭
+    };
+
+    struct ReadingLinks
+    {
+        QString previous, next;
+        QStringList related, random;
     };
 
     struct PostSummary
@@ -41,6 +62,8 @@ namespace Home
         bool encrypted = false;
         QString coverUrl; // 空表示无封面
         QString bodyUrl; // 公开正文按需下载，不参与启动配置加载
+        ReadingLinks reading;
+        std::optional<License> license;
     };
 
     struct ArchiveGroup
@@ -200,6 +223,7 @@ namespace Home
         DisplayOptions display;
         QString themeMode = "system";
         PostList postList;
+        ArticleOptions article;
         Sidebar sidebar;
         Profile profile;
         Announcement announcement;

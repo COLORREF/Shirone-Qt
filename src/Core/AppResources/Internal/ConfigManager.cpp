@@ -67,6 +67,15 @@ namespace
                 list.wordCount = o["show_word_count"].toBool(true);
                 list.description = o["show_description"].toBool(true);
                 list.tags = o["show_tags"].toBool(true);
+                const auto article = o["article"].toObject();
+                auto &options = data->article;
+                options.license.enabled = article["license_enabled"].toBool(false);
+                options.license.name = article["license_name"].toString();
+                options.license.url = article["license_url"].toString();
+                options.share = article["share"].toBool(true);
+                options.includeCover = article["include_cover"].toBool(true);
+                options.minimumAgeDays = article["last_updated"].toBool(true)
+                                             ? article["minimum_age_days"].toInt(90) : -1;
                 break;
             }
             case ConfigId::sidebar: {
@@ -230,6 +239,15 @@ namespace
                     p.encrypted = t["encrypted"].toBool();
                     p.coverUrl = t["cover_url"].toString();
                     p.bodyUrl = t["body_url"].toString();
+                    const auto links = t["reading"].toObject();
+                    p.reading = {links["prev"].toString(), links["next"].toString(),
+                                 links["related"].toVariant().toStringList(), links["random"].toVariant().toStringList()};
+                    if (t["license"].isObject())
+                    {
+                        const auto l = t["license"].toObject();
+                        p.license = Home::License{l["enabled"].toBool(), l["name"].toString(), l["url"].toString(),
+                                                  l["author"].toString(), l["author_url"].toString(), l["source"].toString()};
+                    }
                     data->posts.append(p);
                 }
                 break;

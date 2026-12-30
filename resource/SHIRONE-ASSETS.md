@@ -1,5 +1,7 @@
 # Shirone 资源映射
 
+- 文章页尾使用参考项目 `15242f73` 的 Iconify 依赖。版权水印 `creative-commons` 取自 `@iconify-json/fa7-brands` 1.2.4（Fonticons, Inc.，CC BY 4.0）。分享、图片、推荐、历史、下载和重试图标取自 `@iconify-json/material-symbols` 1.2.102（Apache-2.0）。图形保留原始路径，颜色随 Qt 主题变化。
+
 - MDX 加载指示器的[形状数据](../src/Widgets/Markdown/Mdx/LoadingShapes.h)来自 Shirone `15242f73` 的 `src/components/atoms/feedback/loadingShapes.ts`。保留上游通过 `androidx.graphics.shapes` 匹配的三次贝塞尔曲线坐标，Qt 在本地完成形状插值。按钮、开关与复选框复用资源文件中的勾选和关闭图标。
 
 - `icons/FontAwesomeBrands/{x-twitter,steam,github}.svg`：从参考环境
