@@ -5,7 +5,7 @@ import re
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_block import StateBlock
-from markdown_it.rules_inline import StateInline
+from markdown_it.rules_inline import StateInline, emphasis, strikethrough
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.gfm import gfm_plugin
 
@@ -19,8 +19,24 @@ _CONTAINER = re.compile(r"^\s*([a-zA-Z][\w-]*)(?=[\s#{\[]|$)")
 _MARKER = re.compile(r"==([^\n]+?)==(?:\{\.(primary|secondary|tertiary|error|tip)})?")
 _DEFINITION = re.compile(r'(?:\*\[([\w.+-]+)]|\[\+([^]\s"{}=]+)]):[ \t]*(.*)')
 _FIELD_TAG = re.compile(r"@(name|type|default|required|optional|deprecated|description)(?:\s+(.+))?", re.I)
-_INCLUDE = re.compile(r"<!--\s*@include:\s*(?:src/content/)?snippets/([^#{}]+\.md)"
-                      r"(?:#([\w-]+)|\{(\d{0,8})-(\d{0,8})})?\s*-->")
+_CJK_PUNCT = re.compile(r"[、。〈-】〔-〟！-／：-＠［-｀｛-～“”‘’…—·]")
+
+
+def _cjk_delimiters(tokenize):
+    """保留原生的嵌套、转义与配对规则，仅放宽全角标点一侧的定界条件。"""
+    def rule(state, silent):
+        pos, count = state.pos, len(state.delimiters)
+        if not tokenize(state, silent):
+            return False
+        left = state.src[pos - 1] if pos else " "
+        right = state.src[state.pos] if state.pos < state.posMax else " "
+        for marker in state.delimiters[count:]:
+            if _CJK_PUNCT.fullmatch(right):
+                marker.open = True
+            if _CJK_PUNCT.fullmatch(left):
+                marker.close = True
+        return True
+    return rule
 
 
 def _definition(state: StateBlock, start: int, end: int, silent: bool) -> bool:
@@ -85,29 +101,11 @@ def make_parser():
     md.block.ruler.before("reference", "notes", _definition, {"alt": ["paragraph"]})
     md.block.ruler.before("html_block", "mdx", component_rule, {"alt": ["paragraph"]})
     md.block.ruler.before("paragraph", "embed", embed_rule, {"alt": ["paragraph"]})
+    md.inline.ruler.at("emphasis", _cjk_delimiters(emphasis.tokenize))
+    md.inline.ruler.at("strikethrough", _cjk_delimiters(strikethrough.tokenize))
     md.inline.ruler.before("emphasis", "directive", directive)
     md.inline.ruler.before("emphasis", "highlight", _emphasis)
     return md
-
-
-def snippet(comment, directory):
-    """只允许包含 snippets 下的 Markdown，不从文章、配置或任意本地路径导入。"""
-    match = _INCLUDE.fullmatch(comment.strip())
-    if not match:
-        return ""
-    name, region, first, last = match.groups()
-    path = (directory / name).resolve()
-    if not path.is_relative_to(directory.resolve()) or not path.is_file():
-        raise ValueError(f"无效的 Markdown 片段路径: {name}")
-    text = path.read_text(encoding="utf-8-sig")
-    if region:
-        markers = rf"<!--\s*#region\s+{region}\s*-->(.*?)<!--\s*#endregion(?:\s+{region})?\s*-->"
-        block = re.search(markers, text, re.DOTALL)
-        if not block:
-            raise ValueError(f"{name}: 找不到片段 {region}")
-        return block[1]
-    lines = text.splitlines(keepends=True)
-    return "".join(lines[int(first or 1) - 1:int(last or len(lines))])
 
 
 def _field(spec, nodes, render):

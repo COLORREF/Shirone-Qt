@@ -10,7 +10,8 @@ from .html_content import HtmlContent
 from .mdx import Mdx
 from .code_blocks import code_block
 from .trees import code_tree, terminal_tree
-from .markdown_extensions import container, make_parser, snippet
+from .includes import expand_includes
+from .markdown_extensions import container, make_parser
 
 _PARSER = make_parser()
 _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
@@ -30,6 +31,8 @@ class Article:
         self.headings = set()
 
     def parse(self, body, *, mdx=False):
+        if self.snippets and "@include:" in body:
+            body = expand_includes(body, self.snippets, self.directory)
         # 子文章（如富文本注解）复用外层声明，不再剥离正文里的示例代码。
         if mdx is True:
             mdx = Mdx(body, self.directory)
@@ -208,10 +211,4 @@ class Article:
                                               "href": f"#fnref-{index}-{ref}", "tooltip": f"返回引用 {ref}"})
                 yield from body
         elif kind == "html_block":
-            if self.snippets and (text := snippet(node.content, self.snippets)):
-                # 片段不再递归包含文件，但标题仍需与当前文章共享锚点。
-                child = Article(self.image, None, self.directory, tree_root=self.tree_root)
-                child.headings = self.headings
-                yield from child.parse(text)["blocks"]
-            else:
-                yield from HtmlContent(self).parse(node.content)
+            yield from HtmlContent(self).parse(node.content)
