@@ -257,8 +257,11 @@ def container(node, article):
     source = attrs.get("title") or spec.split("{", 1)[0].strip().removeprefix("[").removesuffix("]")
     title = visible_text(source)
     if kind == "grid":
-        if blocks and all(block["type"] == "image" for block in blocks):
-            return [_grid(attrs, blocks)]
+        images = [item for block in blocks
+                  for item in (block["spans"] if block["type"] == "paragraph" else [block])
+                  if item.get("type") == "image" and not item.get("spoiler")]
+        if images:
+            return [_grid(attrs, images)]
     elif kind in ("steps", "collapse"):
         if len(blocks) == 1 and blocks[0]["type"] == "list":
             if kind == "steps" and blocks[0]["ordered"]:

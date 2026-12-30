@@ -76,14 +76,18 @@ class Article:
         return slug
 
     def picture(self, attrs, alt):
-        percent = 0
-        for match in _WIDTH.finditer(alt):
+        width = attrs.get("width") or ""
+        percent = int(width[:-1]) if re.fullmatch(r"(?:[1-9]\d?|100)%", width) else 0
+        enhance = "data-no-enhance" not in attrs
+        for match in _WIDTH.finditer(alt) if enhance else ():
             if 1 <= int(match[1]) <= 100:
                 percent = int(match[1])
                 alt = " ".join((alt[:match.start()] + alt[match.end():]).split())
                 break
         image = {"type": "image", **self.image(attrs["src"]), "alt": alt,
                  "title": attrs.get("title") or "", "percent": percent}
+        if not enhance and image["title"]:
+            image["tooltip"], image["title"] = image["title"], ""
         for dimension in ("width", "height"):
             value = attrs.get(dimension) or ""
             if re.fullmatch(r"[1-9]\d{0,4}", value):
@@ -119,7 +123,7 @@ class Article:
             elif kind == "code_inline":
                 yield {**style, "text": node.content, "code": True}
             elif kind in ("softbreak", "hardbreak"):
-                yield {**style, "text": " " if kind == "softbreak" else "\n"}
+                yield {**style, "break": True, "text": " " if kind == "softbreak" else "\n"}
             elif node.content:
                 text = self.mdx.text(node.content) if self.mdx and not style.get("code") else node.content
                 if not self.note_pattern or "href" in style or style.get("code"):
@@ -142,34 +146,58 @@ class Article:
 
     @staticmethod
     def text_spans(items):
-        return [{"text": item.get("alt") or item["title"], **link_style(item)}
-                if item.get("type") == "video" else item for item in items]
+        spans = []
+        for item in items:
+            item.pop("break", None)
+            if item.get("type") == "video":
+                item = {"text": item.get("alt") or item["title"], **link_style(item)}
+            spans.append(item)
+        return spans
 
     def paragraph(self, inline):
         yield from self.paragraph_items(self.inline(inline.children))
 
     @staticmethod
     def paragraph_items(items):
-        # 纯图片段落仍进入画廊和 grid，图文混排交给行内排版器。视频始终独立占块。
-        def paragraph(spans):
-            if any(s.get("text", "").strip() or s.get("spoiler") for s in spans):
-                yield {"type": "paragraph", "spans": spans}
+        # 软换行合并为空格之前，先识别独行图片。同一行的多张图片仍按行内对象排版。
+        spans, line = [], []
+        separator = None
+
+        def flush_line():
+            images = [s for s in line if s.get("type") == "image"]
+            text = any(s.get("text", "").strip() or s.get("spoiler") for s in line)
+            if text or len(images) > 1:
+                if spans and separator:
+                    spans.append(separator)
+                spans.extend(line)
                 return
-            for span in spans:
+            if spans:
+                yield {"type": "paragraph", "spans": spans.copy()}
+                spans.clear()
+            for span in line:
                 if span.get("type") == "image":
                     yield span
                 elif span.get("id"):
                     yield {"type": "anchor", "id": span["id"]}
 
-        spans = []
         for item in items:
-            if item.get("type") == "video":
-                yield from paragraph(spans)
-                spans = []
+            if item.pop("break", False):
+                yield from flush_line()
+                line.clear()
+                separator = item
+            elif item.get("type") == "video":
+                yield from flush_line()
+                line.clear()
+                if spans:
+                    yield {"type": "paragraph", "spans": spans}
+                    spans = []
                 yield item
+                separator = None
             else:
-                spans.append(item)
-        yield from paragraph(spans)
+                line.append(item)
+        yield from flush_line()
+        if spans:
+            yield {"type": "paragraph", "spans": spans}
 
     def blocks(self, nodes):
         if any(node.type == "html_block" for node in nodes):

@@ -35,6 +35,8 @@ class HtmlContent(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         node = Element(tag, dict(attrs))
+        if self.stack[-1].tag == "figure" or "data-no-enhance" in self.stack[-1].attrs:
+            node.attrs["data-no-enhance"] = ""
         if tag not in _SKIP:
             self.stack[-1].children.append(node)
         if tag not in _VOID:
@@ -107,12 +109,20 @@ class HtmlContent(HTMLParser):
         for node in nodes:
             if node.type == "html_block":
                 self.feed(node.content)
-            else:
+                if len(self.stack) == 1:
+                    yield from self.flush_blocks()
+            elif len(self.stack) > 1:
                 self.stack[-1].children.append(node)
+            else:
+                yield from self.article.block(node)
         self.close()
+        yield from self.flush_blocks()
+
+    def flush_blocks(self):
         if self.article.mdx:
             _collapse_expressions(self.root)
         yield from self.blocks(self.root.children)
+        self.root.children.clear()
 
     def blocks(self, children):
         pending = []
