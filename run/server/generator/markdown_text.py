@@ -156,10 +156,58 @@ def visible_text(markdown: str) -> str:
     return " ".join(strip_markup(markdown).split())
 
 
-def summary_from_markdown(markdown: str, limit: int = 160) -> str:
-    """从正文派生摘要：清洗后可见文本的前 ``limit`` 个字符。"""
+def _summary_spans(spans):
+    parts = []
+    hidden = False
+    for span in spans:
+        if span.get("spoiler"):
+            if not hidden:
+                parts.append("…")
+            hidden = True
+        else:
+            hidden = False
+            if not span.get("note") and not span.get("formula"):
+                parts.append(span.get("text", ""))
+    return "".join(parts)
 
-    return visible_text(markdown)[:limit]
+
+def _summary_lines(blocks):
+    """仅遍历初次打开正文时展示的段落，跳过代码、弹窗和收起的面板。"""
+    for block in blocks:
+        kind = block["type"]
+        if kind in ("paragraph", "heading", "admonition"):
+            yield _summary_spans(block.get("spans", []))
+        if kind == "admonition" and block["kind"] == "details" and not block.get("open"):
+            continue
+        if kind == "tabs":
+            items = block["items"]
+            active = next((item for item in items if item["open"]), items[0])
+            yield from _summary_lines(active["blocks"])
+        elif kind == "list":
+            for item in block["items"]:
+                yield from _summary_lines(item["blocks"])
+        elif kind == "collapse":
+            yield from _summary_lines(block["items"])
+        elif kind == "table":
+            for row in block["rows"]:
+                for cell in row:
+                    if cell:
+                        yield _summary_spans(cell if isinstance(cell, list) else cell["spans"])
+        elif "blocks" in block:
+            yield from _summary_lines(block["blocks"])
+
+
+def summary_from_blocks(blocks, limit: int = 160) -> str:
+    text = _URL.sub(" ", " ".join(_summary_lines(blocks)))
+    return " ".join(text.split())[:limit]
+
+
+def summary_from_markdown(markdown: str, limit: int = 160) -> str:
+    """独立预览使用与发布相同的正文解析，发布时直接复用已有块树。"""
+    from .article import Article
+
+    article = Article(lambda url: {"url": url}, None).parse(markdown)
+    return summary_from_blocks(article["blocks"], limit)
 
 
 def is_cjk(char: str) -> bool:

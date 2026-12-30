@@ -24,7 +24,8 @@ from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
-from .markdown_text import count_words, summary_from_markdown
+from .includes import expand_includes
+from .markdown_text import count_words, summary_from_blocks
 
 
 def read_post(path):
@@ -169,8 +170,7 @@ def prepare(source: Path, output: Path, config, now=None):
         tags = sorted({unicodedata.normalize("NFC", str(tag).strip()) for tag in (meta.get("tags") or []) if str(tag).strip()})
         encrypted = bool(meta.get("encrypted") or str(meta.get("password") or "").strip())
         hidden_body = encrypted and meta.get("hideHomeContent", False)
-        description = ("该文章内容已加密，请输入密码后查看。" if hidden_body else
-                       meta.get("description") or ("" if encrypted else summary_from_markdown(body, 160)))
+        description = "该文章内容已加密，请输入密码后查看。" if hidden_body else meta.get("description") or ""
         updated = meta.get("updatedAt", meta.get("updated"))
         body_url = None
         cover = meta.get("image") or meta.get("cover")
@@ -184,8 +184,13 @@ def prepare(source: Path, output: Path, config, now=None):
 
         cover_url = resolve(cover)["url"] or None if cover and not hidden_body else None
         if not encrypted:
-            parser = Article(resolve, source / "snippets", relative.parent.as_posix(), tree_root=source / "code-trees")
+            directory = relative.parent.as_posix()
+            if "@include:" in body:
+                body = expand_includes(body, source / "snippets", directory)
+            parser = Article(resolve, None, directory, tree_root=source / "code-trees")
             article = parser.parse(body, mdx=path.suffix.lower() == ".mdx")
+            if not description:
+                description = summary_from_blocks(article["blocks"])
             if cover_url:
                 article["cover"] = {**resolve(cover), "alt": str(meta["title"])}
             name = "articles/" + identifier("post", post_id)
