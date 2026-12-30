@@ -44,6 +44,8 @@ namespace Markdown
         const InlineText::Span *hit(QPoint position) const;
         QJsonArray _rows, _align;
         QList<Cell> _cells;
+        QList<InlineItems> _items;
+        void placeItems();
         int _tableHeight = 0;
         Style _style;
         QScrollBar *_scroll = nullptr;

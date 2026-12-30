@@ -25,7 +25,7 @@
 {"type":"code","language":"","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"> [!NOTE]","fg":["#24292e","#e1e4e8"]}]},{"spans":[{"text":"> The GitHub syntax is also supported.","fg":["#24292e","#e1e4e8"]}]},{"spans":[]},{"spans":[{"text":"> [!TIP]","fg":["#24292e","#e1e4e8"]}]},{"spans":[{"text":"> The GitHub syntax is also supported.","fg":["#24292e","#e1e4e8"]}]}]},
 {"type":"heading","level":3,"id":"spoiler","spans":[{"text":"Spoiler"}]},
 {"type":"paragraph","spans":[{"text":"You can add spoilers to your text. The text also supports "},{"bold":true,"text":"Markdown"},{"text":" syntax."}]},
-{"type":"paragraph","spans":[{"text":"The content "},{"spoiler":true,"text":"is hidden "},{"spoiler":true,"bold":true,"text":"ayyy"},{"text":"!"}]},
+{"type":"paragraph","spans":[{"text":"The content "},{"spoiler":true,"spoilerId":1,"text":"is hidden "},{"spoiler":true,"spoilerId":1,"bold":true,"text":"ayyy"},{"text":"!"}]},
 {"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"The content :spoiler[is hidden ","fg":["#24292E","#E1E4E8"]},{"text":"**ayyy**","fg":["#24292E","#E1E4E8"],"bold":true},{"text":"]!","fg":["#24292E","#E1E4E8"]}]}]},
 {"type":"heading","level":2,"id":"image-widths-and-captions","spans":[{"text":"Image Widths and Captions"}]},
 {"type":"paragraph","spans":[{"text":"A standalone image accepts an optional "},{"text":"w-N%","code":true},{"text":" width token in its alt text and a Markdown title rendered as a centered caption below the image:"}]},

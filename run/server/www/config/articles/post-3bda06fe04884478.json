@@ -1,8 +1,8 @@
 {"blocks":[
 {"type":"paragraph","spans":[{"text":"Spoilers conceal a short answer or plot detail without removing it from the document. Hover, focus, or activate the native control to reveal the content."}]},
 {"type":"heading","level":2,"id":"inline-details","spans":[{"text":"Inline details"}]},
-{"type":"paragraph","spans":[{"text":"The answer is "},{"spoiler":true,"bold":true,"text":"42"},{"text":", and this sentence remains ordinary Markdown around it."}]},
-{"type":"paragraph","spans":[{"text":"Spoilers can include "},{"text":"inline code","code":true},{"text":" and "},{"spoiler":true,"text":"a longer detail with "},{"spoiler":true,"bold":true,"text":"emphasis"},{"text":"."}]},
+{"type":"paragraph","spans":[{"text":"The answer is "},{"spoiler":true,"spoilerId":1,"bold":true,"text":"42"},{"text":", and this sentence remains ordinary Markdown around it."}]},
+{"type":"paragraph","spans":[{"text":"Spoilers can include "},{"text":"inline code","code":true},{"text":" and "},{"spoiler":true,"spoilerId":2,"text":"a longer detail with "},{"spoiler":true,"spoilerId":2,"bold":true,"text":"emphasis"},{"text":"."}]},
 {"type":"heading","level":2,"id":"author-syntax","spans":[{"text":"Author syntax"}]},
 {"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":"The answer is :spoiler[","fg":["#24292E","#E1E4E8"]},{"text":"42","fg":["#032F62","#DBEDFF"],"underline":true},{"text":"].","fg":["#24292E","#E1E4E8"]}]}]},
 {"type":"paragraph","spans":[{"text":"The generated HTML uses a native button with an "},{"text":"aria-expanded","code":true},{"text":" state. Without JavaScript, hover and focus still reveal the text; the optional runtime adds click and keyboard toggling."}]}

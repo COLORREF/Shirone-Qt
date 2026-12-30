@@ -88,6 +88,8 @@ class HtmlContent(HTMLParser):
                 inner = style
                 if tag in _STYLE:
                     inner = {**style, _STYLE[tag]: True}
+                elif tag == "abbr" and attrs.get("title"):
+                    inner = {**style, "abbr": True, "tooltip": attrs["title"]}
                 elif tag in ("sub", "sup"):
                     inner = {**style, "script": tag}
                 elif tag == "a":

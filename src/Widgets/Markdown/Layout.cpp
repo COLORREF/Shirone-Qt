@@ -1,4 +1,5 @@
 #include "Layout.h"
+#include "InlineButton.h"
 #include "MediaControls.h"
 #include "NotePopup.h"
 #include <QTimer>
@@ -29,9 +30,12 @@ namespace Markdown
             Node node;
             node.data = value.toObject();
             const auto type = node.data["type"].toString();
-            for (const auto valueSpan: node.data["spans"].toArray())
+            const auto spans = node.data["spans"].toArray();
+            node.items.create(spans, style, view);
+            for (int i = 0; i < spans.size(); ++i)
             {
-                const auto span = valueSpan.toObject();
+                const auto span = spans.at(i).toObject();
+                auto *control = node.items.controls.value(i);
                 if (const auto note = span["note"].toObject(); !note.isEmpty())
                 {
                     auto *button = new NoteButton(view, style, note["label"].toString());
@@ -40,6 +44,8 @@ namespace Markdown
                         auto *popup = NotePopup::open(button, button->rect(), note, style);
                         QObject::connect(popup, &NotePopup::linkActivated, view, &View::linkActivated);
                     });
+                    if (control)
+                        control->addContent(button);
                     node.buttons.append(button);
                     continue;
                 }
@@ -52,6 +58,8 @@ namespace Markdown
                 QObject::connect(button, &QAbstractButton::clicked, view,
                                  [this, url] { emit view->audioRequested(url); });
                 speakers.insert(url, button);
+                if (control)
+                    control->addContent(button);
                 node.buttons.append(button);
             }
             if (type == "heading")
@@ -238,7 +246,7 @@ namespace Markdown
             anchors.insert(id, y);
         const int level = qBound(0, data["level"].toInt(), 6);
         auto *anchor = level ? static_cast<MediaButton *>(node.widget) : nullptr;
-        InlineText text(data["spans"].toArray(), style, level, false, false, anchor);
+        InlineText text(data["spans"].toArray(), style, level, false, false, anchor, &node.items);
         text.layout(width);
         text.collectAnchors(anchors, y);
         const auto frames = text.buttonFrames();
@@ -249,6 +257,9 @@ namespace Markdown
             button->show();
             visible.insert(button);
         }
+        text.place({x, y});
+        for (auto *button: node.items.buttons)
+            visible.insert(button);
         if (anchor)
         {
             anchor->setGeometry(frames.last().translated(x, y));

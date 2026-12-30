@@ -18,7 +18,48 @@ namespace Markdown
             setFocusPolicy(Qt::StrongFocus);
         }
 
+        bool exposed() const
+        {
+            return isChecked() || _preview;
+        }
+        void addContent(QWidget *child)
+        {
+            _content.append(child);
+        }
+        void refresh()
+        {
+            for (auto *child: std::as_const(_content))
+                child->setVisible(exposed());
+            parentWidget()->update(geometry());
+        }
+        void enableSpoiler()
+        {
+            _spoiler = true;
+            setCheckable(true);
+            setAccessibleName(tr("剧透"));
+            connect(this, &QAbstractButton::clicked, this, [this] {
+                _preview = false;
+                refresh();
+            });
+        }
+
     protected:
+        void enterEvent(QEnterEvent *) override
+        {
+            if (_spoiler && !_style.touchTarget)
+            {
+                _preview = true;
+                refresh();
+            }
+        }
+        void leaveEvent(QEvent *) override
+        {
+            if (_preview)
+            {
+                _preview = false;
+                refresh();
+            }
+        }
         void keyPressEvent(QKeyEvent *event) override
         {
             if (event->key() == Qt::Key_Enter || event->key() == Qt::Key_Return)
@@ -41,5 +82,7 @@ namespace Markdown
 
     private:
         const Style &_style;
+        bool _spoiler = false, _preview = false;
+        QList<QWidget *> _content;
     };
 } // namespace Markdown

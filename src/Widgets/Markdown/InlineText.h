@@ -8,6 +8,18 @@
 
 namespace Markdown
 {
+    class InlineButton;
+    class Gallery;
+
+    // 控件按输入片段索引跨重排保存，段落和表格共用。
+    struct InlineItems
+    {
+        void create(const QJsonArray &spans, const Style &style, QWidget *parent);
+        QList<InlineButton *> buttons;
+        QHash<int, InlineButton *> controls;
+        QHash<int, Gallery *> images;
+    };
+
     // 段落和单元格共享排版、命中和装饰。所有坐标相对当前文本左上角。
     class InlineText
     {
@@ -17,12 +29,13 @@ namespace Markdown
             int start, end;
             QString href, tooltip, id;
             QColor marker;
-            bool code, spoiler;
+            bool code;
+            InlineButton *control;
             QJsonObject note;
         };
 
         InlineText(const QJsonArray &spans, const Style &style, int level = 0, bool cell = false, bool header = false,
-                   bool anchor = false);
+                   bool anchor = false, const InlineItems *items = nullptr);
         void layout(int width, Qt::Alignment alignment = Qt::AlignLeft, bool wrapCell = false);
         void paint(QPainter &p, const Style &style, QPoint origin, int from = 0, int to = 0, int hovered = -1) const;
         int cursor(QPoint point, bool exact = false) const;
@@ -45,7 +58,7 @@ namespace Markdown
             return qCeil(_text->maximumWidth());
         }
         void collectAnchors(QHash<QString, int> &anchors, int top) const;
-        void reveal(int position);
+        void place(QPoint origin) const;
         void restoreFormulas(QString &text, int offset) const;
 
     private:

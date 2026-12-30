@@ -98,7 +98,7 @@ namespace Markdown
         setAttribute(Qt::WA_Hover);
         _scroll = new QScrollBar(Qt::Horizontal, this);
         _expand = new ExpandButton(this, _style);
-        connect(_scroll, &QScrollBar::valueChanged, this, [this] { update(); });
+        connect(_scroll, &QScrollBar::valueChanged, this, [this] { placeItems(); update(); });
         connect(_expand, &QAbstractButton::clicked, this, [this] {
             if (!_dialog)
                 _dialog = new TableDialog(this);
@@ -125,7 +125,10 @@ namespace Markdown
                 const auto align = meta["align"].toString(_align.at(col).toString());
                 const auto alignment = align == "center" ? Qt::AlignHCenter :
                                        align == "right" ? Qt::AlignRight : Qt::AlignLeft;
-                InlineText text(spans, style, 0, true, header);
+                const int index = _cells.size();
+                if (index == _items.size())
+                    _items.emplaceBack().create(spans, _style, this);
+                InlineText text(spans, style, 0, true, header, false, &_items.at(index));
                 text.layout(width);
                 const int down = qBound(1, meta["rowspan"].toInt(1), int(_rows.size()) - row);
                 const int across = qBound(1, meta["colspan"].toInt(1), columns - col);
@@ -170,6 +173,7 @@ namespace Markdown
             cell.bounds = {x, y, left[cell.column + cell.columns] - x, top[cell.row + cell.rows] - y};
             cell.position = {x + Gap, y + (cell.bounds.height() - cell.text.height()) / 2};
         }
+        placeItems();
         const int y = _tableHeight = top.last();
         update();
         if (preview)
@@ -178,6 +182,7 @@ namespace Markdown
         const int side = qMax(ExpandSize, style.touchTarget);
         _expand->setGeometry(width - side - Small, Small, side, side);
         _expand->setVisible(overflow);
+        _expand->raise();
         setFocusPolicy(overflow ? Qt::StrongFocus : Qt::NoFocus);
         _scroll->setRange(0, qMax(0, _tableWidth - width));
         _scroll->setPageStep(width);
@@ -191,6 +196,13 @@ namespace Markdown
         if (_dialog)
             _dialog->setStyle(style);
         return y + (overflow ? Small : 0);
+    }
+
+    void Table::placeItems()
+    {
+        const QPoint offset(_scroll ? _scroll->value() : 0, 0);
+        for (const auto &cell: std::as_const(_cells))
+            cell.text.place(cell.position - offset);
     }
 
     void Table::collectAnchors(QHash<QString, int> &anchors, int top) const

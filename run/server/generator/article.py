@@ -29,6 +29,7 @@ class Article:
         self.image = image
         self.snippets = snippets
         self.headings = set()
+        self.spoiler = 0
 
     def parse(self, body, *, mdx=False):
         if self.snippets and "@include:" in body:
@@ -91,7 +92,11 @@ class Article:
             if kind in _INLINES:
                 yield from self.inline(node.children, **{**style, _INLINES[kind]: True})
             elif kind == "highlight":
-                yield from self.inline(node.children, **{**style, **node.meta})
+                group = {**style, **node.meta}
+                if node.meta.get("spoiler"):
+                    self.spoiler += 1
+                    group["spoilerId"] = style.get("spoilerId", self.spoiler)
+                yield from self.inline(node.children, **group)
             elif kind == "link":
                 yield from self.inline(node.children, **{**style, **link_style(node.attrs, self.directory)})
             elif kind == "image":
@@ -110,14 +115,14 @@ class Article:
                 yield {**style, "text": " " if kind == "softbreak" else "\n"}
             elif node.content:
                 text = self.mdx.text(node.content) if self.mdx and not style.get("code") else node.content
-                if not self.note_pattern or "href" in style:
+                if not self.note_pattern or "href" in style or style.get("code"):
                     yield {**style, "text": text}
                     continue
                 for part in self.note_pattern.split(text):
                     if part in self.notes and part.startswith("[+"):
                         yield {**style, "text": "+", "note": self.annotation(part)}
                     elif part in self.notes:
-                        yield {**style, "text": part, "tooltip": self.notes[part]}
+                        yield {**style, "text": part, "tooltip": self.notes[part], "abbr": True}
                     elif part:
                         yield {**style, "text": part}
 

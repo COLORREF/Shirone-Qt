@@ -30,6 +30,7 @@ namespace Markdown
             QWidget *widget = nullptr;
             QList<QAbstractButton *> buttons;
             int selected = 0;
+            InlineItems items;
         };
         struct Paragraph
         {

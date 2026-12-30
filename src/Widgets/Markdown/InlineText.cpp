@@ -1,4 +1,5 @@
 #include "InlineText.h"
+#include "InlineButton.h"
 #include "Typography.h"
 #include <QJsonObject>
 #include <QPainter>
@@ -83,7 +84,8 @@ namespace Markdown
         p.restore();
     }
 
-    InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header, bool anchor) :
+    InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header, bool anchor,
+                           const InlineItems *items) :
         _lineHeight((cell ? 1.5 : level ? HeadingLine[level] : s.body.line) * s.rem),
         _baseLineHeight(_lineHeight),
         _cell(cell)
@@ -106,9 +108,10 @@ namespace Markdown
             format.setFont(spacer);
             formats.append({start, 1, format});
         };
-        for (const auto &value: spans)
+        for (int i = 0; i < spans.size(); ++i)
         {
-            const auto span = value.toObject();
+            const auto span = spans.at(i).toObject();
+            auto *control = items ? items->controls.value(i) : nullptr;
             const int start = text.size();
             if (const auto note = span["note"].toObject(); !note.isEmpty())
             {
@@ -120,7 +123,7 @@ namespace Markdown
                 format.setFont(marker);
                 format.setForeground(Qt::transparent);
                 formats.append({start, 1, format});
-                _spans.append({start, start + 1, {}, {}, {}, {}, false, false, note});
+                _spans.append({start, start + 1, {}, {}, {}, {}, false, control, note});
                 if (!_cell)
                     _buttons.append(start);
                 continue;
@@ -182,7 +185,7 @@ namespace Markdown
             if (code)
                 spacing(end - 1, codeInset);
             _spans.append({start, end, href, tooltip, span["id"].toString(),
-                           mark.isEmpty() ? QColor() : accent(s, mark), code, span["spoiler"].toBool()});
+                           mark.isEmpty() ? QColor() : accent(s, mark), code, control});
             if (audio)
             {
                 // 为可聚焦的行内按钮保留一个不可拆分的空位。
@@ -195,7 +198,7 @@ namespace Markdown
                 QTextCharFormat button;
                 button.setFont(buttonFont);
                 formats.append({end, 1, button});
-                _spans.append({end, end + 1, {}, {}, {}, {}, false, false});
+                _spans.append({end, end + 1, {}, {}, {}, {}, false, control});
             }
         }
         if (anchor)
@@ -300,17 +303,31 @@ namespace Markdown
         }
     }
 
-    void InlineText::reveal(int position)
-    {
-        for (auto &span: _spans)
-            if (position >= span.start && position < span.end)
-                span.spoiler = false;
-    }
-
     void InlineText::paint(QPainter &p, const Style &s, QPoint origin, int from, int to, int hovered) const
     {
         p.save();
+        const auto textPen = p.pen();
         p.translate(origin);
+        QSet<InlineButton *> groups;
+        QRegion hidden;
+        for (const auto &span: _spans)
+        {
+            auto *button = span.control;
+            if (!button || !button->isCheckable() || groups.contains(button))
+                continue;
+            groups.insert(button);
+            const auto region = button->mask().translated(button->pos() - origin);
+            auto background = s.text;
+            background.setAlphaF(SpoilerOpacity);
+            p.setPen(Qt::NoPen);
+            p.setBrush(background);
+            for (const auto &rect: region)
+                p.drawRoundedRect(rect, InlineRadius, InlineRadius);
+            if (!button->exposed())
+                hidden += region;
+        }
+        if (!hidden.isEmpty())
+            p.setClipRegion(QRegion(_text->boundingRect().toAlignedRect().adjusted(-Bar,-Bar,Bar,Bar)) - hidden, Qt::IntersectClip);
         QList<QTextLayout::FormatRange> selections;
         for (const auto &span: _spans)
         {
@@ -322,16 +339,8 @@ namespace Markdown
                 continue;
             }
             const bool hover = hovered >= span.start && hovered < span.end;
-            if (!span.code && !span.marker.isValid() && !span.spoiler && span.href.isEmpty())
+            if (!span.code && !span.marker.isValid() && span.href.isEmpty())
                 continue;
-            if (span.spoiler && !hover)
-            {
-                QTextCharFormat hidden;
-                hidden.setForeground(Qt::transparent);
-                hidden.setTextOutline(Qt::NoPen);
-                hidden.setUnderlineStyle(QTextCharFormat::NoUnderline);
-                selections.append({span.start, span.end - span.start, hidden});
-            }
             p.setPen(Qt::NoPen);
             for (int i = 0; i < _text->lineCount(); ++i)
             {
@@ -344,15 +353,10 @@ namespace Markdown
                 const qreal h = span.code ? _codeHeight : s.rem * (_cell ? 1.125 : 1.375);
                 const int pad = span.code ? 0 : 1;
                 QRectF rect(qMin(x, right) - pad, i * _lineHeight + (_lineHeight - h) / 2, qAbs(right - x) + 2 * pad, h);
-                if (span.code || span.spoiler || (hover && !span.href.isEmpty()))
+                if (span.code || (hover && !span.href.isEmpty()))
                 {
                     QColor background = s.inlineCode;
-                    if (span.spoiler)
-                    {
-                        background = s.text;
-                        background.setAlphaF(SpoilerOpacity);
-                    }
-                    else if (_cell || (hover && !span.href.isEmpty()))
+                    if (_cell || (hover && !span.href.isEmpty()))
                     {
                         background = hover ? s.primary : s.text;
                         background.setAlphaF(0.08);
@@ -360,7 +364,7 @@ namespace Markdown
                     p.setBrush(background);
                     p.drawRoundedRect(rect, InlineRadius, InlineRadius);
                 }
-                if (!_cell && !span.href.isEmpty() && (!span.spoiler || hover))
+                if (!_cell && !span.href.isEmpty())
                 {
                     const qreal baseline = line.y() + line.ascent();
                     p.fillRect(QRectF(qMin(x, right), baseline + s.rem * .22, qAbs(right - x),
@@ -381,18 +385,12 @@ namespace Markdown
             selected.setBackground(s.selection);
             selections.append({from, to - from, selected});
         }
-        p.restore();
-        _text->draw(&p, origin, selections);
-        if (_formulas.isEmpty())
-            return;
-        p.save();
-        p.translate(origin);
+        p.setPen(textPen);
+        _text->draw(&p, {}, selections);
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         for (const auto &formula: _formulas)
         {
             const auto &span = _spans[formula.spanIndex];
-            if (span.spoiler && (hovered < span.start || hovered >= span.end))
-                continue;
             const auto line = _text->lineForTextPosition(span.start);
             const auto x = line.cursorToX(span.start);
             const auto right = line.cursorToX(span.end);

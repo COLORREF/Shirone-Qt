@@ -247,7 +247,7 @@ namespace Markdown
             if (auto span = line.text.spanAt(i))
             {
                 hover = line.offset + i;
-                view->setCursor(span->href.isEmpty() && !span->spoiler ? Qt::IBeamCursor : Qt::PointingHandCursor);
+                view->setCursor(span->href.isEmpty() ? Qt::IBeamCursor : Qt::PointingHandCursor);
                 view->setToolTip(span->tooltip.isEmpty() ? span->href : span->tooltip);
             }
             return;
@@ -271,9 +271,7 @@ namespace Markdown
             const int i = line.text.cursor(point - line.bounds.topLeft(), true);
             if (auto span = line.text.spanAt(i))
             {
-                if (span->spoiler)
-                    line.text.reveal(i);
-                else if (!span->href.isEmpty())
+                if (!span->href.isEmpty())
                     emit view->linkActivated(span->href);
             }
             return;
