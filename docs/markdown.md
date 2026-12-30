@@ -24,6 +24,8 @@
 
 正文支持标题、段落、强调、删除线、行内代码、链接、脚注、引用、分隔线、嵌套列表、任务列表、可横向滚动的表格、围栏和缩进代码。代码支持标题、行号、行及片段标记、diff、ANSI、折叠、复制和软换行。示例见 [expressive-code.md](../run/server/content/posts/expressive-code.md)。
 
+Markdown 与 MDX 共用[字体度量](../src/Widgets/Markdown/Typography.h)和[正文布局](../src/Widgets/Markdown/Layout.cpp)。二至四级标题与紧随的段落、列表或 MDX 组件之间保留 8 像素。行内代码在标题中随标题字号缩放。悬停标题或用 Tab 聚焦时，标题末尾会显示链接按钮，点击可复制章节链接。正文、标题和列表标记的浅色与深色值在 [ColorProfile.json](../resource/Profiles/Palette/ColorProfile.json) 的 `ProseBody`、`ProseHeading` 和 `ProseMarker` 中配置，链接和组件的主题色继续跟随站点配色。
+
 当表格宽于正文时，悬停或用 Tab 聚焦可在右上角看到“放大表格”，以触摸为主的设备直接显示按钮。点击后表格会在独立弹窗内按列宽折行，列数或行数较多时可继续横向和纵向滚动。按 Esc、点关闭按钮或点遮罩退出，正文保留原来的横向滚动位置。
 
 生成器通过 [highlight.mjs](../run/server/generator/highlight.mjs) 批量调用与参考项目同版本的 Expressive Code 和 Shiki，按 `github-light`、`github-dark` 的顺序保存前景色和背景色。标记上的文字已按背景调整对比度。未知语言以纯文本展示。Qt 根据明暗模式选择颜色，[CodeStyle.h](../src/Widgets/Markdown/CodeStyle.h) 管理标记、行号和分隔线样式，代码框背景、标题栏底色及选区沿用站点调色板。
