@@ -37,6 +37,7 @@ namespace Markdown
             InlineText text;
             QColor color;
             int offset;
+            MediaButton *anchor;
         };
         struct Action
         {
@@ -57,11 +58,11 @@ namespace Markdown
         QList<Gallery *> articleImages;
         QPointer<Lightbox> lightbox;
         QPointer<NotePopup> note;
-        int flow(QList<Node> &nodes, int x, int y, int width, bool compact = false);
-        int paragraph(const Node &node, int x, int y, int width);
+        qreal flow(QList<Node> &nodes, int x, qreal y, int width, bool compact = false);
+        qreal paragraph(const Node &node, int x, qreal y, int width);
         int fieldGroup(Node &node, int x, int y, int width);
         int field(Node &node, int x, int y, int width, bool separated);
-        int list(Node &node, int x, int y, int width);
+        qreal list(Node &node, int x, qreal y, int width);
         int admonition(Node &node, int x, int y, int width);
         int tabs(Node &node, int x, int y, int width);
         int collapse(Node &node, int x, int y, int width);

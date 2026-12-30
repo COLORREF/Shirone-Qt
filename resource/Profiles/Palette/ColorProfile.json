@@ -79,6 +79,18 @@
     }
   },
   "fixedColors": {
+    "ProseBody": {
+      "light": "#364153",
+      "dark": "#D1D5DC"
+    },
+    "ProseHeading": {
+      "light": "#101828",
+      "dark": "#FFFFFF"
+    },
+    "ProseMarker": {
+      "light": "#D1D5DC",
+      "dark": "#4A5565"
+    },
     "ScrollbarBg": {
       "light": "#00000066",
       "dark": "#FFFFFF66"

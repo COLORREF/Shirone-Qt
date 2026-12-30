@@ -31,7 +31,7 @@ namespace Markdown::Mdx
                 setAccessibleName(props["label"].toString(tr("正在加载")));
             }
 
-            QSize measure(int available, const Style &style) final
+            QSizeF measure(int available, const Style &style) final
             {
                 _style = style;
                 if (style.reduceMotion)

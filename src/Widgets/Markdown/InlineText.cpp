@@ -1,4 +1,5 @@
 #include "InlineText.h"
+#include "Typography.h"
 #include <QJsonObject>
 #include <QPainter>
 
@@ -60,16 +61,29 @@ namespace Markdown
         p.restore();
     }
 
-    InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header) :
+    InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header, bool anchor) :
         _lineHeight((cell ? 1.5 : level ? HeadingLine[level] : s.body.line) * s.rem),
+        _baseLineHeight(_lineHeight),
         _cell(cell)
     {
-        auto font = s.font;
-        font.setPixelSize(qRound(s.rem * (cell ? CodeSize : level ? HeadingSize[level] : s.body.size)));
-        if (level || header)
-            font.setWeight(level <= 2 && !header ? QFont::Bold : QFont::DemiBold);
+        const auto size = s.rem * (cell ? CodeSize : level ? HeadingSize[level] : s.body.size);
+        const auto codeSize = level ? size * (level == 3 ? Heading3Code : CodeSize) : s.rem * CodeSize;
+        const auto codeInset = s.rem * CodeInset;
+        const auto mono = Typography::sized(s.mono, codeSize);
+        _codeHeight = cell ? 1.125 * s.rem : QFontMetricsF(mono).height() + 2 * CodeVerticalInset * s.rem;
+        auto font = Typography::sized(s.font, size);
+        if (header)
+            font.setWeight(QFont::DemiBold);
         QString text;
         QList<QTextLayout::FormatRange> formats;
+        // 不换行空格参与断行和选区计算，宽度与字体文件中的空格字宽无关。
+        auto spacing = [&](int start, qreal width) {
+            auto spacer = font;
+            spacer.setLetterSpacing(QFont::AbsoluteSpacing, width - QFontMetricsF(font).horizontalAdvance(QChar::Nbsp));
+            QTextCharFormat format;
+            format.setFont(spacer);
+            formats.append({start, 1, format});
+        };
         for (const auto &value: spans)
         {
             const auto span = value.toObject();
@@ -104,37 +118,43 @@ namespace Markdown
             const auto href = audio ? QString() : span["href"].toString();
             const auto tooltip = span["tooltip"].toString();
             const auto mark = span["mark"].toString();
-            auto f = code ? s.mono : font;
-            if (code)
-            {
-                f.setPixelSize(qRound(s.rem * CodeSize));
-                f.setWeight(font.weight());
-            }
-            if (span["bold"].toBool())
+            auto f = code ? mono : font;
+            const bool strong = level || span["bold"].toBool();
+            if (cell && strong)
                 f.setWeight(QFont::Bold);
+            else if (cell && header)
+                f.setWeight(QFont::DemiBold);
             if (span["italic"].toBool())
                 f.setItalic(true);
             f.setStrikeOut(span["strike"].toBool());
             QTextCharFormat format;
             format.setFont(f);
+            auto ink = s.bodyInk();
+            if (code || strong)
+                ink = cell ? s.text : s.headingInk();
             if (!href.isEmpty())
-                format.setForeground(s.primary);
-            else if (code)
-                format.setForeground(cell ? s.text : s.muted);
-            else if (span["bold"].toBool())
-                format.setForeground(s.text);
+                ink = s.primary;
+            if (code || strong || !href.isEmpty())
+                format.setForeground(ink);
+            if (!cell && (strong || s.dark))
+                format.setTextOutline(Typography::stroke(ink, code ? codeSize : size, strong, s.dark));
             if (!href.isEmpty() || !tooltip.isEmpty())
             {
                 format.setUnderlineStyle(href.isEmpty() ? QTextCharFormat::DotLine : QTextCharFormat::DashUnderline);
                 format.setUnderlineColor(href.isEmpty() ? s.primary : s.selection);
             }
+            if (code)
+                spacing(start, codeInset);
             if (!mask.isNull())
             {
-                const auto size = QSizeF(mask.size()) * (font.pixelSize() / 32.);
-                _formulas.append({int(formats.size()), mask, size, span["text"].toString()});
+                const auto extent = QSizeF(mask.size()) * (size / 32.);
+                _formulas.append({int(formats.size()), int(_spans.size()), mask, extent, span["text"].toString()});
                 format.setForeground(Qt::transparent);
+                format.clearProperty(QTextFormat::TextOutline);
             }
-            formats.append({start, end - start, format});
+            formats.append({start + int(code), end - start - 2 * int(code), format});
+            if (code)
+                spacing(end - 1, codeInset);
             _spans.append({start, end, href, tooltip, span["id"].toString(),
                            mark.isEmpty() ? QColor() : accent(s, mark), code, span["spoiler"].toBool()});
             if (audio)
@@ -152,7 +172,17 @@ namespace Markdown
                 _spans.append({end, end + 1, {}, {}, {}, {}, false, false});
             }
         }
-        _text = std::make_shared<QTextLayout>(text.replace('\n', QChar::LineSeparator), font);
+        if (anchor)
+        {
+            // 仅在标题尾部为章节链接预留空间，首行可使用整行宽度。
+            _buttons.append(text.size());
+            text += QChar(0x202f);
+            spacing(text.size() - 1, size * AnchorSize);
+        }
+        _plain = text;
+        // Outfit 未收录窄不换行空格。排版使用其自带的 NBSP，复制时仅移除生成的占位符。
+        text.replace(QChar(0x202f), QChar::Nbsp).replace('\n', QChar::LineSeparator);
+        _text = std::make_shared<QTextLayout>(text, font);
         _text->setFormats(formats);
         _text->setCacheEnabled(true);
     }
@@ -184,7 +214,7 @@ namespace Markdown
         if (!_formulas.isEmpty())
         {
             auto formats = _text->formats();
-            _lineHeight = (_cell ? 1.5 : Metrics::Line) * _text->font().pixelSize();
+            _lineHeight = _baseLineHeight;
             for (const auto &formula: _formulas)
             {
                 auto &format = formats[formula.formatIndex].format;
@@ -209,7 +239,6 @@ namespace Markdown
             y += _lineHeight;
         }
         _text->endLayout();
-        _height = qCeil(y);
     }
 
     int InlineText::cursor(QPoint point, bool exact) const
@@ -218,7 +247,7 @@ namespace Markdown
             return -1;
         const int i = qBound(0, qFloor(point.y() / _lineHeight), _text->lineCount() - 1);
         const auto line = _text->lineAt(i);
-        if (exact && (point.y() < 0 || point.y() >= _height || point.x() < line.naturalTextRect().left() ||
+        if (exact && (point.y() < 0 || point.y() >= height() || point.x() < line.naturalTextRect().left() ||
                       point.x() >= line.naturalTextRect().right()))
             return -1;
         return line.xToCursor(point.x(), exact ? QTextLine::CursorOnCharacter : QTextLine::CursorBetweenCharacters);
@@ -236,7 +265,7 @@ namespace Markdown
     {
         for (auto it = _formulas.crbegin(); it != _formulas.crend(); ++it)
         {
-            const int index = offset + _spans[it->formatIndex].start;
+            const int index = offset + _spans[it->spanIndex].start;
             if (index >= 0 && index < text.size())
                 text.replace(index, 1, it->source);
         }
@@ -270,6 +299,7 @@ namespace Markdown
             {
                 QTextCharFormat hidden;
                 hidden.setForeground(Qt::transparent);
+                hidden.setTextOutline(Qt::NoPen);
                 hidden.setUnderlineStyle(QTextCharFormat::NoUnderline);
                 selections.append({span.start, span.end - span.start, hidden});
             }
@@ -282,8 +312,9 @@ namespace Markdown
                 if (a >= b)
                     continue;
                 const qreal x = line.cursorToX(a), right = line.cursorToX(b);
-                const qreal h = s.rem * (_cell ? 1.125 : 1.375);
-                QRectF rect(qMin(x, right) - 1, i * _lineHeight + (_lineHeight - h) / 2, qAbs(right - x) + 2, h);
+                const qreal h = span.code ? _codeHeight : s.rem * (_cell ? 1.125 : 1.375);
+                const int pad = span.code ? 0 : 1;
+                QRectF rect(qMin(x, right) - pad, i * _lineHeight + (_lineHeight - h) / 2, qAbs(right - x) + 2 * pad, h);
                 if (span.code || span.spoiler || (hover && !span.href.isEmpty()))
                 {
                     QColor background = s.inlineCode;
@@ -324,7 +355,7 @@ namespace Markdown
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         for (const auto &formula: _formulas)
         {
-            const auto &span = _spans[formula.formatIndex];
+            const auto &span = _spans[formula.spanIndex];
             if (span.spoiler && (hovered < span.start || hovered >= span.end))
                 continue;
             const auto line = _text->lineForTextPosition(span.start);

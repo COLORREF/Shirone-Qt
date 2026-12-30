@@ -187,7 +187,7 @@ namespace Markdown
         actions.clear();
         decorations.clear();
         hover = -1;
-        const int bottom = flow(roots, 0, 0, view->width());
+        const int bottom = qCeil(flow(roots, 0, 0, view->width()));
         for (auto *widget: previous)
             if (!visible.contains(widget))
                 widget->hide();
@@ -218,8 +218,6 @@ namespace Markdown
         }
         else if (auto *diagram = qobject_cast<Diagram *>(node.widget))
             height = diagram->arrange(width, style);
-        else if (auto *block = qobject_cast<Mdx::Atom *>(node.widget))
-            height = block->measure(width, style).height();
         else if (auto *gallery = qobject_cast<Gallery *>(node.widget))
             height = gallery->arrange(width, style);
         else
@@ -230,43 +228,53 @@ namespace Markdown
         return y + height;
     }
 
-    int View::Layout::paragraph(const Node &node, int x, int y, int width)
+    qreal View::Layout::paragraph(const Node &node, int x, qreal top, int width)
     {
+        const int y = qRound(top);
         const auto &data = node.data;
         const auto id = data["id"].toString();
         if (!id.isEmpty())
             anchors.insert(id, y);
         const int level = qBound(0, data["level"].toInt(), 6);
-        InlineText text(data["spans"].toArray(), style, level);
+        auto *anchor = level ? static_cast<MediaButton *>(node.widget) : nullptr;
+        InlineText text(data["spans"].toArray(), style, level, false, false, anchor);
         text.layout(width);
         text.collectAnchors(anchors, y);
         const auto frames = text.buttonFrames();
-        for (int i = 0; i < frames.size(); ++i)
+        for (int i = 0; i < node.buttons.size(); ++i)
         {
             auto *button = node.buttons[i];
             button->setGeometry(frames[i].translated(x, y));
             button->show();
             visible.insert(button);
         }
-        paragraphs.append(
-            {{x, y, width, text.height()}, text, level ? style.text : style.muted, int(plainText.size())});
+        if (anchor)
+        {
+            anchor->setGeometry(frames.last().translated(x, y));
+            anchor->setRevealed(false);
+            anchor->show();
+            visible.insert(anchor);
+        }
+        const auto ink = level ? style.headingInk() : style.bodyInk();
+        paragraphs.append({{x, y, width, text.height()}, text, ink, int(plainText.size()), anchor});
         plainText += text.string() + '\n';
-        return y + text.height();
+        return top + text.preciseHeight();
     }
 
-    int View::Layout::flow(QList<Node> &nodes, int x, int y, int width, bool compact)
+    qreal View::Layout::flow(QList<Node> &nodes, int x, qreal position, int width, bool compact)
     {
         width = qMax(1, width);
         // 相邻块只保留较大外边距，容器首尾不额外留白。
-        int previous = -1;
+        qreal previous = -1;
+        bool followsHeading = false;
         bool previousField = false;
         for (auto &node: nodes)
         {
             const auto &data = node.data;
             const auto type = data["type"].toString();
-            int before = Gap, after = Gap;
+            qreal before = Gap, after = Gap;
             if (type == "paragraph" || type == "list")
-                before = after = style.body.gap ? style.body.gap : compact ? Medium : qRound(ParagraphGap * style.rem);
+                before = after = style.body.gap ? style.body.gap : compact ? Medium : ParagraphGap * style.rem;
             if (type == "heading")
                 after = Small;
             if (type == "video" || type == "diagram" || type == "grid" || type == "admonition" || type == "collapse" ||
@@ -276,31 +284,46 @@ namespace Markdown
                 before = after = qRound(1.6 * style.rem);
             if (type == "image")
                 before = after = data["title"].toString().isEmpty() ? 2 * style.rem : Large;
-            if (type == "mdx")
-                before = after = qRound(1.5 * style.rem);
+            auto *block = qobject_cast<Mdx::Atom *>(node.widget);
+            if (block)
+            {
+                before = block->marginTop * style.rem;
+                after = block->marginBottom * style.rem;
+            }
             if (type == "rule")
                 before = after = 3 * style.rem;
+            // prose 的 h2/h3/h4 + * 消除下一块的上外边距，保留标题自身的下外边距。
+            if (followsHeading && (type == "paragraph" || type == "list" || type == "mdx"))
+                before = 0;
             if (previous >= 0)
-                y += qMax(previous, before);
+                position += qMax(previous, before);
             previous = after;
+            const int level = data["level"].toInt();
+            followsHeading = type == "heading" && level >= 2 && level <= 4;
+            // 保留小数行高和间距，直到设置 QWidget 几何位置才对齐到像素。
+            const int top = qRound(position);
             if (&nodes == &roots)
-                blockTops.append(y);
+                blockTops.append(top);
 
-            if (type == "heading" && node.widget)
+            if (block)
             {
-                const int side = qMin(2 * style.rem, width);
-                const int bottom = paragraph(node, x, y, qMax(1, width - side - Small));
-                node.widget->setGeometry(x + width - side, y, side, side);
-                node.widget->show();
-                visible.insert(node.widget);
-                y = qMax(y + side, bottom);
+                const qreal height = block->measure(width, style).height();
+                block->setGeometry(x, top, width, qRound(height));
+                position += height;
+                block->show();
+                visible.insert(block);
+                previousField = false;
+                continue;
             }
-            else if (node.widget)
+            if (type == "paragraph" || type == "heading" || type == "list")
+            {
+                position = type == "list" ? list(node, x, position, width) : paragraph(node, x, position, width);
+                previousField = false;
+                continue;
+            }
+            int y = top;
+            if (node.widget)
                 y = embed(node, x, y, width);
-            else if (type == "paragraph" || type == "heading")
-                y = paragraph(node, x, y, width);
-            else if (type == "list")
-                y = list(node, x, y, width);
             else if (type == "tabs")
                 y = tabs(node, x, y, width);
             else if (type == "collapse")
@@ -319,7 +342,7 @@ namespace Markdown
             else if (type == "quote")
             {
                 const int indent = qRound(1.25 * style.rem) + Bar;
-                const int bottom = flow(node.children, x + indent, y, width - indent);
+                const int bottom = qRound(flow(node.children, x + indent, y, width - indent));
                 const QRect bar(x, y, Bar, bottom - y);
                 decorations.append({bar, [this, bar](QPainter &p) {
                                         p.setPen(Qt::NoPen);
@@ -328,8 +351,9 @@ namespace Markdown
                                     }});
                 y = bottom;
             }
+            position += y - top;
             previousField = type == "field";
         }
-        return y;
+        return position;
     }
 } // namespace Markdown

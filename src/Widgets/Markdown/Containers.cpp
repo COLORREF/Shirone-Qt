@@ -6,14 +6,15 @@ namespace Markdown
 {
     using namespace Metrics;
 
-    int View::Layout::list(Node &node, int x, int y, int width)
+    qreal View::Layout::list(Node &node, int x, qreal y, int width)
     {
         const bool steps = node.data["steps"].toBool(), ordered = node.data["ordered"].toBool();
         const bool annotations = node.data["annotations"].toBool();
         const auto title = node.data["title"].toString();
-        const int normal = style.body.listIndent ? style.body.listIndent : qRound(ListIndent * style.rem);
+        const int normal = style.body.listIndent ? style.body.listIndent : qRound((ListIndent + ListPadding) * style.rem);
         const int indent = steps ? 2 * Gap + Medium : annotations ? Large : normal;
         const int line = qRound(style.body.line * style.rem);
+        const auto bullet = style.body.prose ? style.marker : style.primary;
         if (!title.isEmpty())
         {
             const QJsonArray spans{QJsonObject{{"text", title}, {"bold", true}}};
@@ -22,22 +23,22 @@ namespace Markdown
         int number = node.data["start"].toInt(1);
         for (auto &item: node.children)
         {
-            const int top = y;
+            const int top = qRound(y);
             const bool last = &item == &node.children.last();
             const auto task = item.data.value("checked");
             const bool checkbox = task.isBool(), checked = task.toBool();
             y = flow(item.children, x + indent, y, width - indent, true);
             if (steps)
-                y = qMax(y, top + 2 * Gap);
+                y = qMax<qreal>(y, top + 2 * Gap);
             if (!last && annotations)
             {
-                const QRect divider(x, y + Medium, width, 1);
+                const QRect divider(x, qRound(y) + Medium, width, 1);
                 decorations.append({divider, [this, divider](QPainter &p) { p.fillRect(divider, style.outline); }});
                 y += Medium * 2 + 1;
             }
             else if (!last && (steps || !style.body.listIndent))
-                y += steps ? Large : style.rem / 2;
-            const QRect marker(x, top, indent, y - top);
+                y += steps ? Large : style.rem / 2.;
+            const QRect marker(x, top, indent, qRound(y) - top);
             decorations.append({marker, [=, this](QPainter &p) {
                                     p.setFont(style.font);
                                     p.setPen(style.primary);
@@ -80,7 +81,7 @@ namespace Markdown
                                     else
                                     {
                                         p.setPen(Qt::NoPen);
-                                        p.setBrush(style.primary);
+                                        p.setBrush(bullet);
                                         p.drawEllipse(QPointF(x + style.rem * 0.6, center), style.rem * 0.16,
                                                       style.rem * 0.16);
                                     }
@@ -112,7 +113,7 @@ namespace Markdown
         if (expanded)
         {
             const int left = style.narrow ? padding : indent;
-            bottom = flow(node.children, x + left, bottom + (details ? Medium : 0), width - left - padding, true) + Gap;
+            bottom = qRound(flow(node.children, x + left, bottom + (details ? Medium : 0), width - left - padding, true)) + Gap;
         }
         const QRect frame(x, y, width, bottom - y);
         decorations.insert(layer,
@@ -228,7 +229,7 @@ namespace Markdown
             if (expanded)
             {
                 const int left = style.narrow ? inset : indent;
-                y = flow(item.children, x + left, y + inset, width - left - inset, true) + inset;
+                y = qRound(flow(item.children, x + left, y + inset, width - left - inset, true)) + inset;
             }
         }
         const QRect frame(x, top, width, y - top);
@@ -292,7 +293,7 @@ namespace Markdown
         }
         y += row + Small;
         const QRect header(x, top, width, y - top);
-        const int bottom = flow(node.children[node.selected].children, x + Gap, y + Gap, width - 2 * Gap, true) + Gap;
+        const int bottom = qRound(flow(node.children[node.selected].children, x + Gap, y + Gap, width - 2 * Gap, true)) + Gap;
         const QRect frame(x, top, width, bottom - top);
         decorations.insert(layer, Decoration{frame, [this, frame, header](QPainter &p) {
                                                  QPainterPath path;

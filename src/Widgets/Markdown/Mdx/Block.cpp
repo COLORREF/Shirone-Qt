@@ -2,6 +2,7 @@
 #include "BoxStyle.h"
 #include "Controls.h"
 #include "Feedback.h"
+#include "../Typography.h"
 #include <QEvent>
 #include <QGraphicsDropShadowEffect>
 #include <QJsonArray>
@@ -21,7 +22,7 @@ namespace Markdown::Mdx
             {
                 Atom *widget;
                 bool stretch;
-                QSize size;
+                QSizeF size;
             };
 
         public:
@@ -31,6 +32,8 @@ namespace Markdown::Mdx
                 _kind(node["kind"].toString())
             {
                 const auto props = node["props"].toObject();
+                marginTop = _box.top;
+                marginBottom = _box.bottom;
                 _text.setText(node["text"].toString(props["content"].toString()));
                 if (!_text.text().isEmpty())
                     setAccessibleName(_text.text());
@@ -53,7 +56,7 @@ namespace Markdown::Mdx
                 }
             }
 
-            QSize measure(int available, const Style &s) override
+            QSizeF measure(int available, const Style &s) override
             {
                 _style = s;
                 _gap = px(_box.gap);
@@ -65,23 +68,23 @@ namespace Markdown::Mdx
                     _shadow->setColor(color);
                     updateElevation();
                 }
-                const int width = qMax(1, available - 2 * _inset);
+                const int width = qMax(1, available - qRound(2 * _inset));
                 update();
                 if (_kind == "Divider")
-                    return {available, 1};
+                    return QSizeF(available, 1);
                 if (_children.isEmpty())
                     return measureLabel(width);
                 if (_box.row)
                     return measureRow(width);
                 const int columns = s.compact ? 1 : _box.columns;
-                const int height = columns > 1 ? measureGrid(width, columns) : measureStack(width);
-                return {available, height + 2 * _inset + px(_box.top) + px(_box.bottom)};
+                const auto height = columns > 1 ? measureGrid(width, columns) : measureStack(width);
+                return QSizeF(available, height + 2 * _inset);
             }
 
         private:
-            int px(qreal rem) const
+            qreal px(qreal rem) const
             {
-                return qRound(rem * _style.rem);
+                return rem * _style.rem;
             }
 
             void updateElevation()
@@ -97,22 +100,25 @@ namespace Markdown::Mdx
                 return Atom::event(event);
             }
 
-            QSize measureLabel(int width)
+            QSizeF measureLabel(int width)
             {
                 if (_text.text().isEmpty())
-                    return {qMin(width, px(_box.width)), px(_box.height)};
+                    return {qMin<qreal>(width, px(_box.width)), px(_box.height)};
                 const auto &type = _box.type;
-                auto font = _style.font;
-                font.setPixelSize(px(type.size));
-                if (type.bold)
-                    font.setWeight(QFont::Bold);
-                _text.setFont(font);
-                const int limit = _box.width ? qMin(width, px(_box.width)) : width;
+                _text.setFont(Typography::sized(_style.font, px(type.size)));
+                if (type.bold || _style.dark)
+                {
+                    QTextCharFormat format;
+                    format.setTextOutline(Typography::stroke(_style.*type.ink, px(type.size), type.bold, _style.dark));
+                    _text.setFormats({{0, int(_text.text().size()), format}});
+                }
+                else
+                    _text.clearFormats();
+                const qreal limit = _box.width ? qMin<qreal>(width, px(_box.width)) : width;
                 QTextOption option;
                 option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
                 _text.setTextOption(option);
                 _text.beginLayout();
-                const int step = px(type.line);
                 qreal natural = 0;
                 for (auto line = _text.createLine(); line.isValid(); line = _text.createLine())
                 {
@@ -120,60 +126,61 @@ namespace Markdown::Mdx
                     natural = qMax(natural, line.naturalTextWidth());
                 }
                 _text.endLayout();
-                _textHeight = step * _text.lineCount();
-                int preferred = qCeil(natural);
-                if (_kind == "Badge" && preferred)
-                    preferred = qMax(_style.rem, preferred + px(.5));
-                const int height = qMax(_textHeight, px(_box.height));
-                return {(_box.width ? limit : qMin(limit, preferred)) + 2 * _inset,
-                        height + 2 * _inset + px(_box.top) + px(_box.bottom)};
+                _textHeight = px(type.line) * _text.lineCount();
+                if (_kind == "Badge" && natural)
+                    natural = qMax<qreal>(_style.rem, natural + px(.5));
+                return {(_box.width ? limit : qMin(limit, natural)) + 2 * _inset,
+                        qMax(_textHeight, px(_box.height)) + 2 * _inset};
             }
 
-            int measureStack(int width)
+            qreal measureStack(int width)
             {
-                int y = _inset + px(_box.top);
+                qreal y = _inset, previous = 0;
                 for (const auto &item: _children)
                 {
+                    const auto before = px(item.widget->marginTop);
+                    y += _box.collapseMargins ? qMax(previous, before) : previous + before;
                     const auto size = item.widget->measure(width, _style);
-                    const int x = _box.type.center ? (width - size.width()) / 2 : 0;
-                    item.widget->setGeometry(_inset + x, y, size.width(), size.height());
+                    const auto x = _box.type.center ? (width - size.width()) / 2 : 0;
+                    // 子项按自身的局部尺寸排版。父项的半像素偏移不能再改变子项的宽高。
+                    item.widget->setGeometry(QRect(QPointF(_inset + x, y).toPoint(), size.toSize()));
                     y += size.height() + _gap;
+                    previous = px(item.widget->marginBottom);
                 }
-                return y - _gap - _inset - px(_box.top);
+                return y - _gap - _inset + previous;
             }
 
-            int measureGrid(int width, int columns)
+            qreal measureGrid(int width, int columns)
             {
-                const int space = width - (columns - 1) * _gap;
-                int y = _inset;
+                const qreal track = (width - (columns - 1) * _gap) / columns;
+                qreal y = _inset;
                 for (int i = 0; i < _children.size(); i += columns)
                 {
                     const int end = qMin(i + columns, int(_children.size()));
-                    int height = 0;
+                    qreal height = 0;
                     for (int j = i; j < end; ++j)
                     {
-                        const int col = j - i;
-                        const int w = qMax(1, (col + 1) * space / columns - col * space / columns);
                         auto &item = _children[j];
-                        item.size = item.widget->measure(w, _style);
+                        // 同一网格的列使用相同的可排字宽度，像素余量只在放置时分配。
+                        item.size = item.widget->measure(qMax(1, qFloor(track)), _style);
                         height = qMax(height, item.size.height());
                     }
-                    int x = _inset;
+                    qreal x = _inset;
                     for (int j = i; j < end; ++j)
                     {
                         const auto &item = _children[j];
-                        item.widget->setGeometry(x, y, item.size.width(), height);
-                        x += item.size.width() + _gap;
+                        item.widget->setGeometry(QRectF(x, y, track, height).toRect());
+                        x += track + _gap;
                     }
                     y += height + _gap;
                 }
                 return y - _gap - _inset;
             }
 
-            QSize measureRow(int width)
+            QSizeF measureRow(int width)
             {
                 // 先测按钮等固定宽度的内容，再把余量留给可折行的文字。
-                int remaining = width - _gap * (_children.size() - 1);
+                qreal remaining = width - _gap * (_children.size() - 1);
                 int shared = 0;
                 for (auto &item: _children)
                 {
@@ -182,7 +189,7 @@ namespace Markdown::Mdx
                         ++shared;
                         continue;
                     }
-                    const int limit = _box.wrap ? width : qBound(1, remaining, width);
+                    const int limit = _box.wrap ? width : qBound(1, qFloor(remaining), width);
                     item.size = item.widget->measure(limit, _style);
                     remaining -= item.size.width();
                 }
@@ -190,15 +197,16 @@ namespace Markdown::Mdx
                 {
                     if (item.stretch)
                     {
-                        const int limit = qMax(1, remaining / shared--);
+                        const int limit = qMax(1, qFloor(remaining / shared--));
                         item.size = item.widget->measure(limit, _style);
                         remaining -= limit;
                     }
                 }
-                int y = _inset, natural = 0;
+                qreal y = _inset, natural = 0;
                 for (int first = 0; first < _children.size();)
                 {
-                    int end = first, line = 0, height = px(_box.height);
+                    int end = first;
+                    qreal line = 0, height = px(_box.height);
                     while (end < _children.size())
                     {
                         const auto &size = _children[end].size;
@@ -208,12 +216,12 @@ namespace Markdown::Mdx
                         height = qMax(height, size.height());
                         ++end;
                     }
-                    int x = _inset + (_box.centered ? (width - line) / 2 : 0);
-                    const int extra = _box.between && end - first > 1 ? (width - line) / (end - first - 1) : 0;
+                    qreal x = _inset + (_box.centered ? (width - line) / 2 : 0);
+                    const auto extra = _box.between && end - first > 1 ? (width - line) / (end - first - 1) : 0;
                     for (int i = first; i < end; ++i)
                     {
                         auto &item = _children[i];
-                        item.widget->setGeometry(QRect(QPoint(x, y + (height - item.size.height()) / 2), item.size));
+                        item.widget->setGeometry(QRectF(QPointF(x, y + (height - item.size.height()) / 2), item.size).toRect());
                         x += item.size.width() + _gap + extra;
                     }
                     y += height + _gap;
@@ -221,7 +229,7 @@ namespace Markdown::Mdx
                     first = end;
                 }
                 const bool fill = _box.between || _box.centered || _box.wrap;
-                return {(fill ? width : natural) + 2 * _inset, y - _gap + _inset + px(_box.bottom)};
+                return {(fill ? width : natural) + 2 * _inset, y - _gap + _inset};
             }
 
             void paintEvent(QPaintEvent *) override
@@ -237,14 +245,14 @@ namespace Markdown::Mdx
                     QRectF frame(rect());
                     if (_box.border)
                         frame.adjust(.5, .5, -.5, -.5);
-                    const auto radius = qMin(px(_box.radius), qMin(width(), height()) / 2);
+                    const auto radius = qMin(px(_box.radius), qMin(width(), height()) / 2.);
                     p.drawRoundedRect(frame, radius, radius);
                 }
                 if (_textHeight)
                 {
                     p.setPen(_style.*_box.type.ink);
-                    const auto top = (height() + px(_box.top) - px(_box.bottom) - _textHeight) / 2.;
-                    const int step = px(_box.type.line);
+                    const auto top = (height() - _textHeight) / 2.;
+                    const auto step = px(_box.type.line);
                     for (int i = 0; i < _text.lineCount(); ++i)
                     {
                         const auto line = _text.lineAt(i);
@@ -260,7 +268,7 @@ namespace Markdown::Mdx
             QGraphicsDropShadowEffect *_shadow = nullptr;
             QTextLayout _text;
             Style _style;
-            int _gap = 0, _inset = 0, _textHeight = 0;
+            qreal _gap = 0, _inset = 0, _textHeight = 0;
         };
 
         Atom *makeChild(const QJsonObject &node, const TypeStyle &type, QWidget *parent)

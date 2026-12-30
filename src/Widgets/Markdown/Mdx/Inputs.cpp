@@ -27,7 +27,7 @@ namespace Markdown::Mdx::Controls
                 setFocusProxy(&_widget);
             }
 
-            QSize measure(int available, const Style &style) override
+            QSizeF measure(int available, const Style &style) override
             {
                 const auto size = _widget.measure(available, style);
                 _widget.setGeometry(QRect(QPoint(), size));

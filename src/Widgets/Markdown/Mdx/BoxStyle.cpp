@@ -40,6 +40,7 @@ namespace Markdown::Mdx
         const auto props = node["props"].toObject();
         const auto classes = node["class"].toString().split(' ', Qt::SkipEmptyParts);
         row = classes.contains("flex") && !classes.contains("flex-col");
+        collapseMargins = !classes.contains("flex") && !classes.contains("grid");
         wrap = classes.contains("flex-wrap");
         centered = classes.contains("justify-center");
         between = classes.contains("justify-between");
@@ -66,7 +67,7 @@ namespace Markdown::Mdx
         }
         else if (kind == "Badge")
         {
-            type = {&Style::onError, LabelSmall, 1, true, true};
+            type = {&Style::onError, LabelSmall, 1, false, true};
             background = &Style::error;
             radius = 1;
             if (node["text"].toString().isEmpty() && props["content"].toString().isEmpty())
@@ -85,6 +86,8 @@ namespace Markdown::Mdx
                 background = color;
             else if (const auto ink = inks.value(token))
                 type.ink = ink;
+            else if (token == "my-4" || token == "my-6")
+                top = bottom = token == "my-4" ? 1 : 1.5;
             else if (token == "text-xs")
             {
                 type.size = CaptionSize;

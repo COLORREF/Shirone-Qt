@@ -37,6 +37,9 @@ namespace
         s.mono.setHintingPreference(QFont::PreferNoHinting);
         s.text = p[ColorRole::OnSurface];
         s.muted = p[ColorRole::OnSurfaceVariant];
+        s.prose = p[ColorRole::ProseBody];
+        s.heading = p[ColorRole::ProseHeading];
+        s.marker = p[ColorRole::ProseMarker];
         s.primary = p[ColorRole::Primary];
         s.secondary = p[ColorRole::Secondary];
         s.tertiary = p[ColorRole::Tertiary];

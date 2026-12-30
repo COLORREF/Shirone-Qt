@@ -25,8 +25,18 @@ namespace Markdown
         update();
     }
 
+    void MediaButton::setRevealed(bool revealed)
+    {
+        if (_revealed == revealed)
+            return;
+        _revealed = revealed;
+        update();
+    }
+
     void MediaButton::paintEvent(QPaintEvent *)
     {
+        if (!_revealed && !underMouse() && !hasFocus() && _icon == Icon::Link)
+            return;
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QColor ink = _photo ? Qt::white : _style.onPrimaryContainer;

@@ -71,6 +71,7 @@ namespace Markdown
     {
         qreal size = 1, line = 1.75;
         int gap = 0, listIndent = 0; // 为零时沿用正文比例和容器间距。
+        bool prose = true;           // 字段和注解面板使用各自的表面色。
     };
 
     // 由宿主提供字体、主题色和视口状态。渲染层不读取全局配置。
@@ -85,8 +86,12 @@ namespace Markdown
         QColor lowest, low, container, inverseText, primaryContainer, onPrimary, onPrimaryContainer, onSecondary;
         QColor tertiaryContainer, onTertiary, onTertiaryContainer, errorContainer, shadow;
         QColor baseSurface, strongOutline, onError;
+        QColor prose, heading, marker;
         std::function<void(QPainter &, Icon, const QRectF &, QColor)> icon;
         BodyStyle body;
+
+        QColor bodyInk() const { return body.prose ? prose : muted; }
+        QColor headingInk() const { return body.prose ? heading : text; }
     };
 
     // 参考站的 prose 随 rem 变化，M3 的空间和圆角令牌为固定逻辑像素。
@@ -94,15 +99,16 @@ namespace Markdown
     {
         inline constexpr int Gap = 16, Small = 8, Medium = 12, Large = 24;
         inline constexpr int Radius = 12, InlineRadius = 6, Bar = 4;
-        inline constexpr qreal Line = BodyStyle{}.line, ParagraphGap = 1.25, ListIndent = 1.625;
+        inline constexpr qreal Line = BodyStyle{}.line, ParagraphGap = 1.25, ListIndent = 1.625, ListPadding = .375;
         inline constexpr qreal HeadingSize[] = {1, 1.875, 1.5, 1.25, 1, 1, 1};
         inline constexpr qreal HeadingLine[] = {Line, 2.25, 2, 2, 1.5, Line, Line};
         inline constexpr qreal SpoilerOpacity = .12;
         inline constexpr qreal CodeSize = 0.875, CaptionSize = 0.75;
+        inline constexpr qreal Heading3Code = .9, CodeInset = .25, CodeVerticalInset = .125, AnchorSize = 1.25;
         inline constexpr qreal LabelSmall = 0.6875, CodeLine = 1.25;
         inline constexpr int NoteSize = 20, NoteWidthRem = 22, NoteHeightRem = 24;
-        inline constexpr BodyStyle FieldBody{1, 1.5, Small, Large};
-        inline constexpr BodyStyle NoteBody{CodeSize, CodeLine, Medium, NoteSize};
+        inline constexpr BodyStyle FieldBody{1, 1.5, Small, Large, false};
+        inline constexpr BodyStyle NoteBody{CodeSize, CodeLine, Medium, NoteSize, false};
         inline constexpr int RetrySize = 48, VideoControlSize = 36;
         inline constexpr int VideoPreloadMargin = 240;
         inline constexpr qreal SpeakerSize = 1.5;

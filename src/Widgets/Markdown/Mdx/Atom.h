@@ -14,7 +14,9 @@ namespace Markdown::Mdx
         explicit Atom(QWidget *parent) :
             QWidget(parent)
         {}
-        virtual QSize measure(int available, const Style &style) = 0;
+        virtual QSizeF measure(int available, const Style &style) = 0;
+        // 外边距以 rem 表示。普通文档流合并相邻外边距，弹性盒按顺序累加。
+        qreal marginTop = 0, marginBottom = 0;
 
     signals:
         void heightChanged();

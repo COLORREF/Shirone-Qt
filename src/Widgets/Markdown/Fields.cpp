@@ -20,7 +20,7 @@ namespace Markdown
     {
         const int inset = (style.narrow ? Gap : Large) + 1;
         const int layer = decorations.size();
-        const int bottom = flow(node.children, x + inset, y + Gap + 1, width - 2 * inset, true) + Gap + 1;
+        const int bottom = qRound(flow(node.children, x + inset, y + Gap + 1, width - 2 * inset, true)) + Gap + 1;
         const QRect frame(x, y, width, bottom - y);
         decorations.insert(layer, Decoration{frame, [this, frame](QPainter &p) {
                                                  p.setBrush(style.lowest);
@@ -104,6 +104,6 @@ namespace Markdown
         if (node.children.isEmpty())
             return bottom;
         QScopedValueRollback body(style.body, FieldBody);
-        return flow(node.children, x, bottom + (value.isEmpty() ? Small : Bar), width, true);
+        return qRound(flow(node.children, x, bottom + (value.isEmpty() ? Small : Bar), width, true));
     }
 } // namespace Markdown

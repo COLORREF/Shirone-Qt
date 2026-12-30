@@ -227,6 +227,9 @@ namespace Markdown
     void View::Layout::hoverAt(QPoint point)
     {
         hover = -1;
+        for (const auto &line: std::as_const(paragraphs))
+            if (line.anchor)
+                line.anchor->setRevealed(line.bounds.contains(point));
         view->setToolTip({});
         view->setCursor(Qt::ArrowCursor);
         for (const auto &action: actions)
@@ -305,7 +308,7 @@ namespace Markdown
 
     void View::leaveEvent(QEvent *)
     {
-        _layout->hover = -1;
+        _layout->hoverAt({-1, -1});
         update();
     }
 

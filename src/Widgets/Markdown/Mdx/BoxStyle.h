@@ -9,7 +9,7 @@ namespace Markdown::Mdx
     using Color = QColor Style::*;
     struct TypeStyle
     {
-        Color ink = &Style::muted;
+        Color ink = &Style::prose;
         qreal size = 1, line = Metrics::Line;
         bool bold = false, center = false;
     };
@@ -21,6 +21,7 @@ namespace Markdown::Mdx
         TypeStyle type;
         Color background = nullptr;
         bool row = false, wrap = false, centered = false, between = false;
+        bool collapseMargins = false;
         bool border = false, elevated = false, outlined = false;
         int columns = 1;
         // 下列长度以 rem 表示，跟随阅读页字号与断点。

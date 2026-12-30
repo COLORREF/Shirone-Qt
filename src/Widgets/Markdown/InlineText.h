@@ -21,19 +21,24 @@ namespace Markdown
             QJsonObject note;
         };
 
-        InlineText(const QJsonArray &spans, const Style &style, int level = 0, bool cell = false, bool header = false);
+        InlineText(const QJsonArray &spans, const Style &style, int level = 0, bool cell = false, bool header = false,
+                   bool anchor = false);
         void layout(int width, Qt::Alignment alignment = Qt::AlignLeft, bool wrapCell = false);
         void paint(QPainter &p, const Style &style, QPoint origin, int from = 0, int to = 0, int hovered = -1) const;
         int cursor(QPoint point, bool exact = false) const;
         const Span *spanAt(int position) const;
         QString string() const
         {
-            return _text->text();
+            return _plain;
         }
         QList<QRect> buttonFrames() const;
         int height() const
         {
-            return _height;
+            return qCeil(preciseHeight());
+        }
+        qreal preciseHeight() const
+        {
+            return _text->lineCount() * _lineHeight;
         }
         int idealWidth() const
         {
@@ -45,9 +50,10 @@ namespace Markdown
 
     private:
         std::shared_ptr<QTextLayout> _text;
+        QString _plain;
         struct Formula
         {
-            int formatIndex;
+            int formatIndex, spanIndex;
             QImage image;
             QSizeF size;
             QString source;
@@ -56,7 +62,7 @@ namespace Markdown
         QList<int> _buttons;
         QList<Span> _spans;
         qreal _lineHeight;
-        int _height = 0;
+        qreal _baseLineHeight, _codeHeight;
         bool _cell;
     };
 

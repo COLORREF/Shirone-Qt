@@ -10,12 +10,14 @@ namespace Markdown
     public:
         MediaButton(QWidget *parent, const Style &style, Icon icon, const QString &label, bool photo = false);
         void setAction(Icon icon, const QString &label);
+        void setRevealed(bool revealed);
 
     private:
         void paintEvent(QPaintEvent *) override;
         const Style &_style;
         Icon _icon;
         bool _photo;
+        bool _revealed = true;
     };
 
     // 在应用窗口内实现模态层，桌面和 WebAssembly 共用焦点与尺寸管理。

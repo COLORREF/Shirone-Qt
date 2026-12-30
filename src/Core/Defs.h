@@ -104,6 +104,9 @@ namespace ColorRoles
         ScrollbarBg,             // 滚动条背景
         BannerText,              // 横幅文字
         BannerShadow,            // 横幅文字阴影
+        ProseBody,               // Markdown 正文与未显式设色的 MDX 文字
+        ProseHeading,            // 标题、强调文字及行内代码
+        ProseMarker,             // 无序列表标记
 
         Last // 颜色角色遍历边界
     };

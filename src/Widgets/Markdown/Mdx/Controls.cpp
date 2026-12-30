@@ -1,5 +1,6 @@
 #include "Controls.h"
 #include "ControlStyle.h"
+#include "../Typography.h"
 #include "../../RoundedRect.h"
 #include <QAbstractButton>
 #include <QButtonGroup>
@@ -176,13 +177,10 @@ namespace Markdown::Mdx::Controls
                     });
             }
 
-            QSize measure(int available, const Style &style) override
+            QSizeF measure(int available, const Style &style) override
             {
                 _style = style;
-                auto font = style.font;
-                font.setWeight(QFont::Medium);
-                font.setPixelSize(qRound(style.rem * CodeSize));
-                setFont(font);
+                setFont(Typography::sized(style.font, style.rem * CodeSize));
                 const int rem = style.rem;
                 const bool chip = _kind == Kind::Chip;
                 const bool segment = _kind == Kind::Segment;
@@ -210,7 +208,7 @@ namespace Markdown::Mdx::Controls
                     button->update();
                     x += w + gap;
                 }
-                return {_kind == Kind::Button ? x - gap : available, y + h};
+                return QSizeF(_kind == Kind::Button ? x - gap : available, y + h);
             }
 
         private:
