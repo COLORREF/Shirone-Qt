@@ -133,12 +133,12 @@ namespace Markdown
             if (code || strong)
                 ink = cell ? s.text : s.headingInk();
             if (!href.isEmpty())
-                ink = s.primary;
+                ink = cell ? s.primary : s.headingInk();
             if (code || strong || !href.isEmpty())
                 format.setForeground(ink);
             if (!cell && (strong || s.dark))
                 format.setTextOutline(Typography::stroke(ink, code ? codeSize : size, strong, s.dark));
-            if (!href.isEmpty() || !tooltip.isEmpty())
+            if ((cell && !href.isEmpty()) || !tooltip.isEmpty())
             {
                 format.setUnderlineStyle(href.isEmpty() ? QTextCharFormat::DotLine : QTextCharFormat::DashUnderline);
                 format.setUnderlineColor(href.isEmpty() ? s.primary : s.selection);
@@ -293,7 +293,7 @@ namespace Markdown
                 continue;
             }
             const bool hover = hovered >= span.start && hovered < span.end;
-            if (!span.code && !span.marker.isValid() && !span.spoiler && !(hover && !span.href.isEmpty()))
+            if (!span.code && !span.marker.isValid() && !span.spoiler && span.href.isEmpty())
                 continue;
             if (span.spoiler && !hover)
             {
@@ -330,6 +330,12 @@ namespace Markdown
                     }
                     p.setBrush(background);
                     p.drawRoundedRect(rect, InlineRadius, InlineRadius);
+                }
+                if (!_cell && !span.href.isEmpty() && (!span.spoiler || hover))
+                {
+                    const qreal baseline = line.y() + line.ascent();
+                    p.fillRect(QRectF(qMin(x, right), baseline + s.rem * .22, qAbs(right - x),
+                                      qMax(1., s.rem * .09)), hover ? s.primary : s.headingInk());
                 }
                 if (span.marker.isValid())
                 {
