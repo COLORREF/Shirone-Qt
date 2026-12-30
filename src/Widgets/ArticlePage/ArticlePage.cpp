@@ -41,6 +41,8 @@ namespace
         s.prose = p[ColorRole::ProseBody];
         s.heading = p[ColorRole::ProseHeading];
         s.marker = p[ColorRole::ProseMarker];
+        s.preBackground = p[ColorRole::ProsePreBackground];
+        s.preText = p[ColorRole::ProsePreText];
         s.primary = p[ColorRole::Primary];
         s.secondary = p[ColorRole::Secondary];
         s.tertiary = p[ColorRole::Tertiary];

@@ -86,7 +86,7 @@ namespace Markdown
         QColor lowest, low, container, inverseSurface, inverseText, primaryContainer, onPrimary, onPrimaryContainer, onSecondary;
         QColor tertiaryContainer, onTertiary, onTertiaryContainer, errorContainer, shadow;
         QColor baseSurface, strongOutline, onError;
-        QColor prose, heading, marker;
+        QColor prose, heading, marker, preBackground, preText;
         std::function<void(QPainter &, Icon, const QRectF &, QColor)> icon;
         BodyStyle body;
 
@@ -100,6 +100,8 @@ namespace Markdown
         inline constexpr int Gap = 16, Small = 8, Medium = 12, Large = 24;
         inline constexpr int Radius = 12, InlineRadius = 6, Bar = 4;
         inline constexpr qreal Line = BodyStyle{}.line, ParagraphGap = 1.25, ListIndent = 1.625, ListPadding = .375;
+        inline constexpr qreal BulletOffset = .6, BulletRadius = .16, ListGap = .5;
+        inline constexpr qreal CellLine = 1.5, PrePaddingY = .75;
         inline constexpr qreal HeadingSize[] = {1, 1.875, 1.5, 1.25, 1, 1, 1};
         inline constexpr qreal HeadingLine[] = {Line, 2.25, 2, 2, 1.5, Line, Line};
         inline constexpr qreal SpoilerOpacity = .12;

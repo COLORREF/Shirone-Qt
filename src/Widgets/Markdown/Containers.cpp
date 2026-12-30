@@ -14,7 +14,8 @@ namespace Markdown
         const bool steps = node.data["steps"].toBool(), ordered = node.data["ordered"].toBool();
         const bool annotations = node.data["annotations"].toBool();
         const auto title = node.data["title"].toString();
-        const int normal = style.body.listIndent ? style.body.listIndent : qRound((ListIndent + ListPadding) * style.rem);
+        const int normal =
+            style.body.listIndent ? style.body.listIndent : qRound((ListIndent + ListPadding) * style.rem);
         const int indent = steps ? 2 * Gap + Medium : annotations ? Large : normal;
         const int line = qRound(style.body.line * style.rem);
         const auto bullet = style.body.prose ? style.marker : style.primary;
@@ -40,7 +41,7 @@ namespace Markdown
                 y += Medium * 2 + 1;
             }
             else if (!last && (steps || !style.body.listIndent))
-                y += steps ? Large : style.rem / 2.;
+                y += steps ? Large : style.rem * ListGap;
             const QRect marker(x, top, indent, qRound(y) - top);
             decorations.append({marker, [=, this](QPainter &p) {
                                     p.setFont(style.font);
@@ -85,8 +86,8 @@ namespace Markdown
                                     {
                                         p.setPen(Qt::NoPen);
                                         p.setBrush(bullet);
-                                        p.drawEllipse(QPointF(x + style.rem * 0.6, center), style.rem * 0.16,
-                                                      style.rem * 0.16);
+                                        p.drawEllipse(QPointF(x + style.rem * BulletOffset, center),
+                                                      style.rem * BulletRadius, style.rem * BulletRadius);
                                     }
                                 }});
             ++number;

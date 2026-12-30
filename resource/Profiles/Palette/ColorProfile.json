@@ -91,6 +91,14 @@
       "light": "#D1D5DC",
       "dark": "#4A5565"
     },
+    "ProsePreBackground": {
+      "light": "#1E2939",
+      "dark": "#00000080"
+    },
+    "ProsePreText": {
+      "light": "#E5E7EB",
+      "dark": "#D1D5DC"
+    },
     "ScrollbarBg": {
       "light": "#00000066",
       "dark": "#FFFFFF66"

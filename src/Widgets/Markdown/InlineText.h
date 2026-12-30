@@ -53,6 +53,10 @@ namespace Markdown
         {
             return _tops.last();
         }
+        QRectF firstLineBounds() const
+        {
+            return _text->lineCount() ? _text->lineAt(0).naturalTextRect() : QRectF();
+        }
         int idealWidth() const
         {
             return qCeil(_text->maximumWidth());

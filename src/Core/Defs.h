@@ -108,6 +108,9 @@ namespace ColorRoles
         ProseHeading,            // 标题、强调文字及行内代码
         ProseMarker,             // 无序列表标记
 
+        ProsePreBackground,      // 正文预格式文本背景
+        ProsePreText,            // 正文预格式文本前景
+
         Last // 颜色角色遍历边界
     };
 

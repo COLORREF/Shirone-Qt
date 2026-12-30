@@ -60,7 +60,7 @@ namespace Markdown
         };
 
         // 弹窗优先保留短列的自然宽度，让较长的列平分剩余空间。列数过多时仍可横向滚动。
-        void fitColumns(QList<int> &widths, int width, int minimum)
+        void fitColumns(QList<int> &widths, int width, int minimum, bool proportional)
         {
             if (minimum)
             {
@@ -76,10 +76,13 @@ namespace Markdown
                     --count;
                 }
             }
-            int extra = width - std::accumulate(widths.cbegin(), widths.cend(), 0);
+            int total = std::accumulate(widths.cbegin(), widths.cend(), 0);
+            int extra = width - total;
             for (int i = 0; i < widths.size() && extra > 0; ++i)
             {
-                const int share = extra / (widths.size() - i);
+                const int share =
+                    proportional && total ? qRound(qreal(extra) * widths[i] / total) : extra / (widths.size() - i);
+                total -= widths[i];
                 widths[i] += share;
                 extra -= share;
             }
@@ -116,6 +119,8 @@ namespace Markdown
         _cells.clear();
         const int columns = _rows.first().toArray().size();
         QList<int> widths(columns, 0);
+        int itemIndex = 0;
+        bool hasBlocks = false;
         for (int row = 0; row < _rows.size(); ++row)
         {
             const auto cells = _rows[row].toArray();
@@ -131,14 +136,12 @@ namespace Markdown
                 const auto alignment = align == "center"  ? Qt::AlignHCenter
                                        : align == "right" ? Qt::AlignRight
                                                           : Qt::AlignLeft;
-                const int index = _cells.size();
-                if (index == _items.size())
-                    createItems(spans);
-                InlineText text(spans, style, 0, true, header, false, &_items.at(index));
-                text.layout(width);
                 const int down = qBound(1, meta["rowspan"].toInt(1), int(_rows.size()) - row);
                 const int across = qBound(1, meta["colspan"].toInt(1), columns - col);
-                _cells.append({{}, text, row, col, down, across, header, alignment, {}});
+                Cell cell{{}, row, col, down, across, header, alignment, {}};
+                prepareCell(cell, spans, width, itemIndex);
+                hasBlocks |= cell.hasBlocks();
+                _cells.append(std::move(cell));
             }
         }
         // 先满足普通单元格的自然尺寸，再把合并格缺少的空间分摊给覆盖的行或列。
@@ -155,21 +158,32 @@ namespace Markdown
         for (bool merged: {false, true})
             for (const auto &cell: std::as_const(_cells))
                 if ((cell.columns > 1) == merged)
-                    distribute(widths, cell.column, cell.columns, cell.text.idealWidth() + Gap * 2);
+                    distribute(widths, cell.column, cell.columns, cell.idealWidth + Gap * 2);
 
         const bool preview = !_scroll;
-        fitColumns(widths, width, preview ? qRound(MinColumnRem * style.rem) : 0);
+        // 块级内容按自然宽度比例分配剩余空间，避免短列表挤压相邻代码块。
+        fitColumns(widths, width, preview ? qRound(MinColumnRem * style.rem) : 0, hasBlocks);
+        // 多级缩进和代码块内边距不能参与折行，预览至少为内容留出一个字的位置。
+        if (preview && hasBlocks)
+            for (const auto &cell: std::as_const(_cells))
+                distribute(widths, cell.column, cell.columns, cell.minimumWidth + Gap * 2);
         QList<int> left(columns + 1, 0), heights(_rows.size(), 0);
         std::partial_sum(widths.cbegin(), widths.cend(), left.begin() + 1);
         _tableWidth = left.last();
+        // 同一行中的段落、列表和 pre 按首行对齐，合并格仍由覆盖的全部行提供高度。
+        QList<int> firstLines(_rows.size(), 0);
+        for (auto &cell: _cells)
+        {
+            cell.layout(left[cell.column + cell.columns] - left[cell.column], preview, style);
+            if (cell.rows == 1 && cell.hasBlocks())
+                firstLines[cell.row] = qMax(firstLines[cell.row], cell.firstLine);
+        }
         for (bool merged: {false, true})
-            for (auto &cell: _cells)
+            for (const auto &cell: std::as_const(_cells))
                 if ((cell.rows > 1) == merged)
                 {
-                    const int w = left[cell.column + cell.columns] - left[cell.column];
-                    cell.text.layout(qMax(1, w - 2 * Gap), cell.alignment, preview);
-                    distribute(heights, cell.row, cell.rows,
-                               cell.text.height() + 2 * (cell.header ? Medium : Small) + 1);
+                    const int shift = merged ? 0 : qMax(0, firstLines[cell.row] - cell.firstLine);
+                    distribute(heights, cell.row, cell.rows, cell.height + shift);
                 }
         QList<int> top(heights.size() + 1, 0);
         std::partial_sum(heights.cbegin(), heights.cend(), top.begin() + 1);
@@ -177,7 +191,13 @@ namespace Markdown
         {
             const int x = left[cell.column], y = top[cell.row];
             cell.bounds = {x, y, left[cell.column + cell.columns] - x, top[cell.row + cell.rows] - y};
-            cell.position = {x + Gap, y + (cell.bounds.height() - cell.text.height()) / 2};
+            const int shift = cell.rows == 1 && firstLines[cell.row] ? qMax(0, firstLines[cell.row] - cell.firstLine)
+                                                                     : (cell.bounds.height() - cell.height) / 2;
+            for (auto &part: cell.parts)
+            {
+                part.position += QPoint(x, y + shift);
+                part.background.translate(x, y + shift);
+            }
         }
         placeItems();
         const int y = _tableHeight = top.last();
@@ -231,13 +251,15 @@ namespace Markdown
     {
         const QPoint offset(_scroll ? _scroll->value() : 0, 0);
         for (const auto &cell: std::as_const(_cells))
-            cell.text.place(cell.position - offset, _style);
+            for (const auto &part: cell.parts)
+                part.text.place(part.position - offset, _style);
     }
 
     void Table::collectAnchors(QHash<QString, int> &anchors, int top) const
     {
         for (const auto &cell: _cells)
-            cell.text.collectAnchors(anchors, top + cell.position.y());
+            for (const auto &part: cell.parts)
+                part.text.collectAnchors(anchors, top + part.position.y());
     }
 
     void Table::paintEvent(QPaintEvent *)
@@ -250,17 +272,17 @@ namespace Markdown
         path.addRoundedRect(QRectF(.5, .5, width() - 1, _tableHeight - 1), Radius, Radius);
         p.setClipPath(path);
         const QPoint offset(_scroll ? _scroll->value() : 0, 0);
-        for (const auto &cell: _cells)
+        for (const auto &cell: std::as_const(_cells))
         {
             const auto rect = cell.bounds.translated(-offset);
             if (cell.header)
                 p.fillRect(rect, _style.high);
             p.setPen(_style.outline);
             p.drawLine(rect.bottomLeft(), rect.bottomRight());
-            p.setPen(cell.header ? _style.text : _style.muted);
-            cell.text.paint(p, _style, cell.position - offset);
+            cell.paint(p, _style, offset);
         }
         p.setClipping(false);
+        p.setBrush(Qt::NoBrush);
         p.setPen(_style.outline);
         p.drawPath(path);
     }
@@ -270,8 +292,9 @@ namespace Markdown
         if (_scroll)
             point.rx() += _scroll->value();
         for (const auto &cell: _cells)
-            if (auto span = cell.text.spanAt(cell.text.cursor(point - cell.position, true)))
-                return span;
+            for (const auto &part: cell.parts)
+                if (auto span = part.text.spanAt(part.text.cursor(point - part.position, true)))
+                    return span;
         return nullptr;
     }
 

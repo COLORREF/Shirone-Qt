@@ -35,15 +35,28 @@ namespace Markdown
     private:
         friend class TableDialog;
         Table(const QJsonArray &rows, const QJsonArray &align, QWidget *parent);
+        struct Part
+        {
+            InlineText text;
+            int indent;
+            bool bullet, pre;
+            QString number;
+            QPoint position;
+            QRect background;
+        };
         struct Cell
         {
-            QPoint position;
-            InlineText text;
+            QList<Part> parts;
             int row, column, rows, columns;
             bool header;
             Qt::Alignment alignment;
             QRect bounds;
+            int idealWidth = 0, minimumWidth = 0, height = 0, firstLine = 0;
+            bool hasBlocks() const;
+            void layout(int width, bool wrap, const Style &style);
+            void paint(QPainter &p, const Style &style, QPoint offset) const;
         };
+        void prepareCell(Cell &cell, const QJsonArray &spans, int width, int &itemIndex);
         const InlineText::Span *hit(QPoint position) const;
         QJsonArray _rows, _align;
         QList<Cell> _cells;

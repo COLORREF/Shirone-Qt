@@ -88,7 +88,7 @@ namespace Markdown
 
     InlineText::InlineText(const QJsonArray &spans, const Style &s, int level, bool cell, bool header, bool anchor,
                            const InlineItems *items) :
-        _baseLineHeight((cell    ? 1.5
+        _baseLineHeight((cell    ? CellLine
                          : level ? HeadingLine[level]
                                  : s.body.line) *
                         s.rem),
