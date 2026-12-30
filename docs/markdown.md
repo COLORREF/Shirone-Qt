@@ -17,6 +17,7 @@
 在 `run/server/` 安装 `requirements-generator.txt`，运行 `python -m generator.build --check` 核对改动，再运行 `python -m generator.build`。配置编辑器的“预览并生成站点”走相同流程。预览服务仍只读取 `www/`，无需运行 Markdown 解析器。编辑原稿后需要重新生成。
 
 - 每篇公开、未加密的文章对应 `config/articles/post-<标识>.json`。`posts.json` 的 `body_url` 带内容版本，首页只加载摘要。首次升级请同时发布程序、JSON、字体与图片。
+- 公开正文会先展开共享片段再统计字数。未填写 `description` 时，从标题、段落、列表和表格等可见内容提取最多 160 个字符。剧透用省略号替代，注解弹窗、收起的正文和未选中的选项不进入自动摘要。
 - 草稿、隐藏和未来文章不建立索引。设置 `encrypted: true` 或非空 `password` 的文章仅保留摘要信息，正文地址为 null。生成器会删除已下架的同格式正文文件。发布到远端时也要同步删除旧文件，`www/` 中手工放入的图片和其他资源始终公开。
 - WASM 可用 `?post=markdown#an-h2-header` 直接定位。站内正文可链接到 `/posts/guide/` 或同篇的 `#标题锚点`。导航沿用 `ContentWidget` 和 `TransitionStackedWidget`。
 
@@ -85,10 +86,13 @@ license:
 
 ### 行内内容与交互
 
-- 全角标点可紧贴强调标记，如 `中文**（加粗）**示例`。代码片段和转义字符仍按 Markdown 规则处理。
-- `:spoiler[文字和 **强调**]` 内的内容一起显示或隐藏。点击、轻触、回车或空格都可切换。用 `*[API]: Application Programming Interface` 定义缩写，聚焦后按回车或空格查看释义，按 Esc 关闭。
-- 图片可与正文混排，也能放在标题或表格里。复制文字时用替代文字表示图片。纯图片段落继续使用原有画廊。HTML 支持 `sup`、`sub`、`u`、`ins`、`abbr`、元素 ID 和命名锚点。表格支持 `rowspan`、`colspan` 和单元格对齐，放大预览时保留合并关系。
-- [选项卡](../run/server/content/posts/option-groups.md)用左右方向键循环切换，Home 和 End 跳到首尾，窄屏可横向滑动。相同 `tabs#组名` 的选项按值联动。客户端在本机或浏览器中记住手动选择，未命名的组独立使用。已保存的值不存在时采用 `@tab:active` 或第一项。
+- 中文紧邻全角或半角括号时都可以使用强调，如 `中文**（加粗）**示例` 和 `分别介绍**概念甲(A)**和**概念乙(B)**两种方案`。代码片段和转义字符仍按 Markdown 规则处理。
+- `:spoiler[文字和 **强调**]` 内的内容一起显示或隐藏。点击、轻触、回车或空格都可切换。用 `*[API]: Application Programming Interface` 定义缩写，聚焦后按回车或空格查看释义，按 Esc 关闭。术语用字母或数字开头，最长 48 个字符，重复定义保留原文。
+- 语义高亮的类型名忽略大小写，例如 `==提示=={.TIP}`。未知类型、空白内容和三等号保持原样。
+- 图片可与正文混排，也能放在标题或表格里。复制文字时用替代文字表示图片。一张图片独占一行时保留图注，同一行多图按行内对象排版。图组会提取图片，说明文字请放在网格外。HTML 图片可指定 `width="45%"`，加上 `data-no-enhance` 会保留原始替代文字，标题只用作提示。标题锚点不包含图片替代文字。
+- HTML 支持 `sup`、`sub`、`u`、`ins`、`abbr`、元素 ID 和命名锚点。表格支持 `rowspan`、`colspan` 和单元格对齐，放大预览时保留合并关系。表格内可留空行，单元格中的段落和列表项分行显示，`pre` 保留缩进。
+- [选项卡](../run/server/content/posts/option-groups.md)用左右方向键循环切换，Home 和 End 跳到首尾，窄屏可横向滑动。用 `tabs#组名` 或 `tabs{sync="组名"}` 按值联动。标题可用 `@tab **标签**#value`，标题与正文之间留空行。紧贴文字的 `#` 指定选项值，空格后的 `#` 属于标题。组内值重复或缺少正文时按普通内容显示。客户端在本机或浏览器中记住手动选择，未命名的组独立使用。已保存的值不存在时采用首个 `@tab:active` 或第一项。
+- 提示框、`:::details` 和 HTML `<summary>` 标题支持行内格式。在 `<details>` 中用空行分隔标签和 Markdown 正文。按 Tab 聚焦折叠标题，按回车或空格切换。
 - [折叠面板](../run/server/content/posts/collapse-panels.md)使用无序列表，标题和正文之间留一行。标题保留行内样式。`expand` 默认展开，`:+` 指定展开，`:-` 指定收起。手风琴模式优先展开第一个 `:+`，没有指定项时才由 `expand` 决定是否展开第一项。
 
 ### 文件引用
@@ -194,9 +198,10 @@ export const title = "Shirone"
 
 ## 生成依赖、数学公式与 Mermaid
 
-生成包含代码块、公式或新图表的文章前，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。仅公式和新图表的排版需要本机浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。预览和发布静态站点无需 Node.js。
+生成包含代码块、公式或新图表的文章前，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。仅首次排版或缓存失效的公式和图表需要本机浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。预览和发布静态站点无需 Node.js。
 
-- 用 `$E=mc^2$` 插入行内公式，独占一段的 `$$...$$` 为块公式。普通公式使用双倍分辨率蒙版。指定颜色的公式额外保存白色前景采样，Qt 只调整继承自正文的颜色，保留作者指定的文字和背景颜色。宽块公式可横向滚动。复制行内公式时保留 LaTeX 文本。
+- 用 `$E=mc^2$` 或句中的 `$$E=mc^2$$` 插入行内公式，独占一段的 `$$...$$` 为块公式。价格里的美元符号可写成 `\$`。普通公式使用双倍分辨率蒙版。指定颜色的公式额外保存白色前景采样，Qt 只调整继承自正文的颜色，保留作者指定的文字和背景颜色。宽块公式可横向滚动。复制行内公式时保留 LaTeX 文本。
+- 静态生成器用 `maskStamp` 校验已发布的公式蒙版。校验覆盖公式源码、排版模式、渲染脚本、KaTeX 与 Playwright 锁定依赖、公式字体和采样图。只更新浏览器时沿用原图，删除对应正文 JSON 再生成可强制重新排版。
 - 围栏语言为 `mermaid` 时，生成器使用与参考项目相同的 Mermaid 12.3.0、dagre 布局和 classic 外观。浏览器负责测量文字和断行，[diagram.js](../run/server/generator/diagram.js) 将 HTML 标签、样式和几何图形转换成 QtSvg 可绘制的 SVG 模板。主题角色由 [DiagramTheme.cpp](../src/Widgets/Markdown/DiagramTheme.cpp) 根据当前调色板和对比度解析。切换明暗、色相或配色风格时无需重新下载。
 - 图表右上角的省略号展开缩放、重置和全屏按钮。行内滚轮滚动文章，按住 Ctrl 或 Meta 滚轮缩放，放大后可拖动。全屏图表在独立弹窗中适配视口，可直接滚轮缩放和拖动。两处都支持双指缩放，范围为适配比例的 0.5 至 8 倍。关闭弹窗保留行内视图。
 - 图表按源码、依赖锁文件、字体和转换脚本缓存到 `www/Images/Diagrams/*.json`。升级后重新安装锁定依赖，生成站点并同步客户端、正文、文章索引及图表目录。旧版成对 PNG 会在生成时清理。
@@ -228,6 +233,8 @@ export const title = "Shirone"
 YouTube、Bilibili 和 AcFun 共享同一份文章配置，客户端决定打开方式。
 
 桌面端将平台视频显示为外链卡片。点击卡片，或聚焦后按回车、空格，系统默认浏览器会打开视频原页，保留 Bilibili 分 P 等参数。打开链接不会中断正文中的音视频。
+
+视频指令需要非空 `title`。音频指令需要文字标签和 HTTPS 或站点根路径。无效的音视频指令保留原文。
 
 [静态生成器](../run/server/generator/directives.py) 将 Markdown 指令和 HTML 嵌入转换为同一种视频块。平台视频的 `href` 指向观看页，`src` 指向嵌入页，`logo_url` 来自平台官方图标地址表。更新地址后重新导出文章和索引即可，无需重新编译客户端。
 
