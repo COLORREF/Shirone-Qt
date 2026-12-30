@@ -142,26 +142,41 @@ def _grid(attrs, images):
 
 
 def _panels(items, spec):
-    panels = []
-    accordion = "accordion" in spec
+    options = spec.lower()
+    attrs = attributes(options)
+    flags = set(re.split(r"[\s{}]+", options))
+
+    def enabled(key):
+        return key in flags or attrs.get(key) in ("", "true")
+
+    accordion, expand = enabled("accordion"), enabled("expand")
+    panels, markers = [], []
     for item in items:
-        if not item["blocks"]:
+        blocks = item["blocks"]
+        if len(blocks) < 2 or blocks[0]["type"] != "paragraph":
             return None
-        head, *body = item["blocks"]
-        title = "".join(span["text"] for span in head.get("spans", []))
-        if not title or not body:
+        spans = [span.copy() for span in blocks[0]["spans"]]
+        first = next((span for span in spans if "text" in span), {})
+        marker = re.match(r"^:([+-])(?:[ \t]+|$)", first.get("text", ""))
+        if marker:
+            first["text"] = first["text"][marker.end():]
+        title = "".join(span.get("text", "") for span in spans).strip()
+        if not title:
             return None
-        opened = title.startswith(":+") or ("expand" in spec and not title.startswith(":-"))
-        panels.append({"type": "admonition", "kind": "details", "blocks": body,
-                       "title": re.sub(r"^:[+-]\s*", "", title),
-                       "open": opened and not (accordion and any(p["open"] for p in panels))})
+        markers.append(marker[1] if marker else "")
+        panels.append({"type": "admonition", "kind": "details", "blocks": blocks[1:], "title": title,
+                       "spans": [span for span in spans if span.get("text") != ""]})
+    selected = markers.index("+") if "+" in markers else 0 if expand else -1
+    for index, panel in enumerate(panels):
+        panel["open"] = (index == selected if accordion else
+                         markers[index] == "+" or (expand and markers[index] != "-"))
     return [{"type": "collapse", "accordion": accordion, "items": panels}]
 
 
 def _tabs(blocks, spec):
     items = []
     for block in blocks:
-        text = "".join(s["text"] for s in block.get("spans", []))
+        text = "".join(s.get("text", "") for s in block.get("spans", []))
         tab = re.fullmatch(r"@tab(:active)?\s+([^#]+)(?:#(.+))?", text)
         if tab:
             items.append({"title": tab[2], "value": tab[3] or tab[2], "open": bool(tab[1]), "blocks": []})
@@ -174,7 +189,7 @@ def _tabs(blocks, spec):
 
 
 def container(node, render, tree_root=None):
-    kind = _CONTAINER.match(node.info)[1]
+    kind = _CONTAINER.match(node.info)[1].lower()
     spec = node.info.strip()[len(kind):].strip()
     if kind.lower() == "field":
         return [_field(spec, node.children, render)]
@@ -190,7 +205,7 @@ def container(node, render, tree_root=None):
                 blocks[0].update(steps=True, title=title)
                 if re.fullmatch(r"\d{1,9}", attrs.get("start", "")):
                     blocks[0]["start"] = int(attrs["start"])
-            elif kind == "collapse":
+            elif kind == "collapse" and not blocks[0]["ordered"]:
                 return _panels(blocks[0]["items"], spec) or blocks
     elif kind == "tabs":
         if group := _tabs(blocks, spec):

@@ -256,7 +256,7 @@ namespace Markdown
             anchor->show();
             visible.insert(anchor);
         }
-        const auto ink = level ? style.headingInk() : style.bodyInk();
+        const auto ink = data["kind"] == "details" ? style.text : level ? style.headingInk() : style.bodyInk();
         paragraphs.append({{x, y, width, text.height()}, text, ink, int(plainText.size()), anchor});
         plainText += text.string() + '\n';
         return top + text.preciseHeight();
@@ -323,10 +323,10 @@ namespace Markdown
                 continue;
             }
             int y = top;
-            if (node.widget)
-                y = embed(node, x, y, width);
-            else if (type == "tabs")
+            if (type == "tabs")
                 y = tabs(node, x, y, width);
+            else if (node.widget)
+                y = embed(node, x, y, width);
             else if (type == "collapse")
                 y = collapse(node, x, y, width);
             else if (type == "field-group")

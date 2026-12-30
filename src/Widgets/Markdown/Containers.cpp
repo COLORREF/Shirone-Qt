@@ -1,4 +1,7 @@
 #include "Layout.h"
+#include "OptionBar.h"
+#include "InlineButton.h"
+#include <QScopedValueRollback>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -191,15 +194,36 @@ namespace Markdown
         const int top = y, layer = decorations.size();
         const int inset = style.narrow ? Medium : Gap;
         const int indent = inset + 2 * Gap;
-        QFont font = style.font;
-        font.setWeight(QFont::Medium);
+        QScopedValueRollback body(style.body, PanelBody);
         for (auto &item: node.children)
         {
-            const auto title = item.data.value("title").toString();
-            const int flags = Qt::AlignVCenter | Qt::TextWordWrap | Qt::TextWrapAnywhere;
+            const auto title = item.data["title"].toString();
+            if (!item.widget)
+            {
+                auto *button = new InlineButton(style, view);
+                button->setAccessibleName(title);
+                button->setCheckable(true);
+                QObject::connect(button, &QAbstractButton::clicked, view, [this, &node, &item] {
+                    const bool open = !item.selected;
+                    if (node.data["accordion"].toBool())
+                        for (auto &other: node.children)
+                            other.selected = false;
+                    item.selected = open;
+                    reflow();
+                });
+                item.widget = button;
+            }
             const int room = qMax(1, width - indent - inset);
-            const int lines = QFontMetrics(font).boundingRect(QRect(0, 0, room, 0), flags, title).height();
-            const QRect header(x, y, width, qMax(3 * Gap, lines + Gap));
+            if (!item.data.contains("spans"))
+                item.data.insert("spans", QJsonArray{QJsonObject{{"text", title}}});
+            const int h = qCeil(paragraph(item, x + indent, y + Medium, room)) - y + Medium;
+            const QRect header(x, y, width, h);
+            auto *button = static_cast<InlineButton *>(item.widget);
+            button->setChecked(item.selected);
+            button->setGeometry(header);
+            button->lower();
+            button->show();
+            visible.insert(button);
             const bool expanded = item.selected;
             decorations.append({header, [=, this](QPainter &p) {
                                     if (expanded)
@@ -209,22 +233,11 @@ namespace Markdown
                                     }
                                     if (header.top() > top)
                                         p.fillRect(x, header.top(), width, 1, style.outline);
-                                    p.setPen(style.text);
-                                    p.setFont(font);
-                                    p.drawText(header.adjusted(indent, 0, -inset, 0), flags, title);
                                     p.translate(x + inset + Small, header.center().y());
                                     if (!expanded)
                                         p.rotate(-90);
                                     style.icon(p, Icon::Expand, QRect(-Small, -Small, Gap, Gap), style.muted);
                                 }});
-            actions.append({header, [this, &node, &item] {
-                                const bool open = !item.selected;
-                                if (node.data.value("accordion").toBool())
-                                    for (auto &other: node.children)
-                                        other.selected = false;
-                                item.selected = open;
-                                reflow();
-                            }});
             y += header.height();
             if (expanded)
             {
@@ -246,54 +259,45 @@ namespace Markdown
         if (node.children.isEmpty())
             return y;
         const auto id = node.data.value("id").toString();
+        if (!node.widget)
+        {
+            QStringList titles;
+            for (const auto &child: std::as_const(node.children))
+                titles.append(child.data["title"].toString());
+            auto *bar = new OptionBar(titles, style, view);
+            QObject::connect(bar, &OptionBar::chosen, view, [this, &node, id](int index) {
+                node.selected = index;
+                if (!id.isEmpty())
+                {
+                    const auto value = node.children[index].data["value"].toString();
+                    tabValues.insert(id, value);
+                    OptionBar::remember(id, value);
+                }
+                reflow();
+            });
+            node.widget = bar;
+        }
         if (!id.isEmpty())
         {
             if (!tabValues.contains(id))
-                tabValues.insert(id, node.children[node.selected].data.value("value").toString());
+            {
+                const auto saved = OptionBar::preference(id);
+                const bool found = std::any_of(node.children.cbegin(), node.children.cend(), [&](const Node &child) {
+                    return child.data["value"] == saved;
+                });
+                tabValues.insert(id, found ? saved : node.children[node.selected].data["value"].toString());
+            }
             for (int i = 0; i < node.children.size(); ++i)
-                if (node.children[i].data.value("value").toString() == tabValues.value(id))
+                if (node.children[i].data["value"] == tabValues.value(id))
                     node.selected = i;
         }
         const int layer = decorations.size(), top = y;
-        auto font = style.font;
-        font.setPixelSize(qRound(style.rem * CodeSize));
-        font.setWeight(QFont::Medium);
-        const QFontMetrics fm(font);
-        int left = Small;
-        y += Small;
-        const int row = 2 * Gap + Small;
-        for (int i = 0; i < node.children.size(); ++i)
-        {
-            const auto title = node.children[i].data["title"].toString();
-            const int w = qMin(fm.horizontalAdvance(title) + 2 * Medium, qMax(1, width - 2 * Small));
-            if (left > Small && left + w > width - Small)
-            {
-                y += row;
-                left = Small;
-            }
-            const QRect tab(x + left, y, w, row);
-            const bool selected = i == node.selected;
-            actions.append({tab,
-                            [this, &node, i, id] {
-                                node.selected = i;
-                                if (!id.isEmpty())
-                                    tabValues.insert(id, node.children[i].data.value("value").toString());
-                                reflow();
-                            },
-                            fm.horizontalAdvance(title) > w - Small ? title : QString()});
-            decorations.append({tab, [=, this](QPainter &p) {
-                                    p.setFont(font);
-                                    p.setPen(selected ? style.primary : style.muted);
-                                    p.drawText(tab, Qt::AlignCenter, fm.elidedText(title, Qt::ElideRight, w - Small));
-                                    if (selected)
-                                        p.fillRect(tab.left() + Medium, tab.bottom() - 3, w - 2 * Medium, 3,
-                                                   style.primary);
-                                }});
-            left += w;
-        }
-        y += row + Small;
+        y += 2 * Small + qMax(2 * Gap + Small, style.touchTarget);
+        static_cast<OptionBar *>(node.widget)->arrange({x + 1, top, width - 2, y - top}, node.selected);
+        visible.insert(node.widget);
+        QScopedValueRollback body(style.body, PanelBody);
         const QRect header(x, top, width, y - top);
-        const int bottom = qRound(flow(node.children[node.selected].children, x + Gap, y + Gap, width - 2 * Gap, true)) + Gap;
+        const int bottom = qRound(flow(node.children[node.selected].children, x + Gap, y + Medium, width - 2 * Gap, true)) + Gap;
         const QRect frame(x, top, width, bottom - top);
         decorations.insert(layer, Decoration{frame, [this, frame, header](QPainter &p) {
                                                  QPainterPath path;

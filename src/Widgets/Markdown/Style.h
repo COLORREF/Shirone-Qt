@@ -107,6 +107,7 @@ namespace Markdown
         inline constexpr qreal Heading3Code = .9, CodeInset = .25, CodeVerticalInset = .125, AnchorSize = 1.25;
         inline constexpr qreal LabelSmall = 0.6875, CodeLine = 1.25;
         inline constexpr int NoteSize = 20, NoteWidthRem = 22, NoteHeightRem = 24;
+        inline constexpr BodyStyle PanelBody{1, 1.5, Medium, Large, false};
         inline constexpr BodyStyle FieldBody{1, 1.5, Small, Large, false};
         inline constexpr BodyStyle NoteBody{CodeSize, CodeLine, Medium, NoteSize, false};
         inline constexpr int RetrySize = 48, VideoControlSize = 36;
