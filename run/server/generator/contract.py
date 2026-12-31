@@ -36,7 +36,7 @@ EXTENSIONS = {
     "marker": Extension("行内", "mark", "原文"),
     "math": Extension("行内或整段", "formula", "LaTeX"),
     "mermaid": Extension("围栏", "diagram", "源码"),
-    "option-groups": Extension("至少两项且标签唯一", "tabs", "普通正文", ("sync",)),
+    "option-groups": Extension("至少两项且选项标识唯一", "tabs", "普通正文", ("sync",)),
     "spoiler": Extension("行内", "spoiler", "未闭合时保留原文"),
     "steps": Extension("单一有序列表", "list", "标题和列表", ("title", "start")),
     "youtube": _video("id"),

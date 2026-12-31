@@ -1,5 +1,38 @@
 # 文章阅读页
 
+## 支持边界与降级
+
+Shirone-Qt 将文章转换为可离线排版的结构化正文，桌面与 WASM 共用 Qt 控件。写作时优先选择 Markdown 和已登记的扩展。每种语法都有允许的位置和子内容，支持两种写法不代表可以任意嵌套。
+
+| 输入 | 可以依赖的行为 | 超出范围时 |
+| --- | --- | --- |
+| 基础 Markdown | CommonMark 解析器加 GFM 插件，以及下文列出的中文强调、脚注等规则 | 其他方言没有兼容承诺，未识别的普通语法可能按文字显示 |
+| Shirone 扩展 | 以参考版本 `15242f7` 为基准，登记了 [23 项扩展](../run/server/generator/contract.py)，有 [34 种写法示例](../run/server/tests/test_extensions_contract.py) | 先验证整组内容。混合图组按原顺序显示图文，缺项或选项标识重复的选项卡保留普通正文 |
+| 常用 HTML | 下表所列标签转换成已有的段落、行内样式、列表、表格或媒体 | 普通包装尽量保留可读子项。复杂表格改用顺序阅读，无法嵌入的媒体保留安全链接、说明或占位 |
+| 静态 MDX | 只在 `.mdx` 中识别下文的 14 个组件、静态属性与受限模板 | 缺少有效标签、属性或内容时保留能确认的静态文字，动态内容显示为 `〔动态内容〕`。普通 `.md` 的花括号仍可作为正文 |
+
+### HTML 范围
+
+| 用途 | 标签和限制 |
+| --- | --- |
+| 文字 | `strong/b`、`em/i`、`del/s/strike`、`ins/u`、`sup/sub`、`code/kbd`、`mark`、`abbr`、`br` |
+| 链接与图片 | `a`、`img`，按标签读取 `id`、`name`、`href`、`title`、`src`、`alt`、受限尺寸和 `data-no-enhance`。链接接受相对路径、锚点、HTTP(S) 和邮件地址。图片不使用邮件地址 |
+| 段落和分组 | `p`、`h1` 至 `h6`、`blockquote`、`hr`、`pre`、`ul/ol/li`、`details/summary`。保留 `ol start` 和 `details open`。整体包装 `div/span/section/article/figure/figcaption` 只保留分段与可读内容 |
+| 表格 | `table/caption/thead/tbody/tfoot/tr/th/td`，支持合法合并与对齐。推荐用 `align`，兼容单独的 `text-align: left`、`center` 或 `right`。内表按行列转为文字，无法平铺的折叠等内容按行改为有序列表 |
+| 媒体 | `audio/video/source` 按本文的媒体规则处理。`iframe` 只为允许的平台重建播放地址。其他嵌入不加载网页 |
+
+不支持任意 CSS、JavaScript、事件属性、动态 JSX、表单逻辑、浏览器布局和任意第三方组件。HTML 的 `class`、样式和事件不会透传。脚本、样式表、模板、文档头及普通注释不作为正文。要展示这些源码，请使用代码围栏或行内代码。请勿在公开原稿或可引用目录存放私密信息，生成器无法判断普通文字的保密性。
+
+### 检查文章
+
+在 `run/server/` 执行 `python -m generator.build --check`。查看命令行或配置编辑器“预览并生成站点”中的“文章诊断”。诊断包含源文件、行号、编号和处理结果，引用片段还显示引用链。同一来源、同一原因的提示合并列出行号。行内错误通常定位到段落或容器起始行。诊断不会写入站点。
+
+- 普通生成会继续处理可恢复的问题。先保留正文、标题、替代文字或链接，无法判断内容时给出局部提示。例如 `MD_GRID_MIXED` 表示图组里混有正文，把说明移到容器外即可恢复网格。
+- `python -m generator.build --check --strict-markdown` 适合发布检查。出现任一文章诊断会返回非零退出码。单独使用 `--strict-markdown` 时，检查通过才会写入。单纯的文件差异不会导致严格检查失败。
+- 无效配置、无法确定发布资格、写入路径越界、生成器产出的协议结构无效及写入失败仍会中止发布。遇到 `MD_INTERNAL` 请核查对应片段并报告解析缺陷。
+
+维护者可查阅[渲染架构、协议和验收规则](markdown-contract-proposal.md)。
+
 ## 写作和发布
 
 ### 导入普通 Markdown
@@ -17,7 +50,8 @@
 在 `run/server/` 安装 `requirements-generator.txt`，运行 `python -m generator.build --check` 核对改动，再运行 `python -m generator.build`。配置编辑器的“预览并生成站点”走相同流程。预览服务仍只读取 `www/`，无需运行 Markdown 解析器。编辑原稿后需要重新生成。
 
 - 每篇公开、未加密的文章对应 `config/articles/post-<标识>.json`。`posts.json` 的 `body_url` 带内容版本，首页只加载摘要。首次升级请同时发布程序、JSON、字体与图片。
-- 公开正文会先展开共享片段再统计字数。未填写 `description` 时，从标题、段落、列表和表格等可见内容提取最多 160 个字符。剧透用省略号替代，注解弹窗、收起的正文和未选中的选项不进入自动摘要。
+- 公开且未加密的正文只展开一次共享片段。未填写 `description` 时，从正文树的标题、段落、列表、表格和静态组件标签等提取最多 160 个字符。剧透用省略号替代，注解弹窗、收起的正文和未选中的选项不进入自动摘要。
+- 字数取同一份正文树，计入折叠正文、其他选项的正文和剧透。代码块、预格式文本、公式、网址、弹窗注解和系统占位不计入，行内代码按文字计算。中日韩文字逐字计数，连续的其他字母和数字算一个词。允许显示字数的加密文章沿用原稿清洗计数，不展开片段。
 - 草稿、隐藏和未来文章不建立索引。设置 `encrypted: true` 或非空 `password` 的文章仅保留摘要信息，正文地址为 null。生成器会删除已下架的同格式正文文件。发布到远端时也要同步删除旧文件，`www/` 中手工放入的图片和其他资源始终公开。
 - WASM 可用 `?post=markdown#an-h2-header` 直接定位。站内正文可链接到 `/posts/guide/` 或同篇的 `#标题锚点`。导航沿用 `ContentWidget` 和 `TransitionStackedWidget`。
 
@@ -89,7 +123,7 @@ license:
 - 中文紧邻全角或半角括号时都可以使用强调，如 `中文**（加粗）**示例` 和 `分别介绍**概念甲(A)**和**概念乙(B)**两种方案`。代码片段和转义字符仍按 Markdown 规则处理。
 - `:spoiler[文字和 **强调**]` 内的内容一起显示或隐藏。点击、轻触、回车或空格都可切换。用 `*[API]: Application Programming Interface` 定义缩写，聚焦后按回车或空格查看释义，按 Esc 关闭。术语用字母或数字开头，最长 48 个字符，重复定义保留原文。
 - 语义高亮的类型名忽略大小写，例如 `==提示=={.TIP}`。未知类型、空白内容和三等号保持原样。
-- 图片可与正文混排，也能放在标题或表格里。复制文字时用替代文字表示图片。一张图片独占一行时保留图注，同一行多图按行内对象排版。图组会提取图片，说明文字请放在网格外。HTML 图片可指定 `width="45%"`，加上 `data-no-enhance` 会保留原始替代文字，标题只用作提示。标题锚点不包含图片替代文字。
+- 图片可与正文混排，也能放在标题或表格里。复制文字时用替代文字表示图片。一张图片独占一行时保留图注，同一行多图按行内对象排版。图组只接受图片与分隔空白，夹有说明时整组改为普通图文。HTML 图片可指定 `width="45%"`，加上 `data-no-enhance` 会保留原始替代文字，标题只用作提示。标题锚点不包含图片替代文字。
 - HTML 支持 `sup`、`sub`、`u`、`ins`、`abbr`、元素 ID 和命名锚点。表格支持 `rowspan`、`colspan` 和单元格对齐，放大预览时保留合并关系。表格内可留空行，单元格中的段落和列表项分块排版。`ul` 显示圆点，`ol` 按 `start` 编号，嵌套列表逐级缩进。`pre` 保留换行和缩进，整块使用同一圆角背景，行内 `code` 仍按文字宽度着色。
 - [选项卡](../run/server/content/posts/option-groups.md)用左右方向键循环切换，Home 和 End 跳到首尾，窄屏可横向滑动。用 `tabs#组名` 或 `tabs{sync="组名"}` 按值联动。标题可用 `@tab **标签**#value`，标题与正文之间留空行。紧贴文字的 `#` 指定选项值，空格后的 `#` 属于标题。组内值重复或缺少正文时按普通内容显示。客户端在本机或浏览器中记住手动选择，未命名的组独立使用。已保存的值不存在时采用首个 `@tab:active` 或第一项。
 - 提示框、`:::details` 和 HTML `<summary>` 标题支持行内格式。在 `<details>` 中用空行分隔标签和 Markdown 正文。按 Tab 聚焦折叠标题，按回车或空格切换。
@@ -99,7 +133,7 @@ license:
 
 单独一行写入 `<!-- @include: src/content/snippets/include-example.md#public-api -->`。可以把区域名换成行号范围 `{2-5}`、`{-5}` 或 `{2-}`，行号从 1 开始且包含两端。区域使用 `# region 名称` 和 `# endregion`，也可使用 `//` 或 HTML 注释。
 
-生成器在解析 Markdown 前展开引用，嵌套路径相对当前片段所在目录解析。仅允许引用 `content/` 下的 `snippets`、`includes`、`code-trees` 和 `post-assets` 中的 UTF-8 文件，请只在这些目录放置可公开引用的内容。围栏示例保留原文。缺失、越界、循环以及超过 32 层的引用保留为注释。
+生成器在解析 Markdown 前展开引用，嵌套路径相对当前片段所在目录解析。仅允许引用 `content/` 下的 `snippets`、`includes`、`code-trees` 和 `post-assets` 中的 UTF-8 文件，请只在这些目录放置可公开引用的内容。围栏示例保留原文。每篇最多 512 次、32 层，累计读取 2 MiB。缺失、越界、循环、范围无效或超限时显示 `〔引用片段不可用〕`，诊断定位到原文件。
 
 ### MDX 原生组件
 
@@ -129,6 +163,8 @@ export const defaults = { enabled: true, level: 60 };
 ```
 
 [生成器](../run/server/generator/mdx.py)按导入路径识别组件，支持常量、对象属性、数组、整数或字符串加法，以及示例中的 `数组.map((项, 索引) => JSX)`。它将结果写入正文的 `mdx` 块，保留显示属性和子节点，不加载作者模块或执行事件脚本。未适配的组件保留正文、标签或替代文字，无法静态解析的内容显示为 `〔动态内容〕`。代码示例和公式沿用原有处理流程。
+
+导入路径、组件属性与布局类以[静态清单](../run/server/generator/mdx_props.py)为准。`client:visible` 在示例中仅作兼容标记。模板函数体限单个 JSX 元素，每篇最多展开 256 个数组项和 2048 个组件节点。按钮需有可读标签，选择控件需有有效选项。依赖事件的操作可能只保留静态说明。声明应集中在文件开头并与正文空一行。声明破损时会隐藏边界不明的区域，遇到空行后的井号标题才恢复正文。请检查诊断，补全声明。
 
 [原生布局](../src/Widgets/Markdown/Mdx/Block.cpp)支持示例用到的网格、横纵排列、换行、间距与主题色类。筛选、选择、拖动和输入只更新当前文章内的控件状态，调整宽度或主题时保留状态，重新加载正文时恢复初始值。加载动画和骨架屏在离开可见区域时暂停，并遵循“减少动效”设置。支持范围限于示例使用的属性和布局方式，不提供通用 CSS、任意 JSX 或跨组件脚本绑定。
 
@@ -166,7 +202,7 @@ export const title = "Shirone"
 @[code-tree title="Site Configuration" entry="siteConfig.ts"](/src/config)
 ```
 
-路径有无前导斜杠均以 `code-trees/` 为根。生成器递归读取 UTF-8 文本，跳过隐藏项、符号链接、`node_modules`、`dist`、`__pycache__`、二进制文件和大于 256 KiB 的文件。目录不存在或越界会中止生成。被引用的文件全文会随公开文章发布，源文件变化后需重新生成。更多示例见 [markdown-enhancements.md](../run/server/content/posts/markdown-enhancements.md)。
+路径有无前导斜杠均以 `code-trees/` 为根。生成器递归读取 UTF-8 文本，跳过隐藏项、符号链接、`node_modules`、`dist`、`__pycache__`、二进制文件和大于 256 KiB 的文件。每次导入最多 512 份、合计 4 MiB。目录不可读、越界、为空或超限时显示 `〔代码目录不可用〕`。被引用的文件全文会随公开文章发布，源文件变化后需重新生成。更多示例见 [markdown-enhancements.md](../run/server/content/posts/markdown-enhancements.md)。
 
 ### 字段卡片和注解
 
@@ -198,14 +234,14 @@ export const title = "Shirone"
 
 ## 生成依赖、数学公式与 Mermaid
 
-生成包含代码块、公式或新图表的文章前，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。仅首次排版或缓存失效的公式和图表需要本机浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。预览和发布静态站点无需 Node.js。
+要启用代码高亮和公式、图表排版，在 `run/server` 使用 Node.js 24 执行 `npm ci --ignore-scripts` 安装锁定的排版依赖。仅首次排版或缓存失效的公式和图表需要本机浏览器，Windows 默认使用 Edge，其他系统默认使用 Chrome。可用环境变量 `SHIRONE_BROWSER` 指定 Playwright 的浏览器通道，例如 `chrome` 或 `msedge`。工具缺失、超时或某项转换失败时会报告诊断，并为受影响的内容保留普通代码、LaTeX 或 Mermaid 源码。预览和发布已生成的静态站点无需 Node.js。
 
 - 用 `$E=mc^2$` 或句中的 `$$E=mc^2$$` 插入行内公式，独占一段的 `$$...$$` 为块公式。价格里的美元符号可写成 `\$`。普通公式使用双倍分辨率蒙版。指定颜色的公式额外保存白色前景采样，Qt 只调整继承自正文的颜色，保留作者指定的文字和背景颜色。宽块公式可横向滚动。复制行内公式时保留 LaTeX 文本。
 - 静态生成器用 `maskStamp` 校验已发布的公式蒙版。校验覆盖公式源码、排版模式、渲染脚本、KaTeX 与 Playwright 锁定依赖、公式字体和采样图。只更新浏览器时沿用原图，删除对应正文 JSON 再生成可强制重新排版。
 - 围栏语言为 `mermaid` 时，生成器使用与参考项目相同的 Mermaid 12.3.0、dagre 布局和 classic 外观。浏览器负责测量文字和断行，[diagram.js](../run/server/generator/diagram.js) 将 HTML 标签、样式和几何图形转换成 QtSvg 可绘制的 SVG 模板。主题角色由 [DiagramTheme.cpp](../src/Widgets/Markdown/DiagramTheme.cpp) 根据当前调色板和对比度解析。切换明暗、色相或配色风格时无需重新下载。
 - 图表右上角的省略号展开缩放、重置和全屏按钮。行内滚轮滚动文章，按住 Ctrl 或 Meta 滚轮缩放，放大后可拖动。全屏图表在独立弹窗中适配视口，可直接滚轮缩放和拖动。两处都支持双指缩放，范围为适配比例的 0.5 至 8 倍。关闭弹窗保留行内视图。
 - 图表按源码、依赖锁文件、字体和转换脚本缓存到 `www/Images/Diagrams/*.json`。升级后重新安装锁定依赖，生成站点并同步客户端、正文、文章索引及图表目录。旧版成对 PNG 会在生成时清理。
-- Mermaid 围栏的语言名忽略大小写，后面允许附加参数。语法错误时保留对应源码并输出警告。图片资源缺失或 SVG 解析失败时显示可复制的高亮源码。浏览器或依赖不可用时生成中止。模板保留静态矢量内容，不执行图内脚本。复杂 HTML 样式、外部嵌入资源及浏览器专用 SVG 特效可能无法保留。
+- Mermaid 围栏的语言名忽略大小写，后面允许附加参数。语法错误时保留对应源码并输出警告。图片资源缺失或 SVG 解析失败时显示可复制的源码。模板保留静态矢量内容，不执行图内脚本。复杂 HTML 样式、外部嵌入资源及浏览器专用 SVG 特效可能无法保留。
 
 ## 仓库卡片
 
@@ -261,6 +297,6 @@ WASM 使用 16∶9 的官方嵌入页，封面和播放控件由平台提供。�
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
 2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，多帧图片用 `setImage(url, 首帧, 原始编码字节)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 平台视频默认通过 `linkActivated` 打开。支持平台嵌入的宿主可在解析文章前调用 `setPlatformVideoEmbedding(true)`，在 `videoCardCreated(block, card)` 中绑定平台播放器。连接 `audioRequested` 和 `videoRequested(block, card)` 处理正文播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。
-4. 将文章 JSON 的 `blocks` 数组传给 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [article.py](../run/server/generator/article.py) 和 [code_blocks.py](../run/server/generator/code_blocks.py)。
+4. 用完整的正文 JSON 对象构造 `Markdown::Document`，检查 `isValid()` 后调用 `setDocument`。封面、目录和正文共用解码结果。只持有旧版块数组时仍可调用 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [contract.py](../run/server/generator/contract.py) 和 [Document.cpp](../src/Widgets/Markdown/Document.cpp)。
 
 站点适配集中在 [ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp)，负责将 `Palette`、`UiFont`、`SvgIcon` 和 `AppResources` 接入正文。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。
