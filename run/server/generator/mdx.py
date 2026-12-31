@@ -382,6 +382,9 @@ class Mdx:
                                       for item in parts]
                 return result
             text = " ".join(map(_caption, parts)).strip()
+        if kind == "Card" and not text:
+            self.warn("MD_MDX_SLOT", "卡片没有可显示的内容，已改为静态文字。", row)
+            return {"kind": "span", "text": fallback_label(extra)}
         if kind not in _CONTAINERS:
             # Qt 叶控件没有子布局。按钮和徽章允许将格式化子项归一为标签，其余槽位必须为空。
             choices = props.get("items") or props.get("options")

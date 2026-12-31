@@ -124,7 +124,8 @@ class Audit(unittest.TestCase):
         from generator.figures import render_figures
         def article(source="x"):
             return {"articles/post-test":{"blocks":[{"text":source,"formula":True}]}}
-        with TemporaryDirectory() as tmp, patch("generator.figures._render",return_value=[dict(mask='a',whiteInk='b')]) as render:
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        with TemporaryDirectory() as tmp, patch("generator.figures._render", return_value=[dict(mask=png, whiteInk=png)]) as render:
             root=Path(tmp)
             path=root/'config/articles/post-test.json'
             path.parent.mkdir(parents=True)

@@ -20,7 +20,7 @@ import yaml
 from PIL import Image, UnidentifiedImageError
 
 from .article import Article
-from .article_links import article_url
+from .article_links import article_url, valid_image_url
 from .contract import SCHEMA_VERSION, validate_article
 from .diagnostics import Report, Source, grouped_diagnostics
 from .reading import add_reading_links, license_override
@@ -132,9 +132,10 @@ def archive_index(posts):
 
 
 class SiteFiles(dict):
-    """配置映射及同批发布的二进制资源。"""
-    def __init__(self, configs, images, diagnostics):
+    """保留结构化预览。正文只发布计算版本号时已校验的那份 JSON。"""
+    def __init__(self, configs, bodies, images, diagnostics):
         super().__init__(configs)
+        self.bodies = bodies
         self.images = images
         self.diagnostics = diagnostics
 
@@ -168,6 +169,7 @@ def prepare(source: Path, output: Path, config, now=None):
         definitions[path.stem] = read_post(path)[0]
 
     posts, articles, imported, series_order = [], {}, {}, {}
+    article_paths = {}
     report = Report()
     for path in sorted((source / "posts").rglob("*")):
         if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
@@ -197,12 +199,14 @@ def prepare(source: Path, output: Path, config, now=None):
             if not isinstance(value, str) or not article_url(value, image=True):
                 return {"url": ""}
             try:
-                if not encrypted:
-                    directory = source / "post-assets" / relative.parent
-                    image = imported_image(value, directory, output, imported)
-                    if image:
-                        return image
-                return article_image(value, output, relative.parent)
+                directory = source / "post-assets" / relative.parent
+                image = None if encrypted else imported_image(value, directory, output, imported)
+                image = image or article_image(value, output, relative.parent)
+                if not valid_image_url(image["url"]):
+                    return {"url": ""}
+                if max(image["width"], image["height"]) > 32768:
+                    image.update(width=0, height=0)
+                return image
             except (OSError, ValueError, KeyError, Image.DecompressionBombError):
                 return {"url": ""}
 
@@ -225,6 +229,7 @@ def prepare(source: Path, output: Path, config, now=None):
                 article["cover"] = {**cover_image, "alt": str(meta["title"])}
             name = "articles/" + identifier("post", post_id)
             articles[name] = article
+            article_paths[name] = parser.origin.path
             body_url = name
         posts.append({
             "id": post_id, "title": str(meta["title"]), "published_at": published.isoformat(),
@@ -242,9 +247,14 @@ def prepare(source: Path, output: Path, config, now=None):
     if imported:
         referenced = set(image_urls(articles))
         figures.update({path: data for path, data in imported.items() if path.relative_to(output).as_posix() in referenced})
+    bodies = {}
     for post in posts:
         if name := post["body_url"]:
-            version = hashlib.sha256(article_json(articles[name]).encode()).hexdigest()[:12]
+            try:
+                bodies[name] = article_json(articles[name])
+            except (ValueError, RecursionError) as exc:
+                raise ValueError(f"{article_paths[name]}: {exc}") from exc
+            version = hashlib.sha256(bodies[name].encode()).hexdigest()[:12]
             post["body_url"] = f"config/{name}.json?v={version}"
     posts.sort(key=lambda p: (not p["pinned"], -datetime.fromisoformat(p["published_at"]).timestamp(), p["id"]))
     if len({p["id"] for p in posts}) != len(posts):
@@ -283,7 +293,7 @@ def prepare(source: Path, output: Path, config, now=None):
         "stats": stats, "posts": posts, "archive": archive_index(posts),
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
-    return SiteFiles({**articles, **files}, figures, report.entries)
+    return SiteFiles({**articles, **files}, bodies, figures, report.entries)
 
 
 def render_index(output, site):
@@ -305,12 +315,21 @@ def render_index(output, site):
 
 
 def json_files(directory, objects):
-    return {directory / "config" / f"{name}.json": (article_json(value) if name.startswith("articles/")
-                                                     else json.dumps(value, ensure_ascii=False, indent=2) + "\n")
-            for name, value in objects.items()}
+    bodies = objects.bodies if isinstance(objects, SiteFiles) else {}
+
+    def encode(name, value):
+        if name.startswith("articles/"):
+            return bodies[name] if name in bodies else article_json(value)
+        return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+    return {directory / "config" / f"{name}.json": encode(name, value) for name, value in objects.items()}
 
 
 def publication(output, config, files):
+    # 解析异常时仍能预览诊断，但不能用占位内容覆盖已发布的正文。
+    for diagnostic in files.diagnostics:
+        if diagnostic.code == "MD_INTERNAL":
+            raise ValueError(f"正文生成异常，已停止发布。{diagnostic}")
     plan = json_files(output, files)
     plan.update(files.images)
 

@@ -4,7 +4,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 
 def article_url(href, *, media=False, image=False):
-    """与 Qt 的正文入口共用来源限制。返回已拆分的地址供转换器继续处理。"""
+    """解析原稿地址。相对图片路径可在解析后由发布器映射成公开地址。"""
     if (not href or len(href) > 4096 or "\\" in href or href.startswith("//")
             or any(ord(c) < 32 for c in href)):
         return None
@@ -26,6 +26,13 @@ def article_url(href, *, media=False, image=False):
     return url
 
 
+def valid_image_url(value, *, local=False):
+    url = article_url(value, image=True) if isinstance(value, str) else None
+    if not url or url.scheme:
+        return bool(url) and not local
+    return bool(url.path) and ".." not in unquote(url.path).split("/")
+
+
 def link_style(attrs, directory=""):
     href = (attrs.get("href") or "").strip()
     url = article_url(href)
@@ -37,6 +44,8 @@ def link_style(attrs, directory=""):
             path = normpath(f"/{directory or '.'}/{path}")
         slug = path.removeprefix("/posts/").lstrip("/").rsplit(".", 1)[0].removesuffix("/index")
         href = url._replace(path=f"/posts/{quote(slug)}/").geturl()
+        if len(href) > 4096:
+            return {}
     result = {"href": href}
     if attrs.get("title"):
         result["tooltip"] = attrs["title"]

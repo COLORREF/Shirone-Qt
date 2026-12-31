@@ -4,7 +4,7 @@ from itertools import chain
 import re
 
 
-# 与 Qt 解码入口一致。先限制矩形总面积，再分配合并格的空位。
+# 先限制矩形总面积，再分配合并格的空位。发布校验沿用相同的限制。
 MAX_COLUMNS = 128
 MAX_ROWS = 2048
 MAX_CELLS = 16384

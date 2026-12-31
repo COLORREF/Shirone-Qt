@@ -10,7 +10,7 @@ from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 from mdit_py_plugins.gfm import gfm_plugin
 
-from .contract import ADMONITIONS, CONTAINERS, EXTENSIONS
+from .extensions import ADMONITIONS, CONTAINERS, EXTENSIONS
 from .directives import attributes, directive, embed_rule, emit_block
 from .markdown_text import is_cjk, visible_text
 from .html_content import install_html_rules

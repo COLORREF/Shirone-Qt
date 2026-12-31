@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from .contract import valid_code
 from .directives import attributes
 from .processing import article_nodes, batches, run_node
 
@@ -27,14 +28,6 @@ def _plain(block):
             "lines": [{"spans": [{"text": text}]} for text in lines]}
 
 
-def _valid(result):
-    return (result and result.get("type") == "code" and isinstance(result.get("lines"), list)
-            and result["lines"] and all(
-                isinstance(line, dict) and isinstance(line.get("spans"), list)
-                and all(isinstance(span, dict) and isinstance(span.get("text"), str) for span in line["spans"])
-                for line in result["lines"]))
-
-
 def highlight_code(articles, report=None):
     blocks = list(article_nodes(articles, lambda node: node.get("type") == "code"))
     candidates = [block for block in blocks if len(block["code"]) <= _MAX_LENGTH]
@@ -42,7 +35,7 @@ def highlight_code(articles, report=None):
     for block in blocks:
         too_long = len(block["code"]) > _MAX_LENGTH
         result = None if too_long else next(results)
-        if not _valid(result):
+        if not valid_code(result):
             if report:
                 message = ("代码超过高亮长度上限" if too_long else
                            "高亮器不可用，请检查 Node 和 npm 依赖" if result is None else

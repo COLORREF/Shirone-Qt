@@ -384,8 +384,9 @@ class HtmlContent(HTMLParser):
         tag, attrs, children = node.tag, node.attrs, node.children
         if tag in _HEADINGS and not any(_is_block(c) for c in children):
             spans = self.article.text_spans(self.inline(children, {}))
-            yield {"type": "heading", "level": int(tag[1]), "spans": spans,
-                   "id": self.article.heading_id(spans, attrs.get("id"))}
+            slug = self.article.heading_id(spans, attrs.get("id"))
+            yield ({"type": "heading", "level": int(tag[1]), "spans": spans, "id": slug}
+                   if spans else {"type": "anchor", "id": slug})
             return
         if attrs.get("id"):
             yield {"type": "anchor", "id": attrs["id"]}

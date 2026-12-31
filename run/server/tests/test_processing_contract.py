@@ -14,6 +14,21 @@ from generator.processing import batches
 
 
 class ProcessingContract(unittest.TestCase):
+    def test_invalid_renderer_output_keeps_source(self):
+        parser = Article(None, None)
+        doc = parser.parse("~~~js\nx\n~~~\n\n$x$\n\n~~~mermaid\nA-->B\n~~~")
+        broken = [{"mask": "not a png"}, {"svg": "<svg/>", "width": 1, "height": 40000}]
+        with TemporaryDirectory() as tmp, patch("generator.figures._render", return_value=broken):
+            render_figures({"test": doc}, Path(tmp), parser.report)
+        code = {"type": "code", "collapse": [[1, 2]], "lines": [{"spans": []}]}
+        with patch("generator.code_blocks._highlight", return_value=[code, code]):
+            highlight_code(doc, parser.report)
+        first, formula, diagram = json.loads(article_json(doc))["blocks"]
+        self.assertEqual(first["lines"][0]["spans"][0]["text"], "x")
+        self.assertEqual(formula["spans"], [{"text": "x", "code": True}])
+        self.assertEqual(diagram["lines"][0]["spans"][0]["text"], "A-->B")
+        self.assertEqual({d.code for d in parser.diagnostics}, {"MD_MATH", "MD_DIAGRAM", "MD_HIGHLIGHT"})
+
     def test_copied_formulas_keep_source_locations(self):
         parser = Article(None, None, path="posts/test.md", first_line=7)
         doc = parser.parse(":::tabs\n\n@tab A $i$\n\nfirst\n\n@tab B\n\nsecond\n\n:::\n\n"

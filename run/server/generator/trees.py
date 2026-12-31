@@ -37,8 +37,9 @@ def _entry(text):
     if name.endswith(("/", "\\")):
         name = name[:-1].rstrip()
         entry.update(items=[], closed=True)
-    entry["name"] = name
-    return entry
+    if name:
+        entry["name"] = name
+        return entry
 
 
 def _list_entries(items):
@@ -52,15 +53,15 @@ def _list_entries(items):
         name = "".join(span.get("text", "") for span in spans)
         if not name.strip(" /\\") or any(span.keys() - {"text", "bold", "code"} for span in spans):
             return None
-        entry = _entry(name)
+        if not (entry := _entry(name)):
+            return None
         if any(span.get("bold") for span in spans):
             entry["bold"] = True
         for child in blocks[1:]:
             if child["type"] != "list" or (children := _list_entries(child["items"])) is None:
                 return None
             entry.setdefault("items", []).extend(children)
-        if entry["name"]:
-            result.append(entry)
+        result.append(entry)
     return result
 
 
@@ -77,7 +78,9 @@ def terminal_tree(block):
         indent = _INDENT.match(line).end()
         value, branch = _BRANCH.subn("", line[indent:])
         if value.strip():
-            lines.append((indent // 4 + branch, _entry(value)))
+            if not (entry := _entry(value)):
+                return block
+            lines.append((indent // 4 + branch, entry))
     if not lines:
         return block
     base = min(level for level, _ in lines)
@@ -159,7 +162,7 @@ def code_tree(attrs, blocks, root):
     entry = _normalize(attrs.get("entry", ""))
     selected = None
     for index, (path, block) in enumerate(files):
-        parts = path.split("/")
+        parts = re.split("/+", path)
         parent = items
         for depth, part in enumerate(parts[:-1], 1):
             key = tuple(parts[:depth])
@@ -173,6 +176,6 @@ def code_tree(attrs, blocks, root):
             selected = index
     tree = _tree("code-tree", attrs, items)
     tree.update(files=[block for _, block in files], selected=selected or 0)
-    if height := _HEIGHT.fullmatch(attrs.get("height", "").strip()):
+    if (height := _HEIGHT.fullmatch(attrs.get("height", "").strip())) and float(height[1]) > 0:
         tree.update(height=float(height[1]), unit=height[2])
     return [tree]

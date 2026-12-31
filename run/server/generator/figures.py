@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from .code_blocks import code_block
+from .contract import valid_mask
 from .processing import article_nodes, batches, run_node
 
 _RENDER = Path(__file__).with_name("render.mjs")
@@ -63,15 +64,19 @@ def _published_masks(articles, output, version):
             if not node.get("maskStamp") or not isinstance(node.get("text"), str):
                 continue
             key = _formula_key(node)
-            if node["maskStamp"] == _mask_stamp(version, key, node):
+            if node["maskStamp"] == _mask_stamp(version, key, node) and _valid_masks(node):
                 masks[key] = {k: node[k] for k in ("mask", "whiteInk") if k in node}
     return masks
+
+
+def _valid_masks(node):
+    return valid_mask(node.get("mask")) and ("whiteInk" not in node or valid_mask(node["whiteInk"]))
 
 
 def _valid_diagram(data):
     return (isinstance(data, dict) and isinstance(data.get("svg"), str)
             and data["svg"].lstrip().startswith("<svg")
-            and all(type(data.get(key)) in (int, float) and 0 < data[key] < 100000
+            and all(type(data.get(key)) in (int, float) and 0 < data[key] <= 32768
                     for key in ("width", "height")))
 
 
@@ -118,7 +123,7 @@ def render_figures(articles, output, report=None):
             if not result or "error" in result:
                 continue
             if key[0] in ("inline", "display"):
-                if isinstance(result.get("mask"), str) and result["mask"]:
+                if _valid_masks(result):
                     masks[key] = {k: result[k] for k in ("mask", "whiteInk") if k in result}
             elif _valid_diagram(result):
                 images[tasks[key]] = (json.dumps(result, ensure_ascii=False) + "\n").encode()

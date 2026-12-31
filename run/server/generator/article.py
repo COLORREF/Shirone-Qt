@@ -6,7 +6,7 @@ from contextlib import contextmanager
 
 from markdown_it.tree import SyntaxTreeNode
 
-from .article_links import article_url, link_style
+from .article_links import article_url, link_style, valid_image_url
 from .html_content import HtmlContent
 from .mdx import Mdx
 from .code_blocks import code_block
@@ -102,6 +102,9 @@ class Article:
         blocks = items[0]["blocks"] if len(items) == 1 else [
             {"type": "list", "annotations": True, "ordered": True, "items": items}
         ]
+        if not blocks:
+            self.warn("MD_NOTE_EMPTY", "注解没有可显示的内容，已保留占位。")
+            blocks = [{"type": "paragraph", "spans": [{"text": "〔此处内容暂时无法显示〕"}]}]
         return {"label": key[2:-1], "blocks": blocks}
 
     def heading_id(self, spans, preferred=None):
@@ -113,6 +116,8 @@ class Article:
             index += 1
             slug = f"{base}-{index}"
         self.headings.add(slug)
+        if not spans:
+            self.warn("MD_HEADING_EMPTY", "标题为空，已保留章节锚点。")
         return slug
 
     def picture(self, attrs, alt):
@@ -131,7 +136,7 @@ class Article:
             resource = self.image(src) if self.image else {"url": src}
         except (OSError, ValueError, KeyError):
             resource = {"url": ""}
-        if resource.get("url") == "":
+        if not valid_image_url(resource.get("url")):
             self.warn("MD_IMAGE", "图片不存在或地址无效，已改用替代文字。请检查图片路径。")
             return {"text": alt or attrs.get("title") or "〔图片不可用〕"}
         image = {"type": "image", **resource, "alt": alt,
@@ -141,7 +146,10 @@ class Article:
         for dimension in ("width", "height"):
             value = attrs.get(dimension) or ""
             if re.fullmatch(r"[1-9]\d{0,4}", value):
-                image["display_" + dimension] = int(value)
+                if int(value) <= 32768:
+                    image["display_" + dimension] = int(value)
+                else:
+                    self.warn("MD_IMAGE_SIZE", "指定的图片尺寸过大，已使用默认尺寸。")
         return image
 
     def inline(self, nodes, **style):
@@ -297,7 +305,9 @@ class Article:
                 yield node.meta
         elif kind == "heading":
             spans = self.spans(node[0])
-            yield {"type": "heading", "level": int(node.tag[1]), "id": self.heading_id(spans), "spans": spans}
+            slug = self.heading_id(spans)
+            yield ({"type": "heading", "level": int(node.tag[1]), "id": slug, "spans": spans}
+                   if spans else {"type": "anchor", "id": slug})
         elif kind == "hr":
             yield {"type": "rule"}
         elif kind in ("fence", "code_block"):

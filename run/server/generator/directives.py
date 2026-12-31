@@ -3,7 +3,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from .article_links import article_url, link_style
-from .contract import DIRECTIVES, EXTENSIONS, VIDEO_DIRECTIVES
+from .extensions import DIRECTIVES, EXTENSIONS, VIDEO_DIRECTIVES
 
 _DIRECTIVE = re.compile(
     r'::(?P<block>[\w-]+)\{(?P<args>[^{}\n]*)}'
@@ -60,6 +60,8 @@ def video_block(kind, attrs):
             return None
         source = "https://www.acfun.cn/v/" + key
         player = "https://www.acfun.cn/player/" + key
+        if not media_source(player):
+            return None
         label = "AcFun"
     elif kind == "artplayer":
         source = player = attrs.get("src", "")
@@ -98,7 +100,8 @@ def html_video(tag, src, attrs):
 
 def repository_name(attrs):
     repo = attrs.get("repo", "")
-    if re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII) and not {".", ".."}.intersection(repo.split("/")):
+    if (len("https://github.com/" + repo) <= 4096 and re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII)
+            and not {".", ".."}.intersection(repo.split("/"))):
         return repo
 
 

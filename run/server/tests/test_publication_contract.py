@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -10,7 +11,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from generator.build import article_json, prepare
+from generator.build import article_json, generate, prepare, publication
 from generator.config import SOURCE, OUTPUT, load_config
 
 
@@ -48,6 +49,16 @@ class PublicationContract(unittest.TestCase):
         for private in ("PRIVATE", "MD_GRID_MIXED", "snippets/no.md", "posts/public.md"):
             self.assertNotIn(private, public)
 
+    def test_body_is_validated_once_and_published_with_its_hash(self):
+        config = load_config(self.root)
+        with patch("generator.build.article_json", wraps=article_json) as encode:
+            files = prepare(self.root, OUTPUT, config)
+            plan = publication(OUTPUT, config, files)
+            encode.assert_called_once()
+        post = next(p for p in files["posts"] if p["body_url"])
+        path, version = post["body_url"].split("?v=")
+        self.assertEqual(hashlib.sha256(plan[OUTPUT / path].encode()).hexdigest()[:12], version)
+
     def test_strict_check_is_optional(self):
         command = [sys.executable, "-B", "-X", "utf8", "-m", "generator.build", "--source", str(self.root), "--check"]
         for strict in (False, True):
@@ -56,6 +67,18 @@ class PublicationContract(unittest.TestCase):
             self.assertEqual(result.returncode, int(strict), result.stderr)
             self.assertIn("posts/public.md:7 [MD_GRID_MIXED]", result.stderr)
             self.assertNotIn("PRIVATE", result.stderr)
+
+    def test_broken_generator_cannot_replace_existing_site(self):
+        broken = [{"type": "grid", "columns": 0, "images": []}]
+        for patch_args, reason in [
+            ({"return_value": broken}, r"posts/public\.md.*\$\.blocks\[1\]\.columns"),
+            ({"side_effect": ValueError("broken parser")}, r"posts/public\.md.*MD_INTERNAL"),
+        ]:
+            with self.subTest(reason=reason), patch("generator.article.container", **patch_args):
+                with patch("generator.build.write_files") as publish:
+                    with self.assertRaisesRegex(ValueError, reason):
+                        generate(self.root, OUTPUT)
+                    publish.assert_not_called()
 
     def test_cover_recovery_and_asset_selection(self):
         assets = self.root / "post-assets"

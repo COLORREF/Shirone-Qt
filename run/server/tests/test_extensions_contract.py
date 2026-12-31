@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from generator.article import Article
-from generator.contract import EXTENSIONS
+from generator.extensions import EXTENSIONS
 
 
 # 按上游 forms 顺序列出。注解的引用与定义必须配对解析，字段组里的换行使用实际换行符。
