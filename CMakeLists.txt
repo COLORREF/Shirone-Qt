@@ -13,6 +13,7 @@ set(CMAKE_AUTORCC ON)                                                   # 自动
 
 set(CMAKE_CXX_STANDARD 20)                                              # 使用 C++20 标准
 set(CMAKE_CXX_STANDARD_REQUIRED ON)                                     # 编译器不支持则报错
+option(SHIRONE_BUILD_TESTS "Build the native Qt test suite with the desktop application" OFF)
 
 # ── Qt 依赖（所有平台通用） ───────────────────────────
 # 依赖位置由 presets / 工具链提供，不在项目内猜测安装目录。
@@ -51,21 +52,29 @@ function(shirone_add_application)
     # 否则旧构建目录可能继续编译失去生成规则的历史 qrc_rcc.cpp。
     qt_add_resources(PROJECT_SOURCES "${PROJECT_SOURCE_DIR}/resource/rcc.qrc")
 
-    qt_add_executable(Shirone-Qt
-            MANUAL_FINALIZATION
-            "${PROJECT_SOURCE_DIR}/third_party/qrcodegen/qrcodegen.c"
-            ${PROJECT_SOURCES}
-    )
-    target_include_directories(Shirone-Qt PRIVATE "${PROJECT_SOURCE_DIR}/third_party/qrcodegen")
-    if (WIN32 AND MSVC)
-        target_link_libraries(Shirone-Qt PRIVATE windowsapp)
+    list(APPEND PROJECT_SOURCES "${PROJECT_SOURCE_DIR}/third_party/qrcodegen/qrcodegen.c")
+    if (SHIRONE_BUILD_TESTS AND NOT EMSCRIPTEN)
+        # 同一批对象同时链接到桌面程序和测试，避免为各组测试再编译完整的界面和资源。
+        set(main "${PROJECT_SOURCE_DIR}/src/main.cpp")
+        list(REMOVE_ITEM PROJECT_SOURCES "${main}")
+        set(app shirone_objects)
+        add_library(${app} OBJECT ${PROJECT_SOURCES})
+        qt_add_executable(Shirone-Qt MANUAL_FINALIZATION "${main}")
+        target_link_libraries(Shirone-Qt PRIVATE ${app})
+    else ()
+        set(app Shirone-Qt)
+        qt_add_executable(Shirone-Qt MANUAL_FINALIZATION ${PROJECT_SOURCES})
     endif ()
-    target_include_directories(Shirone-Qt PRIVATE "${PROJECT_SOURCE_DIR}/src")
+    target_include_directories(${app} PRIVATE "${PROJECT_SOURCE_DIR}/third_party/qrcodegen")
+    if (WIN32 AND MSVC)
+        target_link_libraries(${app} PUBLIC windowsapp)
+    endif ()
+    target_include_directories(${app} PUBLIC "${PROJECT_SOURCE_DIR}/src")
     set_target_properties(Shirone-Qt PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
 
-    target_link_libraries(Shirone-Qt PRIVATE
+    target_link_libraries(${app} PUBLIC
             Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::WidgetsPrivate Qt6::Network
             Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg Qt6::Multimedia
     )
@@ -99,3 +108,8 @@ add_subdirectory(resource/qml)
 
 # 保持在顶层最终化，让 WASM loader 等生成文件仍位于构建根目录。
 qt_finalize_executable(Shirone-Qt)
+
+if (TARGET shirone_objects)
+    enable_testing()
+    add_subdirectory(tests)
+endif ()

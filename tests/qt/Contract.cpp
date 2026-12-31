@@ -3,8 +3,11 @@
 #include "Gallery.h"
 #include "Mdx/Atom.h"
 #include "View.h"
+#include "Widgets/ArticlePage/ArticleToc.h"
 #include <QAbstractButton>
 #include <QClipboard>
+#include <QCryptographicHash>
+#include <QUrlQuery>
 #include <QtTest>
 
 using namespace Markdown;
@@ -42,6 +45,7 @@ class Contract : public QObject
 {
     Q_OBJECT
 private slots:
+    void documents_data();
     void documents();
     void unknown();
     void invalid();
@@ -52,36 +56,83 @@ private slots:
     void grid();
 };
 
+void Contract::documents_data()
+{
+    // 从公开索引取样，缺失、重复或残留的正文也必须使测试失败。
+    QTest::addColumn<QJsonObject>("article");
+    QDir web("run/server/www");
+    QFile index(web.filePath("config/posts.json"));
+    QVERIFY2(index.open(QIODevice::ReadOnly), qPrintable(index.errorString()));
+    const auto posts = QJsonDocument::fromJson(index.readAll()).array();
+    QVERIFY(!posts.isEmpty());
+    const QDir directory(web.filePath("config/articles"));
+    auto files = directory.entryList({"post-*.json"}, QDir::Files);
+    QVERIFY(!files.isEmpty());
+    for (const QJsonValue post: posts)
+    {
+        const auto id = post["id"].toString();
+        QVERIFY(!id.isEmpty());
+        if (post["encrypted"].toBool())
+        {
+            QVERIFY2(post["body_url"].isNull(), qPrintable(id));
+            continue;
+        }
+        const QUrl url(post["body_url"].toString());
+        QVERIFY2(url.path() == "config/articles/" + url.fileName(), qPrintable(id));
+        QVERIFY2(files.removeOne(url.fileName()), qPrintable(id));
+        QFile file(web.filePath(url.path()));
+        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(id));
+        const auto bytes = file.readAll().replace("\r\n", "\n");
+        const auto hash = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().left(12);
+        QCOMPARE(QUrlQuery(url).queryItemValue("v"), QString::fromLatin1(hash));
+        const auto body = QJsonDocument::fromJson(bytes).object();
+        QCOMPARE(body["schemaVersion"].toInt(), 1);
+        QTest::newRow(qPrintable(id)) << body;
+    }
+    QVERIFY2(files.isEmpty(), qPrintable(files.join(", ")));
+}
+
 void Contract::documents()
 {
-    QDir dir("run/server/www/config/articles");
-    const auto files = dir.entryList({"post-*.json"}, QDir::Files);
-    QVERIFY(files.size() >= 19);
+    QFETCH(QJsonObject, article);
+    const Document published(article);
+    QVERIFY(published.isValid());
+    auto expected = article.value("blocks").toArray();
+    if (auto cover = article.value("cover").toObject(); !cover.isEmpty())
+    {
+        cover.insert("type", "image");
+        expected.prepend(cover);
+    }
+    QCOMPARE(published.blocks(), expected);
+    article.remove("schemaVersion");
+    const Document legacy(article);
+    QVERIFY(legacy.isValid());
+    QCOMPARE(legacy.blocks(), expected);
+
     View view;
     prepare(view);
-    for (const auto &name: files)
+    ArticleToc toc;
+    toc.setBlocks(published.blocks());
+    for (const int width: {840, 320})
     {
-        auto article = read(dir.filePath(name));
-        auto expected = article.value("blocks").toArray();
-        QVERIFY2(!expected.isEmpty(), qPrintable(name));
-        if (auto cover = article.value("cover").toObject(); !cover.isEmpty())
-        {
-            cover.insert("type", "image");
-            expected.prepend(cover);
-        }
-        article.remove("schemaVersion");
-        const Document legacy(article);
-        QVERIFY2(legacy.isValid(), qPrintable(name));
-        QCOMPARE(legacy.blocks().size(), expected.size());
+        view.resize(width, 300);
+        view.setDocument(width == 840 ? published : legacy);
+        QVERIFY(expected.isEmpty() || view.height() > 0);
+        bool headings = false;
+        int previous = 0;
         for (int i = 0; i < expected.size(); ++i)
-            QVERIFY2(legacy.blocks().at(i) == expected.at(i), qPrintable(name + " #" + QString::number(i)));
-        article.insert("schemaVersion", 1);
-        QCOMPARE(Document(article).blocks(), expected);
-        view.setDocument(legacy);
-        QVERIFY2(view.height() > 0, qPrintable(name));
-        for (const QJsonValue item: expected)
-            if (item["type"] == "heading")
-                QVERIFY2(view.anchorY(item["id"].toString()) >= 0, qPrintable(name));
+        {
+            const int top = view.blockTop(i);
+            QVERIFY(top >= previous && top <= view.height());
+            previous = top;
+            const auto block = expected.at(i);
+            if (block["type"] == "heading")
+            {
+                headings = true;
+                QCOMPARE(view.anchorY(block["id"].toString()), top);
+            }
+        }
+        QCOMPARE(toc.hasEntries(), headings);
     }
 }
 

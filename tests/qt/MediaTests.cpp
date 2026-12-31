@@ -1,0 +1,381 @@
+#include "CodeBlock.h"
+#include "Diagram.h"
+#include "Gallery.h"
+#include "InlineText.h"
+#include "Lightbox.h"
+#include "NotePopup.h"
+#include "OptionBar.h"
+#include "Table.h"
+#include "View.h"
+#include <QAbstractButton>
+#include <QBuffer>
+#include <QLineEdit>
+#include <QMovie>
+#include <QScrollBar>
+#include <QSlider>
+#include <QtTest>
+
+using namespace Markdown;
+
+namespace
+{
+    Style mediaStyle()
+    {
+        Style s;
+        s.reduceMotion = true;
+        s.text = s.muted = s.onPrimaryContainer = Qt::white;
+        s.lowest = s.high = Qt::black;
+        s.primaryContainer = Qt::darkBlue;
+        s.icon = [](QPainter &, Icon, const QRectF &, QColor) {};
+        return s;
+    }
+
+    void click(QWidget *container, const QString &name)
+    {
+        for (auto *button: container->findChildren<QAbstractButton *>())
+            if (button->isVisible() && button->accessibleName() == name)
+            {
+                QTest::mouseClick(button, Qt::LeftButton);
+                return;
+            }
+        QFAIL(qPrintable(name));
+    }
+
+    QJsonObject photo(const QString &name)
+    {
+        return {{"type", "image"}, {"url", name}, {"alt", name}, {"width", 100}, {"height", 60}};
+    }
+} // namespace
+
+class MediaTests : public QObject
+{
+    Q_OBJECT
+private slots:
+    void markdownTabs();
+    void standaloneDetails();
+    void spoilerAbbr();
+    void formulaColors();
+    void mdxState();
+    void tablePreview();
+    void retryImages();
+    void animatedImages_data();
+    void animatedImages();
+    void diagramSessions();
+    void photoGroups();
+};
+
+void MediaTests::formulaColors()
+{
+    // 用黑白两次前景采样检查主题色插值和固定颜色，不依赖排版器的缓存。
+    auto sample = [](QColor ink) {
+        QImage image(3, 1, QImage::Format_ARGB32);
+        image.setPixelColor(0, 0, ink);
+        image.setPixelColor(1, 0, Qt::red);
+        image.setPixelColor(2, 0, Qt::blue);
+        QBuffer buffer;
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        return QString::fromLatin1(buffer.data().toBase64());
+    };
+    const QJsonObject span{{"mask", sample(Qt::black)}, {"whiteInk", sample(Qt::white)}};
+    for (const auto ink: {Qt::black, Qt::green, Qt::white})
+    {
+        const auto image = formulaImage(span, ink);
+        QCOMPARE(image.size(), QSize(3, 1));
+        QCOMPARE(image.pixelColor(0, 0), QColor(ink));
+        QCOMPARE(image.pixelColor(1, 0), QColor(Qt::red));
+        QCOMPARE(image.pixelColor(2, 0), QColor(Qt::blue));
+    }
+    QVERIFY(formulaImage({{"mask", "broken"}}, Qt::black).isNull());
+}
+
+void MediaTests::mdxState()
+{
+    View view;
+    auto style = mediaStyle();
+    view.setStyle(style);
+    view.setBlocks(QJsonDocument::fromJson(R"json([
+        {"type":"mdx","root":{"kind":"div","class":"flex flex-col","children":[
+            {"kind":"TextField","props":{"label":"Name"}},
+            {"kind":"Slider","props":{"value":60,"min":0,"max":100,"step":1}}
+        ]}}
+    ])json").array());
+    view.show();
+    QPointer<QLineEdit> edit = view.findChild<QLineEdit *>();
+    QPointer<QSlider> slider = view.findChild<QSlider *>();
+    QVERIFY(edit && slider);
+    QTest::keyClick(slider, Qt::Key_Right);
+    QTest::keyClicks(edit, "Shirone");
+    for (int width: {320, 827, 390})
+    {
+        style.compact = width < 768;
+        style.rem = style.compact ? 14 : 16;
+        style.dark = !style.dark;
+        view.resize(width, view.height());
+        view.setStyle(style);
+        QVERIFY(edit && slider && edit->isVisible() && slider->isVisible());
+        QCOMPARE(edit->text(), QString("Shirone"));
+        QCOMPARE(slider->value(), 61);
+    }
+    view.setBlocks({});
+    QVERIFY(!edit && !slider);
+}
+
+void MediaTests::tablePreview()
+{
+    QWidget window;
+    window.resize(810, 460);
+    View view(&window);
+    view.resize(340, 100);
+    view.setStyle(mediaStyle());
+    QJsonArray rows;
+    const QJsonArray link{QJsonObject{{"text", "Guide"}, {"href", "#guide"}}};
+    const QJsonArray longText{QJsonObject{{"text", QString("Long text ").repeated(24)}}};
+    for (int i = 0; i < 45; ++i)
+        rows.append(QJsonArray{link, longText});
+    view.setBlocks({QJsonObject{{"type", "table"}, {"rows", rows}, {"align", QJsonArray{"left", "center"}}}});
+    window.show();
+    auto *table = view.findChild<Table *>();
+    QVERIFY(table);
+    auto *scroll = table->findChild<QScrollBar *>();
+    QVERIFY(scroll && scroll->maximum() > 0);
+    scroll->setValue(45);
+    const int initial = scroll->value();
+    click(table, "放大表格");
+    QPointer<QScrollArea> preview = window.findChild<QScrollArea *>();
+    QVERIFY(preview && preview->isVisible());
+    QTRY_VERIFY(preview->verticalScrollBar()->maximum() > 0);
+    QTest::keyClick(preview, Qt::Key_PageDown);
+    QTRY_VERIFY(preview->verticalScrollBar()->value() > 0);
+    QTest::keyClick(preview, Qt::Key_Escape);
+    QTRY_VERIFY(!preview);
+    QCOMPARE(scroll->value(), initial);
+    click(table, "放大表格");
+    preview = window.findChild<QScrollArea *>();
+    QVERIFY(preview);
+    view.setBlocks({});
+    QTRY_VERIFY(!preview);
+}
+
+void MediaTests::spoilerAbbr()
+{
+    View view;
+    view.setStyle(mediaStyle());
+    view.resize(120, 400);
+    view.setBlocks(QJsonDocument::fromJson(R"json([
+        {"type":"paragraph","spans":[{"spoilerId":1,"text":"mixed text "},
+            {"spoilerId":1,"text":"strong content","bold":true},
+            {"text":" API","abbr":true,"tooltip":"App Interface"}]}
+    ])json").array());
+    view.show();
+    const auto buttons = view.findChildren<QAbstractButton *>(Qt::FindDirectChildrenOnly);
+    QCOMPARE(buttons.size(), 2);
+    auto *spoiler = buttons.first();
+    QVERIFY(!spoiler->isChecked());
+    QTest::keyClick(spoiler, Qt::Key_Space);
+    view.resize(325, 400);
+    QVERIFY(spoiler->isChecked());
+    QTest::keyClick(spoiler, Qt::Key_Space);
+    QVERIFY(!spoiler->isChecked());
+    QTest::keyClick(buttons.last(), Qt::Key_Return);
+    QTRY_VERIFY(view.findChild<NotePopup *>());
+    view.setBlocks({});
+    QTRY_VERIFY(!view.findChild<NotePopup *>());
+}
+
+void MediaTests::standaloneDetails()
+{
+    View view;
+    view.resize(320, 100);
+    view.setStyle(mediaStyle());
+    QJsonArray spans{QJsonObject{{"text", "Bold"}, {"bold", true}}, QJsonObject{{"text", "abc"}, {"code", true}}};
+    QJsonObject body{{"type", "paragraph"}, {"spans", spans}, {"id", "inner"}};
+    QJsonObject panel{{"type", "admonition"}, {"kind", "details"}, {"title", "Bold abc"}, {"spans", spans},
+                      {"blocks", QJsonArray{body}}};
+    view.setBlocks({panel});
+    view.show();
+    const int closed = view.height();
+    auto *header = view.findChild<QAbstractButton *>();
+    QVERIFY(header && header->isVisible() && !header->isChecked());
+    QCOMPARE(header->accessibleName(), QString("Bold abc"));
+    QVERIFY(header->focusPolicy() & Qt::TabFocus);
+    QTest::keyClick(header, Qt::Key_Return);
+    QVERIFY(header->isChecked() && view.height() > closed);
+    QTest::keyClick(header, Qt::Key_Space);
+    QVERIFY(!header->isChecked());
+    QCOMPARE(view.height(), closed);
+    QTest::mouseClick(header, Qt::LeftButton);
+    QVERIFY(header->isChecked() && view.height() > closed);
+    auto s = mediaStyle();
+    s.dark = true;
+    s.rem = 20;
+    view.setStyle(s);
+    view.resize(146, 100);
+    QVERIFY(header->isChecked());
+}
+
+void MediaTests::markdownTabs()
+{
+    View view;
+    view.resize(222, 100);
+    view.setStyle(mediaStyle());
+    QJsonArray items;
+    for (int i = 0; i < 5; ++i)
+        items.append(QJsonObject{{"title", QString("Long option %1").arg(i)}, {"value", QString::number(i)},
+                                 {"blocks", QJsonArray{QJsonObject{{"type", "rule"}}}}});
+    // 不指定同步组，避免读写用户的持久化偏好。
+    view.setBlocks({QJsonObject{{"type", "tabs"}, {"items", items}}});
+    view.show();
+    auto *bar = view.findChild<OptionBar *>();
+    QVERIFY(bar);
+    const auto tabs = bar->findChildren<QAbstractButton *>();
+    QCOMPARE(tabs.size(), items.size());
+    QVERIFY(tabs.first()->isChecked());
+    QTest::keyClick(tabs.first(), Qt::Key_End);
+    QVERIFY(tabs.last()->isChecked());
+    QTest::keyClick(tabs.last(), Qt::Key_Right);
+    QVERIFY(tabs.first()->isChecked());
+    QTest::keyClick(tabs.first(), Qt::Key_Left);
+    QVERIFY(tabs.last()->isChecked());
+    QTest::keyClick(tabs.last(), Qt::Key_Home);
+    QVERIFY(tabs.first()->isChecked());
+    view.resize(1200, 100);
+    QTRY_COMPARE(bar->horizontalScrollBar()->maximum(), 0);
+}
+
+void MediaTests::retryImages()
+{
+    View view;
+    view.resize(300, 100);
+    view.setStyle(mediaStyle());
+    QSignalSpy requests(&view, &View::imageRequested);
+    view.setBlocks({photo("bad")});
+    view.show();
+    QTRY_COMPARE(requests.size(), 1);
+    auto *gallery = view.findChild<Gallery *>();
+    QVERIFY(gallery);
+    for (int i = 1; i <= 2; ++i)
+    {
+        view.setImage("bad", {});
+        gallery->repaint();
+        QCoreApplication::processEvents();
+        QCOMPARE(requests.size(), i);
+        click(gallery, "重新加载图片");
+        QTRY_COMPARE(requests.size(), i + 1);
+    }
+    QImage image(100, 60, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    view.setImage("bad", image);
+    QCOMPARE(gallery->photos().first().image, image);
+}
+
+void MediaTests::animatedImages_data()
+{
+    // 红、蓝两帧，32 × 20，每帧 120 毫秒。
+    QTest::addColumn<QByteArray>("data");
+    QTest::newRow("GIF") << QByteArray::fromBase64(
+        "R0lGODlhIAAUAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQADAAAACwAAAAAIAAUAAAIKwABCBxIsKDBgwgTK"
+        "lzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihypMCAAIfkEAQwAAQAsAAAAACAAFACBAAD/AAAAAAAAAAAACCsAAQgcSLCgwYMIEy"
+        "pcyLChw4cQI0qcSLGixYsYM2rcyLGjx48gQ4ocqTAgADs=");
+    QTest::newRow("WebP") << QByteArray::fromBase64(
+        "UklGRoQAAABXRUJQVlA4WAoAAAACAAAAHwAAEwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAAB8AABMAAHgAAAJWUDhMDwAA"
+        "AC8fwAQABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAAB8AABMAAHgAAABWUDhMDwAAAC8fwAQABxDR//4HIqL/AQA=");
+}
+
+void MediaTests::animatedImages()
+{
+    QFETCH(QByteArray, data);
+    const auto first = QImage::fromData(data);
+    QCOMPARE(first.pixelColor(0, 0), QColor(Qt::red));
+    QWidget window;
+    window.resize(720, 600);
+    View view(&window);
+    view.resize(480, 120);
+    view.setStyle(mediaStyle());
+    connect(&view, &View::imageRequested, &view, [&](const QString &url) {
+        view.setImage(url, first, url == "still" ? QByteArray() : data);
+    });
+    const QJsonObject grid{{"type", "grid"}, {"columns", 2}, {"images", QJsonArray{photo("clip"), photo("still")}}};
+    view.setBlocks({photo("cover"), grid});
+    window.show();
+    const auto galleries = view.findChildren<Gallery *>();
+    QCOMPARE(galleries.size(), 2);
+    for (auto *gallery: galleries)
+    {
+        const auto color = [gallery] { return gallery->photos().first().image.pixelColor(0, 0); };
+        QTRY_COMPARE(gallery->findChildren<QMovie *>().size(), 1);
+        QTRY_COMPARE(color(), QColor(Qt::blue));
+        QTRY_COMPARE(color(), QColor(Qt::red));
+    }
+    view.retainImagesAround(10000, 600);
+    QVERIFY(!view.findChild<QMovie *>());
+    QVERIFY(galleries[1]->photos().first().animation.isEmpty());
+}
+
+void MediaTests::diagramSessions()
+{
+    View view;
+    view.resize(600, 100);
+    auto style = mediaStyle();
+    view.setStyle(style);
+    QSignalSpy requests(&view, &View::diagramRequested);
+    view.setBlocks({QJsonObject{{"type", "diagram"}, {"url", "example"}, {"title", "Flow"},
+                                {"width", 400}, {"height", 200}}});
+    view.show();
+    QTRY_COMPARE(requests.count(), 1);
+    view.setDiagram("example", R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">
+        <rect x="100" y="50" width="200" height="100" fill="@node@"/></svg>)");
+    auto *diagram = view.findChild<Diagram *>();
+    QVERIFY(diagram && !diagram->findChild<CodeBlock *>());
+    for (const auto color: {Qt::darkBlue, Qt::darkRed})
+    {
+        style.primaryContainer = color;
+        view.setStyle(style);
+        const auto frame = diagram->grab().toImage();
+        QCOMPARE(frame.pixelColor(frame.rect().center()), QColor(color));
+    }
+    QCOMPARE(requests.count(), 1);
+}
+
+void MediaTests::photoGroups()
+{
+    QWidget window;
+    window.resize(720, 600);
+    View view(&window);
+    view.resize(480, 100);
+    view.setStyle(mediaStyle());
+    connect(&view, &View::imageRequested, &view, [&](const QString &url) {
+        QImage image(100, 60, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        view.setImage(url, image);
+    });
+    const QJsonObject grid{{"type", "grid"}, {"columns", 2}, {"images", QJsonArray{photo("a"), photo("b")}}};
+    view.setBlocks({photo("cover"), grid, photo("body")});
+    window.show();
+    const auto galleries = view.findChildren<Gallery *>();
+    QCOMPARE(galleries.size(), 3);
+    QTRY_VERIFY(!galleries.last()->photos().first().image.isNull());
+    QTest::mouseClick(galleries.last(), Qt::LeftButton);
+    QPointer<Lightbox> box = window.findChild<Lightbox *>();
+    QVERIFY(box);
+    QCOMPARE(box->accessibleName(), "body");
+    QTest::keyClick(box, Qt::Key_Right);
+    QCOMPARE(box->accessibleName(), "cover");
+    QTest::keyClick(box, Qt::Key_Left);
+    QCOMPARE(box->accessibleName(), "body");
+    QTest::keyClick(box, Qt::Key_Escape);
+    QTRY_VERIFY(!box);
+    QTest::mouseClick(galleries[1], Qt::LeftButton, {}, QPoint(60, 40));
+    box = window.findChild<Lightbox *>();
+    QVERIFY(box);
+    QCOMPARE(box->accessibleName(), "a");
+    click(box, "上一张");
+    QCOMPARE(box->accessibleName(), "b");
+    click(box, "下一张");
+    QCOMPARE(box->accessibleName(), "a");
+    view.setBlocks({});
+    QTRY_VERIFY(!box);
+}
+
+QTEST_MAIN(MediaTests)
+#include "MediaTests.moc"

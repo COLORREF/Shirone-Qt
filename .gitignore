@@ -114,21 +114,7 @@ run/server/www/Shirone-Qt.js
 run/server/www/Shirone-Qt-*.js
 run/server/www/wasm-build.json
 
-# Keep portable article tests, exclude local capture tools and scratch projects
-/tests/*
-!/tests/markdown/
-/tests/markdown/*
-!/tests/markdown/contract/
-!/tests/markdown/platform-video.mjs
-/run/test.ps1
+# Local SDK helpers and an optional graphics benchmark
+/tests/scroll/measure.mjs
 /run/preset-env.ps1
-/run/check-wasm.py
-/run/server/tests/*
-!/run/server/tests/test_audit.py
-!/run/server/tests/test_repairs.py
-!/run/server/tests/test_trees.py
-!/run/server/tests/test_fields_notes.py
-!/run/server/tests/test_mdx.py
-!/run/server/tests/test_*_contract.py
-!/run/server/tests/fixtures/
 /run/server/node_modules/
