@@ -19,6 +19,7 @@
 #include "Widgets/PageTexture/PageTexture.h"
 #include "Widgets/Pagination/Pagination.h"
 #include "Widgets/TopBar/TopBar.h"
+#include "Widgets/ViewportImage.h"
 #include "index/SiteLinks.h"
 
 #include <QAbstractAnimation>
@@ -27,7 +28,11 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSlider>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QUrlQuery>
 #include <QtTest>
 #include <algorithm>
@@ -131,6 +136,164 @@ private slots:
     void init()
     {
         DisplaySettings::instance().reset();
+    }
+
+    void imageRequests()
+    {
+        // 由本机服务器控制回复时机，单独统计下载次数和接收者回调次数。
+        QHash<QByteArray, QTcpSocket *> pending;
+        QStringList paths;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        connect(&server, &QTcpServer::newConnection, &server, [&] {
+            auto *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, &server, [&, socket] {
+                if (!socket->canReadLine())
+                    return;
+                const auto line = socket->readLine();
+                if (!line.startsWith("GET "))
+                    return;
+                const auto name = line.split(' ').value(1);
+                socket->readAll();
+                paths.append(QString::fromLatin1(name));
+                pending.insert(name, socket);
+            });
+        });
+        auto &resources = AppResources::instance();
+        const auto url = [&](const QString &name) {
+            return QUrl(QString("http://127.0.0.1:%1/%2").arg(server.serverPort()).arg(name));
+        };
+        int delivered = 0;
+        auto ready = [&](const QImage &image, const QByteArray &) {
+            QCOMPARE(image.size(), QSize(4, 3));
+            ++delivered;
+        };
+        QObject page;
+        auto *duplicate = resources.loadImage(url("shared"), &page, ready);
+        resources.loadImage(url("shared"), &page, ready);
+        resources.loadImage(url("shared"), &page, ready);
+        auto *active = resources.loadImage(url("cancel"), &page, ready);
+        resources.loadImage(url("a"), &page, ready);
+        resources.loadImage(url("b"), &page, ready);
+        auto *queued = resources.loadImage(url("skip"), &page, ready);
+        resources.loadImage(url("next"), &page, ready);
+        QTRY_COMPARE(paths.size(), 4);
+        QCOMPARE(paths.count("/shared"), 1);
+        QVERIFY(pending.contains("/cancel"));
+        delete duplicate;
+        delete queued;
+        delete active;
+        QTRY_VERIFY(pending.contains("/next"));
+        QTRY_COMPARE(pending["/cancel"]->state(), QAbstractSocket::UnconnectedState);
+        QVERIFY(!pending.contains("/skip"));
+        const auto png = QByteArray::fromBase64(imageUrl({4, 3}, Qt::green).section(',', 1).toLatin1());
+        const auto reply = [&](QTcpSocket *socket) {
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nConnection: close\r\nContent-Length: " +
+                          QByteArray::number(png.size()) + "\r\n\r\n" + png);
+            socket->disconnectFromHost();
+        };
+        reply(pending.take("/shared"));
+        QTRY_COMPARE(delivered, 2);
+        // 交付后没有应用级缓存，再次索取同一地址会重新走网络层。
+        resources.loadImage(url("shared"), &page, ready);
+        QTRY_COMPARE(paths.count("/shared"), 2);
+        QCOMPARE(paths.size(), 6);
+        reply(pending.take("/shared"));
+        QTRY_COMPARE(delivered, 3);
+    }
+
+    void imageLifetime()
+    {
+        QScrollArea scroller;
+        scroller.resize(240, 180);
+        auto *content = new QWidget;
+        content->resize(200, 1500);
+        scroller.setWidget(content);
+        QWidget tile(content);
+        tile.setGeometry(0, 680, 160, 100);
+        QImage image;
+        int loaded = 0;
+        ViewportImage request(
+            &tile,
+            [&](const QImage &result, const QByteArray &) {
+                ++loaded;
+                image = result;
+            },
+            [&] { image = {}; });
+        const QUrl red(imageUrl({20, 10}, Qt::red));
+        request.setSource(red);
+        scroller.show();
+        QTRY_VERIFY(tile.isVisible());
+        // 整页快照会绘制视口之外的卡片，不能因此加载离屏资源。
+        content->grab();
+        QVERIFY(!request.active());
+        auto *bar = scroller.verticalScrollBar();
+        bar->setValue(630);
+        QTRY_COMPARE(loaded, 1);
+        QVERIFY(!image.isNull());
+        tile.resize(140, 90);
+        tile.repaint();
+        bar->setValue(800);
+        QVERIFY(!image.isNull());
+        bar->setValue(630);
+        tile.repaint();
+        QCOMPARE(loaded, 1);
+        bar->setValue(0);
+        QTRY_VERIFY(image.isNull());
+        QVERIFY(!request.active());
+        bar->setValue(630);
+        QTRY_COMPARE(loaded, 2);
+        content->hide();
+        QVERIFY(image.isNull());
+        content->show();
+        tile.grab();
+        QVERIFY(request.active());
+        // data: 回复可能已就绪但尚未派发。换源时撤销旧订阅，不得用旧图覆盖新图。
+        request.setSource(QUrl(imageUrl({5, 6}, Qt::blue)));
+        QTRY_COMPARE(loaded, 3);
+        QCOMPARE(image.size(), QSize(5, 6));
+        request.setSource(QUrl("data:image/png;base64,YmFk"));
+        QTRY_COMPARE(loaded, 4);
+        QVERIFY(image.isNull());
+        tile.repaint();
+        QCoreApplication::processEvents();
+        QCOMPARE(loaded, 4);
+    }
+
+    void scrollingImageGrid()
+    {
+        QSet<int> held;
+        QScrollArea scroller;
+        scroller.resize(350, 180);
+        auto *content = new QWidget;
+        content->resize(300, 3000);
+        scroller.setWidget(content);
+        const QUrl source(imageUrl({10, 10}, Qt::blue));
+        for (int i = 0; i < 90; ++i)
+        {
+            auto *tile = new QWidget(content);
+            tile->setGeometry(i % 3 * 100, i / 3 * 100, 100, 100);
+            auto *loader = new ViewportImage(
+                tile, [&, i](const QImage &, const QByteArray &) { held.insert(i); }, [&, i] { held.remove(i); });
+            loader->setSource(source);
+        }
+        scroller.show();
+        QTRY_COMPARE(held.size(), 6);
+        auto *bar = scroller.verticalScrollBar();
+        // 三列共享相同图片地址。往返跨越多屏后仅保留当前两行，不丢失或累积订阅。
+        for (int round = 0; round < 2; ++round)
+        {
+            for (int y: {600, 1200, 1800, 2400, 1800, 1200, 600, 0})
+            {
+                bar->setValue(y);
+                QSet<int> expected;
+                for (int i = 0; i < 6; ++i)
+                    expected.insert(y / 100 * 3 + i);
+                QTRY_COMPARE(held, expected);
+            }
+        }
+        scroller.hide();
+        QVERIFY(held.isEmpty());
     }
 
     void preferences()

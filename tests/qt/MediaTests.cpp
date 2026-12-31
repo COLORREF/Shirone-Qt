@@ -11,6 +11,7 @@
 #include <QBuffer>
 #include <QLineEdit>
 #include <QMovie>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QSlider>
 #include <QtTest>
@@ -58,6 +59,8 @@ private slots:
     void mdxState();
     void tablePreview();
     void retryImages();
+    void galleryViewport();
+    void lightboxRequests();
     void animatedImages_data();
     void animatedImages();
     void diagramSessions();
@@ -241,6 +244,94 @@ void MediaTests::markdownTabs()
     QVERIFY(tabs.first()->isChecked());
     view.resize(1200, 100);
     QTRY_COMPARE(bar->horizontalScrollBar()->maximum(), 0);
+}
+
+void MediaTests::galleryViewport()
+{
+    QScrollArea scroller;
+    scroller.resize(280, 180);
+    auto *view = new View;
+    view->resize(220, 100);
+    view->setStyle(mediaStyle());
+    QJsonArray items;
+    for (int i = 0; i < 25; ++i)
+        items.append(photo(QString::number(i)));
+    view->setBlocks({QJsonObject{{"type", "grid"}, {"columns", 1}, {"images", items}, {"aspect", 1}}});
+    auto *gallery = view->findChild<Gallery *>();
+    QVERIFY(gallery);
+    QStringList requests;
+    QPointer<QObject> first;
+    connect(view, &View::imageRequested, view, [&](const QString &url, QObject *request) {
+        requests.append(url);
+        if (url == "0")
+            first = request;
+        QImage image(32, 32, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        view->setImage(url, image);
+    });
+    scroller.setWidget(view);
+    scroller.show();
+    QTRY_COMPARE(requests, QStringList{"0"});
+    QVERIFY(first);
+    gallery->grab();
+    QCoreApplication::processEvents();
+    QCOMPARE(requests.size(), 1);
+    auto *bar = scroller.verticalScrollBar();
+    bar->setValue(bar->maximum());
+    QTRY_VERIFY(requests.contains("24"));
+    QVERIFY(!first);
+    QVERIFY(gallery->photos().first().image.isNull());
+    bar->setValue(0);
+    QTRY_COMPARE(requests.count("0"), 2);
+    QVERIFY(gallery->photos().last().image.isNull());
+    view->hide();
+    QVERIFY(!first);
+    QVERIFY(gallery->photos().first().image.isNull());
+}
+
+void MediaTests::lightboxRequests()
+{
+    QWidget window;
+    window.resize(480, 420);
+    window.show();
+    QList<Photo> photos;
+    for (int i = 0; i < 25; ++i)
+        photos.append({QString::number(i), {}, {}, {}});
+    auto *box = new Lightbox(&window, mediaStyle(), photos, 0, 0);
+    QPointer<QObject> original, thumb;
+    QStringList urls;
+    connect(box, &Lightbox::imageRequested, box, [&](const QString &url, QObject *request) {
+        urls.append(url);
+        if (url == "0")
+            original = request;
+    });
+    connect(box, &Lightbox::thumbnailRequested, box, [&](int index, const QString &, QObject *request) {
+        if (!index)
+            thumb = request;
+    });
+    box->open();
+    QVERIFY(original && thumb);
+    QTest::keyClick(box, Qt::Key_Right);
+    QVERIFY(!original && thumb);
+    QTest::keyClick(box, Qt::Key_Left);
+    QVERIFY(original && thumb);
+    QTest::keyClick(box, Qt::Key_Left);
+    QVERIFY(!original && !thumb);
+    QCOMPARE(urls, QStringList({"0", "1", "0", "24"}));
+    QTest::keyClick(box, Qt::Key_Right);
+    QVERIFY(original && thumb);
+    box->close();
+    QTRY_VERIFY(!original && !thumb);
+
+    // 静态块的降级条目可能只有说明文字，预取邻图时不能将空地址解析为站点首页。
+    photos = {{QStringLiteral("valid"), {}, {}, {}}, {{}, QStringLiteral("Missing"), {}, {}}};
+    box = new Lightbox(&window, mediaStyle(), photos, 0, 2);
+    QSignalSpy requests(box, &Lightbox::imageRequested);
+    box->open();
+    QTest::keyClick(box, Qt::Key_Right);
+    QCOMPARE(requests.count(), 1);
+    QCOMPARE(requests.first().first().toString(), QString("valid"));
+    box->close();
 }
 
 void MediaTests::retryImages()

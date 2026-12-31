@@ -229,6 +229,10 @@ async function albums(page) {
     await Promise.all([nextImage(), page.keyboard.press('ArrowRight')]);
     assert.equal(new Set(opened()).size, 2);
     await page.keyboard.press('Escape');
+    // 路由拦截会禁用浏览器 HTTP 缓存。关掉灯箱后再次查看，Qt 应重新索取第一张原图。
+    await Promise.all([responseFor(page, opened()[0]), page.mouse.click(110, 802)]);
+    assert.equal(opened().length, 3, '原图只在查看期间持有，重开时不应请求相邻原图');
+    await page.keyboard.press('Escape');
     await page.mouse.click(59, 613);
     await page.waitForFunction(() => !new URL(location.href).searchParams.has('album'));
     assert.deepEqual([...new URL(page.url()).searchParams].sort(), [...params].sort());
