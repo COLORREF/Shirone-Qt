@@ -9,6 +9,13 @@ from generator.includes import expand_includes
 
 
 class ResourcesContract(unittest.TestCase):
+    def test_wrong_include_syntax_is_not_a_silent_comment(self):
+        parser = Article(None, None)
+        doc = parser.parse("<!-- ordinary comment -->\n\n<!-- @include: PRIVATE.md{abc} -->\n\nAfter")
+        self.assertEqual([b["spans"][0]["text"] for b in doc["blocks"]], ["〔引用片段不可用〕", "After"])
+        self.assertNotIn("PRIVATE", article_json(doc))
+        self.assertEqual([(d.code, d.line) for d in parser.diagnostics], [("MD_INCLUDE_SYNTAX", 3)])
+
     def test_nested_source_and_recovery(self):
         with TemporaryDirectory() as tmp:
             snippets = Path(tmp) / "snippets"

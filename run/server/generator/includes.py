@@ -6,6 +6,7 @@ from .diagnostics import Source
 
 _INCLUDE = re.compile(r"([ \t]{0,3})<!--[ \t]*@include:[ \t]*([^\s#{}]+)"
                       r"(?:\{(\d{0,9})-(\d{0,9})\}|#([\w.-]+))?[ \t]*-->[ \t]*")
+_INCLUDE_COMMENT = re.compile(r"([ \t]{0,3})<!--[ \t]*@include:(?:(?!-->).)*-->[ \t]*")
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 _START = re.compile(r"(?:#|//|<!--)\s*region\s+([\w.-]+)\s*(?:-->)?\s*$")
 _END = re.compile(r"(?:#|//|<!--)\s*endregion(?:\s+[\w.-]+)?\s*(?:-->)?\s*$")
@@ -55,7 +56,7 @@ def _candidates(lines):
             continue
         elif not literal and marker and (marker[1][0] == "~" or "`" not in marker[2]):
             fence = marker[1]
-        elif not literal and (match := _INCLUDE.fullmatch(line)):
+        elif not literal and (match := _INCLUDE_COMMENT.fullmatch(line)):
             yield index, match
         elif "<" in line:
             for tag in _LITERAL.finditer(re.sub(r"\x60+[^\x60]*\x60+", "", line)):
@@ -75,6 +76,9 @@ def expand_includes(source, snippets, directory, *, origin=None, locations=None,
 
     def read(match, base, stack):
         nonlocal remaining, budget
+        match = _INCLUDE.fullmatch(match.string)
+        if not match:
+            return "SYNTAX", "引用格式无效"
         _, name, first, last, region = match.groups()
         remaining -= 1
         if remaining < 0 or len(stack) >= 32:
