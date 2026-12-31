@@ -21,19 +21,29 @@ namespace
                 tag.id = ids.value(tag.name);
     }
 
+    UiMetrics::IconKind iconKind(const QString &name)
+    {
+        for (int i = 0; i < int(UiMetrics::IconPaths.size()); ++i)
+            if (QLatin1StringView(UiMetrics::IconPaths[i]).endsWith("/" + name))
+                return static_cast<UiMetrics::IconKind>(i);
+        return UiMetrics::IconKind::Count;
+    }
+
     Home::NavLink parseLink(const QJsonObject &item)
     {
         Home::NavLink link;
         link.label = item["label"].toString();
         link.url = QUrl(item["url"].toString());
-        const auto name = item["icon"].toString();
-        for (int i = 0; i < int(UiMetrics::IconPaths.size()); ++i)
-            if (QLatin1StringView(UiMetrics::IconPaths[i]).endsWith("/" + name))
-            {
-                link.icon = static_cast<UiMetrics::IconKind>(i);
-                break;
-            }
+        link.icon = iconKind(item["icon"].toString());
         return link;
+    }
+
+    void readCollection(Home::Collection &collection, const QJsonObject &o)
+    {
+        collection.title = o["title"].toString();
+        collection.description = o["description"].toString();
+        collection.pageSize = qMax(1, o["page_size"].toInt(collection.pageSize));
+        collection.tags = o["tags"].toVariant().toStringList();
     }
 
     void parseHomeSection(ConfigId id, const QJsonDocument &json, Home::HomeData *data)
@@ -98,10 +108,7 @@ namespace
             }
             case ConfigId::friends: {
                 auto &friends = data->friends;
-                friends.title = o["title"].toString();
-                friends.description = o["description"].toString();
-                friends.pageSize = qMax(1, o["page_size"].toInt(friends.pageSize));
-                friends.tags = o["tags"].toVariant().toStringList();
+                readCollection(friends, o);
                 friends.items.clear();
                 for (const auto &value: o["items"].toArray())
                 {
@@ -109,6 +116,35 @@ namespace
                     friends.items.append({item["title"].toString(), item["description"].toString(),
                                           item["host"].toString(), item["avatar_url"].toString(),
                                           QUrl(item["url"].toString()), item["tags"].toVariant().toStringList()});
+                }
+                break;
+            }
+            case ConfigId::moments: {
+                auto &moments = data->moments;
+                readCollection(moments, o);
+                moments.items.clear();
+                for (const auto &value: o["items"].toArray())
+                {
+                    const auto item = value.toObject();
+                    Home::Moment entry;
+                    entry.id = item["id"].toString();
+                    entry.publishedAt = QDateTime::fromString(item["published_at"].toString(), Qt::ISODate);
+                    entry.pinned = item["pinned"].toBool();
+                    entry.location = item["location"].toString();
+                    const auto mood = item["mood"].toString();
+                    entry.mood = iconKind(mood.section(':', -1));
+                    if (!mood.isEmpty() && entry.mood == UiMetrics::IconKind::Count)
+                        entry.mood = UiMetrics::IconKind::Moments;
+                    entry.tags = item["tags"].toVariant().toStringList();
+                    entry.text = item["text"].toString();
+                    entry.blocks = item["blocks"].toArray();
+                    for (const auto &image: item["images"].toArray())
+                    {
+                        const auto photo = image.toObject();
+                        entry.images.append({photo["url"].toString(), photo["thumbnail"].toString(),
+                                             photo["alt"].toString(), {photo["width"].toInt(), photo["height"].toInt()}});
+                    }
+                    moments.items.append(std::move(entry));
                 }
                 break;
             }

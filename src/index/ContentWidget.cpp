@@ -24,6 +24,7 @@
 #include "Widgets/Pagination/Pagination.h"
 #include "Widgets/FooterBar/FooterBar.h"
 #include "Widgets/FriendsPage/FriendsPage.h"
+#include "Widgets/MomentsPage/MomentsPage.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include <QDesktopServices>
@@ -119,6 +120,7 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _archive->applyLayout(metrics);
     _article->applyLayout(metrics);
     _friends->applyLayout(metrics);
+    _moments->applyLayout(metrics);
     _stacked = metrics.stacked;
     placeFooter();
     _footer->applyLayout(metrics);
@@ -212,7 +214,8 @@ void ContentWidget::paintEvent(QPaintEvent *event)
 void ContentWidget::updateCategoryBar()
 {
     const auto *page = _pages->currentWidget();
-    _categoryBar->setVisible(!reading() && page != _friends && (page != _archive || !_archive->isIndex()));
+    _categoryBar->setVisible(!reading() && !qobject_cast<const CollectionPage *>(page) &&
+                             (page != _archive || !_archive->isIndex()));
 }
 
 void ContentWidget::placeFooter()
@@ -302,14 +305,14 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     connect(_pages, &TransitionStackedWidget::fadingOutChanged, _texture, &PageTexture::setFadingOut);
     connect(_pages, &TransitionStackedWidget::pageChanged, this, [this] {
         updateCategoryBar();
-        // 等淡出结束再同步导航与地址，未提交就取消的切换不应改写友链筛选状态。
+        // 等淡出结束再同步导航与地址，未提交就取消的切换不应改写筛选状态。
         if (const auto *post = currentArticle())
         {
             _categoryBar->setSelectedCategory(post->category.id, CategoryBar::Highlight::Article);
             emit activeLinkChanged(QUrl("/posts/" + post->id + "/"));
         }
-        else if (_pages->currentWidget() == _friends)
-            emit activeLinkChanged(_friends->location());
+        else if (auto *collection = qobject_cast<CollectionPage *>(_pages->currentWidget()))
+            emit activeLinkChanged(collection->location());
         else
             emit activeLinkChanged(QUrl(_pages->currentWidget() == _archive ? "/archive/" : "/"));
         const auto scroll = _pendingScroll;
@@ -331,10 +334,12 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _archive = new ArchivePage(data, _footer, _pages);
     _article = new ArticlePage(data, _footer, _pages);
     _friends = new FriendsPage(data.friends, _footer, _pages);
+    _moments = new MomentsPage(data.moments, data.profile, _footer, _pages);
     _pages->addWidget(_postContainer);
     _pages->addWidget(_archive);
     _pages->addWidget(_article);
     _pages->addWidget(_friends);
+    _pages->addWidget(_moments);
     connect(_pages, &TransitionStackedWidget::currentChanged, this, [this] {
         // 文章页保留日历，目录在其下方吸顶。恢复时尊重未启用或已关闭的侧栏卡片。
         const bool article = currentArticle() != nullptr;
@@ -420,12 +425,15 @@ void ContentWidget::connectInteractions()
             [this](int number) { navigateHome(number, ScrollPolicy::Top); });
     connect(_postContainer, &PostListWidget::pageSelected, this, &ContentWidget::showPosts);
     connect(_archive, &ArchivePage::postRequested, this, [this](const QString &id) { showPost(id); });
-    connect(_friends, &FriendsPage::linkRequested, this, &ContentWidget::openLink);
-    connect(_friends, &FriendsPage::locationChanged, this, [this] {
-        if (_pages->currentWidget() == _friends)
-            emit activeLinkChanged(_friends->location());
-    });
-    connect(_friends, &FriendsPage::scrollRequested, this, [this] { emit scrollRequested(0); });
+    for (auto *page: {_friends, _moments})
+    {
+        connect(page, &CollectionPage::linkRequested, this, &ContentWidget::openLink);
+        connect(page, &CollectionPage::locationChanged, this, [this, page] {
+            if (_pages->currentWidget() == page)
+                emit activeLinkChanged(page->location());
+        });
+        connect(page, &CollectionPage::scrollRequested, this, [this] { emit scrollRequested(0); });
+    }
     connect(_article, &ArticlePage::linkRequested, this, &ContentWidget::openLink);
     connect(_article, &ArticlePage::categoryRequested, this, &ContentWidget::selectCategory);
     connect(_article, &ArticlePage::tagRequested, this,
@@ -561,6 +569,7 @@ void ContentWidget::showPosts(int number)
     cardsOnPage.append(_archive->card());
     cardsOnPage.append(_article->card());
     cardsOnPage.append(_friends->card());
+    cardsOnPage.append(_moments->card());
     for (auto *card: _visibleCards)
         cardsOnPage.append(card);
     _texture->setCards(cardsOnPage);
@@ -691,9 +700,10 @@ void ContentWidget::openLink(const QUrl &url)
         case SiteLinks::Kind::Archive:
             return navigateArchive(target.view, target.id);
         case SiteLinks::Kind::Friends:
+        case SiteLinks::Kind::Moments:
             _pendingScroll = ScrollPolicy::Top;
             _categoryBar->setSelectedCategory({});
-            return _friends->navigate(target.url);
+            return (target.kind == SiteLinks::Kind::Friends ? _friends : _moments)->navigate(target.url);
         case SiteLinks::Kind::Post:
             return showPost(target.id, url.fragment(QUrl::FullyDecoded));
         case SiteLinks::Kind::External:

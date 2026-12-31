@@ -27,7 +27,7 @@ class CalendarCard;
 class CategoryBar;
 class PostCard;
 class ArticlePage;
-class FriendsPage;
+class CollectionPage;
 class ReadingControls;
 class PostListWidget;
 class Pagination;
@@ -85,7 +85,8 @@ private:
     TransitionStackedWidget *_pages = nullptr;
     ArchivePage *_archive = nullptr;
     ArticlePage *_article = nullptr;
-    FriendsPage *_friends = nullptr;
+    CollectionPage *_friends = nullptr;
+    CollectionPage *_moments = nullptr;
     bool _stacked = false;
     void arrangeSidebar(const Home::HomeData &data);
 

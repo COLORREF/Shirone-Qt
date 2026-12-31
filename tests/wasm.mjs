@@ -126,6 +126,28 @@ async function friends(page) {
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), Object.fromEntries(params));
 }
 
+async function moments(page) {
+    const response = await page.request.get(new URL('config/moments.json', site).href);
+    const {items} = await response.json();
+    const item = items.find(entry => entry.images.length && entry.tags.length) ?? items[0];
+    const params = new URLSearchParams({moments: '1', page: '3'});
+    const query = item?.location || item?.text.split(' ').slice(0, 3).join(' ');
+    if (query) params.set('q', query);
+    if (item?.tags.length) params.set('tag', item.tags[0]);
+    const thumb = item?.images[0]?.thumbnail;
+    // 动态分批追加，分享地址只保存检索条件。图片滚入可视区后才会请求。
+    await open(page, '?' + params);
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    params.delete('page');
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), Object.fromEntries(params));
+    if (thumb && new URL(thumb, site).origin === site.origin) {
+        await page.mouse.move(260, 780);
+        await page.mouse.wheel(0, 1250);
+        await page.waitForFunction(path => performance.getEntriesByType('resource').some(entry =>
+            new URL(entry.name).pathname === path), new URL(thumb, site).pathname);
+    }
+}
+
 async function video(page) {
     // 使用示例文章的版式。第一张卡片改为手动打开，第二张模拟旧文章中带自动播放参数的地址。
     await page.route(new URL('config/articles/*.json*', site).href, async route => {
@@ -201,6 +223,7 @@ try {
     await scenario('首页打开文章', 1440, 1024, home);
     await scenario('移动端 MDX 和系统主题切换', 390, 844, gallery, 'dark');
     await scenario('友链筛选直达、头像和分享链接', 1280, 900, friends);
+    await scenario('动态筛选直达、配图和分享链接', 1280, 960, moments);
     await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
 } finally {
     await browser.close();

@@ -197,6 +197,21 @@ namespace Markdown
         arrange();
     }
 
+    void Lightbox::setThumbnail(const QString &url, const QImage &image)
+    {
+        if (image.isNull() || _thumbnails.contains(url))
+            return;
+        const int side = qMin(image.width(), image.height());
+        const QRect crop((image.width() - side) / 2, (image.height() - side) / 2, side, side);
+        QImage thumb(ThumbPixels, ThumbPixels, QImage::Format_ARGB32_Premultiplied);
+        QPainter painter(&thumb);
+        painter.setCompositionMode(QPainter::CompositionMode_Source);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawImage(thumb.rect(), image, crop);
+        painter.end();
+        _thumbnails.insert(url, thumb);
+    }
+
     void Lightbox::fetch()
     {
         // 只常驻相邻原图。缩略图条额外需要的图片缩小后即释放。
@@ -206,18 +221,7 @@ namespace Markdown
             auto &photo = _photos[i];
             if (photo.image.isNull())
                 continue;
-            if (!_thumbnails.contains(photo.url))
-            {
-                const int side = qMin(photo.image.width(), photo.image.height());
-                const QRect crop((photo.image.width() - side) / 2, (photo.image.height() - side) / 2, side, side);
-                QImage thumb(ThumbPixels, ThumbPixels, QImage::Format_ARGB32_Premultiplied);
-                QPainter painter(&thumb);
-                painter.setCompositionMode(QPainter::CompositionMode_Source);
-                painter.setRenderHint(QPainter::SmoothPixmapTransform);
-                painter.drawImage(thumb.rect(), photo.image, crop);
-                painter.end();
-                _thumbnails.insert(photo.url, thumb);
-            }
+            setThumbnail(photo.url, photo.image);
             const int distance = qAbs(i - _index);
             if (qMin(distance, count - distance) > _preload)
             {

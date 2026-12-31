@@ -136,6 +136,7 @@ namespace ResourcePath::Server
         footer,       // 页脚信息
         friends,      // 友链名片和筛选标签
         home_text,    // 首页文案
+        moments,      // 动态流与筛选标签
         music,        // 音乐配置
         post_list,    // 文章展示选项
         posts,        // 文章列表
@@ -359,6 +360,10 @@ namespace UiMetrics
         Download,
         Refresh,
         CreativeCommons,
+        Location,
+        CodeBlocks,
+        DesktopWindows,
+        Excited,
         Count // 校验图标路径数量
     };
 
@@ -510,6 +515,10 @@ namespace UiMetrics
         "MaterialSymbols/download-rounded",
         "MaterialSymbols/refresh-rounded",
         "FontAwesomeBrands/creative-commons",
+        "MaterialSymbols/location-on-outline-rounded",
+        "MaterialSymbols/code-blocks-outline-rounded",
+        "MaterialSymbols/desktop-windows-outline-rounded",
+        "MaterialSymbols/sentiment-excited-outline-rounded",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 

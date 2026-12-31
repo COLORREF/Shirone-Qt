@@ -1,21 +1,29 @@
+#include "Core/AppResources/AppResources.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
 #include "Widgets/ArchivePage/ArchivePage.h"
 #include "Widgets/CardControls/CardFlow.h"
 #include "Widgets/DisplayPanel/DisplayPanel.h"
 #include "Widgets/FriendsPage/FriendsPage.h"
+#include "Widgets/Markdown/Lightbox.h"
+#include "Widgets/Markdown/View.h"
+#include "Widgets/MomentsPage/MomentCard.h"
+#include "Widgets/MomentsPage/MomentGallery.h"
+#include "Widgets/MomentsPage/MomentsPage.h"
 #include "Widgets/PageTexture/PageTexture.h"
 #include "Widgets/Pagination/Pagination.h"
 #include "Widgets/TopBar/TopBar.h"
 #include "index/SiteLinks.h"
 
 #include <QAbstractButton>
+#include <QBuffer>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
 #include <QSlider>
 #include <QUrlQuery>
 #include <QtTest>
+#include <algorithm>
 
 namespace
 {
@@ -33,6 +41,16 @@ namespace
             if (item->accessibleName() == label && item->isVisible())
                 return item;
         return nullptr;
+    }
+
+    QString imageUrl(QSize size, QColor color)
+    {
+        QImage image(size, QImage::Format_RGB32);
+        image.fill(color);
+        QBuffer buffer;
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        return "data:image/png;base64," + QString::fromLatin1(buffer.data().toBase64());
     }
 } // namespace
 
@@ -262,6 +280,200 @@ private slots:
         QCOMPARE(pages.width(), 320);
         for (auto *card: {first, second})
             QVERIFY(pages.rect().contains(QRect(card->mapTo(&pages, QPoint()), card->size())));
+    }
+
+    void moments()
+    {
+        const SiteLinks links(Home::HomeData{});
+        const QUrl base("https://example.org/blog/");
+        const auto target = links.resolve(QUrl("/moments/?tag=Life"), base);
+        QCOMPARE(target.kind, SiteLinks::Kind::Moments);
+        QCOMPARE(target.url, QUrl("https://example.org/blog/moments/?tag=Life"));
+        QCOMPARE(links.resolve(QUrl("https://other.org/blog/moments/"), base).kind, SiteLinks::Kind::External);
+        QCOMPARE(links.resolve(QUrl("https://example.org/moments/"), base).kind, SiteLinks::Kind::External);
+
+        Home::Moments data;
+        data.title = "动态";
+        data.pageSize = 2;
+        data.tags = {"Life", "C++"};
+        Home::Moment post;
+        post.publishedAt = QDateTime::fromString("2026-01-01T12:30:00Z", Qt::ISODate);
+        for (const auto &text: QStringList{"Coffee", "Hiking", "C++ & Qt"})
+        {
+            post.id = QString::number(data.items.size() + 1);
+            post.pinned = data.items.isEmpty();
+            post.tags = {text.contains("Qt") ? "C++" : "Life"};
+            post.text = text;
+            post.blocks = {QJsonObject{{"type", "paragraph"}, {"spans", QJsonArray{QJsonObject{{"text", text}}}}}};
+            data.items.append(post);
+        }
+        data.items.last().location = "Tokyo";
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new MomentsPage(data, {}, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 900);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/moments/"));
+        auto visible = [page](const QString &id) {
+            auto *card = page->findChild<MomentCard *>("moment-" + id);
+            return card && card->isVisible();
+        };
+        QTRY_VERIFY(visible("1") && visible("2"));
+        QCOMPARE(page->findChildren<MomentCard *>().size(), 2);
+        QVERIFY(page->findChild<MomentCard *>("moment-1")->findChild<Markdown::View *>());
+        auto *more = page->findChild<QAbstractButton *>("momentsMore");
+        auto *search = page->findChild<QLineEdit *>("momentsSearch");
+        auto *empty = page->findChild<QWidget *>("momentsEmpty");
+        QVERIFY(more && more->isVisible() && search && empty);
+        more->click();
+        QTRY_VERIFY(visible("1") && visible("2") && visible("3") && !more->isVisible());
+        QTest::keyClicks(search, "life");
+        QTRY_VERIFY(visible("1") && visible("2") && !visible("3"));
+        for (const auto *term: {"tokyo", "QT"})
+        {
+            search->selectAll();
+            QTest::keyClicks(search, term);
+            QTRY_VERIFY(!visible("1") && !visible("2") && visible("3"));
+        }
+        QCOMPARE(QUrlQuery(page->location()).queryItemValue("q"), "QT");
+        QVERIFY(button(page, "Life") && button(page, "C++"));
+        button(page, "Life")->click();
+        QTRY_VERIFY(empty->isVisible() && !visible("3"));
+        button(page, "Life")->click();
+        QTRY_VERIFY(!empty->isVisible() && visible("3"));
+        QVERIFY(!QUrlQuery(page->location()).hasQueryItem("tag"));
+
+        const auto deep = links.resolve(QUrl("?moments=1&q=C%2B%2B+%26+Qt&tag=C%2B%2B"), base);
+        QCOMPARE(deep.kind, SiteLinks::Kind::Moments);
+        page->navigate(deep.url);
+        QTRY_COMPARE(search->text(), "C++ & Qt");
+        QVERIFY(visible("3") && button(page, "C++") && button(page, "C++")->isChecked());
+        const QUrlQuery restored(links.resolve(page->location(), base).url);
+        QCOMPARE(restored.queryItemValue("tag", QUrl::FullyDecoded), "C++");
+        QCOMPARE(restored.queryItemValue("q", QUrl::FullyDecoded), "C++ & Qt");
+        pages.resize(320, 900);
+        page->applyLayout(ResponsiveLayout::forWidth(320));
+        page->navigate(QUrl("/moments/"));
+        QTRY_VERIFY(visible("1") && visible("2") && !visible("3"));
+        QCOMPARE(pages.width(), 320);
+        auto *card = page->findChild<MomentCard *>("moment-1");
+        QTRY_VERIFY(pages.rect().contains(QRect(card->mapTo(&pages, QPoint()), card->size())));
+    }
+
+    void momentGrid()
+    {
+        const auto image = imageUrl({32, 32}, Qt::blue);
+        for (int count: {1, 2, 3, 4})
+        {
+            QWidget window;
+            window.resize(640, 640);
+            MomentGallery gallery(QVector<Home::MomentImage>(count, {image, image, "图", {32, 32}}), 16, &window);
+            gallery.resize(480, 1);
+            window.show();
+            const auto tiles = gallery.findChildren<QAbstractButton *>("momentTile");
+            QCOMPARE(tiles.size(), count);
+            for (auto *tile: tiles)
+                QVERIFY(gallery.rect().contains(tile->geometry()));
+            if (count == 1)
+            {
+                QCOMPARE(tiles[0]->size(), QSize(480, 360));
+                QTest::mouseClick(tiles[0], Qt::LeftButton);
+                QPointer<Markdown::Lightbox> box = window.findChild<Markdown::Lightbox *>();
+                QVERIFY(box && box->isVisible());
+                QTest::keyClick(box, Qt::Key_Escape);
+                QTRY_VERIFY(!box);
+                continue;
+            }
+            QVERIFY(tiles[1]->x() > tiles[0]->geometry().right());
+            if (count == 3)
+            {
+                QCOMPARE(tiles[1]->x(), tiles[2]->x());
+                QCOMPARE(tiles[0]->geometry().bottom(), tiles[2]->geometry().bottom());
+                QVERIFY(tiles[0]->width() > tiles[1]->width());
+            }
+            else
+            {
+                QCOMPARE(tiles[0]->width(), tiles[0]->height());
+                if (count == 4)
+                    QVERIFY(tiles[2]->y() > tiles[0]->geometry().bottom());
+            }
+        }
+    }
+
+    void momentViewer()
+    {
+        const auto thumb = imageUrl({24, 24}, Qt::gray);
+        QVector<Home::MomentImage> images;
+        for (int i = 0; i < 7; ++i)
+        {
+            const QSize size = i % 2 ? QSize(80, 40) : QSize(40, 80);
+            images.append({imageUrl(size, QColor::fromHsv(i * 40, 255, 255)), thumb, QString::number(i), size});
+        }
+        QSignalSpy ready(&AppResources::instance(), &AppResources::imageReady);
+        QWidget window;
+        window.resize(700, 640);
+        MomentGallery gallery(images, 16, &window);
+        gallery.resize(640, 1);
+        window.show();
+        const auto tiles = gallery.findChildren<QAbstractButton *>("momentTile");
+        QCOMPARE(tiles.size(), 6);
+        QTRY_COMPARE(ready.size(), 6);
+        for (const auto &args: ready)
+        {
+            QCOMPARE(args.at(1).toUrl(), QUrl(thumb));
+            QVERIFY(!args.at(2).value<QImage>().isNull());
+        }
+        QTest::keyClick(tiles[1], Qt::Key_Return);
+        auto *stage = gallery.findChild<QAbstractButton *>("momentStage");
+        auto *prev = gallery.findChild<QAbstractButton *>("momentPrevious");
+        auto *next = gallery.findChild<QAbstractButton *>("momentNext");
+        const auto thumbs = gallery.findChildren<QAbstractButton *>("momentThumb");
+        QVERIFY(stage && stage->isVisible() && prev && next);
+        QCOMPARE(thumbs.size(), 7);
+        QCOMPARE(window.focusWidget(), &gallery);
+        QVERIFY(!window.findChild<Markdown::Lightbox *>());
+        const auto frame = stage->geometry();
+        const int height = gallery.height();
+        QTest::keyClick(&gallery, Qt::Key_Home);
+        QVERIFY(!prev->isEnabled() && next->isEnabled());
+        QTest::keyClick(&gallery, Qt::Key_End);
+        QVERIFY(prev->isEnabled() && !next->isEnabled());
+        QCOMPARE(stage->geometry(), frame);
+        QCOMPARE(gallery.height(), height);
+        thumbs[1]->click();
+        QTRY_VERIFY(std::any_of(ready.cbegin(), ready.cend(),
+                                [&](const auto &args) { return args.at(1).toUrl() == QUrl(images[1].url); }));
+        QCOMPARE(stage->geometry(), frame);
+        QCOMPARE(gallery.height(), height);
+        QTest::mouseClick(stage, Qt::LeftButton);
+        QPointer<Markdown::Lightbox> box = window.findChild<Markdown::Lightbox *>();
+        QVERIFY(box && box->isVisible());
+        QCOMPARE(box->accessibleName(), "1");
+        QSignalSpy requested(box, &Markdown::Lightbox::imageRequested);
+        QTest::keyClick(box, Qt::Key_Right);
+        QCOMPARE(box->accessibleName(), "2");
+        // 浏览第三张只需原图本身，灯箱底栏复用已加载的网格缩略图。
+        QTRY_VERIFY(std::any_of(ready.cbegin(), ready.cend(),
+                                [&](const auto &args) { return args.at(1).toUrl() == QUrl(images[2].url); }));
+        QCOMPARE(requested.size(), 1);
+        QCOMPARE(QUrl(requested.first().first().toString()), QUrl(images[2].url));
+        QVERIFY(std::none_of(ready.cbegin(), ready.cend(),
+                             [&](const auto &args) { return args.at(1).toUrl() == QUrl(images[0].url); }));
+        QTest::keyClick(box, Qt::Key_Escape);
+        QTRY_VERIFY(!box);
+        gallery.resize(240, height);
+        QTest::keyClick(stage, Qt::Key_End);
+        QVERIFY(thumbs.last()->isVisible() && gallery.rect().contains(thumbs.last()->geometry()));
+        QTest::keyClick(&gallery, Qt::Key_Left);
+        QVERIFY(next->isEnabled());
+        QTest::keyClick(&gallery, Qt::Key_Right);
+        QVERIFY(!next->isEnabled());
+        QTest::keyClick(&gallery, Qt::Key_Escape);
+        QVERIFY(stage->isHidden());
+        QCOMPARE(window.focusWidget(), tiles[1]);
     }
 
     void panel_data()

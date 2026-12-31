@@ -12,6 +12,8 @@
 #include "Core/Defs.h"
 #include <QDate>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -149,12 +151,40 @@ namespace Home
         QStringList tags;
     };
 
-    struct Friends
+    struct Collection
     {
         QString title, description;
         int pageSize = 12;
         QStringList tags;
+    };
+
+    struct Friends : Collection
+    {
         QVector<Friend> items;
+    };
+
+    struct MomentImage
+    {
+        QString url, thumbnail, alt;
+        QSize size;
+    };
+
+    struct Moment
+    {
+        QString id;
+        QDateTime publishedAt;
+        bool pinned = false;
+        QString location;
+        UiMetrics::IconKind mood = UiMetrics::IconKind::Count;
+        QStringList tags;
+        QString text;
+        QJsonArray blocks;
+        QVector<MomentImage> images;
+    };
+
+    struct Moments : Collection
+    {
+        QVector<Moment> items;
     };
 
     struct Profile
@@ -236,6 +266,7 @@ namespace Home
         TopBar topBar;
         Footer footer;
         Friends friends;
+        Moments moments;
         DisplayOptions display;
         QString themeMode = "system";
         PostList postList;

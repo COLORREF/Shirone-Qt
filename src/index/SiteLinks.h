@@ -13,6 +13,7 @@ public:
         Post,
         Archive,
         Friends,
+        Moments,
         External
     };
     struct Target

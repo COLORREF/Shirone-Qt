@@ -13,6 +13,7 @@ namespace Markdown
     public:
         Lightbox(QWidget *owner, const Style &style, QList<Photo> photos, int index, int preload);
         void open(const QRectF &source = {});
+        void setThumbnail(const QString &url, const QImage &image);
         void setImage(const QString &url, const QImage &image, const QByteArray &animation = {});
         void setStyle(const Style &style);
 

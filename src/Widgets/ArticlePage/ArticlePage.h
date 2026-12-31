@@ -64,7 +64,6 @@ private:
     QHash<QString, Home::PostSummary> _posts;
     Home::PostSummary _current;
     QString _target, _anchor;
-    QHash<QUrl, QString> _imageRequests;
     QHash<QString, QJsonObject> _repositories;
     ResponsiveLayout::Metrics _metrics;
     ShironeCard *_card;

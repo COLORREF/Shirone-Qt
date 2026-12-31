@@ -58,11 +58,12 @@ SiteLinks::Target SiteLinks::resolve(const QUrl &link, const QUrl &base) const
     const bool entry = path.isEmpty() || path == "index.html";
     if (entry && query.hasQueryItem("post"))
         return post(value("post"));
-    if (path == "friends" || (entry && query.hasQueryItem("friends")))
+    const bool moments = path == "moments" || (entry && query.hasQueryItem("moments"));
+    if (moments || path == "friends" || (entry && query.hasQueryItem("friends")))
     {
         // 浏览器的表单查询用 + 表示空格，QUrlQuery 则把 + 当作字面量。保留已编码的 %2B。
         url.setQuery(url.query(QUrl::FullyEncoded).replace('+', "%20"));
-        return {Kind::Friends, {}, {}, url};
+        return {moments ? Kind::Moments : Kind::Friends, {}, {}, url};
     }
     if (entry)
         return {Kind::Home};
