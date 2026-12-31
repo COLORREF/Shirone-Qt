@@ -191,13 +191,13 @@ npm ci --ignore-scripts
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
 - `src/Core/NetworkManager` 通过 QNetworkAccessManager 异步下载字节。每次请求独立回调，失败返回空字节，详细原因仅记入调试日志。请求句柄可主动取消，上下文销毁时中止下载并跳过回调。
 - `src/Core/AppResources` 是控件访问资源的统一入口，负责解析站点相对地址、协调初始化和转发信号。加载期间或就绪后再次调用 `initialize()` 不会重复下载。
-- `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，在配置加载完毕时按标签名为文章关联标签 ID。FontManager 注册并应用字体，ImageManager 解码图片并按需转换为 QPixmap。控件无需包含这些内部头文件。
-- 请求者仍存活时，AppResources 转发 `imageReady`，如果需要 QPixmap 还会转发 `pixmapReady`。下载或解码失败时发送空图。支持线程的套件在后台解码，单线程套件在下载回调中直接解码。
-- `src/Widgets/ProfileCard`、`MusicPlayerCard`：使用启动时加载的配置，自行请求头像或音乐封面。
+- `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，在配置加载完毕时按标签名为文章关联标签 ID。FontManager 注册并应用字体，ImageManager 统一调度图片下载和解码。控件无需包含这些内部头文件。
+- `AppResources::loadImage` 通过回调交付原图或动画首帧以及可选的动画字节。下载或解码失败时交付空图。相同地址和超时设置的在途请求共用一次下载和解码，完成后不保留结果。详细规则见[图片处理职责](../src/ImageProcessing/README.md)。
+- 头像、音乐封面、文章封面以及友链、番剧、动态、相册和罗盘使用同一套视口与释放规则。动态页的各张卡片共用一份作者头像。
 - `src/Widgets/PostCard` 按列表、窄屏和网格分别排版。列表封面占卡片宽度的 38%，窄屏和网格的封面位于顶部，宽高比分别为 2∶1、16∶9。点击标题、封面或右侧箭头打开文章，分类名和标签分别打开对应的归档。
-- 卡片显示时请求封面，隐藏时销毁请求上下文并释放原图与缩放结果。`PostCover` 复用图像缓存，绘制渐隐和跟随指针的主题色光晕。开启减少动态效果后，封面停止缩放，按压时保留颜色反馈。
+- 封面进入视口时才请求。卡片隐藏或离开视口超过一屏时，销毁请求上下文并释放原图与缩放结果。`PostCover` 复用图像缓存，绘制渐隐和跟随指针的主题色光晕。开启减少动态效果后，封面停止缩放，按压时保留颜色反馈。
 - `src/Widgets/UiMotion.h` 统一归档、分类和卡片的数值过渡。运行时开启减少动态效果会让正在播放的过渡直接到达目标状态。
-- `src/Widgets/BannerCarouselWidget`：创建后自行监听 AppResources、主题和布局变化；取得对应地址表后通过 AppResources 请求图片，独立管理播放索引、预取、取消、双图片槽位和动画。各图片控件通过槽函数接收 imageReady，只处理请求者和地址均匹配的图片。
+- `src/Widgets/BannerCarouselWidget`：创建后自行监听 AppResources、主题和布局变化；取得对应地址表后通过 AppResources 请求图片，独立管理播放索引、预取、取消、双图片槽位和动画。滚远或隐藏时释放两层图像。
 
 ## 启动顺序与路径
 
@@ -205,7 +205,7 @@ npm ci --ignore-scripts
 2. BasicFramework 构造时启动资源初始化，暂不创建轮播等首页子控件。
 3. BasicFramework 调用 AppResources::initialize，ConfigManager 通过 QMetaEnum 遍历 ConfigId 并行请求配置。回调捕获各自的配置 ID，实际网络并发由 QNetworkAccessManager 调度。
 4. 配置全部就绪后，AppResources 把字体地址交给 FontManager 并行下载。字体注册并应用后，AppResources 发出 ready。任一必要资源失败时取消本批剩余请求，发出无参数的 failed，窗口显示统一提示。失败后可以重新调用 initialize。
-5. BasicFramework 按原顺序创建轮播控件、标题、ContentWidget 和波浪控件；轮播控件在构造时检测到资源已就绪，自行取得图片地址并开始预取。后续每张图片及主题/断点切组都不经过 BasicFramework。
+5. BasicFramework 按原顺序创建轮播控件、标题、ContentWidget 和波浪控件；轮播控件在构造时检测到资源已就绪，自行取得图片地址，进入视口后加载首图并按需预取下一张。后续每张图片及主题/断点切组都不经过 BasicFramework。
 
 所有请求都是异步的，不使用 QEventLoop::exec 等同步等待，也不需要 Asyncify。配置路径通过 src/Core/ResourcePath.h 中引入的枚举统一访问，使用 configPath(ConfigId::banner) 等调用从枚举名称生成路径，并统一生成 config/<名称>.json 路径。媒体路径来自 JSON，按站点入口目录解析（不是 config/ 目录）。banner.json 启动时读取一次，切换主题/断点只更换已解析的地址表；图片仍以6秒周期预取和取消，保留双槽位、1.2秒淡出与放大动画。
 

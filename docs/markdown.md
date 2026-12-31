@@ -69,11 +69,11 @@ Markdown 与 MDX 共用[字体度量](../src/Widgets/Markdown/Typography.h)和[�
 
 正文图片、封面和图组请求失败后保留原有位置，并提供手动重试。查看器内也可单独重试当前图片。重试期间隐藏按钮，加载成功后恢复预览。列表封面保留文章跳转功能，失败时显示提示，再次显示卡片时重新请求。
 
-正文和查看器按图片自身的帧间隔和循环次数播放 GIF 与动态 WebP，写法与静态图相同。正文图片离开可见区域后暂停，远离视口时释放资源。查看器只播放当前图片，缩放和旋转时保持播放。桌面发布需保留 Qt 的 `imageformats/qgif` 和 `imageformats/qwebp` 插件。
+正文和查看器按图片自身的帧间隔和循环次数播放 GIF 与动态 WebP，写法与静态图相同。正文图片离开可见区域后暂停，离开视口超过一屏时释放原图、缩略图、动画字节和播放器，并撤销未完成的图片请求。查看器只播放当前图片，缩放和旋转时保持播放。桌面发布需保留 Qt 的 `imageformats/qgif` 和 `imageformats/qwebp` 插件。
 
 查看器支持滚轮或双指缩放、拖动平移、原始尺寸、左右旋转、水平和垂直镜像、重置、自动播放、全屏和隐藏缩略图。切图时重置当前变换。单张图片隐藏轮播按钮。按 Esc、Delete、Backspace，点击空白或在适配状态下竖向滑动可关闭。
 
-[Lightbox](../src/Widgets/Markdown/Lightbox.cpp) 管理图集、输入和控件。桌面与 WASM 共用 [PhotoView](../src/Widgets/Markdown/PhotoView.cpp) 的 `QQuickWidget` 视口。背景在打开时截取一次，主图和上一张图片由 Qt Quick 场景图显示。变换时复用纹理，切换动画结束后释放上一张图的纹理。
+[Lightbox](../src/Widgets/Markdown/Lightbox.cpp) 管理图集、输入和控件。桌面与 WASM 共用 [PhotoView](../src/Widgets/Markdown/PhotoView.cpp) 的 `QQuickWidget` 视口。背景在打开时截取一次，主图和上一张图片由 Qt Quick 场景图显示。变换时复用纹理，切换动画结束后释放上一张图的纹理。查看器只保留当前及配置的相邻原图，底部预览条只保留可见缩略图，翻页时撤销超出范围的请求。
 
 打开时从正文图片所在的位置等比展开，遮罩与控件在 350 毫秒内淡入。网格裁剪导致宽高比不匹配时，图片改为上移、略微放大并淡入。按钮、快捷键和单击图片触发的缩放具有过渡动画，滚轮和双指缩放即时响应。展开、缩放、旋转和镜像沿用参考项目 Fancybox 6.1.15 的弹簧参数，按 60 Hz 采样后按实际时间插值。开启“减少动态效果”会跳过这些动画和切图过渡。
 
@@ -292,10 +292,10 @@ WASM 使用 16∶9 的官方嵌入页，封面和播放控件由平台提供。�
 
 ## 嵌入其他 Qt 程序
 
-[Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC。宿主按以下顺序组装。
+[Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC，并一同编译共用的 [ImageViewport](../src/Widgets/ImageViewport.cpp)。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
-2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，多帧图片用 `setImage(url, 首帧, 原始编码字节)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
+2. 连接 `imageRequested(url, request)`，将异步任务绑定到 `request` 的生命周期。它销毁时取消本次订阅并忽略后续结果。成功时用相同地址调用 `setImage(url, image)`，多帧图片用 `setImage(url, 首帧, 原始编码字节)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。标准滚动区自动回收远处图片。自定义视口仍可通过 `retainImagesAround` 主动释放。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 平台视频默认通过 `linkActivated` 打开。支持平台嵌入的宿主可在解析文章前调用 `setPlatformVideoEmbedding(true)`，在 `videoCardCreated(block, card)` 中绑定平台播放器。连接 `audioRequested` 和 `videoRequested(block, card)` 处理正文播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。
 4. 用完整的正文 JSON 对象构造 [Markdown::Document](../src/Widgets/Markdown/Document.cpp)，检查 `isValid()` 后调用 `setDocument`。只持有旧版块数组时仍可调用 `setBlocks`。`Document` 处理版本、封面和运行预算，正文结构与语义由[生成器](../run/server/generator/contract.py)校验。`isValid()` 为真时仍可能显示升级或超限提示。
 

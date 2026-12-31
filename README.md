@@ -26,7 +26,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 ## 技术栈
 
 - C++20
-- Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg、Multimedia。需要同版本的 GuiPrivate 和 WidgetsPrivate 开发头文件，分别用于查询线程绘图能力和复用 Qt 的文字阴影滤镜。
+- Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg、Multimedia。需要同版本的 WidgetsPrivate 开发头文件以复用 Qt 的文字阴影滤镜。
 - CMake 3.21+、Ninja、Git
 - Qt for WebAssembly
 - Python + Flask
@@ -74,7 +74,11 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 生产托管平台的发布流程
 - 更多浏览器与移动端的 WebAssembly 兼容性验证
 
-所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`footer.json`、`display.json`、`post_list.json`、`sidebar.json`、`posts.json`、`archive.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`ImageManager` 解码后由 `AppResources` 转发 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。归档按文章 ID 引用摘要，首页分页复用卡片，布局中只放当前页的文章（默认每页 8 篇）。卡片显示时请求封面，隐藏时取消下载并释放图片，再次显示时重新请求。分页使用连体按钮，容器宽度不足 640px 时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
+所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。
+
+图片按[统一规则](src/ImageProcessing/README.md)加载。浏览器根据 HTTP 响应头管理缓存，桌面端使用同一请求逻辑。Qt 只合并在途请求，不建立跨页面的原图缓存。图片进入视口时加载，滚远或隐藏后释放。横幅通过 QML 管理当前图和预取图，加载失败时清空背景并停止轮播。
+
+首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`top_bar.json`、`footer.json`、`display.json`、`post_list.json`、`sidebar.json`、`posts.json`、`archive.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。首页一次读取全部公开文章摘要并为每篇文章创建一张卡片。归档按文章 ID 引用摘要，首页分页复用卡片，布局中只放当前页的文章（默认每页 8 篇）。分页使用连体按钮，容器宽度不足 640px 时使用可输入页码的紧凑模式。翻页、切分类和日历切月均不重新请求文章索引。
 
 侧栏音乐播放器支持无声进度预览。点击播放后按曲目时长计时，可拖动滑块或用方向键调整位置。播放时进度条显示与番剧页共用的波浪动画，暂停时恢复直线。播放器不加载音频。
 

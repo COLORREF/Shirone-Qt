@@ -13,7 +13,7 @@ WASM 以入口页面所在目录（document.baseURI）为资源基址；桌面�
 
 ConfigManager 在启动时下载并解析轮播清单。轮播控件在配置和字体就绪后创建，构造时自行取得地址表并选择分组；跨越1024px、切换主题时使用内存中的地址表，不重新下载清单，并保留现有双槽位与淡入淡出效果。按6秒周期预取和切换；图片未就绪时保留当前画面、继续下一张。BasicFramework 构造时调用 AppResources；后者先委托 ConfigManager 并行加载配置，再由 FontManager 并行下载、注册并应用字体，完成后通知窗口统一创建轮播等首页界面。必需配置或字体失败时在窗口显示错误；轮播图仍在界面创建后按原逻辑异步加载。
 
-轮播控件自行调用 AppResources::requestImage 请求图片；ImageManager 通过 NetworkManager 下载字节并完成解码，AppResources 转发 imageReady 信号给轮播控件。BasicFramework 不参与图片请求或结果处理。
+轮播控件通过 `AppResources::loadImage` 取得 `QImage`，由 Quick 创建纹理。`BasicFramework` 提供横幅是否可见及是否应播放动画的信息。短距离滚动暂停动画，隐藏或滚离视口超过一屏时清空两层图片并取消未完成的请求。返回后按记录的索引重新加载当前图，再根据轮播设置决定是否预取下一张。
 
 分组示例图片的来源和许可见[轮播图片来源](../resource/BANNER-ASSETS.md)。
 

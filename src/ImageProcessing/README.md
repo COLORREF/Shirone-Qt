@@ -1,17 +1,28 @@
-# 图片处理职责
+# 图片请求与显示
 
-- ImageScaler：无状态 QImage 算法。输入逻辑目标尺寸、DPR、Cover/Contain 与0～1裁切位置，输出携带 DPR 的图像。缩小始终使用 SmoothTransformation。
-- ImageRenderCache：GUI线程使用的单图缓存，保存原图和一个 QPixmap 结果。原图更换会失效；尺寸、DPR、模式与位置相同时复用。没有网络、计时器或控件依赖。
-- FImage：现有模糊、灰度和噪声滤镜包装。保留接口，保留 OpenCV.js 桥接代码并继续使用 #if 0 禁用；不管理显示缓存。
-- 头像控件：负责100ms尺寸防抖、DPR事件和缓存绘制。
-- BannerCarouselWidget：只将当前桌面/移动端、深浅色图片列表及播放可见性传给 QML，不持有图片、计时器或动画状态。
-- BannerCarouselWidget 的私有 ImageProvider / ImageResponse：仅适配 Quick 的异步供图协议，通过 AppResources::requestImage(url, requester, false) 请求图片，接收 imageReady(QImage)，直接交给 Quick。ImageManager 通过 NetworkManager 下载图片并负责解码，AppResources 向控件转发结果。不使用 ImageRenderCache 或窗口尺寸预缩放。
-- BannerCarousel.qml：管理两个 Image 的加载、轮播索引、预取和释放，执行 Cover 裁切、Ken Burns 运镜、交叉淡入淡出和主题遮罩。图源稳定，动画只更新变换/透明度；窗口和 DPR 改变不重新下载或生成 CPU 显示缓存。波浪和文字继续使用原 QWidget/Painter 实现。
+## 加载和释放
 
-Banner 首图静止、单图不轮播；多图每6秒切换，交叉淡入淡出1.2秒。运镜按图片索引选择放大（1.02→1.10）、右移（1.06倍、-1.5%→1.5%）、缩小（1.10→1.02）、左移（1.06倍、1.5%→-1.5%），时长7.2秒、CSS ease-out曲线。切换时重置旧图变换，透明度使用 Shirone 的 cubic-bezier(0.2,0,0,1)；淡出结束释放旧图，再加载下一张。正常播放时隐藏暂停动画，恢复继续；下一张未就绪时保留当前图。不区分首次加载或后续请求：收到空图统一清空轮播背景，停止动画及后续请求，不自动重试。源码 TODO 记录后续在整个 Banner 最顶层（覆盖文字及波浪）添加重新加载图标，仅用户左键单击后重新请求并重置轮播动画；此次只添加 TODO，不实现交互。浅/深色黑色遮罩分别为13.2%/24%。这些参数来自本地 Shirone 97d62800 的 BannerStage.astro 和 banner-animation.ts。
+WASM 和桌面端使用同一套 Qt 请求逻辑。WASM 的 HTTP 缓存由浏览器按服务器响应头管理。返回旧页面时，浏览器可能直接使用缓存、向服务器验证后复用缓存，或重新下载。桌面端沿用默认网络行为，没有额外的磁盘缓存或常驻原图库。
 
-原始图片和纹理仍占用内存；取消预缩放不代表高DPR渲染或大原图没有成本。当前适配层使用原始图片像素，不使用 sourceSize 请求尺寸缩放，不在GUI线程进行裁切或重采样。Banner 路径从解码到 Quick 始终使用 QImage，不经过 QPixmap。
+- [ViewportImage](../Widgets/ViewportImage.cpp) 只在图片控件进入视口并绘制时发起请求。重绘、悬停和缩放复用当前结果。地址改变或控件隐藏时立即撤销订阅，清空旧图。
+- [ImageViewport](../Widgets/ImageViewport.cpp) 按窗口和滚动区域的实际几何范围判断可见性。整页转场和灯箱截图绘制到屏幕之外时不会触发加载。已加载或正在加载的图可在视口四边各多保留一屏。该范围只用于回收，不主动预取。只在持有图片或请求期间跟踪控件及其祖先的移动和尺寸变化。
+- Markdown 图集按单张图片回收，动图同步释放播放器和编码数据。正文查看器保留当前及相邻图片。动态和相册的查看器只保留当前原图，底栏优先复用已有缩略图，再按可见范围索取独立缩略图。
+- 图片释放后内存可供后续分配复用。WASM 线性内存的容量可能仍保持峰值。单张高分辨率图片、正在解码的图片和过渡动画纹理仍会产生瞬时内存开销。
 
-AppResources 统一提供 requestImage(url, requester, needPixmap=true, timeoutMs=10000)。网络下载始终异步。启用线程的 Qt 套件通过 QtConcurrent 在后台解码为 QImage。单线程 WASM 在下载完成的回调中直接解码。两条路径都在 GUI 线程先发送 imageReady(QImage)。needPixmap=false 到此结束；默认 true 则继续转换 QPixmap 并发送 pixmapReady(QPixmap)。仅当 Qt 启用线程且平台支持 ThreadedPixmaps 时，才将转换交给后台任务。单线程 WASM 和其他不满足条件的平台在 GUI 线程转换。两种结果按 imageReady、pixmapReady 的顺序交付，每次请求只下载和解码一次。请求者在解码期间销毁时丢弃结果。下载或解码失败统一发送空 QImage，needPixmap=true 时再发送空 QPixmap，不提供错误原因或独立失败信号，不自动重试。普通控件照常显示收到的图片，空图清除旧图并保留显示区域背景；源码 TODO 记录后续在中央添加左键单击重载图标，此次不实现重载交互。Quick 适配通过空图结束请求，QML 据此停止轮播。头像等控件的缓存缩放仍在 GUI 线程。
+## 请求层
 
-ThreadedPixmaps 检测使用 Qt6::GuiPrivate 的 QPA 接口，需要与 Qt 版本配套。已核对本机 Qt 6.12.1 的 QWindowsIntegration 和 QWasmIntegration 源码，两者均固定返回 true；这不是显卡或浏览器硬件能力。多线程 WASM 本身仍要求浏览器支持 SharedArrayBuffer 和跨源隔离。
+[AppResources](../Core/AppResources/AppResources.h) 解析站点相对地址。`loadImage(url, context, ready)` 返回归属 `context` 的单次请求对象，销毁请求对象或上下文都能取消订阅。需要按地址接收多项结果的分享海报使用同一入口下的 `requestImage` 和 `imageReady`。
+
+[ImageManager](../Core/AppResources/Internal/ImageManager.cpp) 按解析后的 URL 和超时设置合并在途请求，下载和解码合计最多同时处理 4 项。最后一个订阅者离开时移除排队任务或中止下载。已经开始的解码执行完后只交付给仍有效的订阅者，任务结束即移除，不按 URL 保存完成结果。
+
+支持线程的套件使用 QtConcurrent 解码，单线程 WASM 在下载完成的回调中解码。两者都在 GUI 线程交付 `QImage`，多帧图片额外提供编码字节。失败时返回空图，重绘不会自动重试。正文和查看器提供手动重试。
+
+## 显示层
+
+- `ImageScaler` 根据逻辑尺寸、DPR、裁切模式和位置缩放图片。
+- `ImageRenderCache` 为单个显示位置保存源图和一份缩放后的 `QPixmap`。尺寸、DPR、模式和位置相同时复用结果。清空源图同时丢弃缩放结果。
+- `FImage` 封装模糊、灰度和噪声滤镜，不负责网络或显示缓存。
+- 个人头像保留 100 ms 尺寸防抖。动态列表共用当前页的作者头像。站内图标和纹理独立于网络图片。
+- [横幅](../../docs/banner-assets.md) 通过 Quick 异步图片提供器接收原图，QML 使用两层 `Image` 和 `cache: false` 管理当前图及预取图。短距离滚动暂停动画，远离视口或隐藏时释放两层图片，保留当前索引。
+
+Banner 首图静止、单图不轮播；多图每6秒切换，交叉淡入淡出1.2秒。运镜按图片索引选择放大（1.02→1.10）、右移（1.06倍、-1.5%→1.5%）、缩小（1.10→1.02）、左移（1.06倍、1.5%→-1.5%），时长7.2秒、CSS ease-out曲线。切换时重置旧图变换，透明度使用 Shirone 的 cubic-bezier(0.2,0,0,1)；淡出结束释放旧图，再加载下一张。下一张未就绪时保留当前图。不区分首次加载或后续请求：收到空图统一清空轮播背景，停止动画及后续请求，不自动重试。浅/深色黑色遮罩分别为13.2%/24%。这些参数来自本地 Shirone 97d62800 的 BannerStage.astro 和 banner-animation.ts。
