@@ -78,10 +78,12 @@ class RowList(QWidget):
         self.view.clear()
         for value in self.values:
             if isinstance(value, dict):
-                label = value.get("label") or value.get("title", "")
+                label = value.get("label") or value.get("title") or value.get("name", "")
                 detail = value.get("url") or value.get("artist", "")
                 if value.get("children"):
                     detail = f'{len(value["children"])} 个子项'
+                elif "entries" in value:
+                    detail = f'{len(value["entries"])} 个站点'
                 if detail:
                     label += "    " + detail
             else:

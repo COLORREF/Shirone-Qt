@@ -32,6 +32,7 @@ class PublicationContract(unittest.TestCase):
         config["profile"].update(avatar_url="", drawer_illustration="")
         config["friends"]["items"] = []
         config["anime"]["items"] = []
+        config["compass"]["groups"] = []
         config["music"].update(default_track_id="", tracks=[])
         config["fonts"]["files"] = []
         for key in ("desktop_light", "desktop_dark", "mobile_light", "mobile_dark"):
@@ -209,6 +210,77 @@ class PublicationContract(unittest.TestCase):
         ]:
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "番剧"):
                 config["anime"]["items"] = [self.anime_item(**invalid)]
+                prepare(self.root, self.output, config, self.now)
+        self.assertFalse(self.output.exists())
+
+    def test_compass_preserves_group_order_and_resolves_images_before_icons(self):
+        image = self.output / "Images/Compass/icon#1.png"
+        image.parent.mkdir(parents=True)
+        Image.new("RGB", (4, 6)).save(image)
+        (image.parent / "bad.png").write_bytes(b"invalid")
+        config = load_config(self.root)
+        entries = [
+            dict(label="Docs", url="https://www.Example.org:8080/docs?q=1", note="Reference",
+                 image_url="/Images/Compass/icon#1.png", icon="github"),
+            dict(label="Missing", url="https://missing.example", image_url="gone.png", icon="github"),
+            dict(label="Broken", url="https://bad.example", image_url="Images/Compass/bad.png"),
+        ]
+        config["compass"]["groups"] = [
+            dict(key="dev-2", name="Docs", icon="code-rounded", blurb="Read", entries=entries),
+            dict(key="empty", name="Empty", entries=[]),
+            dict(key="1_a", name="Code", entries=[dict(label="GitHub", url="http://github.com", icon="github")]),
+        ]
+        files = prepare(self.root, self.output, config, self.now)
+        compass = json.loads(publication(self.output, config, files)[self.output / "config/compass.json"])
+        self.assertEqual([g["key"] for g in compass["groups"]], ["dev-2", "1_a"])
+        docs, code = compass["groups"]
+        self.assertEqual((docs["icon"], docs["blurb"]), ("code-rounded", "Read"))
+        first, missing, broken = docs["entries"]
+        version = hashlib.sha256(image.read_bytes()).hexdigest()[:12]
+        self.assertEqual(first["image_url"], f"Images/Compass/icon%231.png?v={version}")
+        self.assertEqual((first["host"], first["note"], first["icon"]), ("www.example.org", "Reference", ""))
+        self.assertEqual(first["url"], entries[0]["url"])
+        self.assertTrue(all(not e["image_url"] and not e["icon"] for e in (missing, broken)))
+        self.assertEqual(code["entries"][0]["icon"], "github")
+        self.assertNotIn("host", entries[0])
+        self.assertEqual(entries[0]["icon"], "github")
+
+    def test_disabled_compass_hides_private_groups_and_removes_only_local_links(self):
+        config = load_config(self.root)
+        config["compass"].update(enabled=False, groups=[
+            dict(key="dev", name="Private", entries=[dict(label="Private", url="https://private.example")]),
+        ])
+        external = dict(label="External", url="https://example.org/compass/")
+        anime = dict(label="Anime", url="?anime=1")
+        config["top_bar"]["links"] = [
+            dict(label="Local", url="./compass/?group=dev"),
+            dict(label="Menu", children=[dict(label="Compass", url="index.html?compass=1"), external]),
+            dict(label="Empty", children=[dict(label="Compass", url="?compass=1")]), anime,
+        ]
+        for enabled in (True, False):
+            config["anime"]["enabled"] = enabled
+            files = prepare(self.root, self.output, config, self.now)
+            self.assertFalse(files["compass"]["enabled"])
+            self.assertEqual(files["compass"]["groups"], [])
+            self.assertEqual(files["top_bar"]["links"],
+                             [dict(label="Menu", children=[external])] + ([anime] if enabled else []))
+
+    def test_legacy_site_has_no_demo_compass(self):
+        (self.root / "config/compass.json").unlink()
+        self.assertEqual(self.preview()["compass"], dict(enabled=True, title="站点罗盘", description="", groups=[]))
+
+    def test_invalid_compass_groups_and_sites_fail_before_publication(self):
+        config = load_config(self.root)
+        group = dict(key="dev", name="Code", entries=[])
+        site = dict(label="Demo", url="https://example.org")
+        invalid = [[group, group], [{**group, "key": "dev&x"}], [{**group, "name": " "}]]
+        for entry in [dict(label="Demo"), {**site, "url": "javascript:void(0)"}, {**site, "url": "/relative"},
+                      {**site, "icon": "unknown"}, {**site, "image_url": "https://example.org/logo.png"},
+                      {**site, "image_url": "../content/config/site.json"}]:
+            invalid.append([{**group, "entries": [entry]}])
+        for groups in invalid:
+            with self.subTest(groups=groups), self.assertRaisesRegex(ValueError, "站点罗盘"):
+                config["compass"]["groups"] = groups
                 prepare(self.root, self.output, config, self.now)
         self.assertFalse(self.output.exists())
 

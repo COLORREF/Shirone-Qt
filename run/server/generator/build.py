@@ -128,18 +128,19 @@ def checked_image(value, output):
     return {"url": ""}
 
 
-def without_anime(links):
-    """关闭番剧时移除站内入口和由此清空的菜单，保留外部同名链接。"""
+def visible_links(links, disabled):
+    """移除已关闭页面的站内入口和由此清空的菜单，保留外部同名链接。"""
     visible = []
     for link in links:
         if link.get("children"):
-            link["children"] = without_anime(link["children"])
+            link["children"] = visible_links(link["children"], disabled)
             if not link["children"]:
                 continue
         url = urlsplit(link.get("url", ""))
         if not url.scheme and not url.netloc:
             path = unquote(url.path).removeprefix("./").strip("/")
-            if path == "anime" or (path in ("", "index.html") and "anime" in parse_qs(url.query, keep_blank_values=True)):
+            if path in disabled or (path in ("", "index.html") and
+                                    disabled.intersection(parse_qs(url.query, keep_blank_values=True))):
                 continue
         visible.append(link)
     return visible
@@ -264,6 +265,9 @@ def prepare(source: Path, output: Path, config, now=None):
     footer = data["footer"]
     footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"], site=site["name"])
     top_bar = {"title": site["name"], "subtitle": site["description"], **data["top_bar"]}
+    disabled = {key for key in ("anime", "compass") if not data[key]["enabled"]}
+    if disabled:
+        top_bar["links"] = visible_links(top_bar["links"], disabled)
     for key in ("avatar_url", "drawer_illustration"):
         profile[key] = public_image(profile.get(key), output)
     for track in music.get("tracks", []):
@@ -278,13 +282,24 @@ def prepare(source: Path, output: Path, config, now=None):
     anime = data["anime"]
     if not anime["enabled"]:
         anime["items"] = []
-        top_bar["links"] = without_anime(top_bar["links"])
     for item in anime["items"]:
         # 观看日期只留在本地配置。封面沿用动态配图校验，缺失或损坏时由卡片绘制占位图。
         del item["period_start"], item["period_end"]
         item["cover_url"] = checked_image(quote(item["cover_url"]), output)["url"]
         item["genres"] = normalized_tags(genre.strip().lstrip("#") for genre in item["genres"])
     anime["statuses"] = list(dict.fromkeys(item["status"] for item in anime["items"]))
+    compass = data["compass"]
+    compass["groups"] = [g for g in compass["groups"] if g["entries"]] if compass["enabled"] else []
+    for group in compass["groups"]:
+        group.setdefault("icon", "")
+        group.setdefault("blurb", "")
+        for entry in group["entries"]:
+            entry["host"] = urlsplit(entry["url"]).hostname
+            entry["note"] = entry.get("note", "").strip()
+            # 指定图片时不再使用内置图标，图片无效则由卡片显示站点首字母。
+            image = entry.get("image_url", "")
+            entry["image_url"] = checked_image(quote(image), output)["url"]
+            entry["icon"] = "" if image else entry.get("icon", "")
 
     definitions = {}
     for path in sorted((source / "series").glob("*.md")):
@@ -413,7 +428,7 @@ def prepare(source: Path, output: Path, config, now=None):
         "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],
         "display": data["display"], "footer": footer, "top_bar": top_bar, "home_text": home_text,
         "profile": profile, "announcement": announcement, "music": music, "friends": friends, "moments": moments,
-        "anime": anime,
+        "anime": anime, "compass": compass,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],

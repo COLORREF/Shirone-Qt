@@ -1,0 +1,127 @@
+{
+  "enabled": true,
+  "title": "站点罗盘",
+  "description": "常去的站点 —— 开发工具、文档与各种兔子洞。",
+  "groups": [
+    {
+      "key": "dev",
+      "name": "Development",
+      "icon": "code-rounded",
+      "blurb": "Sites I keep open while writing code",
+      "entries": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com",
+          "note": "Code hosting & collaboration",
+          "icon": "github",
+          "image_url": "",
+          "host": "github.com"
+        },
+        {
+          "label": "MDN",
+          "url": "https://developer.mozilla.org",
+          "note": "Authoritative web docs",
+          "icon": "menu-book-rounded",
+          "image_url": "",
+          "host": "developer.mozilla.org"
+        },
+        {
+          "label": "Stack Overflow",
+          "url": "https://stackoverflow.com",
+          "note": "Q&A and debugging",
+          "icon": "",
+          "image_url": "",
+          "host": "stackoverflow.com"
+        }
+      ]
+    },
+    {
+      "key": "design",
+      "name": "Design",
+      "icon": "palette-outline",
+      "blurb": "Colors, icons and inspiration",
+      "entries": [
+        {
+          "label": "Iconify",
+          "url": "https://icon-sets.iconify.design",
+          "note": "Searchable open-source icon sets",
+          "icon": "",
+          "image_url": "",
+          "host": "icon-sets.iconify.design"
+        },
+        {
+          "label": "Material Symbols",
+          "url": "https://fonts.google.com/icons",
+          "note": "Official M3 icon set",
+          "icon": "star-rounded",
+          "image_url": "",
+          "host": "fonts.google.com"
+        },
+        {
+          "label": "Excalidraw",
+          "url": "https://excalidraw.com",
+          "note": "Hand-drawn whiteboard collaboration",
+          "icon": "",
+          "image_url": "",
+          "host": "excalidraw.com"
+        }
+      ]
+    },
+    {
+      "key": "tools",
+      "name": "Tools",
+      "icon": "build-outline-rounded",
+      "blurb": "",
+      "entries": [
+        {
+          "label": "Squoosh",
+          "url": "https://squoosh.app",
+          "note": "Image compression & conversion",
+          "icon": "",
+          "image_url": "",
+          "host": "squoosh.app"
+        },
+        {
+          "label": "Regex101",
+          "url": "https://regex101.com",
+          "note": "Regex testing & debugging",
+          "icon": "",
+          "image_url": "",
+          "host": "regex101.com"
+        }
+      ]
+    },
+    {
+      "key": "reads",
+      "name": "Reading",
+      "icon": "auto-stories-outline-rounded",
+      "blurb": "",
+      "entries": [
+        {
+          "label": "Hacker News",
+          "url": "https://news.ycombinator.com",
+          "note": "",
+          "icon": "",
+          "image_url": "",
+          "host": "news.ycombinator.com"
+        },
+        {
+          "label": "V2EX",
+          "url": "https://www.v2ex.com",
+          "note": "",
+          "icon": "",
+          "image_url": "",
+          "host": "www.v2ex.com"
+        },
+        {
+          "label": "Solidot",
+          "url": "https://www.solidot.org",
+          "note": "Tech and culture news",
+          "icon": "",
+          "image_url": "",
+          "host": "www.solidot.org"
+        }
+      ]
+    }
+  ]
+}

@@ -58,6 +58,11 @@ ICONS = {
     "workspaces-outline-rounded": "技能", "info-outline-rounded": "关于",
 }
 LINK = {"label": text("名称"), "icon": choice("图标", ICONS), "url": Field("链接", "url")}
+COMPASS_ICON = choice("图标", {
+    **ICONS, "code-rounded": "代码", "palette-outline": "调色板",
+    "build-outline-rounded": "工具", "auto-stories-outline-rounded": "阅读",
+    "menu-book-rounded": "文档", "star-rounded": "星标",
+})
 IMAGE = Field("图片", "asset", required=True)
 CARD = choice("组件", CARDS)
 SECTIONS = {
@@ -135,6 +140,18 @@ SECTIONS = {
             "period_start": Field("开看年月", "month"), "period_end": Field("结束年月", "month"),
         }, "按列表顺序展示。开看和结束年月按 YYYY-MM 填写，只保存在本地配置中。"),
     }),
+    "compass": ("站点罗盘", {
+        "enabled": Field("启用", "bool"), "title": text("页面标题"), "description": Field("页面说明"),
+        "groups": rows("分组", {
+            "key": Field("分组标识", "group_key", required=True, hint="用于分享链接，以字母或数字开头，可含 - 和 _"),
+            "name": text("分组名称"), "icon": COMPASS_ICON, "blurb": Field("分组说明"),
+            "entries": rows("站点", {
+                "label": text("站点名称"), "url": Field("网站地址", "website", required=True),
+                "note": Field("简介", hint="留空显示域名"), "icon": COMPASS_ICON,
+                "image_url": Field("自定义图片", "local_cover", hint="优先于图标，图片不可用时显示站点名称首字母"),
+            }),
+        }, "分组和站点按列表顺序展示，空分组不会发布。"),
+    }),
     "sidebar": ("侧栏", {
         "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
         "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
@@ -186,11 +203,15 @@ def load_config(source=SOURCE):
         path = source / "config" / f"{key}.json"
         if key in ("article", "moments") and not path.exists():
             path = SOURCE / "config" / f"{key}.json"
-        if key in ("friends", "anime") and not path.exists():
+        if key in ("friends", "anime", "compass") and not path.exists():
             # 旧站点首次升级时保留空列表，避免把示例数据发布到用户站点。
-            result[key] = {"title": SECTIONS[key][0], "description": "", "page_size": 12, "items": []}
-            if key == "anime":
+            result[key] = {"title": SECTIONS[key][0], "description": ""}
+            if key != "friends":
                 result[key]["enabled"] = True
+            if key == "compass":
+                result[key]["groups"] = []
+            else:
+                result[key].update(page_size=12, items=[])
             continue
         try:
             result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -210,7 +231,8 @@ def check_fields(data, fields, where, output):
     if unknown:
         raise ValueError(f"{where} 未知配置项：{', '.join(sorted(unknown))}")
     for key, field in fields.items():
-        if key not in data and key in ("children", "icon", "url") and "label" in fields:
+        if key not in data and not field.required and ("label" in fields or
+                                                        "entries" in fields and key in ("icon", "blurb")):
             continue
         check_field(data.get(key), field, f"{where} / {field.label}", output)
 
@@ -237,6 +259,8 @@ def check_field(value, field, where, output):
         raise ValueError(f"{where} 需要填写文本")
     elif field.choices and value not in field.choices:
         raise ValueError(f"{where} 不支持 {value}")
+    elif kind == "group_key" and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", value):
+        raise ValueError(f"{where} 仅支持英文字母、数字、连字符和下划线，且应以字母或数字开头")
     elif kind == "month" and value and not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", value):
         raise ValueError(f"{where} 应为 YYYY-MM")
     elif kind == "website" and value:
@@ -283,6 +307,9 @@ def validate(config, output):
         raise ValueError("音乐 / 曲目标识不能重复")
     if music["default_track_id"] and music["default_track_id"] not in ids:
         raise ValueError("音乐 / 默认曲目标识不存在")
+    keys = [group["key"] for group in config["compass"]["groups"]]
+    if len(keys) != len(set(keys)):
+        raise ValueError("站点罗盘 / 分组标识不能重复")
     for i, item in enumerate(config["anime"]["items"], 1):
         if item["total"] and item["watched"] > item["total"]:
             raise ValueError(f"番剧 第 {i} 项 / 已看集数不能大于总集数")
