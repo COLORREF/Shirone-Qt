@@ -48,6 +48,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 文章区类别栏 UI，含首页、归档、分类数量徽标及横向滚动
 - 分类、系列和标签侧栏支持查看全部和文章筛选。归档按年份、分类或标签分组，各组可单独折叠
 - [友链页](docs/static-home.md#友链)支持按站名、简介、域名和标签搜索，按单个标签筛选和分页。可在配置编辑器中管理名片和本地头像
+- [动态页](docs/static-home.md#动态)展示本地 Markdown 动态，支持置顶、心情、地点、标签搜索、分批加载、图集预览和原图灯箱
 - 公告支持关闭和底部操作链接。音乐支持本地按钮和滑块状态展示，日历支持按发文月份跳转、年度热力图和当日文章列表，统计区分内容与运行信息
 - 首页 Banner 异步供图、QML 双图层轮播、四种 Ken Burns 运镜、交叉淡入淡出及主题遮罩
 - 打字机文字组件
@@ -132,7 +133,7 @@ python -m venv run/server/.venv
 .\run\edit_config.bat
 ```
 
-日常在编辑器中逐项修改，检查文章诊断、公开文章清单和文件差异后选择保存或生成。11 个栏目统一维护在 `run/server/content/config/`。可在[文章管理](docs/markdown.md)导入普通 Markdown，填写或修改文章属性。系列与瞬间仍编辑原稿。
+日常在编辑器中逐项修改，检查文章诊断、公开文章清单和文件差异后选择保存或生成。各栏目统一维护在 `run/server/content/config/`。可在[文章管理](docs/markdown.md)导入普通 Markdown，填写或修改文章属性。系列与动态仍编辑原稿。
 
 文章支持基础 Markdown、登记的 Shirone 扩展、常用 HTML 语义标签与指定静态 MDX 组件。请先查看[支持边界与降级](docs/markdown.md#支持边界与降级)。在 `run/server/` 运行 `python -m generator.build --check` 可预览变化，去掉 `--check` 可生成站点。解析器内部异常和正文协议错误会阻止发布，加上 `--strict-markdown` 还会拦截[可恢复的文章诊断](docs/markdown.md#检查文章)。启用代码高亮和公式、图表排版需执行 `npm ci --ignore-scripts` 并准备[本机浏览器](docs/markdown.md#生成依赖数学公式与-mermaid)。排版失败时保留相应源码。详见[配置分工和更新步骤](docs/static-home.md)。
 

@@ -9,9 +9,9 @@
 
 - `posts/` 中有 22 篇迁移原稿和 1 篇本地编写的[中文渲染全览](posts/markdown-gallery/index.mdx)，包含草稿和加密演示。不能通过静态文件服务公开此目录。
 - `series/`：2 个系列定义，用于标题、默认分类与统计。
-- `moments/`：6 条瞬间原稿，本阶段只用于站点统计。
+- `moments/` 中的 6 条 Markdown 原稿用于[动态页](../../../docs/static-home.md#动态)和站点统计。
 - `snippets/`：文章引用的片段，不是独立文章，不计入统计。
-- `config/`：由[站点编辑器](../../../docs/static-home.md)维护的 11 份配置源，含站点、横幅、字体、导航、侧栏等。本阶段不含音频地址。
+- `config/` 由[站点编辑器](../../../docs/static-home.md)维护，含站点、横幅、字体、导航、侧栏、动态等配置。本阶段不含音频地址。
 - [迁移清单](../archive/manifest.json)：复制来源、目标路径、大小和校验值；目标路径相对于 `run/server`。增补资源使用条目内的 `source_commit` 标注来源版本，其余条目使用清单顶层版本。由参考配置派生的 `config/` 不属于逐字节复制文件。
 
 公开图片位于 `../www/Images`：文章配图按 `Posts/<文章目录>/<原文件名>` 组织，音乐封面位于 `Music/`，头像和移动抽屉插画位于 `Profile/`，现有 Banner 路径保持不变。规范文章封面为 `Posts/guide/cover.jpeg`；旧测试接口及兼容副本 `guide-cover.jpeg` 已移除。
