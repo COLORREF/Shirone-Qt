@@ -75,26 +75,35 @@ async function home(page) {
     assert((await body.json()).blocks.length > 0);
 }
 
-// 只在内存中缩小画面并统计明暗占比。两类颜色都要存在，避免把空白画布当作主题切换成功。
-async function expectTheme(page, dark) {
+// 在内存中缩小画面并逐行统计明亮像素，按实际渲染状态等待。
+async function expectFrame(page, matches, message) {
     const deadline = Date.now() + 10000;
     do {
         const frame = await page.screenshot();
-        const light = await page.evaluate(async encoded => {
+        const rows = await page.evaluate(async encoded => {
             const image = new Image();
             image.src = 'data:image/png;base64,' + encoded;
             await image.decode();
             const ctx = document.createElement('canvas').getContext('2d');
             ctx.drawImage(image, 0, 0, 96, 144);
             const pixels = ctx.getImageData(0, 0, 96, 144).data;
-            let bright = 0;
+            const bright = Array(144).fill(0);
             for (let i = 0; i < pixels.length; i += 4)
-                if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * 128) ++bright;
-            return bright / (96 * 144);
+                if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * 128) ++bright[Math.floor(i / (96 * 4))];
+            return bright;
         }, frame.toString('base64'));
-        if (dark ? light > .01 && light < .3 : light > .7 && light < .99) return;
+        const light = (start = 0, end = 144) => rows.slice(start, end).reduce((a, b) => a + b, 0) / (96 * (end - start));
+        if (matches(light)) return;
     } while (Date.now() < deadline);
-    assert.fail(`文章未显示${dark ? '深色' : '浅色'}主题或画面为空`);
+    assert.fail(message);
+}
+
+function expectTheme(page, dark) {
+    // 两类颜色都要存在，避免把空白画布当作主题切换成功。
+    return expectFrame(page, light => {
+        const ratio = light();
+        return dark ? ratio > .01 && ratio < .3 : ratio > .7 && ratio < .99;
+    }, `文章未显示${dark ? '深色' : '浅色'}主题或画面为空`);
 }
 
 async function gallery(page) {
@@ -224,13 +233,19 @@ async function albums(page) {
     assert.equal(opened().length, 0, '进入相册不应下载原图');
     assert(requests.filter(url => thumbs.has(url)).length < photos.length, '首屏不应下载整本相册');
     const nextImage = () => page.waitForResponse(r => originals.has(r.url()) && r.ok());
+    // 多线程下收到响应时原图可能仍在解码，立即重开会复用在途任务。
+    // 等示例图出现在中央，且下方标题区已经被灯箱遮暗，再验证释放后的请求。
+    const firstPhoto = () => expectFrame(page, light => light(38, 100) > .2 && light(120, 128) < .05,
+                                        '未显示相册第一张原图');
     await Promise.all([nextImage(), page.mouse.click(110, 802)]);
+    await firstPhoto();
     assert.equal(opened().length, 1, '灯箱预览条不应额外下载原图');
     await Promise.all([nextImage(), page.keyboard.press('ArrowRight')]);
     assert.equal(new Set(opened()).size, 2);
     await page.keyboard.press('Escape');
     // 路由拦截会禁用浏览器 HTTP 缓存。关掉灯箱后再次查看，Qt 应重新索取第一张原图。
     await Promise.all([responseFor(page, opened()[0]), page.mouse.click(110, 802)]);
+    await firstPhoto();
     assert.equal(opened().length, 3, '原图只在查看期间持有，重开时不应请求相邻原图');
     await page.keyboard.press('Escape');
     await page.mouse.click(59, 613);
