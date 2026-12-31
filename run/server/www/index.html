@@ -56,6 +56,12 @@
         min-width: 320px;
       }
 
+      /* 全屏时忽略 Qt 为文章卡片设置的内联裁剪和可见性，退出后恢复当前布局。 */
+      body > iframe:is(:fullscreen, :-webkit-full-screen) {
+        clip-path: none !important;
+        visibility: visible !important;
+      }
+
       #screen {
         width: 100%;
         height: 100%;

@@ -121,7 +121,8 @@ async function video(page) {
     for (const host of ['www.youtube-nocookie.com', 'player.bilibili.com', 'www.acfun.cn']) {
         await page.route(`https://${host}/**`, route => {
             requests.push(new URL(route.request().url()));
-            return route.fulfill({contentType: 'text/html', body: '<body>Player</body>'});
+            return route.fulfill({contentType: 'text/html', body:
+                '<button onclick="document.documentElement.requestFullscreen()">全屏</button>'});
         });
     }
 
@@ -133,9 +134,29 @@ async function video(page) {
     assert(await players.evaluate(frame => frame.offsetTop >= innerHeight));
     assert.equal(await players.isVisible(), false);
 
-    await Promise.all([loaded('www.youtube-nocookie.com'), page.mouse.click(300, 800)]);
+    const [player] = await Promise.all([loaded('www.youtube-nocookie.com'), page.mouse.click(300, 800)]);
     assert.equal(requests[1].searchParams.get('autoplay'), '1');
     assert.equal(await players.count(), 1);
+
+    // 从跨源播放器内部进入全屏。外层 iframe 即使尺寸正确，仍可能被文章卡片的遮罩裁掉。
+    await players.waitFor({state: 'visible'});
+    const embedded = await players.boundingBox();
+    const mask = await players.evaluate(frame => getComputedStyle(frame).clipPath);
+    assert.match(mask, /^polygon\(/);
+    const waitForSize = size => player.waitForFunction(({width, height}) =>
+        innerWidth === width && innerHeight === height, size);
+    await player.getByRole('button').click();
+    await page.waitForFunction(() => document.fullscreenElement);
+    assert(await players.evaluate(frame => {
+        const style = getComputedStyle(frame);
+        return document.fullscreenElement === frame && style.clipPath === 'none' && style.visibility === 'visible';
+    }), '全屏播放器仍受文章卡片裁剪或遮挡');
+    await waitForSize(page.viewportSize());
+    await player.evaluate(() => document.exitFullscreen());
+    await waitForSize(embedded);
+    await players.hover();
+    assert.deepEqual(await players.boundingBox(), embedded);
+    assert.equal(await players.evaluate(frame => getComputedStyle(frame).clipPath), mask);
 
     // 鼠标留在播放器上滚动。远处的卡片进入预加载区，当前播放器保留且没有重新加载。
     await Promise.all([loaded('www.acfun.cn'), page.mouse.wheel(0, 950)]);
@@ -161,7 +182,7 @@ try {
     }
     await scenario('首页打开文章', 1440, 1024, home);
     await scenario('移动端 MDX 和系统主题切换', 390, 844, gallery, 'dark');
-    await scenario('平台视频预加载、点击、滚动和离页', 640, 1000, video);
+    await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
 } finally {
     await browser.close();
 }
