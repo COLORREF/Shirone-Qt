@@ -26,6 +26,7 @@ from .diagnostics import Report, Source, grouped_diagnostics
 from .reading import add_reading_links, license_override
 from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
+from .processing import article_nodes
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
 from .markdown_text import count_words, summary_from_blocks, words_from_blocks
@@ -109,14 +110,9 @@ def article_json(article):
 
 def image_urls(value):
     """只发布最终正文和封面实际引用的图片，排除转换时舍弃的候选节点。"""
-    if isinstance(value, dict):
-        if isinstance(value.get("url"), str):
-            yield value["url"]
-        for child in value.values():
-            yield from image_urls(child)
-    elif isinstance(value, list):
-        for child in value:
-            yield from image_urls(child)
+    for node in article_nodes(value):
+        if isinstance(node.get("url"), str):
+            yield node["url"]
 
 
 def archive_index(posts):
@@ -317,25 +313,19 @@ def json_files(directory, objects):
 def publication(output, config, files):
     plan = json_files(output, files)
     plan.update(files.images)
-    imported = output / "Images/Imported"
-    if not imported.resolve().is_relative_to(output.resolve()):
-        raise ValueError("导入图片发布路径越界")
-    for path in imported.glob("*"):
-        if re.fullmatch(r"[a-f0-9]{24}\.(png|jpg|webp|gif|avif)", path.name):
-            plan.setdefault(path, None)
-    diagrams = output / "Images/Diagrams"
-    if not diagrams.resolve().is_relative_to(output.resolve()):
-        raise ValueError("图表发布路径越界")
-    for path in diagrams.glob("*"):
-        if re.fullmatch(r"[a-f0-9]{24}\.(png|json)", path.name):
-            plan.setdefault(path, None)
-    # 正文下架或改为草稿、加密后，必须移除上次发布的明文。只管理生成器命名的文件。
+
+    # 只清理生成器命名的旧资源，正文下架、转草稿或加密后也要移除已发布的明文。
+    def collect(directory, pattern, error):
+        if not directory.resolve().is_relative_to(output.resolve()):
+            raise ValueError(error)
+        for path in directory.glob("*"):
+            if re.fullmatch(pattern, path.name):
+                plan.setdefault(path, None)
+
+    collect(output / "Images/Imported", r"[a-f0-9]{24}\.(png|jpg|webp|gif|avif)", "导入图片发布路径越界")
+    collect(output / "Images/Diagrams", r"[a-f0-9]{24}\.(png|json)", "图表发布路径越界")
     directory = output / "config/articles"
-    if not directory.resolve().is_relative_to(output.resolve()):
-        raise ValueError(f"正文发布路径越界: {directory}")
-    for path in directory.glob("post-*.json"):
-        if re.fullmatch(r"post-[0-9a-f]{16}\.json", path.name):
-            plan.setdefault(path, None)
+    collect(directory, r"post-[0-9a-f]{16}\.json", f"正文发布路径越界: {directory}")
     plan[output / "index.html"] = render_index(output, config["site"])
     plan[output / "player.html"] = (OUTPUT / "player.html").read_text(encoding="utf-8")
     return plan

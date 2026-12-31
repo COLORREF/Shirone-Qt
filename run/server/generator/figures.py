@@ -2,30 +2,15 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 
 from .code_blocks import code_block
-from .processing import batches
+from .processing import article_nodes, batches, run_node
 
 _RENDER = Path(__file__).with_name("render.mjs")
 
 
-def _nodes(value, fields=("formula", "mermaid")):
-    if isinstance(value, list):
-        for item in value:
-            yield from _nodes(item, fields)
-    elif isinstance(value, dict):
-        if any(field in value for field in fields):
-            yield value
-        else:
-            for child in value.values():
-                yield from _nodes(child, fields)
-
-
 def _render(tasks):
-    process = subprocess.run(["node", str(_RENDER)], input=json.dumps(tasks).encode(),
-                             capture_output=True, timeout=120, check=True)
-    return [json.loads(line) for line in process.stdout.splitlines()]
+    return [json.loads(line) for line in run_node(_RENDER, tasks, timeout=120).splitlines()]
 
 
 def _diagram_version():
@@ -65,7 +50,7 @@ def _mask_stamp(version, key, mask):
 def _published_masks(articles, output, version):
     masks = {}
     for name, article in articles.items():
-        if not any(_nodes(article, ("formula",))):
+        if not any(article_nodes(article, lambda node: "formula" in node)):
             continue
         path = output / "config" / f"{name}.json"
         if not path.is_file():
@@ -74,7 +59,7 @@ def _published_masks(articles, output, version):
             previous = json.loads(path.read_text(encoding="utf8"))
         except (OSError, ValueError, RecursionError):
             continue
-        for node in _nodes(previous, ("mask",)):
+        for node in article_nodes(previous, lambda node: "mask" in node):
             if not node.get("maskStamp") or not isinstance(node.get("text"), str):
                 continue
             key = _formula_key(node)
@@ -98,7 +83,7 @@ def _version(calculate):
 
 
 def render_figures(articles, output, report=None):
-    nodes = list(_nodes(articles))
+    nodes = list(article_nodes(articles, lambda node: "formula" in node or "mermaid" in node))
     if not nodes:
         return {}
     formula_version = _version(_formula_version) if any("formula" in node for node in nodes) else None

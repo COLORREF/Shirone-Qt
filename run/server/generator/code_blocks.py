@@ -1,10 +1,11 @@
 """收集正文中的代码块，一次启动 Node.js 完成所有文章的双主题高亮。"""
 import json
 from pathlib import Path
-import subprocess
 
 from .directives import attributes
-from .processing import batches
+from .processing import article_nodes, batches, run_node
+
+_MAX_LENGTH = 256 * 1024
 
 
 def code_block(info: str, content: str) -> dict:
@@ -13,19 +14,9 @@ def code_block(info: str, content: str) -> dict:
             "meta": fields[1] if len(fields) > 1 else "", "code": content}
 
 
-def _blocks(value):
-    if isinstance(value, dict) and value.get("type") == "code":
-        yield value
-    elif isinstance(value, (dict, list)):
-        for child in value.values() if isinstance(value, dict) else value:
-            yield from _blocks(child)
-
-
 def _highlight(blocks):
     script = Path(__file__).with_name("highlight.mjs")
-    process = subprocess.run(["node", str(script)], input=json.dumps(blocks).encode(),
-                             capture_output=True, check=True, timeout=90)
-    return json.loads(process.stdout)
+    return json.loads(run_node(script, blocks, timeout=90))
 
 
 def _plain(block):
@@ -45,11 +36,11 @@ def _valid(result):
 
 
 def highlight_code(articles, report=None):
-    blocks = list(_blocks(articles))
-    candidates = [block for block in blocks if len(block["code"]) <= 256 * 1024]
+    blocks = list(article_nodes(articles, lambda node: node.get("type") == "code"))
+    candidates = [block for block in blocks if len(block["code"]) <= _MAX_LENGTH]
     results = batches(candidates, _highlight)
     for block in blocks:
-        too_long = len(block["code"]) > 256 * 1024
+        too_long = len(block["code"]) > _MAX_LENGTH
         result = None if too_long else next(results)
         if not _valid(result):
             if report:
