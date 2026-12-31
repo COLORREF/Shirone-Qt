@@ -212,13 +212,28 @@ Pop-Location
 
 两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Flask 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。桌面使用 MSVC，WASM 提供单线程和多线程两种构建。当前仓库不会提交 Python 运行时、CMake 构建目录和 WebAssembly 生成产物。
 
-测试目录、截图工具和校验脚本仅在本机保留，不纳入 Git 版本管理，也不参与主项目构建。
-
 主项目提供三个 CMake preset：`desktop-msvc`、`wasm-singlethread`、`wasm-multithread`。
 本机 CLion 运行列表保留 `MSVC Desktop` 和两个 `WASM` 入口，机器相关运行环境保存在不提交的 `.idea/runConfigurations`。WASM 入口绑定相应 profile，构建并发布到 `run/server/www` 后打开本机静态服务。
 本机已关闭 CLion 的自动运行配置生成，避免为 Qt 导入目标再次生成大量配置。
 
 导出脚本可通过 `--source`、`--output` 指定原稿与发布目录。
+
+## 构建和测试
+
+[统一入口](tests/run.py) 依次测试生成器、配置编辑器、桌面 Qt、单线程和多线程 WASM，任一组失败会返回非零退出码。先配置上面的三个本机预设，在 MSVC 开发者 PowerShell 中从仓库根目录运行。需要桌面 Qt Test、Node 和本机 Edge（其他 Chromium 通道可设 `SHIRONE_BROWSER`）。
+
+```powershell
+.\run\server\.venv\Scripts\python.exe -m pip install -r run/server/requirements.txt -r run/server/requirements-editor.txt
+npm ci --ignore-scripts --prefix run/server
+.\run\server\.venv\Scripts\python.exe -B -X utf8 tests/run.py --build
+```
+
+- `--build` 在测试前配置并编译对应套件。WASM 按顺序部署到 `run/server/www`，全量构建后启用多线程版。去掉该参数可直接测试已有产物，测试期间不会切换预览站点的套件。
+- `--only` 可指定 `generator`、`editor`、`desktop`、`singlethread` 或 `multithread`。[GitHub Actions](.github/workflows/markdown.yml) 只执行生成器组，包括单元测试和全站严格预检。
+- 桌面测试通过 `SHIRONE_BUILD_TESTS=ON` 复用主程序的编译对象，常规构建默认关闭。浏览器测试自动使用临时本机端口，外部平台由本地响应模拟。详见[测试说明](docs/markdown-contract-proposal.md#qt-与-wasm)。
+- WASM 测试默认使用 SwiftShader 软件渲染，启动时会核对 WebGL 渲染器。在 PowerShell 中设置 `$env:SHIRONE_SOFTWARE_GL = "0"` 可改用浏览器默认的渲染方式。这个设置仅影响测试。
+- 测试入口调用 CMake 构建时默认使用 4 个并行任务，可通过 `CMAKE_BUILD_PARALLEL_LEVEL` 调整。
+- 生成文件集中在 `build/`。完成部署后，两个 `build/wasm-*` 目录可以独立清理。下次重新配置会重建 Qt Multimedia。请勿把手写脚本、原稿或需要长期保留的文件放入构建目录。
 
 ## 开源协议
 

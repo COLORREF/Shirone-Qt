@@ -107,13 +107,15 @@ python -B -X utf8 -m generator.build --check --strict-markdown
 在有 C++20 和桌面 Qt 开发环境的仓库根目录执行。让 CMake 能找到 Qt，确保测试进程能加载 Qt 库和离屏平台插件。
 
 ```sh
-cmake -S tests/markdown/contract -B build/markdown-contract -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/markdown-contract
-ctest --test-dir build/markdown-contract --output-on-failure
+cmake --preset desktop-msvc -DSHIRONE_BUILD_TESTS=ON
+cmake --build build/desktop-msvc
+ctest --test-dir build/desktop-msvc --output-on-failure --no-tests=error
 ```
 
-[Qt 离屏测试](../tests/markdown/contract/Contract.cpp) 加载现有发布正文，以旧版与第 1 版分别解码，检查目录锚点、键盘操作、复制结果、异常输入和超限行为。Python 与 Qt 共用[图组样例](../run/server/tests/fixtures/grid.json)，手写期望顺序，不能由待测提取器生成自己的期望值。
+[Qt 离屏测试](../tests/qt/Contract.cpp) 根据站点索引核对所有公开正文的版本号，以旧版与第 1 版分别解码，检查两种宽度下的布局、目录锚点、键盘操作、复制结果、异常输入和超限行为。Python 与 Qt 共用[图组样例](../run/server/tests/fixtures/grid.json)，手写期望顺序，不能由待测提取器生成自己的期望值。
 
-按 [WASM 构建说明](wasm.md) 生成单线程或多线程产物并启动本地预览，在根目录执行 `node tests/markdown/platform-video.mjs http://127.0.0.1:8000/`。测试用本地响应模拟平台 iframe，检查预加载、点击、滚动和离页释放。两种构建分别验证。Qt 和 WASM 检查需另行运行。
+使用[统一测试入口](../tests/run.py) 时，在仓库根目录执行 `python -B tests/run.py --only desktop --build` 即可完成上述步骤。媒体交互、显示设置和正文测试共用桌面程序的编译对象。
+
+按 [WASM 构建说明](wasm.md) 准备工具链后，执行 `python -B tests/run.py --only singlethread --build` 或把套件名换为 `multithread`。测试会检查发布清单、响应头、媒体分段读取，然后启动临时预览服务。[浏览器用例](../tests/wasm.mjs) 检查首页打开文章、移动端深链与主题切换、视频预加载、点击、滚动和离页释放。平台 iframe 由本地响应模拟，测试无需访问第三方平台。
 
 升级参考版本时，先对比扩展清单，再决定是否新增能力。复核迁移时比较原有块树、封面、锚点、链接、摘要、字数和发布清单。范围外写法已按约定保留可读内容、告知作者且不影响后文时，可以关闭兼容问题。

@@ -1,0 +1,167 @@
+// 从仓库根目录运行 node tests/wasm.mjs http://127.0.0.1:8000/ [singlethread|multithread]
+import {strict as assert} from 'node:assert';
+import {createRequire} from 'node:module';
+
+const require = createRequire(new URL('../run/server/package.json', import.meta.url));
+const {chromium} = require('playwright-core');
+const site = new URL(process.argv[2] ?? 'http://127.0.0.1:8000/');
+const expected = process.argv[3];
+assert(['localhost', '127.0.0.1', '[::1]'].includes(site.hostname), '请使用本机预览服务');
+const channel = process.env.SHIRONE_BROWSER || (process.platform === 'win32' ? 'msedge' : 'chrome');
+const software = process.env.SHIRONE_SOFTWARE_GL !== '0';
+const args = software ? ['--use-angle=swiftshader', '--disable-accelerated-video-decode'] : [];
+const browser = await chromium.launch({channel, chromiumSandbox: true, args});
+
+// Qt 绘制在画布中。按实际资源和界面状态等待，避免依赖特定机器的启动速度。
+async function scenario(name, width, height, run, colorScheme = 'light') {
+    const page = await browser.newPage({viewport: {width, height}, deviceScaleFactor: 1, colorScheme});
+    const errors = [];
+    const requests = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+        const url = new URL(response.url());
+        if (url.origin !== site.origin) return;
+        requests.push(url.pathname);
+        if (response.status() >= 400) errors.push(`${response.status()} ${url.pathname}`);
+    });
+    await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        return url.origin === site.origin || !url.protocol.startsWith('http') ? route.continue() : route.abort();
+    });
+    try {
+        await run(page);
+        assert.deepEqual(errors, []);
+        assert(await page.locator('#screen').isVisible(), await page.locator('#qtstatus').textContent());
+        console.log(`通过 ${name} (${width}×${height})`);
+    } catch (error) {
+        throw new Error([name, ...errors, error.message, '最近请求 ' + requests.slice(-8).join(' ')].join('\n'),
+                        {cause: error});
+    } finally {
+        await page.close();
+    }
+}
+
+function responseFor(page, path) {
+    const pathname = new URL(path, site).pathname;
+    return page.waitForResponse(response => new URL(response.url()).pathname === pathname && response.ok());
+}
+
+async function open(page, query = '') {
+    await page.goto(new URL(query, site).href, {waitUntil: 'domcontentloaded'});
+    await page.locator('#screen:visible, #qtstatus.is-error').first().waitFor({timeout: 60000});
+    assert(await page.locator('#screen').isVisible(), await page.locator('#qtstatus').textContent());
+}
+
+async function home(page) {
+    const [manifest, index] = await Promise.all([
+        responseFor(page, 'wasm-build.json'), responseFor(page, 'config/posts.json'), open(page)
+    ]);
+    const {variant, stem} = await manifest.json();
+    if (expected) assert.equal(variant, expected);
+    assert.equal(stem, `Shirone-Qt-${variant}`);
+    if (variant === 'multithread') assert(await page.evaluate(() => window.crossOriginIsolated));
+    console.log(`WASM ${variant}`);
+
+    // 以文章卡片自己的封面完成加载为准，横幅请求的时机和配色均与卡片无关。
+    const [first] = await index.json();
+    if (first.cover_url && new URL(first.cover_url, site).origin === site.origin)
+        await page.waitForFunction(path => performance.getEntriesByType('resource').some(entry =>
+            new URL(entry.name).pathname === path), new URL(first.cover_url, site).pathname);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert(first.body_url, '首页第一篇文章应有可公开的正文');
+    const [body] = await Promise.all([
+        responseFor(page, first.body_url), page.mouse.click(563, 760)
+    ]);
+    assert((await body.json()).blocks.length > 0);
+}
+
+// 只在内存中缩小画面并统计明暗占比。两类颜色都要存在，避免把空白画布当作主题切换成功。
+async function expectTheme(page, dark) {
+    const deadline = Date.now() + 10000;
+    do {
+        const frame = await page.screenshot();
+        const light = await page.evaluate(async encoded => {
+            const image = new Image();
+            image.src = 'data:image/png;base64,' + encoded;
+            await image.decode();
+            const ctx = document.createElement('canvas').getContext('2d');
+            ctx.drawImage(image, 0, 0, 96, 144);
+            const pixels = ctx.getImageData(0, 0, 96, 144).data;
+            let bright = 0;
+            for (let i = 0; i < pixels.length; i += 4)
+                if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * 128) ++bright;
+            return bright / (96 * 144);
+        }, frame.toString('base64'));
+        if (dark ? light > .01 && light < .3 : light > .7 && light < .99) return;
+    } while (Date.now() < deadline);
+    assert.fail(`文章未显示${dark ? '深色' : '浅色'}主题或画面为空`);
+}
+
+async function gallery(page) {
+    const [body] = await Promise.all([
+        page.waitForResponse('**/config/articles/*.json*'),
+        open(page, '?post=markdown-gallery#controls')
+    ]);
+    assert((await body.json()).blocks.some(block => block.id === 'controls'));
+    await expectTheme(page, true);
+    await page.emulateMedia({colorScheme: 'light'});
+    await expectTheme(page, false);
+}
+
+async function video(page) {
+    // 使用示例文章的版式。第一张卡片改为手动打开，第二张模拟旧文章中带自动播放参数的地址。
+    await page.route(new URL('config/articles/*.json*', site).href, async route => {
+        const response = await route.fetch();
+        const article = await response.json();
+        article.blocks.find(b => b.provider === 'youtube').preload = 'none';
+        article.blocks.find(b => b.provider === 'bilibili').src += '&autoplay=1';
+        await route.fulfill({json: article});
+    });
+    const requests = [];
+    for (const host of ['www.youtube-nocookie.com', 'player.bilibili.com', 'www.acfun.cn']) {
+        await page.route(`https://${host}/**`, route => {
+            requests.push(new URL(route.request().url()));
+            return route.fulfill({contentType: 'text/html', body: '<body>Player</body>'});
+        });
+    }
+
+    const players = page.locator('body > iframe');
+    const loaded = host => page.waitForEvent('framenavigated', f => f.url().startsWith(`https://${host}/`));
+    await Promise.all([loaded('player.bilibili.com'), open(page, '?post=video')]);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].searchParams.get('autoplay'), '0');
+    assert(await players.evaluate(frame => frame.offsetTop >= innerHeight));
+    assert.equal(await players.isVisible(), false);
+
+    await Promise.all([loaded('www.youtube-nocookie.com'), page.mouse.click(300, 800)]);
+    assert.equal(requests[1].searchParams.get('autoplay'), '1');
+    assert.equal(await players.count(), 1);
+
+    // 鼠标留在播放器上滚动。远处的卡片进入预加载区，当前播放器保留且没有重新加载。
+    await Promise.all([loaded('www.acfun.cn'), page.mouse.wheel(0, 950)]);
+    assert.equal(requests.length, 3);
+    assert.equal(await players.count(), 2);
+    assert.equal(requests.filter(url => url.hostname === 'www.youtube-nocookie.com').length, 1);
+
+    await page.mouse.click(95, 31);
+    await players.first().waitFor({state: 'detached'});
+}
+
+try {
+    if (software) {
+        const probe = await browser.newPage();
+        const renderer = await probe.evaluate(() => {
+            const gl = document.createElement('canvas').getContext('webgl2');
+            const info = gl?.getExtension('WEBGL_debug_renderer_info');
+            return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+        });
+        await probe.close();
+        assert.match(renderer, /SwiftShader/i, '未启用软件渲染，已取消浏览器测试');
+        console.log('WebGL 使用 SwiftShader 软件渲染');
+    }
+    await scenario('首页打开文章', 1440, 1024, home);
+    await scenario('移动端 MDX 和系统主题切换', 390, 844, gallery, 'dark');
+    await scenario('平台视频预加载、点击、滚动和离页', 640, 1000, video);
+} finally {
+    await browser.close();
+}
