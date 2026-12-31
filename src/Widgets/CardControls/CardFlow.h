@@ -8,6 +8,7 @@ class CardFlow final : public QWidget
 public:
     CardFlow(QWidget *parent, int columnGap, int rowGap, Qt::Alignment alignment = Qt::AlignLeft);
     void add(QAbstractButton *button);
+    QAbstractButton *addAction(const QString &text, int rem, UiMetrics::IconKind icon);
     QAbstractButton *addFilter(const QString &text, int rem, UiMetrics::IconKind icon = UiMetrics::IconKind::Count);
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] int heightForWidth(int width) const override;

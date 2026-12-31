@@ -211,11 +211,17 @@ namespace
     };
 } // namespace
 
-QAbstractButton *CardFlow::addFilter(const QString &text, int rem, UiMetrics::IconKind icon)
+QAbstractButton *CardFlow::addAction(const QString &text, int rem, UiMetrics::IconKind icon)
 {
     auto *chip = new Chip(this, {{}, text}, false, rem, icon);
-    chip->setCheckable(true);
     add(chip);
+    return chip;
+}
+
+QAbstractButton *CardFlow::addFilter(const QString &text, int rem, UiMetrics::IconKind icon)
+{
+    auto *chip = addAction(text, rem, icon);
+    chip->setCheckable(true);
     connect(chip, &QAbstractButton::toggled, this, [this] { setFixedHeight(arrange(width(), true)); });
     return chip;
 }
