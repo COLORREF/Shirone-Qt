@@ -15,8 +15,10 @@ _JSX = {"jsx_element", "jsx_self_closing_element"}
 _LAYOUT = {"div", "span", "p"}
 _HIDDEN = {"script", "style", "template", "head"}
 _START = re.compile(r"<([A-Za-z_$][\w$]*)(?=[\s/>])")
-_MODULE = re.compile(r"(?:import|export)\b")
-_LATE_MODULE = re.compile(r"""(?:import\s+(?:[\w$]+\s+from\b|['"{*])|export\s+(?:(?:const|let|var|default|function|class)\b|\{))""")
+_MODULE = re.compile(r"(?:import|export)\b|(?:const|let|var)\s+(?:[\w$]+\s*[:=]|[\[{])"
+                     r"|(?:async\s+)?function\s+[\w$]+\s*\(|class\s+[\w$]+\s*(?:extends\b|\{)")
+_DECLARATIONS = frozenset(("import_statement", "export_statement", "comment",
+                           "lexical_declaration", "variable_declaration", "function_declaration", "class_declaration"))
 _RESUME = re.compile(r"\n[ \t]*\r?\n(?= {0,3}#{1,6}[ \t]+\S)")
 _UNKNOWN = object()
 _PLACEHOLDER = "〔动态内容〕"
@@ -214,7 +216,7 @@ class Mdx:
         first_line = source.count("\n", 0, start) + 1 if register else 0
         offset = 0
         for node in module.named_children:
-            if node.has_error or node.type not in ("import_statement", "export_statement", "comment"):
+            if node.has_error or node.type not in _DECLARATIONS:
                 break
             if node.end_byte == len(data) and start + _MAX_SOURCE < len(source):
                 break
@@ -434,7 +436,7 @@ def component_rule(state, start, end, silent):
     if not mdx or state.is_code_block(start):
         return False
     pos = state.bMarks[start] + state.tShift[start]
-    if _LATE_MODULE.match(state.src, pos):
+    if _MODULE.match(state.src, pos):
         if not silent:
             # 正文中错放的模块不进入作用域，也不把路径和常量源码发布为段落。
             stop, _ = mdx._declarations(state.src, pos, register=False)

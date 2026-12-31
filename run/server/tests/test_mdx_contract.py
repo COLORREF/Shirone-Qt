@@ -42,6 +42,20 @@ class MdxContract(unittest.TestCase):
         self.assertIn("EXAMPLE", code["code"])
         self.assertIn(("MD_MDX_MODULE", 3), self.diagnostics)
 
+    def test_nonstandard_declarations_do_not_become_prose(self):
+        for declaration in (
+            'export * from "PRIVATE";', 'export type T = "PRIVATE";',
+            'import type {Thing} from "PRIVATE";', 'import "other";\nconst data="PRIVATE";',
+            'function f() { return "PRIVATE" }', 'const data="PRIVATE";',
+        ):
+            for prefix in ("", "Before\n\n"):
+                with self.subTest(prefix=prefix, declaration=declaration):
+                    blocks = self.parse(prefix + declaration + "\n\n正文\n\n# After")
+                    self.assertNotIn("PRIVATE", self.public)
+                    self.assertEqual(blocks[-2]["spans"], [{"text": "正文"}])
+                    self.assertEqual(blocks[-1]["id"], "after")
+                    self.assertIn("MD_MDX_MODULE", [code for code, line in self.diagnostics])
+
     def test_unknown_title_in_both_contexts(self):
         block, inline = self.parse('<ThirdParty title="Caption"/>\n\nA <ThirdParty title="Caption"/> B')
         self.assertEqual(block["spans"], [{"text": "Caption"}])
