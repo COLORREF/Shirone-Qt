@@ -47,6 +47,8 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - 番剧示例清单来自 Shirone `15242f73` 的 `src/data/anime.ts`。5 张 WebP 封面原样取自 `public/assets/anime/`，部署在 `www/Images/Anime/`。星标、书签、列表和空态图标取自同一套 `@iconify-json/material-symbols` 1.2.101，沿用上述 Apache-2.0 许可。
 
+- 站点罗盘的 4 个分组和 11 条站点记录沿用 Shirone `15242f73` 的 `src/data/compass.ts`。文档和工具图标取自 `@iconify-json/material-symbols` 1.2.101，沿用上述 Apache-2.0 许可。其他图标复用现有资源，其中调色板使用 `palette-outline-rounded` 指向的原图标 `palette-outline`。
+
 - 移动抽屉插画原样取自参考项目 `src/assets/images/drawer.png`，放在站点 `Images/Profile/` 下。搜索使用同一锁定版本的 Material Symbols 图标 `arrow-back`、`search-off-rounded`、`search-rounded`。
 
 ## 首页数据接入准备（2026-12-09）

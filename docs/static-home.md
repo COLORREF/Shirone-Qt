@@ -33,6 +33,7 @@ python -m venv run/server/.venv
 | friends.json | 标题、换链说明、每页条数、名片列表 | 校验网站和本地头像，提取域名，生成头像版本号及去重排序的筛选标签 |
 | moments.json | 标题、页面说明、每次加载条数 | 从本地 Markdown 生成公开动态、正文块、搜索文字、筛选标签和配图清单 |
 | anime.json | 启用、标题、页面说明、每页条数、番剧清单 | 校验条目和本地封面，生成带版本号的封面地址及按首次出现顺序排列的状态筛选项 |
+| compass.json | 启用、标题、页面说明、站点分组、外链和图标 | 校验分组标识与地址，提取域名，为本地图片生成版本号，跳过空分组 |
 | announcement.json | 公告标识、启用、标题、正文、关闭与操作按钮 | 启用并放入侧栏且正文非空时显示，关闭后本次会话内隐藏 |
 | music.json | 启用、曲目、默认曲目标识、音量与顺序模式 | 默认标识留空使用首曲。播放器使用本地计时预览进度，不加载音频 |
 | footer.json | 版权模板、链接名称、署名、版本 | 支持 `{year}`、`{name}`、`{site}`，分别取站点时区的年份、资料昵称和站名。版本留空隐藏 |
@@ -95,6 +96,18 @@ images:
 
 更改清单后，重新导出并部署 [config/anime.json](../run/server/www/config/anime.json) 和相关封面。关闭「启用」会从顶部导航和移动抽屉移除站内番剧入口，并发布空清单。公开目录里的封面仍可直接访问。
 
+## 站点罗盘
+
+从顶栏或移动抽屉进入「站点罗盘」。输入站点名称、简介或域名即可搜索，点击分组可进一步筛选，再点一次取消。结果按配置顺序排列，隐藏没有匹配项的分组。点击卡片或聚焦后按回车打开站点。站内路径为 `/compass/`，WASM 可分享筛选后的地址，例如 `?compass=1&group=dev&q=mozilla.org`。
+
+在配置编辑器的「站点罗盘」栏目或 [compass.json](../run/server/content/config/compass.json) 中维护清单。
+
+1. 添加分组，填写名称和唯一标识。标识以英文字母或数字开头，也可包含连字符和下划线。分享链接使用标识定位分组，改名时保留标识即可。分组图标和说明可选。
+2. 在分组内添加站点，填写名称和完整的 HTTP(S) 地址。简介留空时显示去掉 `www.` 前缀的域名。分组和站点都可调整顺序。
+3. 可从内置图标中选择，也可在 `www/Images/` 下放入自定义图片。自定义图片优先。图片缺失、损坏或未配置任何图标时，卡片显示站名的首字符。页面不会向外部站点请求网站图标。
+
+修改清单后重新生成并部署 [config/compass.json](../run/server/www/config/compass.json) 和相关图片。关闭「启用」会清空公开分组并移除站内导航入口，切换开关后需同时部署 `config/top_bar.json`。
+
 ## 显示设置
 
 点击顶部调色板打开面板。宽度不足 640 像素时，面板从底部展开。切换「配色」「背景」「布局」时，选项区回到顶部。方向键可切换分类、色卡和纹理，Home 和 End 可跳到组首与组尾。滑块支持方向键微调、Shift 加方向键跨十步调整、双击恢复该项默认值。
@@ -118,10 +131,10 @@ npm ci --ignore-scripts
 两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
-- `www/config/` 下有 21 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
+- `www/config/` 下有 22 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
 - `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
-- 新增启动配置时需要同步部署 Qt 程序和公开文件，包括 `config/friends.json`、`config/moments.json` 和 `config/anime.json`。以后只改配置值或原稿无需重编译。
+- 新增启动配置时需要同步部署 Qt 程序和公开文件，包括 `config/friends.json`、`config/moments.json`、`config/anime.json` 和 `config/compass.json`。以后只改配置值或原稿无需重编译。
 
 ## 内容规则
 
@@ -179,7 +192,7 @@ npm ci --ignore-scripts
 ```text
 www/
 ├── index.html
-├── config/      # 21 份生成的运行时 JSON
+├── config/      # 22 份生成的运行时 JSON
 ├── Images/
 └── font/
 ```
