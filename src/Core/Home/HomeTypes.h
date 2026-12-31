@@ -187,6 +187,21 @@ namespace Home
         QVector<Moment> items;
     };
 
+    struct AnimeItem
+    {
+        QString title, coverUrl, status, description, year, studio;
+        QUrl url;
+        double rating = 0;
+        int watched = 0, total = 0;
+        QStringList genres;
+    };
+
+    struct Anime : Collection
+    {
+        bool enabled = true;
+        QVector<AnimeItem> items;
+    };
+
     struct Profile
     {
         QString name;
@@ -267,6 +282,7 @@ namespace Home
         Footer footer;
         Friends friends;
         Moments moments;
+        Anime anime;
         DisplayOptions display;
         QString themeMode = "system";
         PostList postList;

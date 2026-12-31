@@ -19,7 +19,8 @@ namespace ArchiveControls
         Category,
         Tag
     };
-    QAbstractButton *segment(QWidget *parent, Scale scale, const QString &label);
+    QAbstractButton *segment(QWidget *parent, Scale scale, const QString &label,
+                             UiMetrics::IconKind icon = UiMetrics::IconKind::Count);
     QAbstractButton *header(QWidget *parent, Scale scale, const QString &title, int count, bool open);
     QAbstractButton *post(QWidget *parent, Scale scale, const Home::PostSummary &data, Grouping grouping,
                           const QString &group);

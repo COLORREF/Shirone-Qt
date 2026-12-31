@@ -90,10 +90,16 @@ namespace ArchiveControls
     class Segment final : public Button
     {
     public:
-        Segment(QWidget *parent, Scale scale, const QString &title) :
-            Button(parent, scale, title, M::SwitchHeight)
+        Segment(QWidget *parent, Scale scale, const QString &title, Icon icon) :
+            Button(parent, scale, title, M::SwitchHeight),
+            _icon(icon)
         {
             setCheckable(true);
+            if (icon != Icon::Count)
+            {
+                setToolTip(title);
+                setFixedSize(Interaction::target(s.px(52)), Interaction::target(s.px(40)));
+            }
             connect(&_motion, &UiMotion::valueChanged, this, [this](const QVariant &v) {
                 _roundness = v.toReal();
                 update();
@@ -121,6 +127,12 @@ namespace ArchiveControls
             p.fillPath(shape(),
                        colors[isChecked() ? ColorRole::SecondaryContainer : ColorRole::SurfaceContainerHighest]);
             const auto role = isChecked() ? ColorRole::OnSecondaryContainer : ColorRole::OnSurfaceVariant;
+            if (_icon != Icon::Count)
+            {
+                const int side = s.px(22);
+                SvgIcon::paint(p, _icon, QRect((width() - side) / 2, (height() - side) / 2, side, side), colors[role]);
+                return;
+            }
             const int prefix = isChecked() ? s.rem + s.px(M::TextGap) : 0;
             if (isChecked())
             {
@@ -132,13 +144,14 @@ namespace ArchiveControls
         }
 
     private:
+        Icon _icon;
         UiMotion _motion{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Emphasized};
         qreal _roundness = 0;
     };
 
-    QAbstractButton *segment(QWidget *parent, Scale scale, const QString &title)
+    QAbstractButton *segment(QWidget *parent, Scale scale, const QString &title, Icon icon)
     {
-        return new Segment(parent, scale, title);
+        return new Segment(parent, scale, title, icon);
     }
 
     // 排版与绘制共用行断点。仅宽度改变时重新测量，折叠和悬停复用结果。

@@ -83,8 +83,10 @@ namespace
     class Chip final : public QAbstractButton
     {
     public:
-        Chip(QWidget *parent, const Home::TaxonomyItem &item, bool counted, int rem) :
+        Chip(QWidget *parent, const Home::TaxonomyItem &item, bool counted, int rem,
+             SvgIcon::Kind icon = SvgIcon::Kind::Count) :
             QAbstractButton(parent),
+            _icon(icon),
             _scale(qreal(rem) / UiMetrics::Viewport::NormalRem),
             _count(counted ? QString::number(item.count) : QString())
         {
@@ -166,11 +168,11 @@ namespace
                             : isCheckable() ? ColorRole::OnSurfaceVariant
                                             : ColorRole::BtnContent]);
             const auto wrap = width() < sizeHint().width() ? Qt::TextWrapAnywhere : Qt::TextSingleLine;
-            if (isChecked())
+            if (checkWidth())
             {
                 const int side = px(18);
-                SvgIcon::paint(p, SvgIcon::Kind::Check, QRect(px(8), (height() - side) / 2, side, side),
-                               colors[ColorRole::OnSecondaryContainer]);
+                SvgIcon::paint(p, isChecked() ? SvgIcon::Kind::Check : _icon,
+                               QRect(px(8), (height() - side) / 2, side, side), p.pen().color());
             }
             p.drawText(QRect(inset + checkWidth(), 0, width() - reserved(), height()), Qt::AlignCenter | wrap, text());
             if (!_badge)
@@ -196,21 +198,22 @@ namespace
         }
         int checkWidth() const
         {
-            return isChecked() ? px(22) : 0;
+            return isChecked() || _icon != SvgIcon::Kind::Count ? px(22) : 0;
         }
         int reserved() const
         {
             return 2 * px(T::Inset) + checkWidth() + (_badge ? _badge + px(T::IndexGap) : 0);
         }
+        SvgIcon::Kind _icon;
         qreal _scale;
         QString _count;
         int _badge = 0;
     };
 } // namespace
 
-QAbstractButton *CardFlow::addFilter(const QString &text, int rem)
+QAbstractButton *CardFlow::addFilter(const QString &text, int rem, UiMetrics::IconKind icon)
 {
-    auto *chip = new Chip(this, {{}, text}, false, rem);
+    auto *chip = new Chip(this, {{}, text}, false, rem, icon);
     chip->setCheckable(true);
     add(chip);
     connect(chip, &QAbstractButton::toggled, this, [this] { setFixedHeight(arrange(width(), true)); });

@@ -127,6 +127,7 @@ namespace ResourcePath::Server
     enum class ConfigId
     {
         announcement, // 公告内容
+        anime,        // 番剧收藏和筛选状态
         archive,      // 归档分组索引
         banner,       // 横幅配置
         calendar,     // 日历数据
@@ -364,6 +365,10 @@ namespace UiMetrics
         CodeBlocks,
         DesktopWindows,
         Excited,
+        Star,
+        Bookmark,
+        ViewList,
+        TvOff,
         Count // 校验图标路径数量
     };
 
@@ -519,6 +524,10 @@ namespace UiMetrics
         "MaterialSymbols/code-blocks-outline-rounded",
         "MaterialSymbols/desktop-windows-outline-rounded",
         "MaterialSymbols/sentiment-excited-outline-rounded",
+        "MaterialSymbols/star-rounded",
+        "MaterialSymbols/bookmark-outline-rounded",
+        "MaterialSymbols/view-list-rounded",
+        "MaterialSymbols/tv-off-outline-rounded",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 
@@ -529,6 +538,7 @@ namespace UiMetrics
         inline constexpr int Medium = 768;        // 中屏断点
         inline constexpr int Large = 1024;        // 大屏断点
         inline constexpr int ExtraLarge = 1280;   // 超大屏断点
+        inline constexpr int AnimeListColumns = 1408; // 番剧横排卡片切为双列
         inline constexpr int CompactRem = 14;     // 紧凑布局每rem像素数
         inline constexpr int NormalRem = 16;      // 常规布局每rem像素数
         inline constexpr int CompactMargin = 7;   // 紧凑页面外边距

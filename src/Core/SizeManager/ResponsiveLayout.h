@@ -25,6 +25,7 @@ namespace ResponsiveLayout
         bool narrowArchive = false;
         bool stackedArchiveRows = false;
         bool singleImageColumn = false;
+        bool wideAnimeList = false;
         bool compact = false; // Shirone 的视口 md 断点。
         qreal titleLineHeight = 0;
         qreal subtitleLineHeight = 0;
@@ -43,6 +44,7 @@ namespace ResponsiveLayout
     {
         Metrics result{};
         result.singleImageColumn = width < Viewport::Small;
+        result.wideAnimeList = width >= Viewport::AnimeListColumns;
         result.narrowArchive = width < UiMetrics::Archive::Small;
         result.stackedArchiveRows = width <= UiMetrics::Archive::StackedWidth;
         result.compact = width < Viewport::Medium;

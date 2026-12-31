@@ -148,6 +148,31 @@ async function moments(page) {
     }
 }
 
+async function anime(page) {
+    const response = await page.request.get(new URL('config/anime.json', site).href);
+    const {enabled, items} = await response.json();
+    if (!enabled) {
+        assert.equal(items.length, 0);
+        return open(page);
+    }
+    const item = items.find(entry => entry.cover_url) ?? items[0];
+    const params = new URLSearchParams({anime: '1', page: '0'});
+    if (item) {
+        params.set('q', item.title);
+        params.set('status', item.status);
+    }
+    await open(page, '?' + params);
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    params.delete('page');
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), Object.fromEntries(params));
+    if (item?.cover_url) {
+        await page.mouse.move(220, 780);
+        await page.mouse.wheel(0, 1200);
+        await page.waitForFunction(url => performance.getEntriesByName(url).length > 0,
+                                   new URL(item.cover_url, site).href);
+    }
+}
+
 async function video(page) {
     // 使用示例文章的版式。第一张卡片改为手动打开，第二张模拟旧文章中带自动播放参数的地址。
     await page.route(new URL('config/articles/*.json*', site).href, async route => {
@@ -224,6 +249,7 @@ try {
     await scenario('移动端 MDX 和系统主题切换', 390, 844, gallery, 'dark');
     await scenario('友链筛选直达、头像和分享链接', 1280, 900, friends);
     await scenario('动态筛选直达、配图和分享链接', 1280, 960, moments);
+    await scenario('番剧状态、搜索直达和本地封面', 1440, 1050, anime);
     await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
 } finally {
     await browser.close();

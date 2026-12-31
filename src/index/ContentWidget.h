@@ -6,6 +6,7 @@
 #define SHIRONE_QT_CONTENTWIDGET_H
 #include "SiteLinks.h"
 #include <QHash>
+#include <QMap>
 #include <QVariantAnimation>
 
 #include <QWidget>
@@ -85,8 +86,7 @@ private:
     TransitionStackedWidget *_pages = nullptr;
     ArchivePage *_archive = nullptr;
     ArticlePage *_article = nullptr;
-    CollectionPage *_friends = nullptr;
-    CollectionPage *_moments = nullptr;
+    QMap<SiteLinks::Kind, CollectionPage *> _collections;
     bool _stacked = false;
     void arrangeSidebar(const Home::HomeData &data);
 

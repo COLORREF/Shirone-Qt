@@ -38,12 +38,12 @@ namespace
         return link;
     }
 
-    void readCollection(Home::Collection &collection, const QJsonObject &o)
+    void readCollection(Home::Collection &collection, const QJsonObject &o, const QString &filters = "tags")
     {
         collection.title = o["title"].toString();
         collection.description = o["description"].toString();
         collection.pageSize = qMax(1, o["page_size"].toInt(collection.pageSize));
-        collection.tags = o["tags"].toVariant().toStringList();
+        collection.tags = o[filters].toVariant().toStringList();
     }
 
     void parseHomeSection(ConfigId id, const QJsonDocument &json, Home::HomeData *data)
@@ -145,6 +145,30 @@ namespace
                                              photo["alt"].toString(), {photo["width"].toInt(), photo["height"].toInt()}});
                     }
                     moments.items.append(std::move(entry));
+                }
+                break;
+            }
+            case ConfigId::anime: {
+                auto &anime = data->anime;
+                readCollection(anime, o, "statuses");
+                anime.enabled = o["enabled"].toBool(true);
+                anime.items.clear();
+                for (const auto &value: o["items"].toArray())
+                {
+                    const auto item = value.toObject();
+                    Home::AnimeItem entry;
+                    entry.title = item["title"].toString();
+                    entry.coverUrl = item["cover_url"].toString();
+                    entry.url = QUrl(item["url"].toString());
+                    entry.status = item["status"].toString();
+                    entry.rating = item["rating"].toDouble();
+                    entry.watched = item["watched"].toInt();
+                    entry.total = item["total"].toInt();
+                    entry.description = item["description"].toString();
+                    entry.year = item["year"].toString();
+                    entry.studio = item["studio"].toString();
+                    entry.genres = item["genres"].toVariant().toStringList();
+                    anime.items.append(std::move(entry));
                 }
                 break;
             }

@@ -1,21 +1,15 @@
 #pragma once
+#include "Widgets/CardControls/PagedCollectionPage.h"
 
-#include "Widgets/CardControls/CollectionPage.h"
-
-class FriendGrid;
-class Pagination;
-
-class FriendsPage final : public CollectionPage
+class FriendsPage final : public PagedCollectionPage
 {
     Q_OBJECT
 public:
     FriendsPage(const Home::Friends &data, QWidget *footer, QWidget *parent);
 
 private:
-    void buildList(QVBoxLayout *body) override;
-    int showResults() override;
-
-    const Home::Friends _data;
-    FriendGrid *_grid = nullptr;
-    Pagination *_pagination = nullptr;
+    int columns(int width) const override;
+    bool matches(int index, const QString &term) const override;
+    QWidget *createCard(int index, QWidget *parent) override;
+    const QVector<Home::Friend> _items;
 };

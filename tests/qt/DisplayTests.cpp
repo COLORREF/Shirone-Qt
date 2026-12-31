@@ -1,5 +1,7 @@
 #include "Core/AppResources/AppResources.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
+#include "Widgets/AnimePage/AnimeCard.h"
+#include "Widgets/AnimePage/AnimePage.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
 #include "Widgets/ArchivePage/ArchivePage.h"
 #include "Widgets/CardControls/CardFlow.h"
@@ -51,6 +53,33 @@ namespace
         buffer.open(QIODevice::WriteOnly);
         image.save(&buffer, "PNG");
         return "data:image/png;base64," + QString::fromLatin1(buffer.data().toBase64());
+    }
+
+    Home::Anime animeData()
+    {
+        Home::Anime data;
+        data.title = "番剧";
+        data.tags = {"completed", "watching", "planned", "onHold", "dropped"};
+        for (const auto &status: data.tags)
+        {
+            Home::AnimeItem item;
+            item.title = "Series " + QString::number(data.items.size() + 1);
+            item.status = status;
+            data.items.append(item);
+        }
+        auto &first = data.items.first();
+        first.url = QUrl("https://example.org/series/1");
+        first.coverUrl = imageUrl({40, 60}, Qt::blue);
+        first.watched = first.total = 12;
+        auto &second = data.items[1];
+        second.title = "Orbit";
+        second.description = "C++ & Qt";
+        second.year = "2024";
+        second.studio = "Moon";
+        second.genres = {"Action", "Sci-Fi"};
+        second.watched = 8;
+        second.total = 12;
+        return data;
     }
 } // namespace
 
@@ -474,6 +503,178 @@ private slots:
         QTest::keyClick(&gallery, Qt::Key_Escape);
         QVERIFY(stage->isHidden());
         QCOMPARE(window.focusWidget(), tiles[1]);
+    }
+
+    void animeLinks()
+    {
+        Home::HomeData data;
+        const SiteLinks links(data);
+        const QUrl base("https://example.org/blog/");
+        const auto target = links.resolve(QUrl("/anime/?status=onHold"), base);
+        QCOMPARE(target.kind, SiteLinks::Kind::Anime);
+        QCOMPARE(target.url, QUrl("https://example.org/blog/anime/?status=onHold"));
+        QCOMPARE(links.resolve(QUrl("https://other.org/blog/anime/"), base).kind, SiteLinks::Kind::External);
+        QCOMPARE(links.resolve(QUrl("https://example.org/anime/"), base).kind, SiteLinks::Kind::External);
+        data.anime.enabled = false;
+        const SiteLinks disabled(data);
+        QCOMPARE(disabled.resolve(QUrl("/anime/"), base).kind, SiteLinks::Kind::Ignore);
+        QCOMPARE(disabled.resolve(QUrl("?anime=1"), base).kind, SiteLinks::Kind::Ignore);
+    }
+
+    void anime()
+    {
+        auto data = animeData();
+        data.pageSize = 2;
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new AnimePage(data, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 1000);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/anime/"));
+        auto visible = [page](const QString &title) -> AnimeCard * {
+            for (auto *card: page->findChildren<AnimeCard *>())
+                if (card->isVisible() && card->accessibleName() == title)
+                    return card;
+            return nullptr;
+        };
+        QTRY_VERIFY(visible("Series 1") && visible("Orbit"));
+        auto *first = visible("Series 1");
+        auto *second = visible("Orbit");
+        QVERIFY(!first->accessibleDescription().contains("12/12"));
+        QVERIFY(second->accessibleDescription().contains("8/12"));
+        auto *link = first->findChild<QAbstractButton *>("animeCover");
+        auto *plain = second->findChild<QAbstractButton *>("animeCover");
+        QVERIFY(link && link->isEnabled() && plain && !plain->isEnabled());
+        QSignalSpy opened(page, &AnimePage::linkRequested);
+        plain->click();
+        QCOMPARE(opened.size(), 0);
+        QTest::keyClick(link, Qt::Key_Return);
+        QCOMPARE(opened.size(), 1);
+        QCOMPARE(opened.first().first().toUrl(), data.items.first().url);
+
+        auto *pager = page->findChild<Pagination *>();
+        auto *search = page->findChild<QLineEdit *>("animeSearch");
+        auto *empty = page->findChild<QLabel *>("animeEmpty");
+        QVERIFY(pager && pager->isVisible() && search && empty);
+        QCOMPARE(pager->totalPages(), 3);
+        auto *next = pager->findChild<QAbstractButton *>("nextPage");
+        QVERIFY(next && next->isEnabled());
+        next->click();
+        QTRY_VERIFY(visible("Series 3") && visible("Series 4") && !visible("Orbit"));
+        QCOMPARE(QUrlQuery(page->location()).queryItemValue("page"), "2");
+        for (const auto *term: {"ORBIT", "C++", "2024", "moon", "sci-fi"})
+        {
+            search->selectAll();
+            QTest::keyClicks(search, term);
+            QTRY_VERIFY(visible("Orbit") && !visible("Series 1") && !visible("Series 3"));
+        }
+        QCOMPARE(pager->currentPage(), 1);
+        QVERIFY(!pager->isVisible());
+        auto *done = button(page, "看完");
+        auto *watching = button(page, "在看");
+        QVERIFY(done && watching && button(page, "想看") && button(page, "搁置") && button(page, "弃番"));
+        const int width = done->width();
+        QTest::keyClick(done, Qt::Key_Space);
+        QTRY_VERIFY(done->isChecked() && empty->isVisible() && !visible("Orbit"));
+        QCOMPARE(done->width(), width);
+        QCOMPARE(QUrlQuery(page->location()).queryItemValue("status"), "completed");
+        watching->click();
+        QTRY_VERIFY(visible("Orbit") && !done->isChecked() && !empty->isVisible());
+        watching->click();
+        QVERIFY(!QUrlQuery(page->location()).hasQueryItem("status"));
+
+        const SiteLinks links(Home::HomeData{});
+        const QUrl base("https://example.org/blog/");
+        const auto deep = links.resolve(QUrl("?anime=1&status=watching&q=C%2B%2B+%26+Qt&page=99"), base);
+        QCOMPARE(deep.kind, SiteLinks::Kind::Anime);
+        page->navigate(deep.url);
+        QTRY_VERIFY(visible("Orbit") && watching->isChecked());
+        QCOMPARE(search->text(), "C++ & Qt");
+        const QUrlQuery restored(links.resolve(page->location(), base).url);
+        QCOMPARE(restored.queryItemValue("q", QUrl::FullyDecoded), "C++ & Qt");
+        QCOMPARE(restored.queryItemValue("status"), "watching");
+        QVERIFY(!restored.hasQueryItem("page") && !restored.hasQueryItem("tag"));
+        page->navigate(QUrl("/anime/?status=unknown"));
+        QTRY_VERIFY(empty->isVisible() && !pager->isVisible());
+    }
+
+    void animeEmptyAndSingleStatus()
+    {
+        auto data = animeData();
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        pages.resize(600, 900);
+        pages.show();
+        for (int count: {1, 0})
+        {
+            data.tags.resize(count);
+            data.items.resize(count);
+            auto *page = new AnimePage(data, &footer, &pages);
+            pages.addWidget(page);
+            page->applyLayout(ResponsiveLayout::forWidth(640));
+            page->navigate(QUrl("/anime/"));
+            QTRY_COMPARE(pages.currentWidget(), page);
+            auto *search = page->findChild<QLineEdit *>("animeSearch");
+            auto *empty = page->findChild<QLabel *>("animeEmpty");
+            QCOMPARE(bool(search && search->isVisible()), count > 0);
+            QCOMPARE(bool(empty && empty->isVisible()), count == 0);
+            QVERIFY(!button(page, "看完"));
+            QCOMPARE(page->findChildren<AnimeCard *>().size(), count);
+        }
+    }
+
+    void animeLayout()
+    {
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new AnimePage(animeData(), &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(800, 2200);
+        page->applyLayout(ResponsiveLayout::forWidth(1440));
+        pages.show();
+        page->navigate(QUrl("/anime/"));
+        auto columns = [page] {
+            const auto cards = page->findChildren<AnimeCard *>();
+            return std::count_if(cards.begin(), cards.end(),
+                                 [&](auto *card) { return card->isVisible() && card->y() == cards.first()->y(); });
+        };
+        QTRY_COMPARE(columns(), 4);
+        auto *list = page->findChild<QAbstractButton *>("animeListMode");
+        QVERIFY(list && list->isVisible());
+        const auto initial = DisplaySettings::instance().options().grid;
+        list->click();
+        QTRY_COMPARE(columns(), 2);
+        QVERIFY(list->isChecked());
+        QCOMPARE(DisplaySettings::instance().options().grid, initial);
+        page->applyLayout(ResponsiveLayout::forWidth(1407));
+        QTRY_COMPARE(columns(), 1);
+        // 切换窄屏时重建控件，仍然保留番剧页独立的列表偏好。
+        pages.resize(320, 2200);
+        page->applyLayout(ResponsiveLayout::forWidth(320));
+        QTRY_COMPARE(columns(), 1);
+        auto *grid = page->findChild<QAbstractButton *>("animeGridMode");
+        QVERIFY(grid && grid->isVisible());
+        grid->click();
+        QTRY_COMPARE(columns(), 2);
+        QVERIFY(grid->isChecked());
+        QCOMPARE(pages.width(), 320);
+        for (auto *widget: page->findChildren<QWidget *>())
+            if (widget->isVisible() && (qobject_cast<AnimeCard *>(widget) || qobject_cast<QAbstractButton *>(widget)))
+                QVERIFY(pages.rect().contains(QRect(widget->mapTo(&pages, QPoint()), widget->size())));
+        // 番剧网格使用参考页 640px 断点，不能沿用横幅的 480px 断点。
+        pages.resize(639, 2200);
+        page->applyLayout(ResponsiveLayout::forWidth(639));
+        QTRY_COMPARE(columns(), 2);
+        pages.resize(640, 2200);
+        page->applyLayout(ResponsiveLayout::forWidth(640));
+        QTRY_COMPARE(columns(), 3);
+        page->applyLayout(ResponsiveLayout::forWidth(1024));
+        QTRY_COMPARE(columns(), 4);
     }
 
     void panel_data()

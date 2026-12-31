@@ -8,13 +8,14 @@ class QAbstractButton;
 class QLabel;
 class QLineEdit;
 class QVBoxLayout;
+class CardFlow;
 class ShironeCard;
 
 class CollectionPage : public TransitionPage
 {
     Q_OBJECT
 public:
-    void applyLayout(const ResponsiveLayout::Metrics &metrics);
+    virtual void applyLayout(const ResponsiveLayout::Metrics &metrics);
     void navigate(const QUrl &url);
     QUrl location() const;
     ShironeCard *card() const
@@ -34,6 +35,9 @@ protected:
         UiMetrics::IconKind icon;
         QString countLabel;
         bool paginated;
+        QString filterKey = "tag";
+        QString emptyLabel = tr("暂无数据");
+        UiMetrics::IconKind emptyIcon = UiMetrics::IconKind::SearchOff;
     };
     CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer, QWidget *parent);
 
@@ -44,10 +48,18 @@ protected:
         bool operator==(const Filter &) const = default;
     };
     void filter(Filter state);
+    void addFilter(CardFlow *flow, const QString &key, const QString &label,
+                   UiMetrics::IconKind icon = UiMetrics::IconKind::Count);
+    const Home::Collection _collection;
     Filter _current;
     ResponsiveLayout::Metrics _metrics;
 
 private:
+    virtual QWidget *tools(QWidget *)
+    {
+        return nullptr;
+    }
+    virtual void buildFilters(CardFlow *flow);
     virtual void buildList(QVBoxLayout *body) = 0;
     virtual int showResults() = 0;
     bool hasPendingContent() const override
@@ -60,14 +72,13 @@ private:
     void updateResults();
 
     const Section _section;
-    const Home::Collection _data;
     const bool _noData;
     Filter _target;
     QWidget *_footer;
     ShironeCard *_card;
     QWidget *_panel = nullptr;
     QLineEdit *_search = nullptr;
-    QList<QAbstractButton *> _chips;
+    QHash<QString, QAbstractButton *> _chips;
     QLabel *_count = nullptr;
     QLabel *_empty = nullptr;
 };

@@ -25,6 +25,7 @@
 #include "Widgets/FooterBar/FooterBar.h"
 #include "Widgets/FriendsPage/FriendsPage.h"
 #include "Widgets/MomentsPage/MomentsPage.h"
+#include "Widgets/AnimePage/AnimePage.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include <QDesktopServices>
@@ -119,8 +120,8 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 
     _archive->applyLayout(metrics);
     _article->applyLayout(metrics);
-    _friends->applyLayout(metrics);
-    _moments->applyLayout(metrics);
+    for (auto *page: std::as_const(_collections))
+        page->applyLayout(metrics);
     _stacked = metrics.stacked;
     placeFooter();
     _footer->applyLayout(metrics);
@@ -333,13 +334,15 @@ void ContentWidget::buildUi(const Home::HomeData &data)
 
     _archive = new ArchivePage(data, _footer, _pages);
     _article = new ArticlePage(data, _footer, _pages);
-    _friends = new FriendsPage(data.friends, _footer, _pages);
-    _moments = new MomentsPage(data.moments, data.profile, _footer, _pages);
+    _collections.insert(SiteLinks::Kind::Friends, new FriendsPage(data.friends, _footer, _pages));
+    _collections.insert(SiteLinks::Kind::Moments, new MomentsPage(data.moments, data.profile, _footer, _pages));
+    if (data.anime.enabled)
+        _collections.insert(SiteLinks::Kind::Anime, new AnimePage(data.anime, _footer, _pages));
     _pages->addWidget(_postContainer);
     _pages->addWidget(_archive);
     _pages->addWidget(_article);
-    _pages->addWidget(_friends);
-    _pages->addWidget(_moments);
+    for (auto *page: std::as_const(_collections))
+        _pages->addWidget(page);
     connect(_pages, &TransitionStackedWidget::currentChanged, this, [this] {
         // 文章页保留日历，目录在其下方吸顶。恢复时尊重未启用或已关闭的侧栏卡片。
         const bool article = currentArticle() != nullptr;
@@ -425,7 +428,7 @@ void ContentWidget::connectInteractions()
             [this](int number) { navigateHome(number, ScrollPolicy::Top); });
     connect(_postContainer, &PostListWidget::pageSelected, this, &ContentWidget::showPosts);
     connect(_archive, &ArchivePage::postRequested, this, [this](const QString &id) { showPost(id); });
-    for (auto *page: {_friends, _moments})
+    for (auto *page: std::as_const(_collections))
     {
         connect(page, &CollectionPage::linkRequested, this, &ContentWidget::openLink);
         connect(page, &CollectionPage::locationChanged, this, [this, page] {
@@ -568,8 +571,8 @@ void ContentWidget::showPosts(int number)
     cardsOnPage.append(_categoryBar);
     cardsOnPage.append(_archive->card());
     cardsOnPage.append(_article->card());
-    cardsOnPage.append(_friends->card());
-    cardsOnPage.append(_moments->card());
+    for (auto *page: std::as_const(_collections))
+        cardsOnPage.append(page->card());
     for (auto *card: _visibleCards)
         cardsOnPage.append(card);
     _texture->setCards(cardsOnPage);
@@ -701,9 +704,10 @@ void ContentWidget::openLink(const QUrl &url)
             return navigateArchive(target.view, target.id);
         case SiteLinks::Kind::Friends:
         case SiteLinks::Kind::Moments:
+        case SiteLinks::Kind::Anime:
             _pendingScroll = ScrollPolicy::Top;
             _categoryBar->setSelectedCategory({});
-            return (target.kind == SiteLinks::Kind::Friends ? _friends : _moments)->navigate(target.url);
+            return _collections.value(target.kind)->navigate(target.url);
         case SiteLinks::Kind::Post:
             return showPost(target.id, url.fragment(QUrl::FullyDecoded));
         case SiteLinks::Kind::External:

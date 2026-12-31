@@ -18,7 +18,8 @@ namespace
 SiteLinks::SiteLinks(const Home::HomeData &data) :
     _categories(indexItems(data.categories)),
     _tags(indexItems(data.tags)),
-    _series(indexItems(data.series))
+    _series(indexItems(data.series)),
+    _animeEnabled(data.anime.enabled)
 {
     for (const auto &post: data.posts)
         _posts.insert(post.id);
@@ -58,12 +59,15 @@ SiteLinks::Target SiteLinks::resolve(const QUrl &link, const QUrl &base) const
     const bool entry = path.isEmpty() || path == "index.html";
     if (entry && query.hasQueryItem("post"))
         return post(value("post"));
-    const bool moments = path == "moments" || (entry && query.hasQueryItem("moments"));
-    if (moments || path == "friends" || (entry && query.hasQueryItem("friends")))
+    for (const auto &[key, kind]: collections)
     {
+        if (path != key && !(entry && query.hasQueryItem(key)))
+            continue;
+        if (kind == Kind::Anime && !_animeEnabled)
+            return {};
         // 浏览器的表单查询用 + 表示空格，QUrlQuery 则把 + 当作字面量。保留已编码的 %2B。
         url.setQuery(url.query(QUrl::FullyEncoded).replace('+', "%20"));
-        return {moments ? Kind::Moments : Kind::Friends, {}, {}, url};
+        return {kind, {}, {}, url};
     }
     if (entry)
         return {Kind::Home};

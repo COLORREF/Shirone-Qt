@@ -33,8 +33,8 @@ def generator():
 def editor():
     from PIL import Image
     from PySide6.QtWidgets import QApplication
-    from config_editor import Editor
-    from generator.config import SOURCE, load_config
+    from config_editor import Editor, Form
+    from generator.config import SECTIONS, SOURCE, load_config
     from generator.build import write_files
     from generator.posts import split_post
     from post_editor import PostDialog, PostManager
@@ -44,7 +44,16 @@ def editor():
         source = Path(tmp) / "content"
         shutil.copytree(SOURCE / "config", source / "config")
         window = Editor(source, Path(tmp) / "www")
-        assert window.draft() == load_config(source), "配置在表单往返过程中发生变化"
+        draft = window.draft()
+        assert draft == load_config(source), "配置在表单往返过程中发生变化"
+        # 列表默认只保留字典，打开单项编辑器后才能检测评分精度和状态键的丢失。
+        fields = SECTIONS["anime"][1]["items"].item
+        for item in draft["anime"]["items"]:
+            assert Form(fields, item, WWW).read() == item, "编辑番剧时字段发生变化"
+        new_item = Form(fields, {}, WWW)
+        new_item.inputs["rating"].setValue(9.8)
+        new_item.inputs["status"].setCurrentText("搁置")
+        assert new_item.read()["rating"] == 9.8 and new_item.read()["status"] == "onHold"
         manager = window.findChild(PostManager)
         original = Path(tmp) / "demo.md"
         body = "# 测试文章\n\n![图](cover.png)\n"
@@ -105,7 +114,7 @@ def check_deployment(app, variant):
             assert hashlib.sha256(data).hexdigest() == manifest[f"{ext}_sha256"], f"{stem}.{ext} 与清单不一致"
             if ext == "wasm":
                 assert data[:8] == b"\0asm\1\0\0\0"
-    configs = ("announcement archive banner calendar categories display fonts footer friends home_text moments music "
+    configs = ("announcement anime archive banner calendar categories display fonts footer friends home_text moments music "
                "post_list posts profile series sidebar stats tags top_bar").split()
     paths = ["/", "/player.html", "/qtloader.js", "/wasm-build.json"]
     for path in paths + [f"/config/{name}.json" for name in configs]:

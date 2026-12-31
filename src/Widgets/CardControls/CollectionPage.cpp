@@ -56,8 +56,9 @@ namespace
     class EmptyState final : public QLabel
     {
     public:
-        EmptyState(const QString &text, int rem, QWidget *parent) :
-            QLabel(text, parent)
+        EmptyState(const QString &text, int rem, SvgIcon::Kind icon, QWidget *parent) :
+            QLabel(text, parent),
+            _icon(icon)
         {
             setAlignment(Qt::AlignCenter);
             setContentsMargins(0, 4 * rem, 0, 0);
@@ -71,18 +72,20 @@ namespace
             QLabel::paintEvent(event);
             QPainter painter(this);
             const int size = 5 * font().pixelSize() / 2;
-            SvgIcon::paint(painter, SvgIcon::Kind::SearchOff,
-                           QRect((width() - size) / 2, height() / 2 - size, size, size),
+            SvgIcon::paint(painter, _icon, QRect((width() - size) / 2, height() / 2 - size, size, size),
                            Palette::instance()[ColorRole::OnSurfaceVariant]);
         }
+
+    private:
+        SvgIcon::Kind _icon;
     };
 } // namespace
 
 CollectionPage::CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer,
                                QWidget *parent) :
     TransitionPage(parent),
+    _collection(data),
     _section(std::move(section)),
-    _data(data),
     _noData(empty),
     _footer(footer),
     _card(new ShironeCard(this))
@@ -115,9 +118,10 @@ void CollectionPage::navigate(const QUrl &url)
 {
     const QUrlQuery query(url);
     auto read = [&](const QString &key) { return query.queryItemValue(key, QUrl::FullyDecoded); };
-    const auto tag = read("tag");
-    _target = {read("q"), _data.tags.contains(tag) ? tag : QString(),
-               _section.paginated ? qMax(1, read("page").toInt()) : 1};
+    auto tag = read(_section.filterKey);
+    if (_section.filterKey == "tag" && !_collection.tags.contains(tag))
+        tag.clear();
+    _target = {read("q"), tag, _section.paginated ? qMax(1, read("page").toInt()) : 1};
     emit contentRequested();
 }
 
@@ -130,7 +134,7 @@ QUrl CollectionPage::location() const
             query.addQueryItem(key, QString::fromLatin1(QUrl::toPercentEncoding(value)));
     };
     add("q", _current.query);
-    add("tag", _current.tag);
+    add(_section.filterKey, _current.tag);
     if (_section.paginated && _current.page > 1)
         add("page", QString::number(_current.page));
     url.setQuery(query);
@@ -153,6 +157,21 @@ QList<TransitionPage::Item> CollectionPage::transitionItems() const
     return items;
 }
 
+void CollectionPage::addFilter(CardFlow *flow, const QString &key, const QString &label, UiMetrics::IconKind icon)
+{
+    auto *chip = flow->addFilter(label, _metrics.rootFontSize(), icon);
+    _chips.insert(key, chip);
+    connect(chip, &QAbstractButton::clicked, this,
+            [this, key](bool checked) { filter({_current.query, checked ? key : QString()}); });
+}
+
+void CollectionPage::buildFilters(CardFlow *flow)
+{
+    flow->setAccessibleName(tr("按标签筛选%1").arg(_collection.title));
+    for (const auto &tag: _collection.tags)
+        addFilter(flow, tag, tag);
+}
+
 void CollectionPage::buildPanel()
 {
     delete _panel;
@@ -165,37 +184,46 @@ void CollectionPage::buildPanel()
     auto *body = new QVBoxLayout(_panel);
     body->setContentsMargins(x, y, x, y);
     body->setSpacing(0);
-    body->addWidget(new PageHeading(_panel, rem, _section.icon, _data.title, _data.description));
+    body->addWidget(new PageHeading(_panel, rem, _section.icon, _collection.title, _collection.description));
     body->addSpacing(3 * rem / 2);
     _search = new SearchField(rem, _panel);
     _search->setObjectName(_section.key + "Search");
-    _search->setAccessibleName(tr("搜索%1").arg(_data.title));
-    body->addWidget(_search);
+    _search->setAccessibleName(tr("搜索%1").arg(_collection.title));
+    if (auto *extra = _noData ? nullptr : tools(_panel))
+    {
+        auto *top = new QHBoxLayout;
+        top->setSpacing(rem * 3 / 4);
+        top->addWidget(_search, 1);
+        top->addWidget(extra);
+        top->addStretch(0);
+        body->addLayout(top);
+    }
+    else
+        body->addWidget(_search);
     connect(_search, &QLineEdit::textEdited, this, [this](const QString &text) { filter({text, _current.tag}); });
 
     body->addSpacing(rem * 3 / 4);
     auto *row = new QHBoxLayout;
     row->setSpacing(rem * 3 / 4);
     auto *flow = new CardFlow(_panel, rem / 2, rem / 2);
-    flow->setAccessibleName(tr("按标签筛选%1").arg(_data.title));
-    for (const auto &tag: _data.tags)
-    {
-        auto *chip = flow->addFilter(tag, rem);
-        _chips.append(chip);
-        connect(chip, &QAbstractButton::clicked, this,
-                [this, tag](bool checked) { filter({_current.query, checked ? tag : QString()}); });
-    }
+    buildFilters(flow);
     row->addWidget(flow, 1);
     _count = new QLabel(_panel);
     _count->setFont(UiFont::make(rem * 3 / 4));
     row->addWidget(_count);
+    if (_section.filterKey == "status" && _metrics.singleImageColumn && !_chips.isEmpty())
+    {
+        row->setDirection(QBoxLayout::TopToBottom);
+        _count->setAlignment(Qt::AlignRight);
+    }
     body->addLayout(row);
     body->addSpacing(rem * 5 / 4);
     auto *line = new QWidget(_panel);
     line->setFixedHeight(1);
     body->addWidget(line);
     body->addSpacing(rem * 5 / 4);
-    _empty = new EmptyState(_noData ? tr("暂无数据") : tr("没有符合条件的%1").arg(_data.title), rem, _panel);
+    _empty = new EmptyState(_noData ? _section.emptyLabel : tr("没有符合条件的%1").arg(_collection.title), rem,
+                            _noData ? _section.emptyIcon : SvgIcon::Kind::SearchOff, _panel);
     _empty->setObjectName(_section.key + "Empty");
     body->addWidget(_empty);
     auto refresh = [this, line] {
@@ -223,8 +251,8 @@ void CollectionPage::updateResults()
 {
     if (_search->text() != _current.query)
         _search->setText(_current.query);
-    for (auto *button: std::as_const(_chips))
-        button->setChecked(button->text() == _current.tag);
+    for (const auto &[key, button]: std::as_const(_chips).asKeyValueRange())
+        button->setChecked(key == _current.tag);
     const int count = showResults();
     _target = _current;
     _count->setText(_section.countLabel.arg(count));

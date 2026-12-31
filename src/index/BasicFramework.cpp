@@ -41,18 +41,33 @@ namespace Metrics = UiMetrics::Page;
 namespace
 {
 #ifdef Q_OS_WASM
-    // 保留静态站点入口路径和其他参数，只替换友链、动态的路由和筛选条件。
+    bool hasCollection(const QUrlQuery &query)
+    {
+        for (const auto &route: SiteLinks::collections)
+            if (query.hasQueryItem(route.key))
+                return true;
+        return false;
+    }
+
+    // 保留静态站点入口路径和其他参数，只替换集合页的路由和筛选条件。
     void syncCollectionLocation(const QUrl &active)
     {
         const auto section = active.path().section('/', 1, 1);
-        const bool collection = section == "friends" || section == "moments";
         const auto browser = emscripten::val::global("window");
         const auto href = browser["location"]["href"].as<std::string>();
         QUrl url(QString::fromStdString(href));
         QUrlQuery query(url);
-        if (!collection && !query.hasQueryItem("friends") && !query.hasQueryItem("moments"))
+        bool collection = false;
+        for (const auto &route: SiteLinks::collections)
+            if (section == route.key)
+                collection = true;
+        if (!collection && !hasCollection(query))
             return;
-        for (const auto *key: {"friends", "moments", "q", "tag", "page"})
+        if (section == "anime" || query.hasQueryItem("anime"))
+            query.removeAllQueryItems("status");
+        for (const auto &route: SiteLinks::collections)
+            query.removeAllQueryItems(route.key);
+        for (const auto *key: {"q", "tag", "page"})
             query.removeAllQueryItems(key);
         if (collection)
         {
@@ -390,7 +405,7 @@ void BasicFramework::initMainUI()
     const auto uri = emscripten::val::global("document")["baseURI"].as<std::string>();
     const QUrl url(QString::fromStdString(uri));
     const QUrlQuery query(url);
-    if (query.hasQueryItem("post") || query.hasQueryItem("friends") || query.hasQueryItem("moments"))
+    if (query.hasQueryItem("post") || hasCollection(query))
         _content->openLink(url);
 #endif
 }
