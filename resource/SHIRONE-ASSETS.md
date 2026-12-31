@@ -49,6 +49,8 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - 站点罗盘的 4 个分组和 11 条站点记录沿用 Shirone `15242f73` 的 `src/data/compass.ts`。文档和工具图标取自 `@iconify-json/material-symbols` 1.2.101，沿用上述 Apache-2.0 许可。其他图标复用现有资源，其中调色板使用 `palette-outline-rounded` 指向的原图标 `palette-outline`。
 
+- 相册示例取自 Shirone `15242f73` 的 `public/images/albums/`。本地原件和外链清单位于 `run/server/content/albums/`，受保护示例只保留公开说明。生成器将本地照片和缩略图发布到 `www/Images/albums/`。图片版权归原作者所有，示例仅供开发测试，公开部署前请替换为有权使用的素材。
+
 - 移动抽屉插画原样取自参考项目 `src/assets/images/drawer.png`，放在站点 `Images/Profile/` 下。搜索使用同一锁定版本的 Material Symbols 图标 `arrow-back`、`search-off-rounded`、`search-rounded`。
 
 ## 首页数据接入准备（2026-12-09）

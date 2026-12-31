@@ -34,6 +34,7 @@ python -m venv run/server/.venv
 | moments.json | 标题、页面说明、每次加载条数 | 从本地 Markdown 生成公开动态、正文块、搜索文字、筛选标签和配图清单 |
 | anime.json | 启用、标题、页面说明、每页条数、番剧清单 | 校验条目和本地封面，生成带版本号的封面地址及按首次出现顺序排列的状态筛选项 |
 | compass.json | 启用、标题、页面说明、站点分组、外链和图标 | 校验分组标识与地址，提取域名，为本地图片生成版本号，跳过空分组 |
+| albums.json | 启用、标题和页面说明 | 扫描相册目录，发布列表、封面、缩略图和按需读取的照片清单 |
 | announcement.json | 公告标识、启用、标题、正文、关闭与操作按钮 | 启用并放入侧栏且正文非空时显示，关闭后本次会话内隐藏 |
 | music.json | 启用、曲目、默认曲目标识、音量与顺序模式 | 默认标识留空使用首曲。播放器使用本地计时预览进度，不加载音频 |
 | footer.json | 版权模板、链接名称、署名、版本 | 支持 `{year}`、`{name}`、`{site}`，分别取站点时区的年份、资料昵称和站名。版本留空隐藏 |
@@ -108,6 +109,33 @@ images:
 
 修改清单后重新生成并部署 [config/compass.json](../run/server/www/config/compass.json) 和相关图片。关闭「启用」会清空公开分组并移除站内导航入口，切换开关后需同时部署 `config/top_bar.json`。
 
+## 相册
+
+从顶栏或移动抽屉进入「相册」。搜索范围包括标题、说明、地点和标签，可叠加一个标签筛选。点开相册后，点击照片查看原图，可用左右方向键翻页、Esc 关闭。点击「返回相册」保留搜索和筛选条件。
+
+站内链接支持 `/albums/` 和 `/albums/AcgExample/`。WASM 分享时使用站点入口加查询参数，例如 `?albums=1&tag=local&q=archive` 或 `?albums=1&album=AcgExample`，无需配置服务器路径重写。
+
+在配置编辑器的「相册」栏目修改页面开关、标题和说明。每个相册在 [content/albums](../run/server/content/albums) 下占一个目录。目录名用英文字母或数字开头，后续还允许连字符和下划线，不能只靠大小写区分。每个目录放一份 `info.json`。下面的配置将「海边散步」设为三列网格。
+
+```json
+{
+  "title": "海边散步",
+  "description": "落日前后",
+  "date": "2025-08-01",
+  "location": "厦门",
+  "tags": ["旅行", "海边"],
+  "layout": "grid",
+  "columns": 3
+}
+```
+
+- **本地照片**直接放在该目录中。生成器按文件名自然排序，同名时优先 WebP。可用 `cover.webp` 等名为 `cover` 的图片单独指定封面，否则取首张照片。封面不参与照片计数。本地缩略图最长边为 640 像素。
+- **外链相册**参照 [ExternalExample](../run/server/content/albums/ExternalExample/info.json)，设 `mode` 为 `external`，用 `photos` 列出每张照片的 `src`、`thumbnail`、`alt`、`width` 和 `height`。只有 `src` 必填，省略缩略图会使用原图。封面可用 `cover` 指定。构建时不下载外链，WASM 端需要图片服务允许跨域访问。
+- **排版**默认使用 `masonry` 瀑布流，按竖图、方图、横图分栏。`grid` 网格支持 2 至 4 列，视口宽度小于 480 像素时固定两列。
+- **可见性**设 `hidden` 为 `true` 仅从列表中隐藏相册。照片仍公开，知道地址即可访问。设 `protected` 为 `true` 或配置了密码时只展示公开元数据和锁定提示，不发布该相册的封面、照片或密码。当前版本不支持输入密码解锁。请勿将私密信息写入标题、说明、地点或标签。
+
+重新生成后同步部署 `www/config/albums.json`、`www/config/albums/` 和 `www/Images/albums/`。删除相册、改为受保护或关闭页面时，部署端也需要同步移除旧文件。开关变化还需部署 `config/top_bar.json`。参考项目的示例图片仅供开发测试，发布前请换成有权使用的图片。
+
 ## 显示设置
 
 点击顶部调色板打开面板。宽度不足 640 像素时，面板从底部展开。切换「配色」「背景」「布局」时，选项区回到顶部。方向键可切换分类、色卡和纹理，Home 和 End 可跳到组首与组尾。滑块支持方向键微调、Shift 加方向键跨十步调整、双击恢复该项默认值。
@@ -131,10 +159,10 @@ npm ci --ignore-scripts
 两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
-- `www/config/` 下有 22 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
+- `www/config/` 下有 23 份启动配置，按需加载的[文章正文](markdown.md)与[相册详情](#相册)分别存放在 `articles/` 和 `albums/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
 - `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
-- 新增启动配置时需要同步部署 Qt 程序和公开文件，包括 `config/friends.json`、`config/moments.json`、`config/anime.json` 和 `config/compass.json`。以后只改配置值或原稿无需重编译。
+- 新增启动配置时需要同步部署 Qt 程序和公开文件，包括 `config/friends.json`、`config/moments.json`、`config/anime.json`、`config/compass.json` 和 `config/albums.json`。以后只改配置值或原稿无需重编译。
 
 ## 内容规则
 
@@ -192,7 +220,7 @@ npm ci --ignore-scripts
 ```text
 www/
 ├── index.html
-├── config/      # 22 份生成的运行时 JSON
+├── config/      # 23 份启动配置及文章、相册详情子目录
 ├── Images/
 └── font/
 ```
