@@ -1,0 +1,37 @@
+name: 文章生成检查
+
+on:
+  push:
+    paths:
+      - "run/server/**"
+      - ".github/workflows/markdown.yml"
+  pull_request:
+    paths:
+      - "run/server/**"
+      - ".github/workflows/markdown.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: run/server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python -m pip install -r requirements-generator.txt
+      - run: npm ci --ignore-scripts
+      - run: python -B -X utf8 -m unittest discover -s tests
+      - run: python -B -X utf8 -m generator.build --check --strict-markdown
