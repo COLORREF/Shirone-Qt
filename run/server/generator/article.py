@@ -59,8 +59,9 @@ class Article:
         self.report.warn(self.locate(line) if line else self.location, code, message)
 
     def parse(self, body, *, mdx=False):
-        if self.snippets and "@include:" in body:
-            body = expand_includes(body, self.snippets, self.directory)
+        if "@include:" in body:
+            body = expand_includes(body, self.snippets, self.directory, origin=self.origin,
+                                   locations=self.lines, report=self.report)
         # 子文章（如富文本注解）复用外层声明，不再剥离正文里的示例代码。
         if mdx is True:
             mdx = Mdx(body, self.directory)
@@ -112,7 +113,14 @@ class Article:
                 percent = int(match[1])
                 alt = " ".join((alt[:match.start()] + alt[match.end():]).split())
                 break
-        image = {"type": "image", **self.image(attrs["src"]), "alt": alt,
+        try:
+            resource = self.image(attrs["src"]) if self.image else {}
+        except (OSError, ValueError, KeyError):
+            resource = {"url": ""}
+        if resource.get("url") == "":
+            self.warn("MD_IMAGE", "图片不存在或地址无效，已改用替代文字。请检查图片路径。")
+            return {"text": alt or attrs.get("title") or "〔图片不可用〕"}
+        image = {"type": "image", **resource, "alt": alt,
                  "title": attrs.get("title") or "", "percent": percent}
         if not enhance and image["title"]:
             image["tooltip"], image["title"] = image["title"], ""
@@ -232,6 +240,27 @@ class Article:
             return list(HtmlContent(self).parse(nodes))
         return [block for node in nodes for block in self.block(node)]
 
+    def code_tree(self, attrs, blocks):
+        try:
+            result = code_tree(attrs, blocks, self.tree_root)
+            if result and result is not blocks:
+                if not blocks:
+                    for file in result[0]["files"]:
+                        self.report.track(file, self.location)
+                return result
+            if blocks:
+                self.warn("MD_TREE_MIXED", "代码树含非代码内容，已按原顺序显示普通正文。")
+                return blocks
+            reason, message = "EMPTY", "代码树没有可展示的文件"
+        except (OSError, RuntimeError):
+            reason, message = "MISSING", "代码树目录不存在或不可读"
+        except ValueError:
+            reason, message = "DENIED", "代码树路径不允许公开"
+        except OverflowError:
+            reason, message = "LIMIT", "代码树超过文件数量或总大小上限"
+        self.warn("MD_TREE_" + reason, message + "，已显示占位提示。请检查目录和引用范围。")
+        return [{"type": "paragraph", "spans": [{"text": "〔代码目录不可用〕"}]}]
+
     def block(self, node):
         with self.at(node):
             yield from self._block(node)
@@ -242,7 +271,7 @@ class Article:
             yield from self.paragraph(node[0])
         elif kind == "embed":
             if node.meta["type"] == "code-tree":
-                yield from code_tree(node.meta["attrs"], [], self.tree_root)
+                yield from self.code_tree(node.meta["attrs"], [])
             else:
                 yield node.meta
         elif kind == "heading":

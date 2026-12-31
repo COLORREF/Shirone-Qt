@@ -28,12 +28,14 @@ class Repairs(unittest.TestCase):
             def expand(text):
                 return expand_includes(text, snippets, "")
             self.assertEqual(expand("  <!-- @include: src/content/snippets/a.md{2-2} -->"),
-                             "  ## Shared\n  <!-- @include: ../snippets/a.md -->")
+                             "  ## Shared\n  〔引用片段不可用〕")
             self.assertEqual(expand("<!-- @include: ../snippets/a.md{-1} -->"),"x")
             self.assertEqual(expand("<!-- @include: snippets/a.md{3-} -->"),"y")
             for line in ("<!-- @include: snippets/../private.md -->","<!-- @include: snippets/a.md#missing -->",
-                         "~~~\n<!-- @include: snippets/a.md -->\n~~~","<!-- @include: snippets/a.md{3-1} -->"):
-                self.assertEqual(expand(line),line)
+                         "<!-- @include: snippets/a.md{3-1} -->"):
+                self.assertEqual(expand(line), "〔引用片段不可用〕")
+            example = "~~~\n<!-- @include: snippets/a.md -->\n~~~"
+            self.assertEqual(expand(example), example)
     def test_collapse(self):
         def panels(spec):
             return Article(None,None).parse("::: collapse "+spec+"\n- **A**\n\n  one\n\n- :+ `B` with *style*\n\n  two\n\n- :- C\n\n  three\n:::")["blocks"][0]["items"]

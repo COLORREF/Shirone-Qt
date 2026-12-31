@@ -85,14 +85,18 @@ const a = 1;
                     self.assertEqual(first["language"], "typescript")
                     self.assertEqual(first["meta"], 'title="lib/file.ts"')
                     self.assertEqual(second["code"], "# Docs")
-            self.assertEqual(render("@[code-tree](/demo)"), [])
+            self.assertEqual(render("@[code-tree](/demo)")[0]["spans"], [{"text": "〔代码目录不可用〕"}])
 
     def test_no_escape_or_example_import(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for path in ("../", "../../config", "demo/../", ".hidden", "missing"):
-                with self.assertRaises(ValueError):
-                    render(f"@[code-tree]({path})", root)
+                parser = Article(None, None, tree_root=root)
+                before, placeholder, after = parser.parse(f"A\n\n@[code-tree]({path})\n\nB")["blocks"]
+                self.assertEqual([b["spans"][0]["text"] for b in (before, placeholder, after)],
+                                 ["A", "〔代码目录不可用〕", "B"])
+                code = "MD_TREE_MISSING" if path == "missing" else "MD_TREE_DENIED"
+                self.assertEqual(parser.diagnostics[0].code, code)
             blocks = render("```md\n@[code-tree](../)\n```\n\nSee @[code-tree](../) for details", root)
             self.assertEqual([b["type"] for b in blocks], ["code", "paragraph"])
 

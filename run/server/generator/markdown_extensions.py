@@ -247,7 +247,7 @@ def _tabs(nodes, blocks, group):
 
 
 def container(node, article):
-    render, tree_root = article.blocks, article.tree_root
+    render = article.blocks
     kind = _CONTAINER.match(node.info)[1].lower()
     spec = node.info.strip()[len(kind):].strip()
     if kind.lower() == "field":
@@ -286,7 +286,7 @@ def container(node, article):
         if len(blocks) == 1 and blocks[0]["type"] == "list":
             return [file_tree(attrs, blocks[0]["items"])]
     elif kind == "code-tree":
-        return code_tree(attrs, blocks, tree_root)
+        return article.code_tree(attrs, blocks)
     elif kind.lower() == "field-group":
         return [{"type": "field-group", "blocks": blocks}]
     elif kind in _ADMONITIONS:

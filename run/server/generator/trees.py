@@ -108,9 +108,10 @@ def _import(directory, root):
     relative = Path(directory.strip().replace("\\", "/").lstrip("/"))
     root = root.resolve()
     path = root / relative
-    if (relative.anchor or any(_skip(part) for part in relative.parts)
-            or path.resolve() != path or not path.is_dir()):
-        raise ValueError(f"无效的代码树目录: {directory}")
+    if relative.anchor or any(_skip(part) for part in relative.parts) or path.resolve() != path:
+        raise ValueError("代码树路径不允许公开")
+    if not path.is_dir():
+        raise FileNotFoundError("代码树目录不存在")
     return _scan(path, path)
 
 
@@ -130,7 +131,13 @@ def code_tree(attrs, blocks, root):
     if any(block["type"] != "code" for block in blocks):
         return blocks
     if not blocks and root is not None and attrs.get("dir"):
-        files = list(_import(attrs["dir"], root))
+        files = []
+        size = 0
+        for name, block in _import(attrs["dir"], root):
+            size += len(block["code"].encode())
+            if len(files) >= 512 or size > 4 * 1024 * 1024:
+                raise OverflowError("代码树过大")
+            files.append((name, block))
         for path, block in files:
             block["meta"] = 'title="' + path.replace('"', '\\"') + '"'
     else:

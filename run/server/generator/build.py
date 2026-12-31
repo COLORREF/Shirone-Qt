@@ -26,7 +26,6 @@ from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
-from .includes import expand_includes
 from .markdown_text import count_words, summary_from_blocks
 
 
@@ -192,9 +191,7 @@ def prepare(source: Path, output: Path, config, now=None):
         cover_url = resolve(cover)["url"] or None if cover and not hidden_body else None
         if not encrypted:
             directory = relative.parent.as_posix()
-            if "@include:" in body:
-                body = expand_includes(body, source / "snippets", directory)
-            parser = Article(resolve, None, directory, tree_root=source / "code-trees",
+            parser = Article(resolve, source / "snippets", directory, tree_root=source / "code-trees",
                              report=report, path=path.relative_to(source).as_posix(), first_line=first_line)
             article = parser.parse(body, mdx=path.suffix.lower() == ".mdx")
             if not description:
@@ -209,7 +206,7 @@ def prepare(source: Path, output: Path, config, now=None):
             "updated_at": timestamp(updated, tz).isoformat() if updated else None,
             "description": description, "category_id": identifier("category", category),
             "category_name": category, "tags": tags, "series_id": series_id,
-            "word_count": None if hidden_body else count_words(body),
+            "word_count": None if hidden_body else count_words(body if encrypted else parser.source),
             "pinned": bool(meta.get("pinned")), "encrypted": encrypted,
             "cover_url": cover_url, "body_url": body_url,
         })

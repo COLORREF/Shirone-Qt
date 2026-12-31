@@ -106,7 +106,7 @@ class Audit(unittest.TestCase):
             copytree(SOURCE/'snippets',source/'snippets')
             for key,extra in (('auto',''),('manual','description: Custom\n'),('secret','encrypted: true\n')):
                 (source/'posts'/(key+'.md')).write_text('---\ntitle: Example\npublished: 2025-01-01\n'+extra+'---\n<!-- @include: src/content/snippets/include-example.md -->',encoding='utf8')
-            with patch('generator.build.expand_includes',wraps=expand_includes) as expand:
+            with patch('generator.article.expand_includes',wraps=expand_includes) as expand:
                 site=prepare(source,OUTPUT,load_config())
                 self.assertEqual(expand.call_count,2)
             posts={p['id']:p for p in site['posts']}

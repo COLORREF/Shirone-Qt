@@ -50,7 +50,10 @@ def destination(posts, slug, suffix):
 
 
 def relative_image(value):
-    url = urlsplit(str(value))
+    try:
+        url = urlsplit(str(value))
+    except ValueError:
+        return None
     if url.scheme or url.netloc or not url.path:
         return None
     path = Path(unquote(url.path))
