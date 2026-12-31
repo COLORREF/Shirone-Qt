@@ -1,4 +1,5 @@
 #include "Layout.h"
+#include "Document.h"
 #include "MediaControls.h"
 #include "Lightbox.h"
 #include "NotePopup.h"
@@ -40,6 +41,16 @@ namespace Markdown
     }
 
     void View::setBlocks(const QJsonArray &blocks)
+    {
+        setDocument(Document({{"blocks", blocks}}));
+    }
+
+    void View::setDocument(const Document &document)
+    {
+        renderBlocks(document.blocks());
+    }
+
+    void View::renderBlocks(const QJsonArray &blocks)
     {
         // 恢复焦点时注解入口仍需存在。
         if (_layout->note)

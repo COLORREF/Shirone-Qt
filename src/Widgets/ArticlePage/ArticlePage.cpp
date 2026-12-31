@@ -9,6 +9,7 @@
 #include "Core/SizeManager/Interaction.h"
 #include "Core/UiFont.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
+#include "Widgets/Markdown/Document.h"
 #include "Widgets/Markdown/View.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QApplication>
@@ -204,7 +205,12 @@ void ArticlePage::showMessage(const QString &message, bool retry)
 {
     QJsonArray spans{QJsonObject{{"text", message}}};
     if (retry)
-        spans.append(QJsonObject{{"text", tr("重新加载")}, {"href", "action:retry"}});
+    {
+        // 重试仅属于本地错误页，正文中的链接不能触发宿主命令。
+        spans.append(QJsonObject{{"text", tr("重新加载")}, {"href", "#retry"}});
+        disconnect(_view, &Markdown::View::linkActivated, this, &ArticlePage::openLink);
+        connect(_view, &Markdown::View::linkActivated, _view, [this] { loadBody(); }, Qt::QueuedConnection);
+    }
     _view->setBlocks({QJsonObject{{"type", "paragraph"}, {"spans", spans}}});
 }
 
@@ -264,17 +270,13 @@ void ArticlePage::loadBody()
         });
     });
     resources.requestJson(QUrl(_current.bodyUrl), _view, [this](const QJsonObject &doc) {
-        if (!doc["blocks"].isArray())
+        const Markdown::Document document(doc);
+        if (!document.isValid())
             return showMessage(tr("正文加载失败。"), true);
-        auto blocks = doc["blocks"].toArray();
-        if (doc["cover"].isObject())
-        {
-            auto cover = doc["cover"].toObject();
-            cover.insert("type", "image");
-            blocks.prepend(cover);
-        }
-        _toc->setBlocks(blocks);
-        _view->setBlocks(blocks);
+        if (document.blocks().isEmpty())
+            return showMessage(tr("暂无正文。"));
+        _toc->setBlocks(document.blocks());
+        _view->setDocument(document);
         if (!_anchor.isEmpty())
             QTimer::singleShot(0, _view, [this] { scrollToAnchor(_anchor); });
     });
@@ -320,11 +322,6 @@ void ArticlePage::copyLink(const QString &anchor) const
 
 void ArticlePage::openLink(const QString &href)
 {
-    if (href == "action:retry")
-    {
-        QTimer::singleShot(0, _view, [this] { loadBody(); });
-        return;
-    }
     const QUrl url(href);
     if (url.isRelative() && url.authority().isEmpty() && url.path().isEmpty() && !url.hasQuery() && url.hasFragment())
         return scrollToAnchor(url.fragment(QUrl::FullyDecoded));

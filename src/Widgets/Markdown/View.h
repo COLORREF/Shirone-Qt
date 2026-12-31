@@ -6,6 +6,7 @@
 
 namespace Markdown
 {
+    class Document;
     class VideoCard;
     // 文档只消费静态块和图片，不依赖网络、站点数据模型或主题单例。
     class View final : public QWidget
@@ -16,6 +17,7 @@ namespace Markdown
         ~View() override;
         // 宿主在 setBlocks 前声明是否能嵌入平台播放器，默认按普通外链处理。
         void setPlatformVideoEmbedding(bool enabled);
+        void setDocument(const Document &document);
         void setBlocks(const QJsonArray &blocks);
         void setStyle(const Style &style);
         void setDiagram(const QString &url, const QByteArray &svg);
@@ -58,6 +60,7 @@ namespace Markdown
 
     private:
         friend class NotePopup;
+        void renderBlocks(const QJsonArray &blocks);
         class Layout;
         std::unique_ptr<Layout> _layout;
     };

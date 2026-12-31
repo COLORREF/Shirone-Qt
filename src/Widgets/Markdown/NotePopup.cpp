@@ -99,7 +99,8 @@ namespace Markdown
         if (!_abbr)
             blocks.prepend(QJsonObject{{"type", "paragraph"}, {"spans", title}});
         setStyle(style);
-        _content->setBlocks(blocks);
+        // 注解正文已在宿主文档中解码。
+        _content->renderBlocks(blocks);
         connect(_content, &View::layoutChanged, this, &NotePopup::arrange);
     }
 

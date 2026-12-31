@@ -224,8 +224,17 @@ namespace Markdown
         {
             auto *label = qobject_cast<QLabel *>(area->widget());
             auto pixmap = QPixmap::fromImage(formulaImage(node.data, style.text));
-            pixmap.setDevicePixelRatio(32. / style.rem);
-            label->setPixmap(pixmap);
+            if (pixmap.isNull())
+            {
+                // PNG 文件头正常也可能解码失败，LaTeX 源文始终按纯文本显示。
+                label->setTextFormat(Qt::PlainText);
+                label->setText(label->accessibleName().isEmpty() ? View::tr("〔公式无法显示〕") : label->accessibleName());
+            }
+            else
+            {
+                pixmap.setDevicePixelRatio(32. / style.rem);
+                label->setPixmap(pixmap);
+            }
             label->adjustSize();
             height = label->height();
             if (label->width() > width)

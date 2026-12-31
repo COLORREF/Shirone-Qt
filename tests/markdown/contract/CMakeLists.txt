@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.21)
+project(MarkdownContract LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 REQUIRED COMPONENTS Widgets QuickWidgets Svg Test)
+enable_testing()
+
+get_filename_component(repo "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+set(markdown "${repo}/src/Widgets/Markdown")
+file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${markdown}/*.cpp" "${markdown}/*.h")
+add_executable(markdown_contract Contract.cpp ${sources})
+target_include_directories(markdown_contract PRIVATE "${markdown}")
+target_link_libraries(markdown_contract PRIVATE Qt6::Widgets Qt6::QuickWidgets Qt6::Svg Qt6::Test)
+add_test(NAME markdown_contract COMMAND markdown_contract -platform offscreen)
+set_tests_properties(markdown_contract PROPERTIES WORKING_DIRECTORY "${repo}"
+    ENVIRONMENT "QT_QUICK_BACKEND=software;QT_FORCE_STDERR_LOGGING=1")
