@@ -6,7 +6,7 @@ from contextlib import contextmanager
 
 from markdown_it.tree import SyntaxTreeNode
 
-from .article_links import link_style
+from .article_links import article_url, link_style
 from .html_content import HtmlContent
 from .mdx import Mdx
 from .code_blocks import code_block
@@ -20,9 +20,11 @@ _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
 _WIDTH = re.compile(r"(?<!\S)w-(\d{1,3})%(?!\S)")
 
 
-def _alt_text(nodes):
+def _alt_text(nodes, mdx):
     """替代文字只取标签内容，不创建注解、缩写等交互对象。"""
-    return "".join(_alt_text(n.children) if n.children else n.content for n in nodes if n.type != "html_inline")
+    return "".join(_alt_text(n.children, mdx) if n.children else
+                   mdx.text(n.content) if mdx and n.type == "text" else n.content
+                   for n in nodes if n.type != "html_inline")
 
 
 class Article:
@@ -64,7 +66,7 @@ class Article:
                                    locations=self.lines, report=self.report)
         # 子文章（如富文本注解）复用外层声明，不再剥离正文里的示例代码。
         if mdx is True:
-            mdx = Mdx(body, self.directory)
+            mdx = Mdx(body, self.directory, warn=self.warn)
             body = mdx.body
         self.source = body
         self.mdx = mdx
@@ -114,7 +116,10 @@ class Article:
                 alt = " ".join((alt[:match.start()] + alt[match.end():]).split())
                 break
         try:
-            resource = self.image(attrs["src"]) if self.image else {}
+            src = attrs.get("src")
+            if not article_url(src, image=True):
+                raise ValueError("无效的图片地址")
+            resource = self.image(src) if self.image else {"url": src}
         except (OSError, ValueError, KeyError):
             resource = {"url": ""}
         if resource.get("url") == "":
@@ -145,9 +150,12 @@ class Article:
                     group["spoilerId"] = style.get("spoilerId", self.spoiler)
                 yield from self.inline(node.children, **group)
             elif kind == "link":
-                yield from self.inline(node.children, **{**style, **link_style(node.attrs, self.directory)})
+                link = link_style(node.attrs, self.directory)
+                if not link:
+                    self.warn("MD_LINK", "链接地址不可用，已保留链接文字。")
+                yield from self.inline(node.children, **{**style, **link})
             elif kind == "image":
-                yield {**style, **self.picture(node.attrs, _alt_text(node.children))}
+                yield {**style, **self.picture(node.attrs, _alt_text(node.children, self.mdx))}
             elif kind == "directive":
                 yield {**style, **node.meta}
             elif kind == "footnote_ref":
@@ -174,7 +182,7 @@ class Article:
                         yield {**style, "text": part}
 
     def title_spans(self, source):
-        root = SyntaxTreeNode(_PARSER.parseInline(source))
+        root = SyntaxTreeNode(_PARSER.parseInline(source, {"mdx": self.mdx}))
         return self.spans(root[0])
 
     def spans(self, inline):

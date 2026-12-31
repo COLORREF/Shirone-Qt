@@ -173,9 +173,11 @@ export const next = "./other.mdx#id";
 
 <B href={next} full onclick={doSomething}>Next</B>
 <B href="javascript:doSomething()">Disallowed</B>
-<S multiple checkedValues={["a","b"]} href={next}/>
+<S multiple options={[{label:"A",value:"a"},{label:"B",value:"b"}]} checkedValues={["a","b"]} href={next}/>
 """
         next_button, blocked, segment = Article(None, None, "notes").parse(source, mdx=True)["blocks"]
         self.assertEqual(next_button["root"]["props"], {"href": "/posts/notes/other/#id", "full": True})
         self.assertNotIn("props", blocked["root"])
-        self.assertEqual(segment["root"]["props"], {"multiple": True, "checkedValues": ["a", "b"]})
+        self.assertEqual(segment["root"]["props"], {
+            "multiple": True, "checkedValues": ["a", "b"],
+            "options": [{"label": "A", "value": "a"}, {"label": "B", "value": "b"}]})

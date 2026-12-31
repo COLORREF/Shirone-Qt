@@ -2,7 +2,7 @@
 import re
 from urllib.parse import parse_qs, urlsplit
 
-from .article_links import link_style
+from .article_links import article_url, link_style
 
 _DIRECTIVE = re.compile(
     r'::(?P<block>[\w-]+)\{(?P<args>[^{}\n]*)}'
@@ -26,15 +26,7 @@ def attributes(spec):
 
 def media_source(value):
     """播放器仅接受站点根目录资源和 HTTPS 地址。"""
-    if not value or "\\" in value:
-        return False
-    if value.startswith("/"):
-        return not value.startswith("//")
-    try:
-        url = urlsplit(value)
-        return url.scheme == "https" and bool(url.hostname)
-    except ValueError:
-        return False
+    return article_url(value, media=True) is not None
 
 
 def audio_span(label, src):
