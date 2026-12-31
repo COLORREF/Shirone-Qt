@@ -31,6 +31,7 @@ class PublicationContract(unittest.TestCase):
         config["site"]["icon"] = ""
         config["profile"].update(avatar_url="", drawer_illustration="")
         config["friends"]["items"] = []
+        config["anime"]["items"] = []
         config["music"].update(default_track_id="", tracks=[])
         config["fonts"]["files"] = []
         for key in ("desktop_light", "desktop_dark", "mobile_light", "mobile_dark"):
@@ -136,6 +137,78 @@ class PublicationContract(unittest.TestCase):
         ]:
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "友链"):
                 config["friends"]["items"] = [{**friend, **invalid}]
+                prepare(self.root, self.output, config, self.now)
+        self.assertFalse(self.output.exists())
+
+    def anime_item(self, **changes):
+        item = dict(title="Demo", url="", cover_url="", description="", status="watching", rating=9.5,
+                    watched=2, total=12, year="2024", genres=[], studio="", period_start="2024-08", period_end="")
+        return {**item, **changes}
+
+    def test_anime_publishes_verified_covers_ordered_filters_and_public_fields(self):
+        cover = self.output / "Images/Anime/封面#1.png"
+        cover.parent.mkdir(parents=True)
+        Image.new("RGB", (4, 6)).save(cover)
+        (cover.parent / "bad.png").write_bytes(b"invalid")
+        config = load_config(self.root)
+        items = [
+            self.anime_item(cover_url="/Images/Anime/封面#1.png", genres=[" #科幻 ", "科幻", "日常"],
+                            url="https://example.org/entry?id=1"),
+            self.anime_item(status="onHold", cover_url="Images/Anime/bad.png", rating=10),
+            self.anime_item(status="dropped", cover_url="missing.png", rating=0),
+            self.anime_item(status="watching", total=0, watched=0),
+            self.anime_item(status="planned"), self.anime_item(status="completed"),
+        ]
+        config["anime"].update(items=items, page_size=2)
+        files = prepare(self.root, self.output, config, self.now)
+        anime = json.loads(publication(self.output, config, files)[self.output / "config/anime.json"])
+        self.assertEqual(anime["page_size"], 2)
+        self.assertEqual(anime["statuses"], ["watching", "onHold", "dropped", "planned", "completed"])
+        self.assertEqual([item["status"] for item in anime["items"]], [item["status"] for item in items])
+        first, *others = anime["items"]
+        version = hashlib.sha256(cover.read_bytes()).hexdigest()[:12]
+        self.assertEqual(first["cover_url"], f"Images/Anime/%E5%B0%81%E9%9D%A2%231.png?v={version}")
+        self.assertTrue(all(not item["cover_url"] for item in others))
+        self.assertEqual(first["genres"], ["科幻", "日常"])
+        self.assertEqual(first["url"], items[0]["url"])
+        self.assertEqual((first["rating"], first["watched"], first["total"]), (9.5, 2, 12))
+        self.assertNotIn("period_start", first)
+        self.assertNotIn("period_end", first)
+        self.assertEqual(items[0]["period_start"], "2024-08")
+        self.assertEqual(items[0]["cover_url"], "/Images/Anime/封面#1.png")
+
+    def test_disabled_anime_removes_local_navigation_and_items_only(self):
+        config = load_config(self.root)
+        config["anime"].update(enabled=False, items=[self.anime_item(title="Private")])
+        external = {"label": "External", "url": "https://example.org/anime/"}
+        links = [{"label": "Local", "url": "/anime/?q=demo"},
+                 {"label": "Sub", "children": [{"label": "Anime", "url": "anime"}, external]},
+                 {"label": "Empty", "children": [{"label": "Anime", "url": "?anime=1"}]}]
+        config["top_bar"]["links"] = links
+        files = prepare(self.root, self.output, config, self.now)
+        self.assertFalse(files["anime"]["enabled"])
+        self.assertEqual(files["anime"]["items"], [])
+        self.assertEqual(files["anime"]["statuses"], [])
+        self.assertEqual(files["top_bar"]["links"], [{"label": "Sub", "children": [external]}])
+        self.assertEqual(len(links[1]["children"]), 2)
+
+    def test_legacy_site_has_no_demo_anime(self):
+        (self.root / "config/anime.json").unlink()
+        anime = self.preview()["anime"]
+        self.assertEqual(anime, {"enabled": True, "title": "番剧", "description": "", "page_size": 12,
+                                 "items": [], "statuses": []})
+
+    def test_invalid_anime_entries_fail_before_publication(self):
+        config = load_config(self.root)
+        for invalid in [
+            {"url": "javascript:void(0)"}, {"url": "//example.org"}, {"url": "https://a.example:80888"},
+            {"cover_url": "https://example.org/cover.png"}, {"cover_url": "../content/config/site.json"},
+            {"title": " "}, {"status": "other"}, {"watched": -1}, {"total": 1}, {"total": True},
+            {"rating": -1}, {"rating": 11}, {"rating": True}, {"rating": 1.23}, {"rating": float("nan")},
+            {"genres": ["　#"]}, {"period_start": "2024-13"}, {"period_end": "2024-02"},
+        ]:
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "番剧"):
+                config["anime"]["items"] = [self.anime_item(**invalid)]
                 prepare(self.root, self.output, config, self.now)
         self.assertFalse(self.output.exists())
 
@@ -259,6 +332,7 @@ class PublicationContract(unittest.TestCase):
             ("article", {"related_count": -1}),
             ("friends", {"page_size": 0}),
             ("moments", {"page_size": 0}),
+            ("anime", {"page_size": 0}),
             ("music", {"default_track_id": "missing"}),
             ("footer", {"copyright": "{unknown}"}),
             ("sidebar", {"left": ["tags"], "right": ["tags"]}),

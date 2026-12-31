@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from post_editor import PostManager
 from generator.build import changed_files, json_files, prepare, publication, write_files
-from generator.config import BOUNDS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
+from generator.config import BOUNDS, DECIMALS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
 from generator.diagnostics import grouped_diagnostics
 
 
@@ -114,7 +114,16 @@ class RowList(QWidget):
         dialog.setMinimumWidth(540)
         layout = QVBoxLayout(dialog)
         form = Form(fields, initial, self.output)
-        layout.addWidget(form)
+        # 番剧等长表单在小屏上保留可见的确认按钮。
+        limit = dialog.screen().availableGeometry().height() * 3 // 4
+        if form.sizeHint().height() > limit:
+            area = QScrollArea()
+            area.setWidgetResizable(True)
+            area.setMinimumHeight(limit)
+            area.setWidget(form)
+            layout.addWidget(area)
+        else:
+            layout.addWidget(form)
         actions = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         actions.button(QDialogButtonBox.Ok).setText("确定")
         actions.button(QDialogButtonBox.Cancel).setText("取消")
@@ -158,21 +167,18 @@ class Form(QWidget):
             if kind == "list":
                 widget = RowList(field, value or [], output)
                 read = lambda w=widget: w.values
-            elif kind in ("asset", "local_asset"):
-                widget = AssetInput(value or "", output, local=kind == "local_asset")
+            elif kind in ("asset", "local_asset", "local_cover"):
+                widget = AssetInput(value or "", output, local=kind != "asset")
                 read = widget.path.text
             elif kind == "bool":
                 widget = QCheckBox()
                 widget.setChecked(bool(value))
                 read = widget.isChecked
             elif kind in BOUNDS:
-                widget = QDoubleSpinBox() if kind in ("fraction", "scale") else QSpinBox()
-                if kind == "fraction":
-                    widget.setDecimals(4)
-                    widget.setSingleStep(0.01)
-                elif kind == "scale":
-                    widget.setDecimals(1)
-                    widget.setSingleStep(0.1)
+                widget = QDoubleSpinBox() if kind in DECIMALS else QSpinBox()
+                if kind in DECIMALS:
+                    widget.setDecimals(DECIMALS[kind])
+                    widget.setSingleStep(0.01 if kind == "fraction" else 0.1)
                 widget.setRange(*BOUNDS[kind])
                 widget.setValue(value if value is not None else BOUNDS[kind][0])
                 read = widget.value

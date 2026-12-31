@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -120,6 +121,20 @@ SECTIONS = {
         "title": text("页面标题"), "description": Field("页面说明"),
         "page_size": Field("每次加载条数", "count"),
     }),
+    "anime": ("番剧", {
+        "enabled": Field("启用", "bool"), "title": text("页面标题"), "description": Field("页面说明"),
+        "page_size": Field("每页条数", "count"),
+        "items": rows("番剧", {
+            "title": text("番剧名称"), "cover_url": Field("封面", "local_cover", hint="留空或无法读取时显示占位图"),
+            "url": Field("条目外链", "website"),
+            "status": choice("观看状态", dict(watching="在看", completed="看完", planned="想看", onHold="搁置", dropped="弃番")),
+            "rating": Field("个人评分（0–10）", "rating"),
+            "watched": Field("已看集数", "episodes"), "total": Field("总集数", "episodes", hint="填 0 隐藏进度"),
+            "description": Field("一句话感想"), "year": Field("放送年份"), "studio": Field("制作公司"),
+            "genres": rows("题材", text("题材名")),
+            "period_start": Field("开看年月", "month"), "period_end": Field("结束年月", "month"),
+        }, "按列表顺序展示。开看和结束年月按 YYYY-MM 填写，只保存在本地配置中。"),
+    }),
     "sidebar": ("侧栏", {
         "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
         "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
@@ -161,7 +176,8 @@ SECTIONS = {
 }
 
 BOUNDS = {"count": (1, 10000), "hue": (0, 360), "duration": (-1, 86400), "fraction": (0, 1), "scale": (0.5, 8),
-          "recommendations": (0, 6), "age": (0, 36500)}
+          "recommendations": (0, 6), "age": (0, 36500), "rating": (0, 10), "episodes": (0, 2 ** 31 - 1)}
+DECIMALS = {"fraction": 4, "scale": 1, "rating": 1}
 
 
 def load_config(source=SOURCE):
@@ -170,9 +186,11 @@ def load_config(source=SOURCE):
         path = source / "config" / f"{key}.json"
         if key in ("article", "moments") and not path.exists():
             path = SOURCE / "config" / f"{key}.json"
-        if key == "friends" and not path.exists():
-            # 旧站点首次升级时保留空列表，避免把示例站点及其头像发布到用户站点。
-            result[key] = {"title": "友链", "description": "", "page_size": 12, "items": []}
+        if key in ("friends", "anime") and not path.exists():
+            # 旧站点首次升级时保留空列表，避免把示例数据发布到用户站点。
+            result[key] = {"title": SECTIONS[key][0], "description": "", "page_size": 12, "items": []}
+            if key == "anime":
+                result[key]["enabled"] = True
             continue
         try:
             result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -210,19 +228,23 @@ def check_field(value, field, where, output):
             raise ValueError(f"{where} 应为开关")
     elif kind in BOUNDS:
         lo, hi = BOUNDS[kind]
-        types = (int, float) if kind in ("fraction", "scale") else (int,)
+        types = (int, float) if kind in DECIMALS else (int,)
         if type(value) not in types or not lo <= value <= hi:
             raise ValueError(f"{where} 取值范围为 {lo} 至 {hi}")
+        if kind == "rating" and round(value, DECIMALS[kind]) != value:
+            raise ValueError(f"{where} 最多保留一位小数")
     elif not isinstance(value, str) or (field.required and not value.strip()):
         raise ValueError(f"{where} 需要填写文本")
     elif field.choices and value not in field.choices:
         raise ValueError(f"{where} 不支持 {value}")
-    elif kind == "website":
+    elif kind == "month" and value and not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", value):
+        raise ValueError(f"{where} 应为 YYYY-MM")
+    elif kind == "website" and value:
         url = article_url(value)
         if not url or url.scheme not in ("https", "http") or any(c.isspace() for c in value):
             raise ValueError(f"{where} 需要填写完整的 HTTP(S) 网站地址")
-    elif kind in ("asset", "local_asset", "url") and value:
-        if kind == "local_asset" and not valid_image_url(value, local=True):
+    elif kind in ("asset", "local_asset", "local_cover", "url") and value:
+        if kind in ("local_asset", "local_cover") and not valid_image_url(value, local=True):
             raise ValueError(f"{where} 仅支持公开目录内的资源")
         url = urlsplit(value)
         if url.scheme:
@@ -230,7 +252,7 @@ def check_field(value, field, where, output):
                 raise ValueError(f"{where} 仅支持 HTTP(S) 或站内路径")
         elif kind != "url":
             path = (output / value.lstrip("/")).resolve()
-            if url.netloc or not path.is_relative_to(output.resolve()) or not path.is_file():
+            if url.netloc or not path.is_relative_to(output.resolve()) or (kind != "local_cover" and not path.is_file()):
                 raise ValueError(f"{where} 公开目录中找不到资源 {value}")
 
 
@@ -261,6 +283,13 @@ def validate(config, output):
         raise ValueError("音乐 / 曲目标识不能重复")
     if music["default_track_id"] and music["default_track_id"] not in ids:
         raise ValueError("音乐 / 默认曲目标识不存在")
+    for i, item in enumerate(config["anime"]["items"], 1):
+        if item["total"] and item["watched"] > item["total"]:
+            raise ValueError(f"番剧 第 {i} 项 / 已看集数不能大于总集数")
+        if item["period_end"] and item["period_start"] > item["period_end"]:
+            raise ValueError(f"番剧 第 {i} 项 / 结束年月不能早于开看年月")
+        if any(not genre.replace("#", "").strip() for genre in item["genres"]):
+            raise ValueError(f"番剧 第 {i} 项 / 题材名不能为空")
     for link in config["top_bar"]["links"]:
         if link.get("children") and link.get("url"):
             raise ValueError(f"顶部导航 / {link['label']} 已包含子菜单，请清空该项的链接")

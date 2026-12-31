@@ -13,7 +13,7 @@ from datetime import date, datetime, time
 from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
@@ -97,7 +97,7 @@ def article_image(value, output, relative_dir, *, verify=False):
                         raise ValueError("图片尺寸超限")
                     image.load()
         except UnidentifiedImageError:
-            # SVG 由 Qt 确定显示尺寸。只有可解析且根元素为 svg 的文件才作为动态图片发布。
+            # SVG 由 Qt 确定显示尺寸。校验图片时要求文件可解析且根元素为 svg。
             if verify and (path.suffix.lower() != ".svg" or ElementTree.parse(path).getroot().tag not in
                            ("svg", "{http://www.w3.org/2000/svg}svg")):
                 raise
@@ -116,7 +116,7 @@ def publication_order(item):
     return not item["pinned"], -datetime.fromisoformat(item["published_at"]).timestamp(), item["id"]
 
 
-def moment_image(value, output):
+def checked_image(value, output):
     if not valid_image_url(value) or any(c.isspace() for c in urlsplit(value).netloc):
         return {"url": ""}
     try:
@@ -126,6 +126,23 @@ def moment_image(value, output):
     except (OSError, ValueError, SyntaxError, LookupError, Image.DecompressionBombError):
         pass
     return {"url": ""}
+
+
+def without_anime(links):
+    """关闭番剧时移除站内入口和由此清空的菜单，保留外部同名链接。"""
+    visible = []
+    for link in links:
+        if link.get("children"):
+            link["children"] = without_anime(link["children"])
+            if not link["children"]:
+                continue
+        url = urlsplit(link.get("url", ""))
+        if not url.scheme and not url.netloc:
+            path = unquote(url.path).removeprefix("./").strip("/")
+            if path == "anime" or (path in ("", "index.html") and "anime" in parse_qs(url.query, keep_blank_values=True)):
+                continue
+        visible.append(link)
+    return visible
 
 
 def moment_feed(source, output, options, now, report):
@@ -157,14 +174,14 @@ def moment_feed(source, output, options, now, report):
             if not isinstance(meta.get(key, ""), str):
                 raise ValueError(f"{relative} 的 {key} 应为文字")
 
-        parser = Article(lambda value: moment_image(value, output), source / "snippets",
+        parser = Article(lambda value: checked_image(value, output), source / "snippets",
                          tree_root=source / "code-trees", report=report, path=relative, first_line=first_line)
         blocks = parser.parse(body)["blocks"]
         photos = []
         for number, item in enumerate(images, 1):
             if not isinstance(item, dict) or not isinstance(item.get("alt", ""), str):
                 raise ValueError(f"{relative} 的 images 第 {number} 项应包含图片地址和可选的替代文字")
-            image = moment_image(item.get("src"), output)
+            image = checked_image(item.get("src"), output)
             alt = item.get("alt", "")
             if not image["url"]:
                 report.warn(Source(relative, 1), "MD_IMAGE", f"动态第 {number} 张图片无效，已改用替代文字。")
@@ -173,7 +190,7 @@ def moment_feed(source, output, options, now, report):
             thumbnail = None
             if image["url"].startswith("Images/moments/"):
                 name = Path(urlsplit(image["url"]).path).relative_to("Images/moments").with_suffix("")
-                thumbnail = moment_image(f"Images/moments/thumbnails/{name.as_posix()}-384.webp", output)["url"]
+                thumbnail = checked_image(f"Images/moments/thumbnails/{name.as_posix()}-384.webp", output)["url"]
             photos.append({**image, "alt": alt, "thumbnail": thumbnail or image["url"]})
         items.append({
             "id": path.relative_to(root).with_suffix("").as_posix(), "published_at": published.isoformat(),
@@ -258,6 +275,16 @@ def prepare(source: Path, output: Path, config, now=None):
         item["avatar_url"] = public_image(quote(item["avatar_url"]), output) or ""
         item["tags"] = normalized_tags(item["tags"])
     friends["tags"] = filter_tags(friends["items"])
+    anime = data["anime"]
+    if not anime["enabled"]:
+        anime["items"] = []
+        top_bar["links"] = without_anime(top_bar["links"])
+    for item in anime["items"]:
+        # 观看日期只留在本地配置。封面沿用动态配图校验，缺失或损坏时由卡片绘制占位图。
+        del item["period_start"], item["period_end"]
+        item["cover_url"] = checked_image(quote(item["cover_url"]), output)["url"]
+        item["genres"] = normalized_tags(genre.strip().lstrip("#") for genre in item["genres"])
+    anime["statuses"] = list(dict.fromkeys(item["status"] for item in anime["items"]))
 
     definitions = {}
     for path in sorted((source / "series").glob("*.md")):
@@ -386,6 +413,7 @@ def prepare(source: Path, output: Path, config, now=None):
         "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],
         "display": data["display"], "footer": footer, "top_bar": top_bar, "home_text": home_text,
         "profile": profile, "announcement": announcement, "music": music, "friends": friends, "moments": moments,
+        "anime": anime,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],

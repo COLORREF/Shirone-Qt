@@ -1,0 +1,94 @@
+{
+  "enabled": true,
+  "title": "番剧",
+  "description": "我的追番清单 —— 正在看的、看完的、排队的。",
+  "page_size": 12,
+  "items": [
+    {
+      "title": "Lycoris Recoil",
+      "cover_url": "Images/Anime/lkls.webp?v=03a94c0f117d",
+      "url": "https://www.bilibili.com/bangumi/media/md28338623",
+      "status": "completed",
+      "rating": 9.8,
+      "watched": 12,
+      "total": 12,
+      "description": "Girl's gunfight",
+      "year": "2022",
+      "studio": "A-1 Pictures",
+      "genres": [
+        "Action",
+        "Slice of Life"
+      ]
+    },
+    {
+      "title": "Yowamushi Pedal",
+      "cover_url": "Images/Anime/rynh.webp?v=54a5331e1580",
+      "url": "https://www.bilibili.com/bangumi/media/md2590",
+      "status": "watching",
+      "rating": 9.5,
+      "watched": 8,
+      "total": 12,
+      "description": "Girl's daily life, sweet and healing",
+      "year": "2015",
+      "studio": "Nexus",
+      "genres": [
+        "Daily life",
+        "Healing"
+      ]
+    },
+    {
+      "title": "Asteroid in Love",
+      "cover_url": "Images/Anime/laxxx.webp?v=7bababfce3db",
+      "url": "https://www.bilibili.com/bangumi/media/md28224128",
+      "status": "watching",
+      "rating": 9.2,
+      "watched": 5,
+      "total": 12,
+      "description": "Meeting girls among the stars, pure love and healing",
+      "year": "2020",
+      "studio": "Doga Kobo",
+      "genres": [
+        "Romance",
+        "Healing"
+      ]
+    },
+    {
+      "title": "Is the Order a Rabbit?",
+      "cover_url": "Images/Anime/tz1.webp?v=206ab279cfdf",
+      "url": "https://www.bilibili.com/bangumi/media/md2762",
+      "status": "planned",
+      "rating": 9,
+      "watched": 12,
+      "total": 12,
+      "description": "A group of girls' warm daily life",
+      "year": "2014",
+      "studio": "White Fox",
+      "genres": [
+        "Daily life",
+        "Healing"
+      ]
+    },
+    {
+      "title": "The Secret of the Magic Girl",
+      "cover_url": "Images/Anime/cmmn.webp?v=0e789acdf3c1",
+      "url": "https://www.bilibili.com/bangumi/media/md26625039",
+      "status": "watching",
+      "rating": 9,
+      "watched": 8,
+      "total": 12,
+      "description": "Muli, Muli!",
+      "year": "2024",
+      "studio": "C2C",
+      "genres": [
+        "Daily life",
+        "Healing",
+        "Magic"
+      ]
+    }
+  ],
+  "statuses": [
+    "completed",
+    "watching",
+    "planned"
+  ]
+}
