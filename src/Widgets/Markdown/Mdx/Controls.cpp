@@ -1,5 +1,6 @@
 #include "Controls.h"
 #include "ControlStyle.h"
+#include "../Document.h"
 #include "../Typography.h"
 #include "../../RoundedRect.h"
 #include <QAbstractButton>
@@ -142,7 +143,7 @@ namespace Markdown::Mdx::Controls
                     auto *button =
                         new Action(this, _style, kind, variant, text.isEmpty() ? props["label"].toString() : text);
                     _buttons.append(button);
-                    if (const auto link = props["href"].toString(); !link.isEmpty())
+                    if (const auto link = safeUrl(props["href"].toString()); !link.isEmpty())
                         connect(button, &QAbstractButton::clicked, this, [this, link] { emit linkActivated(link); });
                     return;
                 }
@@ -222,15 +223,21 @@ namespace Markdown::Mdx::Controls
 
 namespace Markdown::Mdx
 {
-    Atom *createControl(const QString &kind, const QJsonObject &props, const QString &text, QWidget *parent)
+    Atom *createControl(const QString &kind, const QJsonObject &node, QWidget *parent)
     {
         using namespace Controls;
         if (kind == "Button")
-            return new Actions(Kind::Button, props, text, parent);
-        if (kind == "Chips")
-            return new Actions(Kind::Chip, props, text, parent);
-        if (kind == "SegmentedButton")
-            return new Actions(Kind::Segment, props, text, parent);
-        return createInput(kind, props, parent);
+            return new Actions(Kind::Button, node["props"].toObject(), node["text"].toString(), parent);
+        if (kind == "Chips" || kind == "SegmentedButton")
+        {
+            const bool chips = kind == "Chips";
+            const auto props = node["props"].toObject();
+            // 每一项都会创建独立按钮，多选时还要逐项查找初始值。
+            if (props[chips ? "items" : "options"].toArray().size() > 256 ||
+                props[chips ? "values" : "checkedValues"].toArray().size() > 256)
+                return nullptr;
+            return new Actions(chips ? Kind::Chip : Kind::Segment, props, {}, parent);
+        }
+        return createInput(kind, node, parent);
     }
 } // namespace Markdown::Mdx

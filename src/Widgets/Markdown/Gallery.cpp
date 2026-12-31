@@ -1,4 +1,5 @@
 #include "Gallery.h"
+#include "Document.h"
 #include "MediaControls.h"
 #include <QBuffer>
 #include <QJsonObject>
@@ -14,6 +15,12 @@ namespace Markdown
 
     namespace
     {
+        int imageExtent(qreal pixels)
+        {
+            // 先限制按比例换算后的像素数，再转成控件使用的整数坐标。
+            return qRound(qBound(1., pixels, 32768.));
+        }
+
         QRect fitted(const QImage &image, const QRect &target, bool contain)
         {
             QRect frame(
@@ -60,24 +67,30 @@ namespace Markdown
 
     Gallery::Gallery(const QJsonObject &block, QWidget *parent) :
         QWidget(parent),
-        _columns(block["columns"].toInt()),
-        _percent(block["percent"].toInt()),
+        _columns(block["type"] == "grid" ? qMax(1, block["columns"].toInt()) : 0),
+        _percent(qBound(0, block["percent"].toInt(), 100)),
         _display(block["display_width"].toInt(), block["display_height"].toInt()),
-        _aspect(block["aspect"].toDouble(ImageRatio)),
+        _aspect(qBound(.01, block["aspect"].toDouble(ImageRatio), 100.)),
         _contain(block["fit"] == "contain")
     {
         setMouseTracking(true);
         const auto images = _columns ? block["images"].toArray() : QJsonArray{block};
         for (const auto &value: images)
         {
-            const auto image = value.toObject();
+            auto image = value.toObject();
+            if (image.contains("type") && image.value("type") != "image")
+                image = {{"alt", fallbackText(image)}};
             Tile tile;
-            tile.lightUrl = image["url"].toString();
-            tile.darkUrl = image["darkUrl"].toString(tile.lightUrl);
+            tile.lightUrl = safeUrl(image.value("url").toString(), Resource::Image);
+            tile.darkUrl = safeUrl(image.value("darkUrl").toString(), Resource::Image);
+            if (tile.darkUrl.isEmpty())
+                tile.darkUrl = tile.lightUrl;
             tile.url = tile.lightUrl;
-            tile.alt = image["alt"].toString();
+            tile.alt = image.value("alt").toString();
+            if (tile.lightUrl.isEmpty() && tile.alt.isEmpty())
+                tile.alt = fallbackText(image);
             tile.title = image["title"].toString();
-            tile.href = image["href"].toString();
+            tile.href = safeUrl(image.value("href").toString());
             tile.tooltip = image["tooltip"].toString(tile.href.isEmpty() ? tile.alt : tile.href);
             if (_columns && tile.title.isEmpty())
                 tile.title = tile.alt;
@@ -92,13 +105,13 @@ namespace Markdown
     {
         const auto size = _tiles.first().size;
         const qreal ratio = size.isEmpty() ? _aspect : qreal(size.width()) / size.height();
-        const int w = _percent            ? qRound(available * _percent / 100.)
-                      : _display.width()  ? _display.width()
-                      : _display.height() ? qRound(_display.height() * ratio)
-                      : size.isEmpty()    ? available
-                                          : size.width();
-        const int h = _display.height() ? _display.height() : qRound(w / ratio);
-        const auto natural = QSize(qMax(1, w), qMax(1, h));
+        const qreal width = _percent            ? qreal(available) * _percent / 100.
+                            : _display.width()  ? _display.width()
+                            : _display.height() ? _display.height() * ratio
+                            : size.isEmpty()    ? available
+                                                : size.width();
+        const int w = imageExtent(width);
+        const auto natural = QSize(w, imageExtent(_display.height() ? _display.height() : w / ratio));
         return natural.width() <= available
                    ? natural
                    : QSize(available, qMax(1, qRound(qreal(available) * natural.height() / natural.width())));
@@ -131,7 +144,7 @@ namespace Markdown
                 int left = qRound(col * stride);
                 int w = qMax(1, qRound((col + 1) * stride) - left - Medium);
                 if (_columns)
-                    tile.frame = {left, top, w, qMax(1, qRound(w / _aspect))};
+                    tile.frame = {left, top, w, imageExtent(w / _aspect)};
                 else
                 {
                     const auto size = inlineExtent.isEmpty() ? inlineSize(width) : inlineExtent;
@@ -169,7 +182,7 @@ namespace Markdown
     void Gallery::request(int index)
     {
         auto &tile = _tiles[index];
-        if (tile.requested)
+        if (tile.requested || tile.url.isEmpty())
             return;
         tile.requested = true;
         // 仅在进入视口时索取原图，避免大图集一次解码占满 WASM 内存。

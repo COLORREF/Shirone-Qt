@@ -1,4 +1,5 @@
 #include "ArticleToc.h"
+#include "Widgets/Markdown/Document.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardButton.h"
@@ -243,7 +244,7 @@ void ArticleToc::setBlocks(const QJsonArray &blocks)
             continue;
         QString title;
         for (const QJsonValue span: heading["spans"].toArray())
-            title += span["text"].toString();
+            title += Markdown::displaySpan(span.toObject()).value("text").toString();
         const QString id = heading["id"].toString();
         auto *button = new TocButton(title, level, level == base ? ++number : 0, list);
         connect(button, &QAbstractButton::clicked, this, [this, id] { emit anchorRequested(id); });

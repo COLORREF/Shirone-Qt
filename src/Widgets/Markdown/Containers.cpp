@@ -24,7 +24,7 @@ namespace Markdown
             const QJsonArray spans{QJsonObject{{"text", title}, {"bold", true}}};
             y = paragraph(Node{QJsonObject{{"spans", spans}}}, x, y, width) + Gap;
         }
-        int number = node.data["start"].toInt(1);
+        qint64 number = node.data["start"].toInt(1);
         for (auto &item: node.children)
         {
             const int top = qRound(y);
@@ -269,7 +269,10 @@ namespace Markdown
         const auto id = node.data.value("id").toString();
         if (!node.widget)
         {
-            auto *bar = new OptionBar(node.data["items"].toArray(), style, view);
+            QJsonArray items;
+            for (const auto &item: std::as_const(node.children))
+                items.append(item.data);
+            auto *bar = new OptionBar(items, style, view);
             QObject::connect(bar, &OptionBar::chosen, view, [this, &node, id](int index) {
                 node.selected = index;
                 if (!id.isEmpty())

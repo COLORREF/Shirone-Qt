@@ -47,6 +47,7 @@ namespace Markdown
         };
 
         QList<Node> parse(const QJsonArray &blocks);
+        void prepareSpans(Node &node);
         void reflow();
         bool reveal(Node &node, const QString &id);
         void connectGallery(Gallery *gallery);

@@ -1,4 +1,5 @@
 #include "Table.h"
+#include "Document.h"
 #include "Typography.h"
 #include <QPainter>
 
@@ -15,7 +16,7 @@ namespace Markdown
         QJsonObject layout;
         auto append = [&] {
             const bool pre = layout["pre"].toBool();
-            const int depth = layout["listDepth"].toInt();
+            const int depth = qBound(0, layout["listDepth"].toInt(), 8);
             const auto number = layout.contains("number") ? QString::number(layout["number"].toInt()) + "." : QString();
             int indent = depth * step;
             if (!number.isEmpty())
@@ -40,7 +41,7 @@ namespace Markdown
         };
         for (const auto span: spans)
         {
-            const auto data = span.toObject();
+            const auto data = displaySpan(span.toObject());
             if (data["blockBreak"].toBool())
             {
                 append();
@@ -50,7 +51,7 @@ namespace Markdown
             }
             if (data.contains("listDepth") || data.contains("pre"))
                 layout = data;
-            line.append(span);
+            line.append(data);
         }
         append();
     }

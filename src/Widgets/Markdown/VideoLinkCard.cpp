@@ -1,4 +1,5 @@
 #include "VideoLinkCard.h"
+#include "Document.h"
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QPainter>
@@ -13,7 +14,7 @@ namespace Markdown
         QAbstractButton(parent),
         _style(style),
         _host(QUrl(data["href"].toString()).host()),
-        _logoUrl(data["logo_url"].toString())
+        _logoUrl(safeUrl(data["logo_url"].toString(), Resource::Image))
     {
         setText(data["title"].toString());
         setToolTip(data["href"].toString());

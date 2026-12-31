@@ -53,5 +53,5 @@ namespace Markdown::Mdx::Controls
         }
     };
 
-    Atom *createInput(const QString &kind, const QJsonObject &props, QWidget *parent);
+    Atom *createInput(const QString &kind, const QJsonObject &node, QWidget *parent);
 } // namespace Markdown::Mdx::Controls

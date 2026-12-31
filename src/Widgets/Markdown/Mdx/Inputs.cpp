@@ -159,8 +159,10 @@ namespace Markdown::Mdx::Controls
                 QSlider(Qt::Horizontal, parent)
             {
                 setCursor(Qt::PointingHandCursor);
-                setRange(props["min"].toInt(), props["max"].toInt(100));
-                setSingleStep(qMax(1, props["step"].toInt(1)));
+                // 留出区间相减、翻页和拖动时按步长取整的整数空间。
+                constexpr int limit = 1'000'000;
+                setRange(qBound(-limit, props["min"].toInt(), limit), qBound(-limit, props["max"].toInt(100), limit));
+                setSingleStep(qBound(1, props["step"].toInt(1), limit));
                 setPageStep(10 * singleStep());
                 setValue(props["value"].toInt(50));
             }
@@ -201,7 +203,7 @@ namespace Markdown::Mdx::Controls
                 const auto tick = width() - rem / 2;
                 if (qAbs(tick - x) > gap + rem / 8)
                     p.drawEllipse(QPointF(tick, h / 2), rem / 8, rem / 8);
-                const QRectF thumb(qBound(0., x - half, width() - 2 * half), 0, half * 2, h);
+                const QRectF thumb(qBound(0., x - half, qMax(0., width() - 2 * half)), 0, half * 2, h);
                 if (focus)
                 {
                     p.setBrush(Qt::NoBrush);
@@ -215,7 +217,7 @@ namespace Markdown::Mdx::Controls
 
             void seek(qreal x)
             {
-                const auto steps = x / width() * (maximum() - minimum()) / singleStep();
+                const auto steps = qBound(0., x / qMax(1, width()), 1.) * (maximum() - minimum()) / singleStep();
                 setValue(minimum() + qRound(steps) * singleStep());
             }
 
@@ -351,18 +353,18 @@ namespace Markdown::Mdx::Controls
         };
     } // namespace
 
-    Atom *createInput(const QString &kind, const QJsonObject &props, QWidget *parent)
+    Atom *createInput(const QString &kind, const QJsonObject &node, QWidget *parent)
     {
         if (kind == "Checkbox" || kind == "Switch")
         {
-            auto options = props;
+            auto options = node["props"].toObject();
             options["kind"] = kind;
             return new Input<Toggle>(options, parent);
         }
         if (kind == "Slider")
-            return new Input<Slider>(props, parent);
+            return new Input<Slider>(node["props"].toObject(), parent);
         if (kind == "TextField")
-            return new Input<Field>(props, parent);
+            return new Input<Field>(node["props"].toObject(), parent);
         return nullptr;
     }
 } // namespace Markdown::Mdx::Controls

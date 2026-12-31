@@ -1,4 +1,5 @@
 #include "OptionBar.h"
+#include "Document.h"
 #include "InlineText.h"
 #include <optional>
 #include <QAbstractButton>
@@ -41,7 +42,7 @@ namespace Markdown
         Tab(const QJsonObject &item, const Style &style, QWidget *parent) :
             QAbstractButton(parent),
             _style(style),
-            _spans(item["spans"].toArray())
+            _spans(displaySpans(item["spans"].toArray()))
         {
             const auto title = item["title"].toString();
             if (_spans.isEmpty())

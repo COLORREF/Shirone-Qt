@@ -3,6 +3,8 @@
 #include "Gallery.h"
 #include <algorithm>
 #include "Typography.h"
+#include <QBuffer>
+#include <QImageReader>
 #include <QJsonObject>
 #include <QPainter>
 
@@ -34,13 +36,23 @@ namespace Markdown
 
     QImage formulaImage(const QJsonObject &span, QColor color)
     {
-        const auto mask = QImage::fromData(QByteArray::fromBase64(span["mask"].toString().toLatin1()), "PNG");
+        // 解码前限制像素数，读取失败时行内和独立公式都保留原文。
+        auto read = [&](const QString &key) {
+            QBuffer buffer;
+            buffer.setData(QByteArray::fromBase64(span[key].toString().toLatin1()));
+            buffer.open(QIODevice::ReadOnly);
+            QImageReader reader(&buffer, "PNG");
+            const auto size = reader.size();
+            if (size.isEmpty() || qint64(size.width()) * size.height() > 4 * 1024 * 1024)
+                return QImage();
+            return reader.read();
+        };
+        const auto mask = read("mask");
         if (mask.isNull())
             return {};
         if (span.contains("whiteInk"))
         {
-            const auto white = QImage::fromData(QByteArray::fromBase64(span["whiteInk"].toString().toLatin1()), "PNG")
-                                   .convertToFormat(QImage::Format_ARGB32);
+            const auto white = read("whiteInk").convertToFormat(QImage::Format_ARGB32);
             // 黑、白前景间按主题色分通道插值，保留 KaTeX 指定的颜色、透明边缘和底色。
             auto result = mask.convertToFormat(QImage::Format_ARGB32);
             if (white.size() != result.size())

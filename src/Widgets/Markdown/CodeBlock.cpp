@@ -1,5 +1,6 @@
 #include "CodeBlock.h"
 #include "CodeStyle.h"
+#include "Document.h"
 #include <QAbstractButton>
 #include <QClipboard>
 #include <QGuiApplication>
@@ -175,7 +176,7 @@ namespace Markdown
 
         QString title, language, source;
         bool terminal, numbers, wrap, preserveIndent;
-        int start;
+        qint64 start;
         std::deque<Line> lines;
         QHash<int, int> sectionTops;
         QFont font;
@@ -183,13 +184,18 @@ namespace Markdown
         int header = 0, step = 0, padding = 0, textLeft = 0, numberPadding = 0;
     };
 
-    CodeBlock::CodeBlock(const QJsonObject &block, QWidget *parent, bool embedded) :
+    CodeBlock::CodeBlock(QJsonObject block, QWidget *parent, bool embedded) :
         QWidget(parent),
         _embedded(embedded),
         _copy(new CodeButton(Icon::Copy, _style, this)),
-        _scroll(new QScrollBar(Qt::Horizontal, this)),
-        _layout(std::make_unique<Layout>(block))
+        _scroll(new QScrollBar(Qt::Horizontal, this))
     {
+        // 图表和代码树也可提供独立的代码节点。未知格式只展示公开替代文字。
+        if (block.value("type") != "code")
+            block = {{"lines", QJsonArray{textBlock(fallbackText(block))}}, {"numbers", false}};
+        _layout = std::make_unique<Layout>(block);
+        if (_embedded)
+            setAccessibleName(block.value("title").toString());
         setCursor(Qt::IBeamCursor);
         setFocusPolicy(Qt::ClickFocus);
         _copy->setAccessibleName(tr("复制代码"));
@@ -210,8 +216,13 @@ namespace Markdown
         }
         for (const QJsonValue range: block["collapse"].toArray())
         {
-            const int first = range[0].toInt() - 1;
+            const int begin = range[0].toInt();
             const int end = range[1].toInt();
+            if (begin < 1 || end < begin || end > int(_layout->lines.size()))
+                continue;
+            const int first = begin - 1;
+            if (_sections.contains(first))
+                continue;
             auto *section = new CodeButton(Icon::Expand, _style, this);
             section->setText(tr("%1 行代码").arg(end - first));
             _sections.insert(first, {end, section});

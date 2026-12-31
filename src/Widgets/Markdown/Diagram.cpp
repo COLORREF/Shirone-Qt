@@ -1,5 +1,6 @@
 #include "Diagram.h"
 #include "CodeBlock.h"
+#include "Document.h"
 #include "DiagramTheme.h"
 #include "MediaControls.h"
 #include <QApplication>
@@ -298,7 +299,7 @@ namespace Markdown
 
     Diagram::Diagram(const QJsonObject &block, const QString &heading, QWidget *parent) :
         QWidget(parent),
-        _url(block["url"].toString()),
+        _url(safeUrl(block["url"].toString(), Resource::Diagram)),
         _fallback(block["fallback"].toObject()),
         _data(std::make_shared<DiagramData>())
     {
@@ -310,6 +311,8 @@ namespace Markdown
         _more = new Toolbar(this, _data->style, nullptr, [this] { expand(true); });
         _toolbar = new Toolbar(this, _data->style, _canvas, [this] { openDialog(); });
         _toolbar->hide();
+        if (_url.isEmpty() || _data->size.isEmpty() || _data->size.width() > 32768 || _data->size.height() > 32768)
+            setDiagram(_url, {});
     }
 
     int Diagram::arrange(int width, const Style &style)
@@ -341,7 +344,7 @@ namespace Markdown
         _data->svg = svg;
         _data->dirty = _data->loaded = true;
         _data->prepare();
-        if (!_data->renderer.isValid() && !_fallback.isEmpty())
+        if (!_data->renderer.isValid())
         {
             if (_dialog)
                 _dialog->close();

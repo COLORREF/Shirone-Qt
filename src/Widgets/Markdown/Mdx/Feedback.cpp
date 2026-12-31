@@ -117,7 +117,7 @@ namespace Markdown::Mdx
         private:
             QSize extent(int available) const override
             {
-                const int size = qMin(available, _props["size"].toInt(ContainerSize));
+                const int size = qMin(available, qBound(1, _props["size"].toInt(ContainerSize), 1024));
                 return {size, size};
             }
 
@@ -179,7 +179,7 @@ namespace Markdown::Mdx
                 if (_progress >= 0)
                 {
                     const double end = width() * _progress;
-                    const double gap = _props["gapSize"].toDouble(Bar);
+                    const double gap = qBound(0., _props["gapSize"].toDouble(Bar), double(width()));
                     segment(end + gap, width(), _style.highest);
                     segment(0, end, _style.primary);
                     if (_progress > 0 && _progress < 1 && _props["showStop"].toBool(true))
@@ -207,14 +207,15 @@ namespace Markdown::Mdx
         private:
             int length(const QString &name, int base, int fallback) const
             {
-                auto value = _props[name].toString();
+                const auto value = _props[name].toString();
+                double pixels = _props[name].toInt(fallback);
                 if (value.endsWith("rem"))
-                    return qRound(value.chopped(3).toDouble() * _style.rem);
-                if (value.endsWith('%'))
-                    return qRound(value.chopped(1).toDouble() * base / 100.);
-                if (value.endsWith("px"))
-                    return qRound(value.chopped(2).toDouble());
-                return _props[name].toInt(fallback);
+                    pixels = value.chopped(3).toDouble() * _style.rem;
+                else if (value.endsWith('%'))
+                    pixels = value.chopped(1).toDouble() * base / 100.;
+                else if (value.endsWith("px"))
+                    pixels = value.chopped(2).toDouble();
+                return std::isfinite(pixels) ? qRound(qBound(0., pixels, 32768.)) : fallback;
             }
 
             QSize extent(int available) const override
@@ -253,14 +254,14 @@ namespace Markdown::Mdx
         };
     } // namespace
 
-    Atom *createFeedback(const QString &kind, const QJsonObject &props, QWidget *parent)
+    Atom *createFeedback(const QString &kind, const QJsonObject &node, QWidget *parent)
     {
         if (kind == "LoadingIndicator")
-            return new Loading(props, parent);
+            return new Loading(node["props"].toObject(), parent);
         if (kind == "ProgressIndicator")
-            return new LinearProgress(props, parent);
+            return new LinearProgress(node["props"].toObject(), parent);
         if (kind == "Skeleton")
-            return new Skeleton(props, parent);
+            return new Skeleton(node["props"].toObject(), parent);
         return nullptr;
     }
 } // namespace Markdown::Mdx

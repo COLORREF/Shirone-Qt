@@ -122,7 +122,7 @@ namespace Markdown
                 scale = _style.rem;
             else if (_unit == "vh" || _unit == "%")
                 scale = window()->height() / 100.;
-            return qRound(_height * scale);
+            return qRound(qBound(0., _height * scale, 32768.));
         }
 
         void resizeCode()
@@ -134,10 +134,9 @@ namespace Markdown
         void select(int index)
         {
             // 目录导入可能包含很多文件。只为选中的文件创建文本布局和代码控件。
-            const auto file = _files.at(index).toObject();
+            const auto file = _files.at(index >= 0 && index < _files.size() ? index : 0).toObject();
             _code = new CodeBlock(file, nullptr, true);
             _code->setStyle(_style);
-            _code->setAccessibleName(file["title"].toString());
             connect(_code, &CodeBlock::heightChanged, this, &TreePanel::resizeCode);
             _area->setWidget(_code);
             _code->setAutoFillBackground(false);

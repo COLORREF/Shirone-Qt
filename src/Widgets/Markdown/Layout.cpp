@@ -1,4 +1,5 @@
 #include "Layout.h"
+#include "Document.h"
 #include "InlineButton.h"
 #include "MediaControls.h"
 #include "NotePopup.h"
@@ -13,13 +14,92 @@
 #include "VideoCard.h"
 #include "VideoLinkCard.h"
 #include <QPainter>
+#include <QRegularExpression>
 #include <QLabel>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <algorithm>
 
 namespace Markdown
 {
     using namespace Metrics;
+
+    // 平台地址会交给播放器或系统浏览器。只在创建可点击控件前检查实际目标。
+    static bool canPlay(const QJsonObject &data)
+    {
+        const auto provider = data.value("provider").toString();
+        const auto src = data.value("src").toString();
+        const auto href = data.value("href").toString();
+        if (safeUrl(src, Resource::Media).isEmpty() || safeUrl(href, Resource::Media).isEmpty())
+            return false;
+        if (provider == "artplayer")
+            return src == href;
+        if (provider == "youtube")
+            return src.startsWith("https://www.youtube-nocookie.com/embed/") &&
+                   href.startsWith("https://www.youtube.com/watch?");
+        if (provider == "bilibili")
+            return src.startsWith("https://player.bilibili.com/player.html?") &&
+                   href.startsWith("https://www.bilibili.com/video/");
+        return provider == "acfun" && src.startsWith("https://www.acfun.cn/player/") &&
+               href.startsWith("https://www.acfun.cn/v/");
+    }
+
+    static bool safeRepositoryPath(const QString &repo)
+    {
+        // repo 会直接拼进 GitHub API 路径，只允许两个普通路径段。
+        static const QRegularExpression path(R"(^(?!\.{1,2}/)[\w.-]+/(?!\.{1,2}$)[\w.-]+\z)");
+        return repo.size() <= 4096 && path.match(repo).hasMatch();
+    }
+
+    static bool fitsTable(const QJsonArray &rows)
+    {
+        const auto width = rows.at(0).toArray().size();
+        return width > 0 && width <= 128 && rows.size() <= 2048 && width * rows.size() <= 16384 &&
+               std::all_of(rows.begin(), rows.end(), [width](const QJsonValue &row) {
+                   return row.toArray().size() == width;
+               });
+    }
+
+    void View::Layout::prepareSpans(Node &node)
+    {
+        const auto original = node.data.value("spans").toArray();
+        const auto spans = displaySpans(original);
+        if (spans != original)
+            node.data.insert("spans", spans);
+        node.items.create(spans, style, view);
+        for (int i = 0; i < spans.size(); ++i)
+        {
+            const auto span = spans.at(i).toObject();
+            if (auto *image = node.items.images.value(i))
+                connectGallery(image);
+            auto *control = node.items.controls.value(i);
+            if (const auto note = span["note"].toObject(); !note.isEmpty())
+            {
+                auto *button = new NoteButton(view, style, note["label"].toString());
+                button->hide();
+                QObject::connect(button, &QAbstractButton::clicked, view, [this, button, note] {
+                    auto *popup = NotePopup::open(button, button->rect(), note, style);
+                    QObject::connect(popup, &NotePopup::linkActivated, view, &View::linkActivated);
+                });
+                if (control)
+                    control->addContent(button);
+                node.buttons.append(button);
+                continue;
+            }
+            if (!span["audio"].toBool())
+                continue;
+            const auto url = span["href"].toString();
+            auto *button = new MediaButton(view, style, Icon::Volume, View::tr("播放语音"));
+            button->setAccessibleDescription(span["text"].toString());
+            button->hide();
+            QObject::connect(button, &QAbstractButton::clicked, view,
+                             [this, url] { emit view->audioRequested(url); });
+            speakers.insert(url, button);
+            if (control)
+                control->addContent(button);
+            node.buttons.append(button);
+        }
+    }
 
     QList<View::Layout::Node> View::Layout::parse(const QJsonArray &blocks)
     {
@@ -27,44 +107,17 @@ namespace Markdown
         QString heading;
         for (const auto &value: blocks)
         {
-            Node node;
+            auto &node = nodes.emplaceBack();
             node.data = value.toObject();
-            const auto type = node.data["type"].toString();
-            const auto spans = node.data["spans"].toArray();
-            node.items.create(spans, style, view);
-            for (int i = 0; i < spans.size(); ++i)
+            const auto type = node.data.value("type").toString();
+            if (type == "paragraph" || type == "heading" || type == "admonition")
+                prepareSpans(node);
+            if (type == "quote" || type == "admonition" || type == "field" || type == "field-group")
             {
-                const auto span = spans.at(i).toObject();
-                if (auto *image = node.items.images.value(i))
-                    connectGallery(image);
-                auto *control = node.items.controls.value(i);
-                if (const auto note = span["note"].toObject(); !note.isEmpty())
-                {
-                    auto *button = new NoteButton(view, style, note["label"].toString());
-                    button->hide();
-                    QObject::connect(button, &QAbstractButton::clicked, view, [this, button, note] {
-                        auto *popup = NotePopup::open(button, button->rect(), note, style);
-                        QObject::connect(popup, &NotePopup::linkActivated, view, &View::linkActivated);
-                    });
-                    if (control)
-                        control->addContent(button);
-                    node.buttons.append(button);
-                    continue;
-                }
-                if (!span["audio"].toBool())
-                    continue;
-                const auto url = span["href"].toString();
-                auto *button = new MediaButton(view, style, Icon::Volume, View::tr("播放语音"));
-                button->setAccessibleDescription(span["text"].toString());
-                button->hide();
-                QObject::connect(button, &QAbstractButton::clicked, view,
-                                 [this, url] { emit view->audioRequested(url); });
-                speakers.insert(url, button);
-                if (control)
-                    control->addContent(button);
-                node.buttons.append(button);
+                node.children = parse(node.data.value("blocks").toArray());
+                node.selected = node.data.value("open").toBool();
             }
-            if (type == "heading")
+            else if (type == "heading")
             {
                 heading.clear();
                 for (const auto &span: node.data["spans"].toArray())
@@ -89,6 +142,13 @@ namespace Markdown
                 QObject::connect(diagram, &Diagram::heightChanged, view, [this] { reflow(); });
                 node.widget = diagram;
             }
+            else if (type == "code")
+            {
+                auto *code = new CodeBlock(node.data, view);
+                code->setStyle(style);
+                QObject::connect(code, &CodeBlock::heightChanged, view, [this] { reflow(); });
+                node.widget = code;
+            }
             else if (type == "mdx")
             {
                 auto *block = Mdx::createBlock(node.data["root"].toObject(), view);
@@ -102,12 +162,10 @@ namespace Markdown
                 QObject::connect(tree, &TreeBlock::heightChanged, view, [this] { reflow(); });
                 node.widget = tree;
             }
-            else if (type == "code")
+            else if (type == "equation" && !node.data.value("mask").toString().startsWith("iVBORw0KGgo"))
             {
-                auto *code = new CodeBlock(node.data, view);
-                code->setStyle(style);
-                QObject::connect(code, &CodeBlock::heightChanged, view, [this] { reflow(); });
-                node.widget = code;
+                const auto source = node.data.value("text").toString();
+                node.data = textBlock(source.isEmpty() ? fallbackText(node.data) : source);
             }
             else if (type == "equation")
             {
@@ -122,6 +180,8 @@ namespace Markdown
                 label->setAccessibleName(node.data["text"].toString());
                 node.widget = area;
             }
+            else if (type == "video" && !canPlay(node.data))
+                node.data = textBlock(fallbackText(node.data));
             else if (type == "video" && node.data["provider"] != "artplayer" && !embedPlatformVideos)
             {
                 auto *link = new VideoLinkCard(node.data, style, view);
@@ -142,7 +202,7 @@ namespace Markdown
                 });
                 node.widget = card;
             }
-            else if (type == "github")
+            else if (type == "github" && safeRepositoryPath(node.data.value("repo").toString()))
             {
                 auto *card = new RepositoryCard(node.data["repo"].toString(), style, view);
                 QObject::connect(card, &RepositoryCard::requested, view, &View::repositoryRequested);
@@ -150,13 +210,18 @@ namespace Markdown
                                  [this, card] { emit view->linkActivated("https://github.com/" + card->repo()); });
                 node.widget = card;
             }
-            else if (type == "table")
+            else if (type == "table" && fitsTable(node.data.value("rows").toArray()))
             {
                 auto *table = new Table(node.data, view);
                 QObject::connect(table, &Table::linkActivated, view, &View::linkActivated);
                 QObject::connect(table, &Table::imageRequested, view, &View::imageRequested);
                 QObject::connect(table, &Table::heightChanged, view, [this] { reflow(); });
                 node.widget = table;
+            }
+            else if (type == "image" && safeUrl(node.data.value("url").toString(), Resource::Image).isEmpty())
+            {
+                const auto alt = node.data.value("alt").toString();
+                node.data = textBlock(alt.isEmpty() ? fallbackText(node.data) : alt);
             }
             else if (type == "image" || type == "grid")
             {
@@ -166,23 +231,35 @@ namespace Markdown
             }
             else if (type == "list" || type == "tabs" || type == "collapse")
             {
-                node.children = parse(node.data["items"].toArray());
-                if (type == "tabs")
-                    for (int i = 0; i < node.children.size(); ++i)
-                        if (node.children[i].data["open"].toBool())
-                        {
-                            node.selected = i;
-                            break;
-                        }
+                // 结构项只提供标题与正文，不能按独立块分派控件。
+                bool selected = false;
+                for (const QJsonValue entry: node.data.value("items").toArray())
+                {
+                    auto &item = node.children.emplaceBack();
+                    item.data = entry.toObject();
+                    if (item.data.contains("type") && !(type == "collapse" && entry["type"] == "admonition"))
+                    {
+                        const auto text = fallbackText(item.data);
+                        item.data = {{"title", text}};
+                        if (type == "list")
+                            item.children = parse({textBlock(text)});
+                        continue;
+                    }
+                    item.children = parse(entry["blocks"].toArray());
+                    item.selected = entry["open"].toBool();
+                    if (type == "collapse")
+                        prepareSpans(item);
+                    if (type == "tabs" && item.selected && !selected)
+                    {
+                        node.selected = node.children.size() - 1;
+                        selected = true;
+                    }
+                }
             }
-            else
-            {
-                node.children = parse(node.data["blocks"].toArray());
-                node.selected = node.data["open"].toBool();
-            }
+            else if (type != "paragraph" && type != "anchor" && type != "rule")
+                node.data = textBlock(fallbackText(node.data));
             if (node.widget)
                 node.widget->hide();
-            nodes.append(std::move(node));
         }
         return nodes;
     }
@@ -264,7 +341,7 @@ namespace Markdown
         const auto id = data["id"].toString();
         if (!id.isEmpty())
             anchors.insert(id, y);
-        const int level = qBound(0, data["level"].toInt(), 6);
+        const int level = data["type"] == "heading" ? qBound(0, data["level"].toInt(), 6) : 0;
         auto *anchor = level ? static_cast<MediaButton *>(node.widget) : nullptr;
         InlineText text(data["spans"].toArray(), style, level, false, false, anchor, &node.items);
         text.layout(width);

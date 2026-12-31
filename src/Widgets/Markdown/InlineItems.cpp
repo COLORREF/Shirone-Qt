@@ -1,5 +1,6 @@
 #include "InlineText.h"
 #include "InlineButton.h"
+#include "Document.h"
 #include "NotePopup.h"
 #include "Gallery.h"
 
@@ -45,8 +46,7 @@ namespace Markdown
                 button->setToolTip(definition);
                 button->hide();
                 QObject::connect(button, &QAbstractButton::clicked, button, [button, name, definition, &style] {
-                    const QJsonArray spans{QJsonObject{{"text", definition}}};
-                    const QJsonArray blocks{QJsonObject{{"type", "paragraph"}, {"spans", spans}}};
+                    const QJsonArray blocks{textBlock(definition)};
                     NotePopup::open(button, button->rect(), {{"label", name}, {"blocks", blocks}, {"abbr", true}},
                                     style);
                 });

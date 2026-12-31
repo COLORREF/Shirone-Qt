@@ -2,6 +2,7 @@
 #include "BoxStyle.h"
 #include "Controls.h"
 #include "Feedback.h"
+#include "../Document.h"
 #include "../Typography.h"
 #include <QEvent>
 #include <QGraphicsDropShadowEffect>
@@ -13,18 +14,18 @@ namespace Markdown::Mdx
 {
     namespace
     {
-        Atom *makeChild(const QJsonObject &node, const TypeStyle &type, QWidget *parent);
+        struct Item
+        {
+            Atom *widget;
+            bool stretch;
+            QSizeF size;
+        };
+
+        Item makeChild(const QJsonObject &node, const TypeStyle &type, QWidget *parent);
 
         // 每个盒子只负责直接子项。网格按行等高，纵向按内容收缩，横向保留控件的自然宽度。
         class Box final : public Atom
         {
-            struct Item
-            {
-                Atom *widget;
-                bool stretch;
-                QSizeF size;
-            };
-
         public:
             Box(const QJsonObject &node, const TypeStyle &type, QWidget *parent) :
                 Atom(parent),
@@ -46,13 +47,11 @@ namespace Markdown::Mdx
                 }
                 for (const auto &value: node["children"].toArray())
                 {
-                    const auto child = value.toObject();
-                    auto *widget = makeChild(child, _box.type, this);
-                    connect(widget, &Atom::heightChanged, this, &Atom::heightChanged);
-                    connect(widget, &Atom::linkActivated, this, &Atom::linkActivated);
-                    const bool stretch = (_box.between && _children.isEmpty()) ||
-                                         child["class"].toString().split(' ').contains("flex-1");
-                    _children.append({widget, stretch, {}});
+                    auto child = makeChild(value.toObject(), _box.type, this);
+                    connect(child.widget, &Atom::heightChanged, this, &Atom::heightChanged);
+                    connect(child.widget, &Atom::linkActivated, this, &Atom::linkActivated);
+                    child.stretch |= _box.between && _children.isEmpty();
+                    _children.append(child);
                 }
             }
 
@@ -271,20 +270,23 @@ namespace Markdown::Mdx
             qreal _gap = 0, _inset = 0, _textHeight = 0;
         };
 
-        Atom *makeChild(const QJsonObject &node, const TypeStyle &type, QWidget *parent)
+        Item makeChild(const QJsonObject &node, const TypeStyle &type, QWidget *parent)
         {
             const auto kind = node["kind"].toString();
-            const auto props = node["props"].toObject();
-            if (auto *widget = createControl(kind, props, node["text"].toString(), parent))
-                return widget;
-            if (auto *widget = createFeedback(kind, props, parent))
-                return widget;
-            return new Box(node, type, parent);
+            Atom *widget = createControl(kind, node, parent);
+            if (!widget)
+                widget = createFeedback(kind, node, parent);
+            if (!widget && (kind == "div" || kind == "span" || kind == "p" || kind == "Card" ||
+                            kind == "AccentBar" || kind == "Badge" || kind == "Divider"))
+                widget = new Box(node, type, parent);
+            if (!widget)
+                return {new Box({{"kind", "span"}, {"text", fallbackText(node)}}, type, parent), false, {}};
+            return {widget, node["class"].toString().split(' ').contains("flex-1"), {}};
         }
     } // namespace
 
     Atom *createBlock(const QJsonObject &root, QWidget *parent)
     {
-        return makeChild(root, {}, parent);
+        return makeChild(root, {}, parent).widget;
     }
 } // namespace Markdown::Mdx

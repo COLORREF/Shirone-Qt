@@ -4,7 +4,7 @@
 
 namespace Markdown
 {
-    // 入口处理协议兼容与局部降级。目录和视图共享同一份已解码的正文。
+    // 加载时只处理协议版本、封面与资源预算。目录和视图共享发布的正文块。
     class Document final
     {
     public:
@@ -22,4 +22,11 @@ namespace Markdown
         QJsonArray _blocks;
         bool _valid = true;
     };
+
+    enum class Resource { Link, Image, Media, Diagram };
+    QString safeUrl(const QString &text, Resource purpose = Resource::Link);
+    QString fallbackText(const QJsonObject &node);
+    QJsonObject textBlock(const QString &text);
+    QJsonObject displaySpan(QJsonObject span);
+    QJsonArray displaySpans(QJsonArray spans);
 } // namespace Markdown

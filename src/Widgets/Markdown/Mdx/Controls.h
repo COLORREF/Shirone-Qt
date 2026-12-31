@@ -4,5 +4,5 @@
 
 namespace Markdown::Mdx
 {
-    Atom *createControl(const QString &kind, const QJsonObject &props, const QString &text, QWidget *parent);
+    Atom *createControl(const QString &kind, const QJsonObject &node, QWidget *parent);
 } // namespace Markdown::Mdx

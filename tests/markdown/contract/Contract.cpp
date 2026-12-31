@@ -1,5 +1,7 @@
 #include "Document.h"
+#include "CodeBlock.h"
 #include "Gallery.h"
+#include "Mdx/Atom.h"
 #include "View.h"
 #include <QAbstractButton>
 #include <QClipboard>
@@ -19,7 +21,7 @@ namespace
         view.resize(440, 300);
     }
 
-    QString copy(View &view)
+    QString copy(QWidget &view)
     {
         QApplication::clipboard()->clear();
         QTest::keySequence(&view, QKeySequence::SelectAll);
@@ -43,6 +45,8 @@ private slots:
     void documents();
     void unknown();
     void invalid();
+    void runtimeGuards();
+    void diagramFallback();
     void limits();
     void nestedFallback();
     void grid();
@@ -116,14 +120,51 @@ void Contract::invalid()
         {"type":"paragraph","spans":[{"text":"After"}]}
     ]})json")
                            .object());
+    // 加载时不改写协议树。地址和图表回退由实际使用它们的阅读器处理。
+    QCOMPARE(doc.blocks().at(2)["type"].toString(), "diagram");
     const auto spans = doc.blocks().first()["spans"].toArray();
-    QVERIFY(!spans.at(0).toObject().contains("href"));
-    QVERIFY(!spans.at(1).toObject().contains("audio"));
-    QCOMPARE(doc.blocks().at(2)["type"].toString(), "code");
+    QVERIFY(!displaySpan(spans.at(0).toObject()).contains("href"));
+    QVERIFY(!displaySpan(spans.at(1).toObject()).contains("audio"));
     View view;
     prepare(view);
+    QSignalSpy videos(&view, &View::videoCardCreated);
+    QSignalSpy diagrams(&view, &View::diagramRequested);
+    view.setPlatformVideoEmbedding(true);
     view.setDocument(doc);
+    QCOMPARE(videos.size(), 0);
+    QCOMPARE(diagrams.size(), 0);
+    QVERIFY(view.findChild<CodeBlock *>());
     QCOMPARE(copy(view), QString("SafeAudio\nImage\nTable\nLaTeX\nVideo\nAfter\n"));
+}
+
+void Contract::runtimeGuards()
+{
+    const auto blocks = QJsonDocument::fromJson(R"json([
+        {"type":"tabs","items":[]},
+        {"type":"tabs","items":[
+            {"title":"A","open":true,"blocks":[{"type":"paragraph","spans":[{"text":"First tab"}]}]},
+            {"title":"B","open":true,"blocks":[{"type":"paragraph","spans":[{"text":"Second tab"}]}]}
+        ]},
+        {"type":"code","collapse":[[-2,0],[1,30000]],"lines":[{"spans":[{"text":"safe"}]}]},
+        {"type":"table","rows":[[[{"text":"Left"}],[{"text":"Right"}]],[]],"fallbackText":"Short row"},
+        {"type":"table","rows":[[[]],[[],[]]],"fallbackText":"Long row"},
+        {"type":"grid","columns":0,"images":[{"url":"a.png"}]},
+        {"type":"collapse","items":[{"title":"Part","type":"heading","level":4,"blocks":[]}]},
+        {"type":"paragraph","spans":[{"text":"After"}]}
+    ])json").array();
+    View view;
+    prepare(view);
+    view.setBlocks(blocks);
+    view.show();
+    view.resize(320, view.height());
+    const auto text = copy(view);
+    QVERIFY(text.contains("First tab") && !text.contains("Second tab"));
+    QVERIFY(text.contains("Short row") && text.contains("Long row"));
+    QVERIFY(text.endsWith("After\n"));
+    QVERIFY(safeUrl("file:///tmp/image", Resource::Image).isEmpty());
+    QVERIFY(safeUrl("https://example.org/a", Resource::Diagram).isEmpty());
+    QVERIFY(safeUrl("/%2e%2e/audio", Resource::Media).isEmpty());
+    QCOMPARE(safeUrl("/clip.mp4", Resource::Media), QString("/clip.mp4"));
 }
 
 void Contract::limits()
@@ -142,16 +183,32 @@ void Contract::limits()
     QCOMPARE(copy(view), QString("〔此处内容超出阅读器限制〕\n"));
 }
 
+void Contract::diagramFallback()
+{
+    View view;
+    prepare(view);
+    view.setBlocks(QJsonDocument::fromJson(R"json([
+        {"type":"diagram","url":"chart.json","width":10,"height":10,
+         "fallback":{"type":"future","fallbackText":"Public","lines":[{"spans":[{"text":"Private"}]}]}}
+    ])json").array());
+    QVERIFY(!view.findChild<CodeBlock *>());
+    view.setDiagram("chart.json", {});
+    auto *code = view.findChild<CodeBlock *>();
+    QVERIFY(code);
+    QCOMPARE(copy(*code), QString("Public"));
+}
+
 void Contract::nestedFallback()
 {
     const Document doc(QJsonDocument::fromJson(R"json({"blocks":[
         {"type":"collapse","items":[{"title":"Read","blocks":[{"type":"unknown","fallbackText":"Recovered"}]}]},
-        {"type":"mdx","root":{"kind":"Button","fallbackText":"Button text"}},
+        {"type":"mdx","root":{"kind":"FutureComponent","text":"private","fallbackText":"Button text"}},
         {"type":"grid","columns":2,"images":[{"url":"a.png","alt":"A"},{"url":"file:/no","alt":"Missing"}]}
     ]})json")
                            .object());
     View view;
     prepare(view);
+    QSignalSpy images(&view, &View::imageRequested);
     view.setDocument(doc);
     view.show();
     QCOMPARE(copy(view), QString("Read\n"));
@@ -159,9 +216,9 @@ void Contract::nestedFallback()
     QVERIFY(button && button->isVisible());
     QTest::keyClick(button, Qt::Key_Space);
     QCOMPARE(copy(view), QString("Read\nRecovered\n"));
-    const auto root = doc.blocks().at(1)["root"].toObject();
-    QCOMPARE(root["kind"].toString(), "span");
-    QCOMPARE(root["text"].toString(), "Button text");
+    auto *component = view.findChild<Mdx::Atom *>();
+    QVERIFY(component);
+    QCOMPARE(component->accessibleName(), QString("Button text"));
     auto *gallery = view.findChild<Gallery *>();
     QVERIFY(gallery && gallery->isVisible());
     const auto photos = gallery->photos();
@@ -169,6 +226,8 @@ void Contract::nestedFallback()
     QCOMPARE(photos[0].url, "a.png");
     QCOMPARE(photos[1].url, "");
     QCOMPARE(photos[1].caption, "Missing");
+    QTRY_COMPARE(images.size(), 1);
+    QCOMPARE(images.first().first().toString(), "a.png");
 }
 
 void Contract::grid()
