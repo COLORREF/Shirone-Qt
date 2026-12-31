@@ -8,11 +8,14 @@ import re
 from tree_sitter import Language, Parser
 import tree_sitter_typescript
 
+from .directives import emit_block
+from .markdown_text import mdx_delimiters
 from .mdx_props import ATOMS, LAYOUT_TOKENS, normalized
 
 _LANGUAGE = Language(tree_sitter_typescript.language_tsx())
 _JSX = {"jsx_element", "jsx_self_closing_element"}
 _LAYOUT = {"div", "span", "p"}
+_CONTAINERS = _LAYOUT | {"Card"}
 _HIDDEN = {"script", "style", "template", "head"}
 _START = re.compile(r"<([A-Za-z_$][\w$]*)(?=[\s/>])")
 _MODULE = re.compile(r"(?:import|export)\b|(?:const|let|var)\s+(?:[\w$]+\s*[:=]|[\[{])"
@@ -21,6 +24,7 @@ _DECLARATIONS = frozenset(("import_statement", "export_statement", "comment",
                            "lexical_declaration", "variable_declaration", "function_declaration", "class_declaration"))
 _RESUME = re.compile(r"\n[ \t]*\r?\n(?= {0,3}#{1,6}[ \t]+\S)")
 _UNKNOWN = object()
+_LITERALS = {"true": True, "false": False, "null": None}
 _PLACEHOLDER = "〔动态内容〕"
 _MAX_SOURCE = 65536
 _MAX_STRING = 4096
@@ -44,30 +48,13 @@ def fallback_label(attrs):
 def _expression_end(source, start, limit):
     """花括号中的 Markdown 标记不应变成图片、链接或强调。"""
     depth = 0
-    quote = None
-    pos = start
-    while pos < limit:
-        char = source[pos]
-        pos += 1
-        if quote:
-            if char == "\\":
-                pos += 1
-            elif char == quote:
-                quote = None
-        elif char == "/" and pos < limit and source[pos] in "*/":
-            marker = "*/" if source[pos] == "*" else "\n"
-            end = source.find(marker, pos + 1, limit)
-            if end == -1:
-                return None
-            pos = end + len(marker)
-        elif char in "'\"`":
-            quote = char
-        elif char == "{":
+    for char, end in mdx_delimiters(source, start, limit, skip_comments=True):
+        if char == "{":
             depth += 1
         elif char == "}":
             depth -= 1
             if not depth:
-                return pos
+                return end
     return None
 
 
@@ -100,12 +87,19 @@ def extend_mdx_paragraph(state, start, end, token):
     close = _expression_end(source, probe["mdx_unclosed"], len(source))
     if close is not None:
         line = state.line + source.count("\n", len(token.content), close)
-        token.content += "\n" + state.getLines(state.line, line, state.blkIndent, False)
+        boundary = source.find("\n", close)
+        token.content = source if boundary == -1 else source[:boundary]
         state.line = token.map[1] = state.tokens[-3].map[1] = line
 
 
-def _text(node):
+def _text(node, field=None):
+    if field and node:
+        node = node.child_by_field_name(field)
     return node.text.decode() if node else ""
+
+
+def _entries(node):
+    return (child for child in node.named_children if child.type != "comment")
 
 
 def _expression(parser, source):
@@ -127,9 +121,7 @@ def _value(node, scope, depth=0):
         return evaluate(node.named_child(0)) if node.named_child_count == 1 else _UNKNOWN
     if kind == "identifier":
         return scope.get(_text(node), _UNKNOWN)
-    if kind in ("string", "number"):
-        if node.end_byte - node.start_byte > 4 * _MAX_STRING:
-            return _UNKNOWN
+    if kind in ("string", "number") and node.end_byte - node.start_byte <= 4 * _MAX_STRING:
         try:
             value = literal_eval(_text(node))
             if isinstance(value, str):
@@ -139,16 +131,12 @@ def _value(node, scope, depth=0):
         except (ValueError, SyntaxError):
             pass
         return _UNKNOWN
-    if kind in ("true", "false", "null"):
-        return {"true": True, "false": False, "null": None}[kind]
     if kind == "array":
-        values = [evaluate(child) for child in node.named_children if child.type != "comment"]
+        values = list(map(evaluate, _entries(node)))
         return values if _UNKNOWN not in values else _UNKNOWN
     if kind == "object":
         result = {}
-        for pair in node.named_children:
-            if pair.type == "comment":
-                continue
+        for pair in _entries(node):
             key = pair.child_by_field_name("key")
             value = evaluate(pair.child_by_field_name("value"))
             if value is _UNKNOWN or not key or key.type not in ("property_identifier", "string"):
@@ -158,14 +146,14 @@ def _value(node, scope, depth=0):
     if kind == "member_expression":
         obj = evaluate(node.child_by_field_name("object"))
         if isinstance(obj, dict):
-            return obj.get(_text(node.child_by_field_name("property")), _UNKNOWN)
-    if kind == "binary_expression" and _text(node.child_by_field_name("operator")) == "+":
+            return obj.get(_text(node, "property"), _UNKNOWN)
+    if kind == "binary_expression" and _text(node, "operator") == "+":
         left, right = (evaluate(node.child_by_field_name(key)) for key in ("left", "right"))
         if isinstance(left, str) and isinstance(right, str) and len(left) + len(right) <= _MAX_STRING:
             return left + right
         if type(left) is type(right) is int and (left + right).bit_length() <= 53:
             return left + right
-    return _UNKNOWN
+    return _LITERALS.get(kind, _UNKNOWN)
 
 
 def _caption(item):
@@ -176,7 +164,7 @@ def _caption(item):
     if children := item.get("children"):
         return " ".join(_caption(child) for child in children)
     if options := props.get("items") or props.get("options"):
-        return " ".join(item["label"] for item in options)
+        return " ".join(option["label"] for option in options)
     return item.get("text") or props.get("label") or props.get("content") or _PLACEHOLDER
 
 
@@ -201,13 +189,11 @@ class Mdx:
         first = re.match(r"(?:[ \t]*\r?\n)* {0,3}(?=(?:import|export)\b)", source)
         if not first:
             return source
-        start = first.end()
-        end, error = self._declarations(source, start, register=True)
+        end, error = self._declarations(source, first.end(), register=True)
         if error is not None:
-            self.warn("MD_MDX_DECLARATION", "模块声明不完整，已隐藏不确定的内容。请检查声明和正文分隔。",
-                      source.count("\n", 0, error) + 1)
-            return ("\n" * source.count("\n", 0, error) + _PLACEHOLDER
-                    + "\n" * source.count("\n", error, end) + source[end:])
+            before = source.count("\n", 0, error)
+            self.warn("MD_MDX_DECLARATION", "模块声明不完整，已隐藏不确定的内容。请检查声明和正文分隔。", before + 1)
+            return "\n" * before + _PLACEHOLDER + "\n" * source.count("\n", error, end) + source[end:]
         return "\n" * source.count("\n", 0, end) + source[end:]
 
     def _declarations(self, source, start, register):
@@ -234,7 +220,7 @@ class Mdx:
 
     def _declare(self, statement, line):
         if statement.type == "import_statement":
-            path = _text(statement.child_by_field_name("source"))[1:-1]
+            path = _text(statement, "source")[1:-1]
             clause = statement.named_child(0)
             if (path in ATOMS and clause.type == "import_clause" and clause.named_child_count == 1
                     and clause.named_child(0).type == "identifier"):
@@ -242,10 +228,8 @@ class Mdx:
                 return
         elif statement.type == "export_statement":
             declaration = statement.child_by_field_name("declaration")
-            if declaration and _text(declaration.child_by_field_name("kind")) == "const":
-                for item in declaration.named_children:
-                    if item.type == "comment":
-                        continue
+            if _text(declaration, "kind") == "const":
+                for item in _entries(declaration):
                     key = item.child_by_field_name("name")
                     if key and key.type == "identifier":
                         value = _value(item.child_by_field_name("value"), self.constants)
@@ -285,7 +269,7 @@ class Mdx:
         """冻结示例中静态数组的 map 模板。函数体只允许单个 JSX 元素。"""
         member = call.child_by_field_name("function")
         args = call.child_by_field_name("arguments")
-        if not member or member.type != "member_expression" or _text(member.child_by_field_name("property")) != "map":
+        if not member or member.type != "member_expression" or _text(member, "property") != "map":
             return
         if not args or args.type != "arguments" or args.named_child_count != 1:
             return
@@ -294,7 +278,7 @@ class Mdx:
         if not isinstance(items, list) or arrow.type != "arrow_function" or len(items) > self.map_items:
             return
         params = arrow.child_by_field_name("parameters")
-        names = [_text(p) for p in params.named_children] if params else [_text(arrow.child_by_field_name("parameter"))]
+        names = [_text(p) for p in params.named_children] if params else [_text(arrow, "parameter")]
         if not 1 <= len(names) <= 2 or any(not re.fullmatch(r"[\w$]+", name) for name in names):
             return
         template = arrow.child_by_field_name("body")
@@ -303,7 +287,7 @@ class Mdx:
         if template.type in _JSX:
             self.map_items -= len(items)
             try:
-                return [self._element(template, {**scope, **dict(zip(names, (item, index)))}, line, depth)
+                return [self._element(template, scope | dict(zip(names, (item, index))), line, depth)
                         for index, item in enumerate(items)]
             except _ExpansionLimit:
                 return None
@@ -311,11 +295,8 @@ class Mdx:
     def _children(self, node, scope, line, depth):
         for child in node.named_children[1:-1]:
             if child.type in _JSX:
-                opening = child.child_by_field_name("open_tag") or child
-                if _text(opening.child_by_field_name("name")).lower() in _HIDDEN:
-                    self.warn("MD_MDX_HIDDEN", "已忽略脚本、样式或隐藏区域。", line + child.start_point.row)
-                else:
-                    yield self._element(child, scope, line, depth + 1)
+                if part := self._element(child, scope, line, depth + 1, omit_hidden=True):
+                    yield part
             elif child.type == "jsx_expression":
                 if not child.named_child_count or child.named_child(0).type == "comment":
                     continue
@@ -333,14 +314,14 @@ class Mdx:
             key = _text(attr.named_child(0))
             if key in ("client:visible", "key"):
                 continue
-            if key not in (*allowed, "class", "className", "label", "alt", "title"):
+            if key not in allowed and key not in ("class", "className", "label", "alt", "title"):
                 if key.lower().startswith("on"):
                     extra["event"] = True
                 self.warn("MD_MDX_ATTRIBUTE", "已忽略不支持的属性或事件。请使用组件的静态展示属性。", line)
                 continue
             value = _value(attr.named_child(1), scope) if attr.named_child_count > 1 else True
             if key in ("class", "className") and isinstance(value, str):
-                tokens = list(dict.fromkeys(value.split()))
+                tokens = dict.fromkeys(value.split())
                 accepted = [token for token in tokens if token in LAYOUT_TOKENS]
                 if accepted:
                     extra["class"] = " ".join(accepted)
@@ -360,61 +341,66 @@ class Mdx:
             self.warn("MD_MDX_ATTRIBUTE", "属性值无效、动态或超出范围，已忽略。请检查属性类型和布局令牌。", line)
         return props, extra
 
-    def _element(self, node, scope, line, depth=0):
+    def _element(self, node, scope, line, depth=0, *, omit_hidden=False):
         row = line + node.start_point.row
-        self.nodes -= 1
-        if self.nodes < 0:
-            raise _ExpansionLimit
-        if depth > _MAX_DEPTH:
-            self.warn("MD_MDX_LIMIT", "组件嵌套过深，已显示占位。请拆分组件。", row)
-            return {"kind": "span", "text": _PLACEHOLDER}
         opening = node.child_by_field_name("open_tag") or node
-        name = _text(opening.child_by_field_name("name"))
-        if name.lower() in _HIDDEN:
+        name = _text(opening, "name")
+        hidden = name.lower() in _HIDDEN
+        if not (hidden and omit_hidden):
+            self.nodes -= 1
+            if self.nodes < 0:
+                raise _ExpansionLimit
+            if depth > _MAX_DEPTH:
+                self.warn("MD_MDX_LIMIT", "组件嵌套过深，已显示占位。请拆分组件。", row)
+                return {"kind": "span", "text": _PLACEHOLDER}
+        if hidden:
             self.warn("MD_MDX_HIDDEN", "已忽略脚本、样式或隐藏区域。", row)
-            return {"kind": "span", "text": _PLACEHOLDER}
+            return None if omit_hidden else {"kind": "span", "text": _PLACEHOLDER}
         kind, allowed = self.components.get(name, (name if name in _LAYOUT else "span", ()))
         props, extra = self._attributes(opening, scope, kind, allowed, row)
         self.remaining_text -= len(json.dumps([props, extra], ensure_ascii=False))
         if self.remaining_text < 0:
             raise _ExpansionLimit
-        parts = list(self._children(node, scope, line, depth)) if node.type == "jsx_element" else []
-        flat = all(isinstance(part, str) for part in parts)
-        if not flat:
-            parts = [part for part in parts if isinstance(part, dict) or part.strip()]
-        text = " ".join("".join(parts).split()) if flat else " ".join(_caption(part) for part in parts).strip()
-        if name not in self.components and name not in _LAYOUT:
-            self.warn("MD_MDX_UNKNOWN", "未登记的组件已转为静态内容。请提供正文、标签或替代文字。", row)
-            if not text:
-                text = fallback_label(extra)
-        elif kind not in (*_LAYOUT, "Card"):
-            # Qt 叶控件没有子布局。按钮和徽章允许将格式化子项归一为标签，其余槽位必须为空。
-            invalid = bool(text) and (kind not in ("Button", "Badge") or not all(map(_text_slot, parts)))
-            if kind == "Button":
-                if not text or text == _PLACEHOLDER:
-                    text = fallback_label({**extra, **props})
-                invalid = invalid or text == _PLACEHOLDER or (
-                    ("event" in extra or "blocked" in extra) and not props.get("href"))
-            elif kind in ("Chips", "SegmentedButton"):
-                invalid |= not (props.get("items") or props.get("options"))
-            elif kind == "Slider":
-                invalid |= props.get("min", 0) >= props.get("max", 100)
-            if invalid:
-                self.warn("MD_MDX_SLOT", "控件缺少可读内容、包含不支持的子项或依赖事件，已改为静态文字。", row)
-                label = text or extra.get("choices") or fallback_label({**extra, **props})
-                if choices := props.get("items") or props.get("options"):
-                    label = " ".join([*(item["label"] for item in choices), text]).strip()
-                return {"kind": "span", "text": label}
-            flat = True
         result = {"kind": kind}
         if "class" in extra:
             result["class"] = extra["class"]
         if props:
             result["props"] = props
-        if not flat:
-            result["children"] = [item if isinstance(item, dict) else {"kind": "span", "text": item.strip()}
-                                  for item in parts]
-        elif text:
+
+        parts = list(self._children(node, scope, line, depth)) if node.type == "jsx_element" else []
+        unknown = name not in self.components and name not in _LAYOUT
+        if unknown:
+            self.warn("MD_MDX_UNKNOWN", "未登记的组件已转为静态内容。请提供正文、标签或替代文字。", row)
+        if all(isinstance(part, str) for part in parts):
+            text = " ".join("".join(parts).split())
+            if unknown and not text:
+                text = fallback_label(extra)
+        else:
+            parts = [part for part in parts if isinstance(part, dict) or part.strip()]
+            if kind in _CONTAINERS:
+                result["children"] = [item if isinstance(item, dict) else {"kind": "span", "text": item.strip()}
+                                      for item in parts]
+                return result
+            text = " ".join(map(_caption, parts)).strip()
+        if kind not in _CONTAINERS:
+            # Qt 叶控件没有子布局。按钮和徽章允许将格式化子项归一为标签，其余槽位必须为空。
+            choices = props.get("items") or props.get("options")
+            invalid = bool(text) and (kind not in ("Button", "Badge") or not all(map(_text_slot, parts)))
+            if kind == "Button":
+                if not text or text == _PLACEHOLDER:
+                    text = fallback_label(extra | props)
+                invalid = invalid or text == _PLACEHOLDER or (
+                    ("event" in extra or "blocked" in extra) and not props.get("href"))
+            elif kind in ("Chips", "SegmentedButton"):
+                invalid |= not choices
+            elif kind == "Slider":
+                invalid |= props.get("min", 0) >= props.get("max", 100)
+            if invalid:
+                self.warn("MD_MDX_SLOT", "控件缺少可读内容、包含不支持的子项或依赖事件，已改为静态文字。", row)
+                label = (_caption(result) + " " + text).strip() if choices else (
+                    text or extra.get("choices") or fallback_label(extra | props))
+                return {"kind": "span", "text": label}
+        if text:
             result["text"] = text
         return result
 
@@ -436,26 +422,25 @@ def component_rule(state, start, end, silent):
     if not mdx or state.is_code_block(start):
         return False
     pos = state.bMarks[start] + state.tShift[start]
-    if _MODULE.match(state.src, pos):
-        if not silent:
-            # 正文中错放的模块不进入作用域，也不把路径和常量源码发布为段落。
-            stop, _ = mdx._declarations(state.src, pos, register=False)
-            mdx.warn("MD_MDX_MODULE", "已隐藏正文中的模块声明。请将声明放在开头，示例使用代码围栏。", start + 1)
-            state.line = min(end, start + len(state.src[pos:stop].splitlines()))
-            token = state.push("embed", "", 0)
-            token.meta = {"type": "paragraph", "spans": [{"text": _PLACEHOLDER}]}
-            token.map = [start, state.line]
-        return True
     match = _START.match(state.src, pos)
-    if not match:
+    if not match and not _MODULE.match(state.src, pos):
         return False
+
+    if not match:
+        if silent:
+            return True
+        # 正文中错放的模块不进入作用域，也不把路径和常量源码发布为段落。
+        stop, _ = mdx._declarations(state.src, pos, register=False)
+        mdx.warn("MD_MDX_MODULE", "已隐藏正文中的模块声明。请将声明放在开头，示例使用代码围栏。", start + 1)
+        after = min(end, start + len(state.src[pos:stop].splitlines()))
+        return emit_block(state, start, after, {"type": "paragraph", "spans": [{"text": _PLACEHOLDER}]})
     name = match[1]
     unknown = name not in _LAYOUT and name not in mdx.components
     if unknown and not name[0].isupper():
         return False
     close = f"</{name}>"
-    for line in range(start, end):
-        if state.eMarks[line] - state.bMarks[start] > _MAX_SOURCE or line - start >= 512:
+    for line in range(start, min(end, start + 512)):
+        if state.eMarks[line] - state.bMarks[start] > _MAX_SOURCE:
             break
         tail = state.src[state.bMarks[line]:state.eMarks[line]].rstrip()
         if not tail.endswith((close, "/>")):
@@ -470,12 +455,9 @@ def component_rule(state, start, end, silent):
             continue
         if not (block := mdx.block(source, start + 1, silent)):
             continue
-        if not silent:
-            if unknown and block["type"] == "mdx":
-                block = {"type": "paragraph", "spans": [{"text": block["root"]["text"]}]}
-            token = state.push("embed", "", 0)
-            token.meta = block
-            token.map = [start, line + 1]
-            state.line = line + 1
-        return True
+        if silent:
+            return True
+        if unknown and block["type"] == "mdx":
+            block = {"type": "paragraph", "spans": [{"text": block["root"]["text"]}]}
+        return emit_block(state, start, line + 1, block)
     return False

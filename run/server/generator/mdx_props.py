@@ -41,6 +41,7 @@ _VARIANTS = {
     "Skeleton": ("circle", "text", "rect"),
     "TextField": ("filled", "outlined"),
 }
+_ENUMS = {"strokeCap": ("butt", "round"), "indeterminate": ("single", "double")}
 
 
 def _selection(value):
@@ -69,17 +70,17 @@ def normalized(kind, key, value, directory):
         return link_style({"href": value}, directory) if isinstance(value, str) else {}
     if key == "variant":
         valid = value in _VARIANTS[kind]
+    elif choices := _ENUMS.get(key):
+        valid = value in choices
     elif key in ("items", "options"):
         value = _options(value)
-        valid = bool(value)
+        valid = value is not None
     elif key in ("values", "checkedValues"):
-        valid = isinstance(value, list) and all(_selection(item) for item in value)
+        valid = isinstance(value, list) and all(map(_selection, value))
     elif key == "value" and kind in ("Chips", "SegmentedButton"):
         valid = _selection(value)
-    elif key == "checked":
-        valid = isinstance(value, bool) or (kind == "Checkbox" and value is None)
-    elif key in ("disabled", "full", "multiple", "icons", "triState", "hideLabel", "contained", "showStop"):
-        valid = isinstance(value, bool)
+    elif key in ("checked", "disabled", "full", "multiple", "icons", "triState", "hideLabel", "contained", "showStop"):
+        valid = isinstance(value, bool) or (kind == "Checkbox" and key == "checked" and value is None)
     elif key == "size" and kind == "AccentBar":
         valid = value in ("small", "medium", "large")
     elif key == "size":
@@ -87,14 +88,8 @@ def normalized(kind, key, value, directory):
     elif key in ("width", "height", "radius"):
         valid = (type(value) is int and 0 <= value <= 4096 or isinstance(value, str)
                  and re.fullmatch(r"\d{1,3}(?:\.\d{1,4})?(?:%|rem)", value))
-    elif key == "progress":
-        valid = type(value) in (float, int) and 0 <= value <= 1
-    elif key == "strokeCap":
-        valid = value in ("butt", "round")
-    elif key == "gapSize":
-        valid = type(value) in (float, int) and 0 <= value <= 100
-    elif key == "indeterminate":
-        valid = value in ("single", "double")
+    elif key in ("progress", "gapSize"):
+        valid = type(value) in (float, int) and 0 <= value <= (1 if key == "progress" else 100)
     elif kind == "Slider" and key != "label":
         valid = type(value) is int and abs(value) <= 1_000_000 and (key != "step" or value > 0)
     else:

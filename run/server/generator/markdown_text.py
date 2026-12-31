@@ -1,9 +1,4 @@
-"""Markdown/MDX 可见文本的清洗与词数统计。
-
-约定：CJK 字符逐字计词；连续的拉丁字母/数字串计 1 词。清洗会移除 frontmatter、
-围栏代码块（``` 与 ~~~，含 info string）、MDX ``import``/``export`` 语句（含多行
-对象/数组）、HTML 注释与标签、图片、裸 URL，保留链接可见文本与行内代码文本。
-"""
+"""从正文块提取摘要与字数。加密文章的字数和容器标题只做纯文本清洗。"""
 
 from __future__ import annotations
 
@@ -11,7 +6,8 @@ import re
 
 from .directives import directive_text
 
-_FENCE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
+_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+_BLANK_LINE = re.compile(r"[ \t]*(?:\n|\Z)")
 _HTML_COMMENT = re.compile(r"(?s)<!--.*?-->")
 _MODULE_START = re.compile(r"(?m)^[ \t]*(?:import|export)\b")
 _HIDDEN = re.compile(r"<(script|style|template|head)\b[^>]*>.*?</\1\s*>", re.I | re.S)
@@ -33,97 +29,66 @@ _CJK_RANGES = (
 
 
 def _strip_fenced_code(markdown: str) -> str:
-    """逐行移除围栏代码块（``` 或 ~~~，允许 info string 与更长围栏）。
-
-    未闭合的围栏会一直剥离到文末，避免把代码内容计入词数。
-    """
-
-    lines = markdown.splitlines(keepends=True)
-    result: list[str] = []
-    fence: str | None = None
-    for line in lines:
-        body = line.rstrip("\r\n")
-        match = _FENCE.match(body)
-        if fence is None:
-            if match is not None:
-                fence = match.group("fence")
-                result.append("\n")
-                continue
+    """同类且不短于开头的空围栏才能关闭。未闭合时忽略到文末。"""
+    result = []
+    fence = None
+    for line in markdown.splitlines(keepends=True):
+        match = _FENCE.match(line.rstrip("\r\n"))
+        if not fence and not match:
             result.append(line)
             continue
-        closes = (
-            match is not None
-            and match.group("fence")[0] == fence[0]
-            and len(match.group("fence")) >= len(fence)
-            and not match.group("info").strip()
-        )
-        if closes:
+        if not fence:
+            fence = match[1]
+        elif match and match[1].startswith(fence) and not match[2].strip():
             fence = None
         result.append("\n")
     return "".join(result)
 
 
-def _module_statement_end(text: str, start: int) -> int:
-    """返回从 ``start`` 起的 MDX 模块语句结束位置（含分号/换行）。
-
-    跟踪引号、转义与括号深度；在顶层分号、空行或文末结束，因此多行
-    ``export const x = {...};`` 也能整体剥离。不解析或执行 JS。
-    """
-
-    length = len(text)
-    index = start
-    depth = 0
-    quote: str | None = None
-    escaped = False
-    while index < length:
+def mdx_delimiters(text: str, start: int, limit: int, *, skip_comments: bool):
+    """依次返回引号外的分隔符和其后的位置。原文计词沿用只跳过字符串的规则。"""
+    index, quote = start, None
+    while index < limit:
         char = text[index]
-        if quote is not None:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
+        index += 1
+        if quote:
+            if char == "\\":
+                index += 1
             elif char == quote:
                 quote = None
-            index += 1
-            continue
-        if char in "\"'`":
+        elif char in "\"'`":
             quote = char
-            index += 1
-            continue
+        elif skip_comments and char == "/" and index < limit and text[index] in "*/":
+            marker = "*/" if text[index] == "*" else "\n"
+            end = text.find(marker, index + 1, limit)
+            if end < 0:
+                return
+            index = end + len(marker)
+        elif char in "()[]{};\n":
+            yield char, index
+
+
+def _module_statement_end(text: str, start: int) -> int:
+    """在顶层分号、空行或文末结束，可跨行。"""
+    depth = 0
+    for char, index in mdx_delimiters(text, start, len(text), skip_comments=False):
         if char in "([{":
             depth += 1
-            index += 1
-            continue
-        if char in ")]}":
-            if depth > 0:
-                depth -= 1
-            index += 1
-            continue
-        if char == ";" and depth == 0:
-            return index + 1
-        if char == "\n" and depth == 0:
-            following = index + 1
-            while following < length and text[following] in " \t":
-                following += 1
-            if following >= length or text[following] == "\n":
-                return index + 1
-        index += 1
-    return length
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        elif not depth and (char == ";" or (char == "\n" and _BLANK_LINE.match(text, index))):
+            return index
+    return len(text)
 
 
 def _strip_mdx_modules(text: str) -> str:
-    """移除行首的 MDX ``import``/``export`` 语句（可跨行）。"""
-
-    pieces: list[str] = []
+    pieces = []
     position = 0
-    while True:
-        match = _MODULE_START.search(text, position)
-        if match is None:
-            pieces.append(text[position:])
-            break
-        pieces.append(text[position : match.start()])
-        position = _module_statement_end(text, match.start())
+    while match := _MODULE_START.search(text, position):
+        pieces.append(text[position:match.start()])
         pieces.append(" ")
+        position = _module_statement_end(text, match.end())
+    pieces.append(text[position:])
     return "".join(pieces)
 
 
@@ -235,17 +200,13 @@ def count_words(markdown: str) -> int:
 
 
 def _count_text(text):
-
+    """中日韩字符逐字计数，其他连续字母和数字按一个词计算。"""
     total = 0
-    in_latin_run = False
+    in_word = False
     for char in text:
-        if is_cjk(char):
+        cjk = is_cjk(char)
+        alnum = not cjk and char.isalnum()
+        if cjk or (alnum and not in_word):
             total += 1
-            in_latin_run = False
-        elif char.isalnum():
-            if not in_latin_run:
-                total += 1
-                in_latin_run = True
-        else:
-            in_latin_run = False
+        in_word = alnum
     return total
