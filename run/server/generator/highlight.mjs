@@ -79,6 +79,12 @@ async function highlight({code, language, meta}) {
 }
 
 const results = [];
-for (const block of JSON.parse(readFileSync(0, "utf8")))
-    results.push(await highlight(block));
+for (const block of JSON.parse(readFileSync(0, "utf8"))) {
+    try {
+        results.push(await highlight(block));
+    } catch {
+        // 单个围栏参数出错时，其他代码继续高亮。原文由生成器保留。
+        results.push({error: true});
+    }
+}
 process.stdout.write(JSON.stringify(results));

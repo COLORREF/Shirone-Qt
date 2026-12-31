@@ -147,7 +147,7 @@ class Article:
                 ref = node.meta.get("subId", 0) + 1
                 yield {**style, "text": f"[{index}]", "href": f"#fn-{index}", "id": f"fnref-{index}-{ref}"}
             elif kind in ("math_inline", "math_inline_double"):
-                yield {**style, "text": node.content, "formula": True}
+                yield self.report.track({**style, "text": node.content, "formula": True}, self.location)
             elif kind == "code_inline":
                 yield {**style, "text": node.content, "code": True}
             elif kind in ("softbreak", "hardbreak"):
@@ -252,12 +252,12 @@ class Article:
             yield {"type": "rule"}
         elif kind in ("fence", "code_block"):
             if (fields := node.info.split(maxsplit=1)) and fields[0].casefold() == "mermaid":
-                yield {"type": "diagram", "mermaid": node.content}
+                yield self.report.track({"type": "diagram", "mermaid": node.content}, self.location)
             else:
-                block = code_block(node.info, node.content)
+                block = self.report.track(code_block(node.info, node.content), self.location)
                 yield terminal_tree(block) if block["language"] == "file-tree" else block
         elif kind == "math_block":
-            yield {"type": "equation", "text": node.content.strip(), "formula": True}
+            yield self.report.track({"type": "equation", "text": node.content.strip(), "formula": True}, self.location)
         elif kind == "blockquote":
             yield {"type": "quote", "blocks": self.blocks(node.children)}
         elif kind == "alert":

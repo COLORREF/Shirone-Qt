@@ -1,0 +1,52 @@
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from generator.article import Article
+from generator.build import article_json
+from generator.code_blocks import highlight_code
+from generator.figures import render_figures
+from generator.processing import batches
+
+
+class ProcessingContract(unittest.TestCase):
+    def test_missing_tools_preserve_content(self):
+        article = Article(None, None, path="posts/demo.md", first_line=8)
+        doc = article.parse('before $x$\n\n$$y$$\n\n~~~mermaid\nA-->B\n~~~\n\n'
+                            '~~~js title="app.js"\n  a\n\nb\n~~~\n\nafter')
+        with TemporaryDirectory() as tmp, patch("subprocess.run", side_effect=FileNotFoundError) as run:
+            self.assertEqual(render_figures({"example": doc}, Path(tmp), article.report), {})
+            highlight_code(doc, article.report)
+            self.assertEqual(run.call_count, 2)
+        inline, equation, diagram, code, after = json.loads(article_json(doc))["blocks"]
+        self.assertEqual(inline["spans"][-1], {"text": "x", "code": True})
+        self.assertEqual(equation["spans"], [{"text": "y", "code": True}])
+        self.assertEqual(diagram["lines"][0]["spans"], [{"text": "A-->B"}])
+        self.assertEqual(code["title"], "app.js")
+        self.assertEqual([line["spans"][0]["text"] for line in code["lines"]], ["  a", "", "b"])
+        self.assertEqual(after["spans"], [{"text": "after"}])
+        self.assertEqual([(d.path, d.line, d.code) for d in article.diagnostics],
+                         [("posts/demo.md", line, code) for line, code in [
+                             (8, "MD_MATH"), (10, "MD_MATH"), (12, "MD_DIAGRAM"),
+                             (12, "MD_HIGHLIGHT"), (16, "MD_HIGHLIGHT")]])
+
+    def test_isolate_one_bad_result(self):
+        parser = Article(None, None)
+        doc = parser.parse("~~~js\na\n~~~\n\n~~~py\nb\n~~~")
+        good = {"type": "code", "title": "ok", "lines": [{"spans": [{"text": "b"}]}]}
+        with patch("generator.code_blocks._highlight", return_value=[{"error": True}, good]):
+            highlight_code(doc, parser.report)
+        a, b = doc["blocks"]
+        self.assertEqual(a["lines"], [{"spans": [{"text": "a"}]}])
+        self.assertEqual(b, good)
+        self.assertEqual(len(parser.diagnostics), 1)
+
+    def test_broken_process_does_not_restart(self):
+        for error in (subprocess.TimeoutExpired("node", 1), ValueError(), OSError()):
+            with self.subTest(error=error), patch("subprocess.run", side_effect=error) as render:
+                self.assertEqual(list(batches(["a", "b", "c"], render, limit=1)), [None] * 3)
+                render.assert_called_once()
+        self.assertEqual(list(batches(["a", "b"], lambda group: [{}])), [None, None])

@@ -215,8 +215,8 @@ def prepare(source: Path, output: Path, config, now=None):
         })
         if meta.get("license") is not None:
             posts[-1]["license"] = license_override(meta["license"], data["article"], post_id)
-    figures = render_figures(articles, output)
-    highlight_code(articles)
+    figures = render_figures(articles, output, report)
+    highlight_code(articles, report)
     figures.update(imported)
     for post in posts:
         if name := post["body_url"]:

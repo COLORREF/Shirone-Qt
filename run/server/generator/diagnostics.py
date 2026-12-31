@@ -38,3 +38,7 @@ class Report:
 
     def warn_node(self, node, code, message):
         self.warn(self._sources.get(id(node), Source("正文", 1)), code, message)
+
+    def inherit(self, node, parent):
+        if id(parent) in self._sources:
+            self.track(node, self._sources[id(parent)])
