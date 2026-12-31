@@ -152,6 +152,10 @@ SECTIONS = {
             }),
         }, "分组和站点按列表顺序展示，空分组不会发布。"),
     }),
+    "albums": ("相册", {
+        "enabled": Field("启用", "bool"), "title": text("页面标题"),
+        "description": Field("页面说明", hint="在 content/albums 下为每个相册建立目录，放入 info.json 和照片。"),
+    }),
     "sidebar": ("侧栏", {
         "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
         "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
@@ -203,14 +207,14 @@ def load_config(source=SOURCE):
         path = source / "config" / f"{key}.json"
         if key in ("article", "moments") and not path.exists():
             path = SOURCE / "config" / f"{key}.json"
-        if key in ("friends", "anime", "compass") and not path.exists():
+        if key in ("friends", "anime", "compass", "albums") and not path.exists():
             # 旧站点首次升级时保留空列表，避免把示例数据发布到用户站点。
             result[key] = {"title": SECTIONS[key][0], "description": ""}
             if key != "friends":
                 result[key]["enabled"] = True
             if key == "compass":
                 result[key]["groups"] = []
-            else:
+            elif key != "albums":
                 result[key].update(page_size=12, items=[])
             continue
         try:

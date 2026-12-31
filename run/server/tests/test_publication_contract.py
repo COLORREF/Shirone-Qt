@@ -284,6 +284,123 @@ class PublicationContract(unittest.TestCase):
                 prepare(self.root, self.output, config, self.now)
         self.assertFalse(self.output.exists())
 
+    def album(self, name, **info):
+        path = self.root / "albums" / name
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "info.json").write_text(json.dumps(info), encoding="utf8")
+        return path
+
+    def test_album_index_is_lightweight_and_hidden_albums_are_only_in_details(self):
+        local = self.album("Sample-1", title="本地", tags=[" 旅行 ", "旅行"], date="2025-08-01")
+        Image.new("RGB", (400, 300), "green").save(local / "cover.jpg")
+        Image.new("RGB", (840, 420), "blue").save(local / "10_海边_天空.png")
+        Image.new("RGB", (200, 300), "red").save(local / "2.webp")
+        (local / "2.jpg").write_bytes(b"ignored")
+        self.album("Z", title="Z", date="2025-09-01")
+        self.album("A", title="A", date="2025-09-01")
+        self.album("Secret", hidden=True, tags=["直达"], layout="grid", columns=2)
+        files = self.preview()
+        self.assertFalse(self.output.exists())
+        self.assertEqual([item["id"] for item in files["albums"]["items"]], ["A", "Z", "Sample-1"])
+        self.assertEqual(files["albums"]["tags"], ["旅行"])
+        item = files["albums"]["items"][-1]
+        self.assertNotIn("photos", item)
+        self.assertEqual(item["photo_count"], 2)
+        detail = files["albums/Sample-1"]
+        self.assertEqual((detail["layout"], detail["columns"]), ("masonry", 3))
+        first, second = detail["photos"]
+        self.assertEqual((first["alt"], second["alt"], second["tags"]), ("2", "10", ["海边", "天空"]))
+        self.assertEqual((second["width"], second["height"]), (840, 420))
+        self.assertTrue(first["url"].startswith("Images/albums/"))
+        self.assertEqual(files.images[self.output / first["url"]], (local / "2.webp").read_bytes())
+        self.assertNotEqual(item["cover_url"], first["thumbnail"])
+        hidden = json.loads(publication(self.output, load_config(self.root), files)[self.output / "config/albums/Secret.json"])
+        self.assertEqual((hidden["layout"], hidden["columns"], hidden["photos"]), ("grid", 2, []))
+
+    def test_album_thumbnail_rebuild_and_cleanup_preserve_unrelated_files(self):
+        album = self.album("Demo")
+        Image.new("RGB", (840, 420)).save(album / "1.jpg")
+        page = self.output / "config/albums/Demo.json"
+        generate(self.root, self.output, self.now)
+        first, = json.loads(page.read_text(encoding="utf8"))["photos"]
+        photo, thumb = (self.output / first[key] for key in ("url", "thumbnail"))
+        with Image.open(thumb) as image:
+            self.assertEqual((image.format, image.size), ("WEBP", (640, 320)))
+        thumb.write_bytes(b"corrupt")
+        self.assertEqual(set(changed_files(publication(self.output, load_config(self.root), self.preview()))), {thumb})
+        generate(self.root, self.output, self.now)
+        self.assertFalse(changed_files(publication(self.output, load_config(self.root), self.preview())))
+        note = page.with_name("notes.json")
+        note.write_text("{}", encoding="utf8")
+        legacy = photo.parent / "AcgExample/07.webp"
+        legacy.parent.mkdir()
+        legacy.write_bytes(b"article")
+        self.album("Demo", protected=True)
+        generate(self.root, self.output, self.now)
+        self.assertFalse(photo.exists() or thumb.exists())
+        self.assertEqual(json.loads(page.read_text(encoding="utf8"))["photos"], [])
+        (album / "info.json").unlink()
+        generate(self.root, self.output, self.now)
+        self.assertFalse(page.exists())
+        self.assertTrue(note.exists() and legacy.exists())
+
+    def test_album_password_and_media_never_published(self):
+        private = dict(mode="external", passwordHint="SENSITIVE", cover="https://site.test/SENSITIVE",
+                       photos=[dict(src="https://site.test/SENSITIVE")])
+        self.album("Locked", password="SENSITIVE", **private)
+        self.album("Numeric", password=0, **private)
+        local = self.album("Local", protected=True)
+        (local / "cover.webp").write_bytes(b"unreadable")
+        files = self.preview()
+        self.assertNotIn("SENSITIVE", json.dumps(files))
+        self.assertFalse(files.images)
+        for name in ("Locked", "Numeric", "Local"):
+            detail = files[f"albums/{name}"]
+            self.assertTrue(detail["protected"])
+            self.assertEqual((detail["cover_url"], detail["photos"], detail["photo_count"]), ("", [], 0))
+
+    def test_external_album_keeps_http_links_without_copying_media(self):
+        src, thumb = "https://example.org/1.png", "https://example.org/thumb.png"
+        self.album("Web", mode="external", photos=[
+            dict(src=src, thumbnail=thumb, alt="第一张", width=600, height=900),
+            dict(src=src, title="第二张"),
+        ])
+        files = self.preview()
+        self.assertFalse(files.images)
+        self.assertEqual(files["albums/Web"]["cover_url"], thumb)
+        self.assertEqual(files["albums/Web"]["photos"], [
+            dict(url=src, thumbnail=thumb, alt="第一张", width=600, height=900),
+            dict(url=src, thumbnail=src, alt="第二张", width=0, height=0),
+        ])
+
+    def test_disabled_albums_remove_local_links_and_skip_all_source_media(self):
+        (self.root / "config/albums.json").unlink()
+        self.assertEqual(self.preview()["albums"], dict(enabled=True, title="相册", description="", items=[], tags=[]))
+        self.album("Bad", mode="unknown")
+        config = load_config(self.root)
+        config["albums"]["enabled"] = False
+        external = dict(label="External", url="https://example.org/albums/")
+        config["top_bar"]["links"] = [
+            dict(label="Local", url="/albums/"), dict(label="Detail", url="./albums/Bad/"),
+            dict(label="Menu", children=[dict(label="Query", url="?albums=1&album=Bad"), external])]
+        files = prepare(self.root, self.output, config, self.now)
+        self.assertEqual(files["albums"]["items"], [])
+        self.assertNotIn("albums/Bad", files)
+        self.assertEqual(files["top_bar"]["links"], [dict(label="Menu", children=[external])])
+
+    def test_invalid_album_is_reported_with_source_before_publishing(self):
+        for invalid in [dict(layout="tiles"), dict(columns=True), dict(hidden="false"), dict(tags=[1]),
+                        dict(date="tomorrow"), dict(mode="external", photos=[dict(src="file:///test.png")]),
+                        dict(mode="external", photos=[dict(src="https://site.test", thumbnail="../demo")])]:
+            self.album("Bad", **invalid)
+            with self.subTest(info=invalid), self.assertRaisesRegex(ValueError, "albums/Bad/info.json"):
+                generate(self.root, self.output, self.now)
+        self.album("Bad")
+        self.album("Bad.Name")
+        with self.assertRaisesRegex(ValueError, "Bad.Name"):
+            generate(self.root, self.output, self.now)
+        self.assertFalse(self.output.exists())
+
     def test_moments_only_publish_public_items_and_use_site_timezone(self):
         (self.root / "config/moments.json").unlink()
         self.moment("2024/start", "date: 2024-01-01\npinned: true\ntags: [Dev, daily, Dev]\n"

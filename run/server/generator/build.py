@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import yaml
 from PIL import Image, UnidentifiedImageError
 
+from .albums import ALBUM_ID, generated_album, scan_albums
 from .article import Article
 from .article_links import article_url, valid_image_url
 from .contract import SCHEMA_VERSION, validate_article
@@ -139,8 +140,9 @@ def visible_links(links, disabled):
         url = urlsplit(link.get("url", ""))
         if not url.scheme and not url.netloc:
             path = unquote(url.path).removeprefix("./").strip("/")
-            if path in disabled or (path in ("", "index.html") and
-                                    disabled.intersection(parse_qs(url.query, keep_blank_values=True))):
+            if path in disabled or ("albums" in disabled and path.startswith("albums/")):
+                continue
+            if path in ("", "index.html") and disabled.intersection(parse_qs(url.query, keep_blank_values=True)):
                 continue
         visible.append(link)
     return visible
@@ -265,7 +267,7 @@ def prepare(source: Path, output: Path, config, now=None):
     footer = data["footer"]
     footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"], site=site["name"])
     top_bar = {"title": site["name"], "subtitle": site["description"], **data["top_bar"]}
-    disabled = {key for key in ("anime", "compass") if not data[key]["enabled"]}
+    disabled = {key for key in ("anime", "compass", "albums") if not data[key]["enabled"]}
     if disabled:
         top_bar["links"] = visible_links(top_bar["links"], disabled)
     for key in ("avatar_url", "drawer_illustration"):
@@ -393,6 +395,18 @@ def prepare(source: Path, output: Path, config, now=None):
     if imported:
         referenced = set(image_urls(articles))
         figures.update({path: data for path, data in imported.items() if path.relative_to(output).as_posix() in referenced})
+    albums = data["albums"]
+    albums["items"] = []
+    details = {}
+    if albums["enabled"]:
+        for item, detail, hidden in scan_albums(source, output, figures):
+            item["tags"] = normalized_tags(item["tags"])
+            details[f"albums/{item['id']}"] = {**item, **detail}
+            if not hidden:
+                albums["items"].append(item)
+        albums["items"].sort(key=lambda item: item["title"].casefold())
+        albums["items"].sort(key=lambda item: item["date"], reverse=True)
+    albums["tags"] = filter_tags(albums["items"])
     bodies = {}
     for post in posts:
         if name := post["body_url"]:
@@ -428,14 +442,14 @@ def prepare(source: Path, output: Path, config, now=None):
         "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],
         "display": data["display"], "footer": footer, "top_bar": top_bar, "home_text": home_text,
         "profile": profile, "announcement": announcement, "music": music, "friends": friends, "moments": moments,
-        "anime": anime, "compass": compass,
+        "anime": anime, "compass": compass, "albums": albums,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],
         "stats": stats, "posts": posts, "archive": archive_index(posts),
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
-    return SiteFiles({**articles, **files}, bodies, figures, report.entries)
+    return SiteFiles({**articles, **details, **files}, bodies, figures, report.entries)
 
 
 def render_index(output, site):
@@ -476,15 +490,17 @@ def publication(output, config, files):
     plan.update(files.images)
 
     # 只清理生成器命名的旧资源，正文下架、转草稿或加密后也要移除已发布的明文。
-    def collect(directory, pattern, error):
+    def collect(directory, pattern, error, owns=None):
         if not directory.resolve().is_relative_to(output.resolve()):
             raise ValueError(error)
         for path in directory.glob("*"):
-            if re.fullmatch(pattern, path.name):
-                plan.setdefault(path, None)
+            if path not in plan and re.fullmatch(pattern, path.name) and (not owns or owns(path)):
+                plan[path] = None
 
     collect(output / "Images/Imported", r"[a-f0-9]{24}\.(png|jpg|webp|gif|avif)", "导入图片发布路径越界")
     collect(output / "Images/Diagrams", r"[a-f0-9]{24}\.(png|json)", "图表发布路径越界")
+    collect(output / "Images/albums", r"[a-f0-9]{24}(\.(png|jpg|webp|gif)|-\d+\.webp)", "相册图片发布路径越界")
+    collect(output / "config/albums", ALBUM_ID + r"\.json", "相册详情发布路径越界", generated_album)
     directory = output / "config/articles"
     collect(directory, r"post-[0-9a-f]{16}\.json", f"正文发布路径越界: {directory}")
     plan[output / "index.html"] = render_index(output, config["site"])
@@ -553,7 +569,9 @@ if __name__ == "__main__":
             parser.exit(1, f"严格检查发现 {len(files.diagnostics)} 条文章诊断，未写入文件\n")
         changes = changed_files(publication(args.output, config, files))
         count = sum(name.startswith("articles/") for name in files)
-        print(f"{len(files) - count} 份配置，{len(files['posts'])} 篇公开文章，{count} 份正文，{len(changes)} 个文件有变化")
+        details = sum(name.startswith("albums/") for name in files)
+        print(f"{len(files) - count - details} 份配置，{len(files['posts'])} 篇公开文章，{count} 份正文，"
+              f"{details} 份相册详情，{len(changes)} 个文件有变化")
         for path, text in changes.items():
             print("删除" if text is None else "更新", path)
         if not args.check:

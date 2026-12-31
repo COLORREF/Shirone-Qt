@@ -1,0 +1,10 @@
+{
+  "protected": true,
+  "title": "Protected image set",
+  "description": "A protected album. Photos are excluded from the public site.",
+  "date": "2025-05-22",
+  "location": "Private garden",
+  "tags": ["protected", "password", "example"],
+  "layout": "masonry",
+  "columns": 3
+}

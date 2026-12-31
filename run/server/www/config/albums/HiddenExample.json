@@ -1,0 +1,38 @@
+{
+  "id": "HiddenExample",
+  "title": "Hidden album",
+  "description": "This album is omitted from the index but remains available by direct URL.",
+  "location": "Private route",
+  "date": "2025-08-28",
+  "tags": [
+    "hidden",
+    "example"
+  ],
+  "protected": false,
+  "cover_url": "Images/albums/c600ff0c90c9a87d26317d13-640.webp",
+  "photo_count": 2,
+  "layout": "grid",
+  "columns": 3,
+  "photos": [
+    {
+      "url": "Images/albums/2a5ba8065c4b98cfae5998f6.webp",
+      "thumbnail": "Images/albums/2a5ba8065c4b98cfae5998f6-640.webp",
+      "width": 1920,
+      "height": 1356,
+      "alt": "hidden",
+      "tags": [
+        "01"
+      ]
+    },
+    {
+      "url": "Images/albums/5e8ddf84b213f9e102606332.webp",
+      "thumbnail": "Images/albums/5e8ddf84b213f9e102606332-640.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "hidden",
+      "tags": [
+        "02"
+      ]
+    }
+  ]
+}

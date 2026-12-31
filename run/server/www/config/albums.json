@@ -1,0 +1,61 @@
+{
+  "enabled": true,
+  "title": "相册",
+  "description": "记录地点、人物与流转瞬间的视觉档案。",
+  "items": [
+    {
+      "id": "ExternalExample",
+      "title": "External image set",
+      "description": "A remote album using explicit photo metadata and thumbnails.",
+      "location": "Remote source",
+      "date": "2025-08-28",
+      "tags": [
+        "external",
+        "remote",
+        "example"
+      ],
+      "protected": false,
+      "cover_url": "https://picsum.photos/seed/shirone-cover/800/600",
+      "photo_count": 2
+    },
+    {
+      "id": "AcgExample",
+      "title": "Some lovely pictures",
+      "description": "A local album scanned from this directory.",
+      "location": "Local archive",
+      "date": "2025-08-01",
+      "tags": [
+        "local",
+        "webp",
+        "example"
+      ],
+      "protected": false,
+      "cover_url": "Images/albums/c600ff0c90c9a87d26317d13-640.webp",
+      "photo_count": 22
+    },
+    {
+      "id": "EncryptedExample",
+      "title": "Protected image set",
+      "description": "A protected album. Photos are excluded from the public site.",
+      "location": "Private garden",
+      "date": "2025-05-22",
+      "tags": [
+        "protected",
+        "password",
+        "example"
+      ],
+      "protected": true,
+      "cover_url": "",
+      "photo_count": 0
+    }
+  ],
+  "tags": [
+    "example",
+    "external",
+    "local",
+    "password",
+    "protected",
+    "remote",
+    "webp"
+  ]
+}

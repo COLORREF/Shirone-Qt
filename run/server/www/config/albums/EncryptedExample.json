@@ -1,0 +1,18 @@
+{
+  "id": "EncryptedExample",
+  "title": "Protected image set",
+  "description": "A protected album. Photos are excluded from the public site.",
+  "location": "Private garden",
+  "date": "2025-05-22",
+  "tags": [
+    "protected",
+    "password",
+    "example"
+  ],
+  "protected": true,
+  "cover_url": "",
+  "photo_count": 0,
+  "layout": "masonry",
+  "columns": 3,
+  "photos": []
+}

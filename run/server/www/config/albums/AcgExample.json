@@ -1,0 +1,195 @@
+{
+  "id": "AcgExample",
+  "title": "Some lovely pictures",
+  "description": "A local album scanned from this directory.",
+  "location": "Local archive",
+  "date": "2025-08-01",
+  "tags": [
+    "local",
+    "webp",
+    "example"
+  ],
+  "protected": false,
+  "cover_url": "Images/albums/c600ff0c90c9a87d26317d13-640.webp",
+  "photo_count": 22,
+  "layout": "masonry",
+  "columns": 3,
+  "photos": [
+    {
+      "url": "Images/albums/2a5ba8065c4b98cfae5998f6.webp",
+      "thumbnail": "Images/albums/2a5ba8065c4b98cfae5998f6-640.webp",
+      "width": 1920,
+      "height": 1356,
+      "alt": "01",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/2eb60c25a8456d9de4d223a7.webp",
+      "thumbnail": "Images/albums/2eb60c25a8456d9de4d223a7-640.webp",
+      "width": 2655,
+      "height": 3700,
+      "alt": "02",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/5e8ddf84b213f9e102606332.webp",
+      "thumbnail": "Images/albums/5e8ddf84b213f9e102606332-640.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "03",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/9e60db2bf5942758fa48a1ed.webp",
+      "thumbnail": "Images/albums/9e60db2bf5942758fa48a1ed-640.webp",
+      "width": 6400,
+      "height": 3396,
+      "alt": "04",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/610a733fb32b8990f9b6a7fb.webp",
+      "thumbnail": "Images/albums/610a733fb32b8990f9b6a7fb-640.webp",
+      "width": 2000,
+      "height": 1200,
+      "alt": "05",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/c45cd00f0447931de5edc067.webp",
+      "thumbnail": "Images/albums/c45cd00f0447931de5edc067-640.webp",
+      "width": 1031,
+      "height": 1403,
+      "alt": "06",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/870348bd6c7e9f37789e3a40.webp",
+      "thumbnail": "Images/albums/870348bd6c7e9f37789e3a40-640.webp",
+      "width": 2160,
+      "height": 3054,
+      "alt": "07",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/1eb8a98191264c3755b58f04.webp",
+      "thumbnail": "Images/albums/1eb8a98191264c3755b58f04-640.webp",
+      "width": 1000,
+      "height": 1414,
+      "alt": "08",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/c3fb4e2df6eb38ef625624ab.webp",
+      "thumbnail": "Images/albums/c3fb4e2df6eb38ef625624ab-640.webp",
+      "width": 1447,
+      "height": 2047,
+      "alt": "09",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/9f61787aacbfb3e51eed098b.webp",
+      "thumbnail": "Images/albums/9f61787aacbfb3e51eed098b-640.webp",
+      "width": 1192,
+      "height": 2000,
+      "alt": "10",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/6ef185d40fb95a12f555e38b.webp",
+      "thumbnail": "Images/albums/6ef185d40fb95a12f555e38b-640.webp",
+      "width": 1914,
+      "height": 1080,
+      "alt": "11",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/40ad3948c04f31ffc725ec15.webp",
+      "thumbnail": "Images/albums/40ad3948c04f31ffc725ec15-640.webp",
+      "width": 1976,
+      "height": 2874,
+      "alt": "12",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/8929c56d72d2a9da773852f7.webp",
+      "thumbnail": "Images/albums/8929c56d72d2a9da773852f7-640.webp",
+      "width": 5856,
+      "height": 3904,
+      "alt": "13",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/610a733fb32b8990f9b6a7fb.webp",
+      "thumbnail": "Images/albums/610a733fb32b8990f9b6a7fb-640.webp",
+      "width": 2000,
+      "height": 1200,
+      "alt": "14",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/7ff61b4f85bfcad409819d97.webp",
+      "thumbnail": "Images/albums/7ff61b4f85bfcad409819d97-640.webp",
+      "width": 2560,
+      "height": 1440,
+      "alt": "15",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/800914da23988b8518d594f1.webp",
+      "thumbnail": "Images/albums/800914da23988b8518d594f1-640.webp",
+      "width": 3840,
+      "height": 2160,
+      "alt": "16",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/e47162972b5e2131b031ec13.webp",
+      "thumbnail": "Images/albums/e47162972b5e2131b031ec13-640.webp",
+      "width": 2048,
+      "height": 1152,
+      "alt": "17",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/316a0cfb2f77f5466a523041.webp",
+      "thumbnail": "Images/albums/316a0cfb2f77f5466a523041-640.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "18",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/dcef4079a40334a5a372d0c0.webp",
+      "thumbnail": "Images/albums/dcef4079a40334a5a372d0c0-640.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "19",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/28b14d8d70c5bd4a3bf8bfda.webp",
+      "thumbnail": "Images/albums/28b14d8d70c5bd4a3bf8bfda-640.webp",
+      "width": 2880,
+      "height": 1620,
+      "alt": "20",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/91d98cd247380803dfe34a5f.webp",
+      "thumbnail": "Images/albums/91d98cd247380803dfe34a5f-640.webp",
+      "width": 1307,
+      "height": 2059,
+      "alt": "21",
+      "tags": []
+    },
+    {
+      "url": "Images/albums/0f4b751ad205f599c5e46461.webp",
+      "thumbnail": "Images/albums/0f4b751ad205f599c5e46461-640.webp",
+      "width": 2000,
+      "height": 2828,
+      "alt": "22",
+      "tags": []
+    }
+  ]
+}

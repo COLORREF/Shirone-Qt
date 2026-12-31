@@ -1,0 +1,33 @@
+{
+  "id": "ExternalExample",
+  "title": "External image set",
+  "description": "A remote album using explicit photo metadata and thumbnails.",
+  "location": "Remote source",
+  "date": "2025-08-28",
+  "tags": [
+    "external",
+    "remote",
+    "example"
+  ],
+  "protected": false,
+  "cover_url": "https://picsum.photos/seed/shirone-cover/800/600",
+  "photo_count": 2,
+  "layout": "masonry",
+  "columns": 3,
+  "photos": [
+    {
+      "url": "https://picsum.photos/seed/shirone-remote-1/1200/800",
+      "thumbnail": "https://picsum.photos/seed/shirone-remote-1/600/400",
+      "alt": "A remote landscape photograph",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "url": "https://picsum.photos/seed/shirone-remote-2/800/1200",
+      "thumbnail": "https://picsum.photos/seed/shirone-remote-2/400/600",
+      "alt": "A remote portrait photograph",
+      "width": 800,
+      "height": 1200
+    }
+  ]
+}
