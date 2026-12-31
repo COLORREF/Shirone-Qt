@@ -133,7 +133,7 @@ python -m venv run/server/.venv
 
 日常在编辑器中逐项修改，检查文章诊断、公开文章清单和文件差异后选择保存或生成。11 个栏目统一维护在 `run/server/content/config/`。可在[文章管理](docs/markdown.md)导入普通 Markdown，填写或修改文章属性。系列与瞬间仍编辑原稿。
 
-文章支持基础 Markdown、登记的 Shirone 扩展、常用 HTML 语义标签与指定静态 MDX 组件。请先查看[支持边界与降级](docs/markdown.md#支持边界与降级)。在 `run/server/` 运行 `python -m generator.build --check` 可预览变化，去掉 `--check` 即可写入。加上 `--strict-markdown` 可在出现文章诊断时阻止写入。启用代码高亮和公式、图表排版需执行 `npm ci --ignore-scripts` 并准备[本机浏览器](docs/markdown.md#生成依赖数学公式与-mermaid)。排版工具不可用时普通生成保留代码和公式源码。详见[配置分工和更新步骤](docs/static-home.md)。
+文章支持基础 Markdown、登记的 Shirone 扩展、常用 HTML 语义标签与指定静态 MDX 组件。请先查看[支持边界与降级](docs/markdown.md#支持边界与降级)。在 `run/server/` 运行 `python -m generator.build --check` 可预览变化，去掉 `--check` 可生成站点。解析器内部异常和正文协议错误会阻止发布，加上 `--strict-markdown` 还会拦截[可恢复的文章诊断](docs/markdown.md#检查文章)。启用代码高亮和公式、图表排版需执行 `npm ci --ignore-scripts` 并准备[本机浏览器](docs/markdown.md#生成依赖数学公式与-mermaid)。排版失败时保留相应源码。详见[配置分工和更新步骤](docs/static-home.md)。
 
 发布时只上传完整的 `run/server/www/`。本次配置结构升级需要同步更新 Qt 客户端，后续只改站点设置或内容无需重编译。定时发布请在发布时间重新生成并部署。
 

@@ -7,7 +7,7 @@ Shirone-Qt 将文章转换为可离线排版的结构化正文，桌面与 WASM 
 | 输入 | 可以依赖的行为 | 超出范围时 |
 | --- | --- | --- |
 | 基础 Markdown | CommonMark 解析器加 GFM 插件，以及下文列出的中文强调、脚注等规则 | 其他方言没有兼容承诺，未识别的普通语法可能按文字显示 |
-| Shirone 扩展 | 以参考版本 `15242f7` 为基准，登记了 [23 项扩展](../run/server/generator/contract.py)，有 [34 种写法示例](../run/server/tests/test_extensions_contract.py) | 先验证整组内容。混合图组按原顺序显示图文，缺项或选项标识重复的选项卡保留普通正文 |
+| Shirone 扩展 | 以参考版本 `15242f7` 为基准，登记了 [23 项扩展](../run/server/generator/extensions.py)，有 [34 种写法示例](../run/server/tests/test_extensions_contract.py) | 先验证整组内容。混合图组按原顺序显示图文，缺项或选项标识重复的选项卡保留普通正文 |
 | 常用 HTML | 下表所列标签转换成已有的段落、行内样式、列表、表格或媒体 | 普通包装尽量保留可读子项。复杂表格改用顺序阅读，无法嵌入的媒体保留安全链接、说明或占位 |
 | 静态 MDX | 只在 `.mdx` 中识别下文的 14 个组件、静态属性与受限模板 | 缺少有效标签、属性或内容时保留能确认的静态文字，动态内容显示为 `〔动态内容〕`。普通 `.md` 的花括号仍可作为正文 |
 
@@ -27,9 +27,9 @@ Shirone-Qt 将文章转换为可离线排版的结构化正文，桌面与 WASM 
 
 在 `run/server/` 执行 `python -m generator.build --check`。查看命令行或配置编辑器“预览并生成站点”中的“文章诊断”。诊断包含源文件、行号、编号和处理结果，引用片段还显示引用链。同一来源、同一原因的提示合并列出行号。行内错误通常定位到段落或容器起始行。诊断不会写入站点。
 
-- 普通生成会继续处理可恢复的问题。先保留正文、标题、替代文字或链接，无法判断内容时给出局部提示。例如 `MD_GRID_MIXED` 表示图组里混有正文，把说明移到容器外即可恢复网格。
-- `python -m generator.build --check --strict-markdown` 适合发布检查。出现任一文章诊断会返回非零退出码。单独使用 `--strict-markdown` 时，检查通过才会写入。单纯的文件差异不会导致严格检查失败。
-- 无效配置、无法确定发布资格、写入路径越界、生成器产出的协议结构无效及写入失败仍会中止发布。遇到 `MD_INTERNAL` 请核查对应片段并报告解析缺陷。
+- 普通生成遇到可恢复的语法错误时，保留正文、标题、替代文字或链接，无法恢复的内容用局部提示代替。例如 `MD_GRID_MIXED` 表示图组里混有正文，读者仍能按原顺序看到图文。高亮、公式或图表排版失败时保留相应源码。
+- 遇到解析器内部异常（`MD_INTERNAL`）、正文协议校验失败、无效配置、发布资格不明或输出路径越界，普通生成也会在写入前停止。报告内部错误时请附上诊断和可公开的最小示例。
+- `python -m generator.build --check --strict-markdown` 适合发布检查。任一文章诊断都会使检查失败，单纯的文件差异不会。去掉 `--check` 后，严格检查通过才会写入。
 
 维护者可查阅[渲染架构、协议和验收规则](markdown-contract-proposal.md)。
 
@@ -297,6 +297,6 @@ WASM 使用 16∶9 的官方嵌入页，封面和播放控件由平台提供。�
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
 2. 连接 `imageRequested`，用相同地址调用 `setImage(url, image)`，多帧图片用 `setImage(url, 首帧, 原始编码字节)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。按需在滚动时调用 `retainImagesAround` 释放远处原图。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
 3. 平台视频默认通过 `linkActivated` 打开。支持平台嵌入的宿主可在解析文章前调用 `setPlatformVideoEmbedding(true)`，在 `videoCardCreated(block, card)` 中绑定平台播放器。连接 `audioRequested` 和 `videoRequested(block, card)` 处理正文播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。
-4. 用完整的正文 JSON 对象构造 `Markdown::Document`，检查 `isValid()` 后调用 `setDocument`。封面、目录和正文共用解码结果。只持有旧版块数组时仍可调用 `setBlocks`。文本块使用 `spans`，嵌套容器使用 `blocks` 或 `items`，代码块使用按行的 `lines[].spans`。结构可对照 [contract.py](../run/server/generator/contract.py) 和 [Document.cpp](../src/Widgets/Markdown/Document.cpp)。
+4. 用完整的正文 JSON 对象构造 [Markdown::Document](../src/Widgets/Markdown/Document.cpp)，检查 `isValid()` 后调用 `setDocument`。只持有旧版块数组时仍可调用 `setBlocks`。`Document` 处理版本、封面和运行预算，正文结构与语义由[生成器](../run/server/generator/contract.py)校验。`isValid()` 为真时仍可能显示升级或超限提示。
 
 站点适配集中在 [ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp)，负责将 `Palette`、`UiFont`、`SvgIcon` 和 `AppResources` 接入正文。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。
