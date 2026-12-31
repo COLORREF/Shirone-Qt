@@ -45,6 +45,8 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - 动态沿用 Shirone `15242f73` 的 6 条示例原稿。15 张配图和对应的 384 像素缩略图来自 `public/images/moments/` 和 `public/assets/moments/thumbnails/`，保留文件内容并放在 `www/Images/moments/` 下。地点、代码、桌面和笑脸图标取自 `@iconify-json/material-symbols` 1.2.101，沿用上述 Apache-2.0 许可。
 
+- 番剧示例清单来自 Shirone `15242f73` 的 `src/data/anime.ts`。5 张 WebP 封面原样取自 `public/assets/anime/`，部署在 `www/Images/Anime/`。星标、书签、列表和空态图标取自同一套 `@iconify-json/material-symbols` 1.2.101，沿用上述 Apache-2.0 许可。
+
 - 移动抽屉插画原样取自参考项目 `src/assets/images/drawer.png`，放在站点 `Images/Profile/` 下。搜索使用同一锁定版本的 Material Symbols 图标 `arrow-back`、`search-off-rounded`、`search-rounded`。
 
 ## 首页数据接入准备（2026-12-09）
