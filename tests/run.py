@@ -54,6 +54,14 @@ def editor():
         new_item.inputs["rating"].setValue(9.8)
         new_item.inputs["status"].setCurrentText("搁置")
         assert new_item.read()["rating"] == 9.8 and new_item.read()["status"] == "onHold"
+        # 罗盘有两层列表。分别打开分组和站点，检查图标选项与本地图片路径能否还原。
+        groups = window.forms["compass"].inputs["groups"]
+        fields = groups.field.item
+        for i, group in enumerate(draft["compass"]["groups"]):
+            assert group["name"] in groups.view.item(i).text(), "罗盘分组名称未显示"
+            assert Form(fields, group, WWW).read() == group, "编辑罗盘分组时字段发生变化"
+            for entry in group["entries"]:
+                assert Form(fields["entries"].item, entry, WWW).read() == entry, "编辑站点时字段发生变化"
         manager = window.findChild(PostManager)
         original = Path(tmp) / "demo.md"
         body = "# 测试文章\n\n![图](cover.png)\n"
@@ -114,8 +122,8 @@ def check_deployment(app, variant):
             assert hashlib.sha256(data).hexdigest() == manifest[f"{ext}_sha256"], f"{stem}.{ext} 与清单不一致"
             if ext == "wasm":
                 assert data[:8] == b"\0asm\1\0\0\0"
-    configs = ("announcement anime archive banner calendar categories display fonts footer friends home_text moments music "
-               "post_list posts profile series sidebar stats tags top_bar").split()
+    configs = ("announcement anime archive banner calendar categories compass display fonts footer friends home_text "
+               "moments music post_list posts profile series sidebar stats tags top_bar").split()
     paths = ["/", "/player.html", "/qtloader.js", "/wasm-build.json"]
     for path in paths + [f"/config/{name}.json" for name in configs]:
         with client.head(path) as response:

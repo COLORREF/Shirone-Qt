@@ -1,55 +1,8 @@
 #include "PagedCollectionPage.h"
+#include "CardGrid.h"
 #include "Widgets/Pagination/Pagination.h"
 #include <QVBoxLayout>
 #include <utility>
-
-class PagedCollectionPage::Grid final : public QWidget
-{
-public:
-    Grid(PagedCollectionPage *page, QWidget *parent) :
-        QWidget(parent),
-        _page(page)
-    {}
-
-    void display(QList<QWidget *> visible)
-    {
-        for (auto *card: std::as_const(_visible))
-            if (!visible.contains(card))
-                card->hide();
-        _visible = std::move(visible);
-        arrange();
-        for (auto *card: std::as_const(_visible))
-            card->show();
-    }
-
-    void arrange()
-    {
-        const int cols = _page->columns(width());
-        const int gap = _page->gridGap();
-        const int w = qMax(1, (width() + gap) / cols - gap);
-        int y = 0;
-        for (int i = 0; i < _visible.size(); i += cols)
-        {
-            const int end = qMin(i + cols, int(_visible.size()));
-            int height = 0;
-            for (int j = i; j < end; ++j)
-                height = qMax(height, _visible[j]->heightForWidth(w));
-            for (int j = i; j < end; ++j)
-                _visible[j]->setGeometry((j - i) * (w + gap), y, w, height);
-            y += height + gap;
-        }
-        setFixedHeight(qMax(0, y - gap));
-    }
-
-private:
-    void resizeEvent(QResizeEvent *) override
-    {
-        arrange();
-    }
-
-    PagedCollectionPage *_page;
-    QList<QWidget *> _visible;
-};
 
 PagedCollectionPage::PagedCollectionPage(Section section, const Home::Collection &data, int count, QWidget *footer,
                                          QWidget *parent) :
@@ -73,7 +26,7 @@ void PagedCollectionPage::arrangeCards()
 void PagedCollectionPage::buildList(QVBoxLayout *body)
 {
     _cards.fill(nullptr);
-    _grid = new Grid(this, body->parentWidget());
+    _grid = new CardGrid(body->parentWidget(), gridGap(), [this](int width) { return columns(width); });
     body->addWidget(_grid);
     _pagination = new Pagination(body->parentWidget());
     _pagination->applyLayout(_metrics);

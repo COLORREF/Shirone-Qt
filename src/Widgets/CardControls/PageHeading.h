@@ -6,7 +6,13 @@
 class PageHeading final : public QWidget
 {
 public:
-    PageHeading(QWidget *parent, int rem, UiMetrics::IconKind icon, const QString &title, const QString &summary);
+    enum class Level
+    {
+        Page,
+        Section
+    };
+    PageHeading(QWidget *parent, int rem, UiMetrics::IconKind icon, const QString &title, const QString &summary,
+                Level level = Level::Page);
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -19,5 +25,6 @@ private:
     }
     const qreal _scale;
     const UiMetrics::IconKind _icon;
+    const int _side, _indent, _titleStep, _summaryGap, _summaryStep;
     QTextLayout _title, _summary;
 };

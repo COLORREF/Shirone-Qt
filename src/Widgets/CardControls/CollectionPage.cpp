@@ -209,9 +209,10 @@ void CollectionPage::buildPanel()
     buildFilters(flow);
     row->addWidget(flow, 1);
     _count = new QLabel(_panel);
+    _count->setObjectName(_section.key + "Count");
     _count->setFont(UiFont::make(rem * 3 / 4));
     row->addWidget(_count);
-    if (_section.filterKey == "status" && _metrics.singleImageColumn && !_chips.isEmpty())
+    if (_section.filterKey != "tag" && _metrics.singleImageColumn && !_chips.isEmpty())
     {
         row->setDirection(QBoxLayout::TopToBottom);
         _count->setAlignment(Qt::AlignRight);
@@ -222,7 +223,9 @@ void CollectionPage::buildPanel()
     line->setFixedHeight(1);
     body->addWidget(line);
     body->addSpacing(rem * 5 / 4);
-    _empty = new EmptyState(_noData ? _section.emptyLabel : tr("没有符合条件的%1").arg(_collection.title), rem,
+    const auto noResults =
+        _section.noResultsLabel.isEmpty() ? tr("没有符合条件的%1").arg(_collection.title) : _section.noResultsLabel;
+    _empty = new EmptyState(_noData ? _section.emptyLabel : noResults, rem,
                             _noData ? _section.emptyIcon : SvgIcon::Kind::SearchOff, _panel);
     _empty->setObjectName(_section.key + "Empty");
     body->addWidget(_empty);

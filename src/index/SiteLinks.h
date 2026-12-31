@@ -15,15 +15,21 @@ public:
         Friends,
         Moments,
         Anime,
+        Compass,
         External
     };
     struct CollectionRoute
     {
         const char *key;
         Kind kind;
+        const char *filter;
     };
     static constexpr CollectionRoute collections[] = {
-        {"moments", Kind::Moments}, {"friends", Kind::Friends}, {"anime", Kind::Anime}};
+        {"moments", Kind::Moments, nullptr},
+        {"friends", Kind::Friends, nullptr},
+        {"anime", Kind::Anime, "status"},
+        {"compass", Kind::Compass, "group"},
+    };
     struct Target
     {
         Kind kind = Kind::Ignore;
@@ -38,5 +44,5 @@ public:
 private:
     QSet<QString> _posts;
     QHash<QString, QString> _categories, _tags, _series;
-    bool _animeEnabled;
+    QSet<Kind> _disabledCollections;
 };

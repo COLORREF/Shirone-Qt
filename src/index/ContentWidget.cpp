@@ -26,6 +26,7 @@
 #include "Widgets/FriendsPage/FriendsPage.h"
 #include "Widgets/MomentsPage/MomentsPage.h"
 #include "Widgets/AnimePage/AnimePage.h"
+#include "Widgets/CompassPage/CompassPage.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include <QDesktopServices>
@@ -338,6 +339,8 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _collections.insert(SiteLinks::Kind::Moments, new MomentsPage(data.moments, data.profile, _footer, _pages));
     if (data.anime.enabled)
         _collections.insert(SiteLinks::Kind::Anime, new AnimePage(data.anime, _footer, _pages));
+    if (data.compass.enabled)
+        _collections.insert(SiteLinks::Kind::Compass, new CompassPage(data.compass, _footer, _pages));
     _pages->addWidget(_postContainer);
     _pages->addWidget(_archive);
     _pages->addWidget(_article);
@@ -705,6 +708,7 @@ void ContentWidget::openLink(const QUrl &url)
         case SiteLinks::Kind::Friends:
         case SiteLinks::Kind::Moments:
         case SiteLinks::Kind::Anime:
+        case SiteLinks::Kind::Compass:
             _pendingScroll = ScrollPolicy::Top;
             _categoryBar->setSelectedCategory({});
             return _collections.value(target.kind)->navigate(target.url);

@@ -132,6 +132,7 @@ namespace ResourcePath::Server
         banner,       // 横幅配置
         calendar,     // 日历数据
         categories,   // 分类列表
+        compass,      // 站点罗盘分组和外链
         display,      // 本次浏览的显示默认值
         fonts,        // 字体配置
         footer,       // 页脚信息
@@ -369,6 +370,8 @@ namespace UiMetrics
         Bookmark,
         ViewList,
         TvOff,
+        MenuBook,
+        BuildOutline,
         Count // 校验图标路径数量
     };
 
@@ -528,6 +531,8 @@ namespace UiMetrics
         "MaterialSymbols/bookmark-outline-rounded",
         "MaterialSymbols/view-list-rounded",
         "MaterialSymbols/tv-off-outline-rounded",
+        "MaterialSymbols/menu-book-rounded",
+        "MaterialSymbols/build-outline-rounded",
     };
     static_assert(IconPaths.size() == static_cast<int>(IconKind::Count));
 

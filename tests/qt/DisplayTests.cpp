@@ -5,6 +5,7 @@
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
 #include "Widgets/ArchivePage/ArchivePage.h"
 #include "Widgets/CardControls/CardFlow.h"
+#include "Widgets/CompassPage/CompassPage.h"
 #include "Widgets/DisplayPanel/DisplayPanel.h"
 #include "Widgets/FriendsPage/FriendsPage.h"
 #include "Widgets/Markdown/Lightbox.h"
@@ -81,6 +82,21 @@ namespace
         second.genres = {"Action", "Sci-Fi"};
         second.watched = 8;
         second.total = 12;
+        return data;
+    }
+
+    Home::Compass compassData()
+    {
+        Home::Compass data;
+        data.title = "站点罗盘";
+        Home::CompassGroup dev{"dev", "开发", "常用工具", UiMetrics::IconKind::Compass};
+        dev.entries = {
+            {"Orbit", "C++ & Qt", "www.guide.example", {}, QUrl("https://www.guide.example/path?a=1&b=2")},
+            {"Manual", {}, "docs.example", {}, QUrl("https://docs.example"), UiMetrics::IconKind::Star},
+            {"Editor", QString(50, 'x'), "edit.example", imageUrl({30, 20}, Qt::blue), QUrl("https://edit.example")}};
+        Home::CompassGroup art{"art", "设计"};
+        art.entries = {{"Color", "Palette", "paint.example", {}, QUrl("https://paint.example")}};
+        data.groups = {dev, art};
         return data;
     }
 } // namespace
@@ -794,6 +810,124 @@ private slots:
         QTRY_COMPARE(columns(), 3);
         page->applyLayout(ResponsiveLayout::forWidth(1024));
         QTRY_COMPARE(columns(), 4);
+    }
+
+    void compassLinks()
+    {
+        Home::HomeData data;
+        const QUrl base("https://example.org/blog/");
+        const SiteLinks links(data);
+        const auto target = links.resolve(QUrl("/compass/?group=dev"), base);
+        QCOMPARE(target.kind, SiteLinks::Kind::Compass);
+        QCOMPARE(target.url, QUrl("https://example.org/blog/compass/?group=dev"));
+        QCOMPARE(links.resolve(QUrl("https://other.org/blog/compass/"), base).kind, SiteLinks::Kind::External);
+        data.compass.enabled = false;
+        const SiteLinks disabled(data);
+        QCOMPARE(disabled.resolve(QUrl("/compass/"), base).kind, SiteLinks::Kind::Ignore);
+        QCOMPARE(disabled.resolve(QUrl("?compass=1"), base).kind, SiteLinks::Kind::Ignore);
+        QCOMPARE(disabled.resolve(QUrl("/anime/"), base).kind, SiteLinks::Kind::Anime);
+    }
+
+    void compass()
+    {
+        const auto data = compassData();
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new CompassPage(data, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 1000);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/compass/"));
+        auto tile = [page](const QString &label) -> QAbstractButton * {
+            for (auto *entry: page->findChildren<QAbstractButton *>("compassTile"))
+                if (entry->isVisible() && entry->accessibleName() == label)
+                    return entry;
+            return nullptr;
+        };
+        QTRY_VERIFY(tile("Orbit") && tile("Color"));
+        auto *search = page->findChild<QLineEdit *>("compassSearch");
+        auto *count = page->findChild<QLabel *>("compassCount");
+        auto *empty = page->findChild<QLabel *>("compassEmpty");
+        auto *dev = button(page, "开发");
+        auto *art = button(page, "设计");
+        QVERIFY(search && count && empty && dev && art);
+        QCOMPARE(count->text(), "4 个站点");
+        QSignalSpy opened(page, &CompassPage::linkRequested);
+        QTest::mouseClick(tile("Orbit"), Qt::LeftButton);
+        QTest::keyClick(tile("Color"), Qt::Key_Return);
+        QCOMPARE(opened.size(), 2);
+        QCOMPARE(opened[0].first().toUrl(), data.groups[0].entries[0].url);
+        QCOMPARE(opened[1].first().toUrl(), data.groups[1].entries[0].url);
+
+        for (const auto *term: {"ORBIT", "C++", "www.guide"})
+        {
+            search->selectAll();
+            QTest::keyClicks(search, term);
+            QTRY_VERIFY(tile("Orbit") && !tile("Color") && count->text() == "1 个站点");
+        }
+        art->click();
+        QTRY_VERIFY(empty->isVisible() && !tile("Orbit"));
+        QCOMPARE(empty->text(), "没有符合条件的站点");
+        QCOMPARE(QUrlQuery(page->location()).queryItemValue("group"), "art");
+        dev->click();
+        QTRY_VERIFY(tile("Orbit") && !art->isChecked() && !empty->isVisible());
+        dev->click();
+        QVERIFY(!QUrlQuery(page->location()).hasQueryItem("group"));
+
+        const SiteLinks links(Home::HomeData{});
+        const QUrl base("https://example.org/blog/");
+        const auto deep = links.resolve(QUrl("?compass=1&group=dev&q=C%2B%2B+%26+Qt&page=2"), base);
+        QCOMPARE(deep.kind, SiteLinks::Kind::Compass);
+        page->navigate(deep.url);
+        QTRY_VERIFY(dev->isChecked() && tile("Orbit") && search->text() == "C++ & Qt");
+        const QUrlQuery restored(links.resolve(page->location(), base).url);
+        QCOMPARE(restored.queryItemValue("group"), "dev");
+        QCOMPARE(restored.queryItemValue("q", QUrl::FullyDecoded), "C++ & Qt");
+        QVERIFY(!restored.hasQueryItem("page"));
+        page->navigate(QUrl("/compass/?group=unknown"));
+        QTRY_VERIFY(empty->isVisible() && count->text() == "0 个站点");
+    }
+
+    void compassLayout()
+    {
+        auto data = compassData();
+        data.groups.resize(1);
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new CompassPage(data, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(640, 1500);
+        page->applyLayout(ResponsiveLayout::forWidth(640));
+        pages.show();
+        page->navigate(QUrl("/compass/"));
+        for (int width: {640, 639, 320})
+        {
+            pages.resize(width, 1500);
+            page->applyLayout(ResponsiveLayout::forWidth(width));
+            const auto tiles = page->findChildren<QAbstractButton *>("compassTile");
+            QCOMPARE(tiles.size(), 3);
+            QVERIFY(!button(page, "开发"));
+            QTRY_VERIFY(tiles[1]->x() > tiles[0]->geometry().right());
+            if (width == 640)
+                QTRY_VERIFY(tiles[2]->x() > tiles[1]->geometry().right());
+            else
+                QTRY_VERIFY(tiles[2]->y() > tiles[0]->geometry().bottom());
+            QCOMPARE(pages.width(), width);
+            for (auto *entry: tiles)
+                QVERIFY(pages.rect().contains(QRect(entry->mapTo(&pages, QPoint()), entry->size())));
+        }
+        auto *blank = new CompassPage({}, &footer, &pages);
+        pages.addWidget(blank);
+        blank->applyLayout(ResponsiveLayout::forWidth(320));
+        blank->navigate(QUrl("/compass/"));
+        QTRY_COMPARE(pages.currentWidget(), blank);
+        auto *empty = blank->findChild<QLabel *>("compassEmpty");
+        auto *search = blank->findChild<QLineEdit *>("compassSearch");
+        QVERIFY(empty && empty->isVisible() && empty->text() == "暂无数据");
+        QVERIFY(!search || !search->isVisible());
     }
 
     void panel_data()

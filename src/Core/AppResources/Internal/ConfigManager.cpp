@@ -172,6 +172,30 @@ namespace
                 }
                 break;
             }
+            case ConfigId::compass: {
+                auto &compass = data->compass;
+                readCollection(compass, o);
+                compass.enabled = o["enabled"].toBool(true);
+                compass.groups.clear();
+                for (const auto &value: o["groups"].toArray())
+                {
+                    const auto row = value.toObject();
+                    Home::CompassGroup group;
+                    group.key = row["key"].toString();
+                    group.name = row["name"].toString();
+                    group.blurb = row["blurb"].toString();
+                    group.icon = iconKind(row["icon"].toString());
+                    for (const auto &entry: row["entries"].toArray())
+                    {
+                        const auto item = entry.toObject();
+                        group.entries.append({item["label"].toString(), item["note"].toString(),
+                                              item["host"].toString(), item["image_url"].toString(),
+                                              QUrl(item["url"].toString()), iconKind(item["icon"].toString())});
+                    }
+                    compass.groups.append(std::move(group));
+                }
+                break;
+            }
             case ConfigId::top_bar: {
                 auto &bar = data->topBar;
                 bar.title = o["title"].toString();

@@ -173,6 +173,28 @@ async function anime(page) {
     }
 }
 
+async function compass(page) {
+    const response = await page.request.get(new URL('config/compass.json', site).href);
+    const {enabled, groups} = await response.json();
+    if (!enabled) {
+        assert.equal(groups.length, 0);
+        return open(page);
+    }
+    const group = groups.find(group => group.entries.length);
+    const params = new URLSearchParams({compass: '1', from: 'share'});
+    if (group) {
+        params.set('group', group.key);
+        params.set('q', group.entries[0].host);
+    }
+    // 站点罗盘没有分页。清理页码时应保留分组、域名和无关参数。
+    await Promise.all([
+        responseFor(page, 'config/compass.json'),
+        open(page, '?' + params + '&page=3')
+    ]);
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    assert.deepEqual([...new URL(page.url()).searchParams].sort(), [...params].sort());
+}
+
 async function video(page) {
     // 使用示例文章的版式。第一张卡片改为手动打开，第二张模拟旧文章中带自动播放参数的地址。
     await page.route(new URL('config/articles/*.json*', site).href, async route => {
@@ -250,6 +272,7 @@ try {
     await scenario('友链筛选直达、头像和分享链接', 1280, 900, friends);
     await scenario('动态筛选直达、配图和分享链接', 1280, 960, moments);
     await scenario('番剧状态、搜索直达和本地封面', 1440, 1050, anime);
+    await scenario('站点罗盘分组、域名搜索和分享链接', 390, 844, compass);
     await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
 } finally {
     await browser.close();

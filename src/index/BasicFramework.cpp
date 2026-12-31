@@ -63,10 +63,12 @@ namespace
                 collection = true;
         if (!collection && !hasCollection(query))
             return;
-        if (section == "anime" || query.hasQueryItem("anime"))
-            query.removeAllQueryItems("status");
         for (const auto &route: SiteLinks::collections)
+        {
+            if (route.filter && (section == route.key || query.hasQueryItem(route.key)))
+                query.removeAllQueryItems(route.filter);
             query.removeAllQueryItems(route.key);
+        }
         for (const auto *key: {"q", "tag", "page"})
             query.removeAllQueryItems(key);
         if (collection)

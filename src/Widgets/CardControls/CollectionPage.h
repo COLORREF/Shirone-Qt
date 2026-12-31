@@ -38,6 +38,7 @@ protected:
         QString filterKey = "tag";
         QString emptyLabel = tr("暂无数据");
         UiMetrics::IconKind emptyIcon = UiMetrics::IconKind::SearchOff;
+        QString noResultsLabel;
     };
     CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer, QWidget *parent);
 

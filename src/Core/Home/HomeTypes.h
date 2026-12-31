@@ -202,6 +202,26 @@ namespace Home
         QVector<AnimeItem> items;
     };
 
+    struct CompassEntry
+    {
+        QString label, note, host, imageUrl;
+        QUrl url;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+    };
+
+    struct CompassGroup
+    {
+        QString key, name, blurb;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+        QVector<CompassEntry> entries;
+    };
+
+    struct Compass : Collection
+    {
+        bool enabled = true;
+        QVector<CompassGroup> groups;
+    };
+
     struct Profile
     {
         QString name;
@@ -283,6 +303,7 @@ namespace Home
         Friends friends;
         Moments moments;
         Anime anime;
+        Compass compass;
         DisplayOptions display;
         QString themeMode = "system";
         PostList postList;

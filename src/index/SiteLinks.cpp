@@ -18,9 +18,12 @@ namespace
 SiteLinks::SiteLinks(const Home::HomeData &data) :
     _categories(indexItems(data.categories)),
     _tags(indexItems(data.tags)),
-    _series(indexItems(data.series)),
-    _animeEnabled(data.anime.enabled)
+    _series(indexItems(data.series))
 {
+    if (!data.anime.enabled)
+        _disabledCollections.insert(Kind::Anime);
+    if (!data.compass.enabled)
+        _disabledCollections.insert(Kind::Compass);
     for (const auto &post: data.posts)
         _posts.insert(post.id);
 }
@@ -59,15 +62,15 @@ SiteLinks::Target SiteLinks::resolve(const QUrl &link, const QUrl &base) const
     const bool entry = path.isEmpty() || path == "index.html";
     if (entry && query.hasQueryItem("post"))
         return post(value("post"));
-    for (const auto &[key, kind]: collections)
+    for (const auto &route: collections)
     {
-        if (path != key && !(entry && query.hasQueryItem(key)))
+        if (path != route.key && !(entry && query.hasQueryItem(route.key)))
             continue;
-        if (kind == Kind::Anime && !_animeEnabled)
+        if (_disabledCollections.contains(route.kind))
             return {};
         // 浏览器的表单查询用 + 表示空格，QUrlQuery 则把 + 当作字面量。保留已编码的 %2B。
         url.setQuery(url.query(QUrl::FullyEncoded).replace('+', "%20"));
-        return {kind, {}, {}, url};
+        return {route.kind, {}, {}, url};
     }
     if (entry)
         return {Kind::Home};
