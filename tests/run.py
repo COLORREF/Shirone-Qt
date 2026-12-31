@@ -105,7 +105,7 @@ def check_deployment(app, variant):
             assert hashlib.sha256(data).hexdigest() == manifest[f"{ext}_sha256"], f"{stem}.{ext} 与清单不一致"
             if ext == "wasm":
                 assert data[:8] == b"\0asm\1\0\0\0"
-    configs = ("announcement archive banner calendar categories display fonts footer home_text music "
+    configs = ("announcement archive banner calendar categories display fonts footer friends home_text music "
                "post_list posts profile series sidebar stats tags top_bar").split()
     paths = ["/", "/player.html", "/qtloader.js", "/wasm-build.json"]
     for path in paths + [f"/config/{name}.json" for name in configs]:

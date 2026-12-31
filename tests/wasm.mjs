@@ -108,6 +108,24 @@ async function gallery(page) {
     await expectTheme(page, false);
 }
 
+async function friends(page) {
+    // 使用实际站点的一张名片；用户替换示例或清空列表后仍能验证路由。
+    const response = await page.request.get(new URL('config/friends.json', site).href);
+    const {items} = await response.json();
+    const item = items.find(entry => entry.avatar_url && entry.tags.length) ?? items[0];
+    const params = new URLSearchParams({friends: '1', page: '0'});
+    if (item) params.set('q', item.title);
+    if (item?.tags.length) params.set('tag', item.tags[0]);
+    await Promise.all([
+        item?.avatar_url && responseFor(page, item.avatar_url),
+        open(page, '?' + params)
+    ]);
+    // 页码由 Qt 校正，默认第一页不出现在分享链接中。
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    params.delete('page');
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), Object.fromEntries(params));
+}
+
 async function video(page) {
     // 使用示例文章的版式。第一张卡片改为手动打开，第二张模拟旧文章中带自动播放参数的地址。
     await page.route(new URL('config/articles/*.json*', site).href, async route => {
@@ -182,6 +200,7 @@ try {
     }
     await scenario('首页打开文章', 1440, 1024, home);
     await scenario('移动端 MDX 和系统主题切换', 390, 844, gallery, 'dark');
+    await scenario('友链筛选直达、头像和分享链接', 1280, 900, friends);
     await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
 } finally {
     await browser.close();

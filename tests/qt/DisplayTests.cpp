@@ -3,13 +3,18 @@
 #include "Widgets/ArchivePage/ArchivePage.h"
 #include "Widgets/CardControls/CardFlow.h"
 #include "Widgets/DisplayPanel/DisplayPanel.h"
+#include "Widgets/FriendsPage/FriendsPage.h"
 #include "Widgets/PageTexture/PageTexture.h"
 #include "Widgets/Pagination/Pagination.h"
 #include "Widgets/TopBar/TopBar.h"
+#include "index/SiteLinks.h"
 
 #include <QAbstractButton>
+#include <QLabel>
+#include <QLineEdit>
 #include <QPainter>
 #include <QSlider>
+#include <QUrlQuery>
 #include <QtTest>
 
 namespace
@@ -168,6 +173,95 @@ private slots:
         button(page, post.title)->click();
         QCOMPARE(selected.size(), 1);
         QCOMPARE(selected.takeFirst().at(0).toString(), post.id);
+    }
+
+    void friendLinks()
+    {
+        const SiteLinks links(Home::HomeData{});
+        const QUrl base("https://example.org/blog/");
+        const auto target = links.resolve(QUrl("/friends/?tag=Blog"), base);
+        QCOMPARE(target.kind, SiteLinks::Kind::Friends);
+        QCOMPARE(target.url, QUrl("https://example.org/blog/friends/?tag=Blog"));
+        QCOMPARE(links.resolve(QUrl("https://example.org/blog/friends"), base).kind, SiteLinks::Kind::Friends);
+        QCOMPARE(links.resolve(QUrl("https://other.org/blog/friends/"), base).kind, SiteLinks::Kind::External);
+        QCOMPARE(links.resolve(QUrl("https://example.org/friends/"), base).kind, SiteLinks::Kind::External);
+    }
+
+    void friends()
+    {
+        Home::Friends data;
+        data.title = "友链";
+        data.pageSize = 2;
+        data.tags = {"Blog", "C++", "Framework"};
+        data.items = {{"Mizuki", "Theme", "one.test", {}, QUrl("https://one.test/"), {"Blog"}},
+                      {"Astro", "Web", "two.test", {}, QUrl("https://two.test/"), {"Framework"}},
+                      {"Tools", "C++ & Qt", "three.test", {}, QUrl("https://three.test/"), {"C++"}}};
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new FriendsPage(data, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 800);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/friends/"));
+        QTRY_VERIFY(button(page, "Mizuki") && button(page, "Astro"));
+        auto *first = button(page, "Mizuki");
+        auto *second = button(page, "Astro");
+        QTRY_VERIFY(second->x() > first->geometry().right());
+        QCOMPARE(second->y(), first->y());
+        QSignalSpy opened(page, &FriendsPage::linkRequested);
+        QTest::keyClick(first, Qt::Key_Return);
+        QCOMPARE(opened.size(), 1);
+        QCOMPARE(opened.first().first().toUrl(), data.items.first().url);
+
+        auto *pager = page->findChild<Pagination *>();
+        auto *search = page->findChild<QLineEdit *>("friendsSearch");
+        auto *empty = page->findChild<QLabel *>("friendsEmpty");
+        QVERIFY(pager && pager->isVisible() && search && empty);
+        auto *next = pager->findChild<QAbstractButton *>("nextPage");
+        QVERIFY(next && next->isEnabled());
+        next->click();
+        QTRY_VERIFY(button(page, "Tools") && !button(page, "Mizuki"));
+        QCOMPARE(QUrlQuery(page->location()).queryItemValue("page"), "2");
+        for (const auto *field: {"ASTRO", "Web", "two.test", "Framework"})
+        {
+            search->selectAll();
+            QTest::keyClicks(search, field);
+            QTRY_VERIFY(button(page, "Astro") && !button(page, "Mizuki") && !button(page, "Tools"));
+        }
+        QCOMPARE(pager->currentPage(), 1);
+        QVERIFY(!pager->isVisible());
+        QVERIFY(button(page, "Blog") && button(page, "Framework"));
+        button(page, "Blog")->click();
+        QTRY_VERIFY(empty->isVisible());
+        button(page, "Framework")->click();
+        QTRY_VERIFY(button(page, "Astro") && !empty->isVisible());
+        button(page, "Framework")->click();
+        QVERIFY(!QUrlQuery(page->location()).hasQueryItem("tag"));
+
+        const SiteLinks links(Home::HomeData{});
+        const QUrl base("https://example.org/");
+        const auto deep = links.resolve(QUrl("?friends&q=C%2B%2B+%26+Qt&tag=C%2B%2B"), base);
+        QCOMPARE(deep.kind, SiteLinks::Kind::Friends);
+        page->navigate(deep.url);
+        QTRY_VERIFY(button(page, "Tools"));
+        QCOMPARE(search->text(), "C++ & Qt");
+        const QUrlQuery restored(links.resolve(page->location(), base).url);
+        QCOMPARE(restored.queryItemValue("tag", QUrl::FullyDecoded), "C++");
+        QCOMPARE(restored.queryItemValue("q", QUrl::FullyDecoded), "C++ & Qt");
+        pages.setCurrentIndex(0);
+        pages.resize(320, 900);
+        page->applyLayout(ResponsiveLayout::forWidth(320));
+        page->navigate(QUrl("/friends/"));
+        QTRY_VERIFY(button(page, "Mizuki") && button(page, "Astro"));
+        first = button(page, "Mizuki");
+        second = button(page, "Astro");
+        QTRY_VERIFY(second->y() > first->geometry().bottom());
+        QCOMPARE(first->x(), second->x());
+        QCOMPARE(pages.width(), 320);
+        for (auto *card: {first, second})
+            QVERIFY(pages.rect().contains(QRect(card->mapTo(&pages, QPoint()), card->size())));
     }
 
     void panel_data()
