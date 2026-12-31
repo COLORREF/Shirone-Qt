@@ -59,6 +59,7 @@ EXAMPLES = {
 class ExtensionContract(unittest.TestCase):
     def test_registered_extensions(self):
         self.assertEqual(set(EXTENSIONS), set(EXAMPLES))
+        self.assertEqual(len(EXAMPLES), 23)
         self.assertEqual(sum(map(len, EXAMPLES.values())), 34)
 
     @classmethod
@@ -88,10 +89,6 @@ class ExtensionContract(unittest.TestCase):
         block, = self.parse(source)
         self.assertEqual(block["type"], kind, source)
         return block
-
-    def test_forms(self):
-        self.assertEqual(len(EXAMPLES), 23)
-        self.assertEqual(sum(map(len, EXAMPLES.values())), 34)
 
     def test_abbreviation_and_annotation(self):
         term = self.one("abbreviation", "paragraph")["spans"][0]

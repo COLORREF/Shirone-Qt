@@ -20,11 +20,15 @@ class MdxShowcase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         path = Path(__file__).resolve().parents[1] / "content/posts/mdx-showcase.mdx"
-        cls.blocks = render(split_post(path.read_text(encoding="utf-8"), required=True)[1])
+        parser = Article(lambda src: {"url": src}, None)
+        _, source = split_post(path.read_text(encoding="utf-8"), required=True)
+        cls.blocks = parser.parse(source, mdx=True)["blocks"]
+        cls.diagnostics = parser.diagnostics
         cls.roots = [b["root"] for b in cls.blocks if b["type"] == "mdx"]
         cls.atoms = [n for r in cls.roots for n in elements(r) if n["kind"][0].isupper()]
 
     def test_complete_article(self):
+        self.assertEqual(self.diagnostics, [])
         document = json.dumps(self.blocks, ensure_ascii=False, allow_nan=False)
         self.assertNotIn("〔动态内容〕", document)
         self.assertNotIn("@components/atoms/", document)

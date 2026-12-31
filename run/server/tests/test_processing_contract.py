@@ -14,6 +14,40 @@ from generator.processing import batches
 
 
 class ProcessingContract(unittest.TestCase):
+    def test_formula_cache_reuse_and_invalidation(self):
+        def article(source="x", **style):
+            return {"articles/post-test": {"blocks": [{"text": source, "formula": True, **style}]}}
+
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        with TemporaryDirectory() as tmp, patch("generator.figures._render",
+                                                return_value=[{"mask": png, "whiteInk": png}]) as render:
+            output = Path(tmp)
+            path = output / "config/articles/post-test.json"
+            path.parent.mkdir(parents=True)
+            original = article()
+            render_figures(original, output)
+            body = original["articles/post-test"]
+            path.write_text(json.dumps(body), encoding="utf8")
+            cached = article()
+            render_figures(cached, output)
+            self.assertEqual(cached, original)
+            render.assert_called_once()
+
+            for doc in (article("y"), article(type="equation")):
+                with self.subTest(content=doc):
+                    render.reset_mock()
+                    render_figures(doc, output)
+                    render.assert_called_once()
+            render.reset_mock()
+            with patch("generator.figures._formula_version", return_value=b"new"):
+                render_figures(article(), output)
+            render.assert_called_once()
+            render.reset_mock()
+            body["blocks"][0]["whiteInk"] = "bad"
+            path.write_text(json.dumps(body), encoding="utf8")
+            render_figures(article(), output)
+            render.assert_called_once()
+
     def test_invalid_renderer_output_keeps_source(self):
         parser = Article(None, None)
         doc = parser.parse("~~~js\nx\n~~~\n\n$x$\n\n~~~mermaid\nA-->B\n~~~")

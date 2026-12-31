@@ -1,10 +1,8 @@
 """MDX 的发布边界、诊断和静态降级。"""
 import json
-from pathlib import Path
 import unittest
 
 from generator.article import Article
-from generator.posts import split_post
 
 
 BUTTON = 'import B from "@components/atoms/action/Button.svelte";\n\n'
@@ -135,9 +133,4 @@ import D from "@components/atoms/display/Divider.svelte";
         code, paragraph = self.parse('<div><pre>{x}</pre><p><code>{run()}</code></p></div>')
         self.assertEqual(code["code"].strip(), "{x}")
         self.assertEqual(paragraph["spans"], [{"text": "{run()}", "code": True}])
-        self.assertEqual(self.diagnostics, [])
-
-    def test_showcase_needs_no_degradation(self):
-        path = Path(__file__).resolve().parents[1] / "content/posts/mdx-showcase.mdx"
-        self.parse(split_post(path.read_text(encoding="utf-8"), required=True)[1])
         self.assertEqual(self.diagnostics, [])

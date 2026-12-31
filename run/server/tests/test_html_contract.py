@@ -35,6 +35,12 @@ class HtmlContract(unittest.TestCase):
         self.assertEqual((image["alt"], image["percent"]), ("picture", 40))
         self.assertEqual(caption["spans"][0]["text"], "note")
 
+    def test_named_anchor_and_inline_styles(self):
+        anchor, text = self.render('<a name="target"></a>\n\nx<sup>2</sup> H<sub>2</sub><ins>O</ins>')
+        self.assertEqual(anchor, {"type": "anchor", "id": "target"})
+        self.assertEqual([s["script"] for s in text["spans"] if "script" in s], ["sup", "sub"])
+        self.assertTrue(text["spans"][-1]["underline"])
+
     def test_table_retains_v1_layout(self):
         caption, table = self.render(
             '<table><caption>Caption</caption><tbody id="body"><tr id="r"><th rowspan="0" id="c">H</th>'
@@ -52,6 +58,27 @@ class HtmlContract(unittest.TestCase):
         self.assertEqual(bottom[1]["align"], "right")
         self.assertEqual([s.get("number") for s in bottom[1]["spans"]], [4, None, 5])
         self.assertEqual(bottom[2]["spans"], [{"text": "x\n  y", "pre": True}])
+
+    def test_table_blocks_preserve_separators_and_preformatted_whitespace(self):
+        table, = self.render("<table>\n<tr><th>Title</th></tr>\n\n<tr><td><p>first</p><p>second</p>"
+                             "<ul><li>A</li><li>B</li></ul><pre>x\n  y</pre></td></tr>\n</table>")
+        spans = table["rows"][1][0]["spans"]
+        self.assertEqual("".join(s["text"] for s in spans), "first\nsecond\nA\nB\nx\n  y")
+        self.assertEqual([s["text"] for s in spans if s.get("bullet")], ["A", "B"])
+        self.assertEqual(sum(1 for s in spans if s.get("blockBreak")), 4)
+        self.assertEqual(spans[-1], {"text": "x\n  y", "pre": True})
+
+    def test_table_nested_list_anchors_numbering_and_code(self):
+        table, = self.render('<table><tr><td id="cell"><ol start="3"><li id="entry"><p><a href="#cell">one</a></p>'
+                             '<p>more</p><ul><li>nested</li></ul></li><li><code>two</code></li></ol></td></tr></table>')
+        spans = table["rows"][0][0]["spans"]
+        self.assertEqual([s["id"] for s in spans if s.get("id")], ["cell", "entry"])
+        content = [s for s in spans if s.get("listDepth")]
+        self.assertEqual([s["listDepth"] for s in content], [1, 1, 2, 1])
+        self.assertEqual([s.get("number") for s in content], [3, None, None, 4])
+        self.assertTrue(content[2]["bullet"])
+        self.assertTrue(content[3]["code"])
+        self.assertNotIn("pre", content[3])
 
     def test_nested_table_is_readable_in_order(self):
         table, = self.render('<table><tr><td>A<table><tr><th>B</th><td><a href="#k">C</a></td></tr>'
@@ -80,10 +107,13 @@ class HtmlContract(unittest.TestCase):
         self.assertEqual(self.output.count("Hidden"), 1)
 
     def test_inline_closing_tag_does_not_capture_the_next_paragraph(self):
-        blocks = self.render('<div><details><summary>Title</summary>\n\n**Hidden**</details></div>\n\nAfter')
-        self.assertFalse(self.codes)
-        self.assertEqual(summary_from_blocks(blocks), "Title After")
-        self.assertEqual(blocks[0]["blocks"][0]["spans"][0], {"text": "Hidden", "bold": True})
+        for source in ("<div><details><summary>Title</summary>\n\n**Hidden**</details></div>",
+                       "<details>\n<summary>Title</summary>\n\n**Hidden** text\n\n</details>"):
+            with self.subTest(source=source):
+                blocks = self.render(source + "\n\nAfter")
+                self.assertFalse(self.codes)
+                self.assertEqual(summary_from_blocks(blocks), "Title After")
+                self.assertEqual(blocks[0]["blocks"][0]["spans"][0], {"text": "Hidden", "bold": True})
 
     def test_malformed_lists_and_tables_keep_siblings(self):
         cases = [
