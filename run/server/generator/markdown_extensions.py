@@ -11,7 +11,7 @@ from mdit_py_plugins.dollarmath import dollarmath_plugin
 from mdit_py_plugins.gfm import gfm_plugin
 
 from .contract import ADMONITIONS, CONTAINERS, EXTENSIONS
-from .directives import attributes, directive, embed_rule
+from .directives import attributes, directive, embed_rule, emit_block
 from .markdown_text import is_cjk, visible_text
 from .html_content import install_html_rules
 from .mdx import component_rule, expression_rule
@@ -59,11 +59,8 @@ def _definition(state: StateBlock, start: int, end: int, silent: bool) -> bool:
             return True
         notes = state.env.setdefault("notes", {})
         if term in notes:
-            token = state.push("embed", "", 0)
-            token.meta = {"type": "paragraph", "spans": [{"text": line}]}
-            token.map = [start, line_no]
-        else:
-            notes[term] = text.strip()
+            return emit_block(state, start, line_no, {"type": "paragraph", "spans": [{"text": line}]})
+        notes[term] = text.strip()
     else:
         # 只移除定义自身的缩进，保留列表、段落和围栏代码内部的相对缩进。
         lines = [text]
@@ -141,9 +138,8 @@ def make_parser():
     return md
 
 
-def _field(spec, nodes, render):
+def _field(name, nodes, render):
     """在行内解析合并软换行前提取元数据，其他段落按普通 Markdown 处理。"""
-    name = attributes(spec).get("name") or spec.split("{", 1)[0].strip("[] ")
     meta, body = {}, []
     for child in nodes:
         lines = child[0].content.splitlines() if child.type == "paragraph" else []
@@ -257,32 +253,17 @@ def _tabs(nodes, blocks, group, report):
         return {"type": "tabs", "id": group, "items": items}
 
 
-def _file_items(items):
-    """文件树每项只有一组文件名和可选子列表。拒绝会被目录转换器丢弃的内容。"""
-    for item in items:
-        blocks = item["blocks"]
-        if not blocks or "checked" in item or blocks[0]["type"] != "paragraph":
-            return False
-        spans = blocks[0]["spans"]
-        if any(span.keys() - {"text", "bold", "code"} for span in spans):
-            return False
-        if not "".join(s.get("text", "") for s in spans).strip(" /\\"):
-            return False
-        if any(child["type"] != "list" or not _file_items(child["items"]) for child in blocks[1:]):
-            return False
-    return True
-
-
 def container(node, article):
     render = article.blocks
     kind = _CONTAINER.match(node.info)[1].lower()
     spec = node.info.strip()[len(kind):].strip()
     attrs = attributes(spec)
     capability = CONTAINERS.get(kind)
-    if capability and attrs.keys() - set(EXTENSIONS[capability].attributes):
+    if capability and attrs.keys() - EXTENSIONS[capability].attributes:
         article.warn("MD_CONTAINER_ATTRIBUTE", "已忽略未支持的容器属性，请核对扩展参数。")
     if kind == "field":
-        return [_field(spec, node.children, render)]
+        name = attrs.get("name") or spec.split("{", 1)[0].strip("[] ")
+        return [_field(name, node.children, render)]
     blocks = render(node.children)
     source = attrs.get("title") or spec.split("{", 1)[0].strip().removeprefix("[").removesuffix("]")
     title = visible_text(source)
@@ -300,23 +281,22 @@ def container(node, article):
         if images:
             return [_grid(attrs, images, article.warn)]
         article.warn("MD_GRID_EMPTY", "空图组无法显示，请添加图片。")
-    elif kind in ("steps", "collapse"):
-        if len(blocks) == 1 and blocks[0]["type"] == "list":
-            if kind == "steps" and blocks[0]["ordered"]:
-                blocks[0].update(steps=True, title=title)
-                if re.fullmatch(r"\d{1,9}", attrs.get("start", "")):
-                    blocks[0]["start"] = int(attrs["start"])
-                return blocks
-            elif kind == "collapse" and not blocks[0]["ordered"]:
-                if panels := _panels(blocks[0]["items"], spec, article.report):
-                    return panels
+    elif kind in ("steps", "collapse", "file-tree") and len(blocks) == 1 and blocks[0]["type"] == "list":
+        listing = blocks[0]
+        if kind == "steps" and listing["ordered"]:
+            listing.update(steps=True, title=title)
+            if re.fullmatch(r"\d{1,9}", attrs.get("start", "")):
+                listing["start"] = int(attrs["start"])
+            return blocks
+        if kind == "collapse" and not listing["ordered"]:
+            if panels := _panels(listing["items"], spec, article.report):
+                return panels
+        if kind == "file-tree" and (tree := file_tree(attrs, listing["items"])):
+            return [tree]
     elif kind == "tabs":
         key = spec[1:] if spec.startswith("#") else attrs.get("sync", "").strip()
         if group := _tabs(node.children, blocks, key, article.report):
             return [group]
-    elif kind == "file-tree":
-        if len(blocks) == 1 and blocks[0]["type"] == "list" and _file_items(blocks[0]["items"]):
-            return [file_tree(attrs, blocks[0]["items"])]
     elif kind == "code-tree":
         return article.code_tree(attrs, blocks)
     elif kind == "field-group" and blocks and all(b["type"] == "field" for b in blocks):

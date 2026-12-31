@@ -3,14 +3,13 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from .article_links import article_url, link_style
-from .contract import DIRECTIVES, EXTENSIONS
+from .contract import DIRECTIVES, EXTENSIONS, VIDEO_DIRECTIVES
 
 _DIRECTIVE = re.compile(
     r'::(?P<block>[\w-]+)\{(?P<args>[^{}\n]*)}'
     r'|:(?P<inline>[\w-]+)\[(?P<label>[^]\n]*)]\{(?P<options>[^{}\n]*)}'
     r'|(?:@\[|\[@)code-tree(?P<tree>(?:\s+[^]\n]*)?)]\((?P<dir>[^)\n]+)\)'
 )
-_VIDEO_KINDS = {key for key, spec in EXTENSIONS.items() if spec.output == "video"}
 # 官网首页或应用清单公布的图标。导出时只写入地址，不下载图片。
 _VIDEO_LOGOS = {
     "youtube": "https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png",
@@ -108,40 +107,45 @@ def _video_directive(kind, attrs):
         return video_block(kind, attrs)
 
 
-def embed(text):
+def embed(text, *, warn=None, line=1):
     """解析单行卡片，句中、标题和表格内仍然使用链接。"""
     match = _DIRECTIVE.fullmatch(text.strip())
-    if not match:
+    if not match or match["inline"]:
         return None
-    if match["tree"] is not None:
-        return {"type": "code-tree", "attrs": {**attributes(match["tree"]), "dir": match["dir"]}}
-    if not match["block"]:
-        return None
-    attrs = attributes(match["args"])
-    if match["block"] == "code-tree" and attrs.get("dir"):
-        return {"type": "code-tree", "attrs": attrs}
-    if match["block"] == "github" and (repo := repository_name(attrs)):
-        return {"type": "github", "repo": repo}
-    return _video_directive(match["block"], attrs)
+    kind = match["block"] or "code-tree"
+    attrs = attributes(match["args"] or match["tree"] or "")
+    if match["dir"]:
+        attrs["dir"] = match["dir"]
+    if kind == "code-tree" and attrs.get("dir"):
+        block = {"type": kind, "attrs": attrs}
+    elif kind == "github" and (repo := repository_name(attrs)):
+        block = {"type": kind, "repo": repo}
+    else:
+        block = _video_directive(kind, attrs)
+    if block and warn and attrs.keys() - EXTENSIONS[DIRECTIVES[kind]].attributes:
+        warn("MD_DIRECTIVE_ATTRIBUTE", "已忽略未支持的指令属性，请核对参数。", line)
+    return block
+
+
+def emit_block(state, start, after, block):
+    """扩展语法共用的块入口，保留原始行范围供后续诊断。"""
+    token = state.push("embed", "", 0)
+    token.meta = block
+    token.map = [start, after]
+    state.line = after
+    return True
 
 
 def embed_rule(state, start, end, silent):
     if state.is_code_block(start):
         return False
     line = state.src[state.bMarks[start] + state.tShift[start]:state.eMarks[start]]
-    if not line.startswith(("::", "@[", "[@")) or not (block := embed(line)):
+    if not line.startswith(("::", "@[", "[@")):
         return False
-    if not silent:
-        match = _DIRECTIVE.fullmatch(line.strip())
-        kind = match["block"] or "code-tree"
-        attrs = attributes(match["args"] or match["tree"] or "")
-        if attrs.keys() - set(EXTENSIONS[DIRECTIVES[kind]].attributes) and "warn" in state.env:
-            state.env["warn"]("MD_DIRECTIVE_ATTRIBUTE", "已忽略未支持的指令属性，请核对参数。", start + 1)
-        token = state.push("embed", "", 0)
-        token.meta = block
-        token.map = [start, start + 1]
-        state.line = start + 1
-    return True
+    block = embed(line, warn=None if silent else state.env.get("warn"), line=start + 1)
+    if not block:
+        return False
+    return silent or emit_block(state, start, start + 1, block)
 
 
 def _fallback(match):
@@ -160,7 +164,7 @@ def _fallback(match):
         if repo := repository_name(attrs):
             return {"text": label or repo, "href": "https://github.com/" + repo}
         return {"text": label or attrs.get("repo") or "GitHub"}
-    if kind in _VIDEO_KINDS:
+    if kind in VIDEO_DIRECTIVES:
         if video := _video_directive(kind, attrs):
             return {"text": label, "href": video["href"]}
         return {"text": match[0]}

@@ -48,8 +48,9 @@ CONTAINERS = {
     "steps": "steps", "tabs": "option-groups", "grid": "image-grid", "collapse": "collapse-panels",
     "file-tree": "file-tree", "code-tree": "code-tree", "field-group": "fields", "field": "fields",
 }
+VIDEO_DIRECTIVES = {key: key for key, spec in EXTENSIONS.items() if spec.output == "video"}
 DIRECTIVES = {"github": "github-card", "audio-reader": "audio-reader", "code-tree": "code-tree",
-              **{key: key for key, spec in EXTENSIONS.items() if spec.output == "video"}}
+              **VIDEO_DIRECTIVES}
 
 # 此处校验发布格式，不把解析器的临时字段或未完成排版的节点交给客户端。
 _REQUIRED = {

@@ -42,22 +42,32 @@ def _entry(text):
 
 
 def _list_entries(items):
+    """每项只接受文件名和子列表。任何一项含其他正文都退回原列表。"""
     result = []
     for item in items:
-        spans = [span for block in item["blocks"] for span in block.get("spans", [])]
-        entry = _entry("".join(span.get("text", span.get("alt", "")) for span in spans))
+        blocks = item["blocks"]
+        if not blocks or "checked" in item or blocks[0]["type"] != "paragraph":
+            return None
+        spans = blocks[0]["spans"]
+        name = "".join(span.get("text", "") for span in spans)
+        if not name.strip(" /\\") or any(span.keys() - {"text", "bold", "code"} for span in spans):
+            return None
+        entry = _entry(name)
         if any(span.get("bold") for span in spans):
             entry["bold"] = True
-        for child in item["blocks"]:
-            if child["type"] == "list":
-                entry.setdefault("items", []).extend(_list_entries(child["items"]))
+        for child in blocks[1:]:
+            if child["type"] != "list" or (children := _list_entries(child["items"])) is None:
+                return None
+            entry.setdefault("items", []).extend(children)
         if entry["name"]:
             result.append(entry)
     return result
 
 
 def file_tree(attrs, items):
-    return _tree("file-tree", attrs, _list_entries(items))
+    entries = _list_entries(items)
+    if entries is not None:
+        return _tree("file-tree", attrs, entries)
 
 
 def terminal_tree(block):

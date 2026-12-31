@@ -22,17 +22,6 @@ _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
 _WIDTH = re.compile(r"(?<!\S)w-(\d{1,3})%(?!\S)")
 
 
-def _alt_text(nodes, article):
-    def leaves(children):
-        for child in children:
-            if child.children:
-                yield from leaves(child.children)
-            else:
-                yield child
-
-    return HtmlContent(article).plain_text(leaves(nodes))
-
-
 class Article:
     def __init__(self, image, snippets, directory="", *, tree_root=None,
                  report=None, path="正文", first_line=1):
@@ -175,7 +164,9 @@ class Article:
                     self.warn("MD_LINK", "链接地址不可用，已保留链接文字。")
                 yield from self.inline(node.children, **{**style, **link})
             elif kind == "image":
-                yield {**style, **self.picture(node.attrs, _alt_text(node.children, self))}
+                leaves = (child for child in node.walk(include_self=False) if not child.children)
+                alt = HtmlContent(self).plain_text(leaves)
+                yield {**style, **self.picture(node.attrs, alt)}
             elif kind == "directive":
                 if node.info:
                     self.warn(node.info, "指令未登记或参数无效，已显示静态内容。请检查名称、地址和必填项。")
@@ -219,9 +210,6 @@ class Article:
                 item = {"text": item.get("alt") or item["title"], **link_style(item)}
             spans.append(item)
         return spans
-
-    def paragraph(self, inline):
-        yield from self.paragraph_items(self.inline(inline.children))
 
     @staticmethod
     def paragraph_items(items):
@@ -301,7 +289,7 @@ class Article:
     def _block(self, node):
         kind = node.type
         if kind == "paragraph":
-            yield from self.paragraph(node[0])
+            yield from self.paragraph_items(self.inline(node[0].children))
         elif kind == "embed":
             if node.meta["type"] == "code-tree":
                 yield from self.code_tree(node.meta["attrs"], [])
