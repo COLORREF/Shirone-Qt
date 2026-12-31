@@ -1,4 +1,4 @@
-{"cover":{"url":"Images/Posts/guide/cover.jpeg?v=668a01659f6b","width":2048,"height":1024,"alt":"Shirone Authoring & Usage Guide"},"blocks":[
+{"schemaVersion":1,"cover":{"url":"Images/Posts/guide/cover.jpeg?v=668a01659f6b","width":2048,"height":1024,"alt":"Shirone Authoring & Usage Guide"},"blocks":[
 {"type":"paragraph","spans":[{"text":"Welcome to "},{"bold":true,"text":"Shirone"},{"text":" (白音) — an expressive, anime-inspired blog theme crafted around "},{"bold":true,"text":"Astro 7"},{"text":", "},{"bold":true,"text":"Svelte 5"},{"text":", and the "},{"bold":true,"text":"Material 3 Expressive (M3E)"},{"text":" design system."}]},
 {"type":"paragraph","spans":[{"text":"This guide walks you through post creation, frontmatter specifications, directory structure, and the full suite of built-in Markdown and MDX extensions."}]},
 {"type":"admonition","kind":"tip","title":"","spans":[],"blocks":[{"type":"paragraph","spans":[{"text":"Shirone renders content server-side first (SSR-first). When navigating within the site, Swup seamlessly swaps the main container while preserving the outer application shell and continuous music playback."}]}]},

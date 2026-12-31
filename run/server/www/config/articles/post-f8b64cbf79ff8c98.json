@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Abbreviations keep technical writing compact while preserving the full term for readers who need it. A defined term renders as a native "},{"text":"abbr","code":true},{"text":" element with its meaning available on hover and to assistive technology."}]},
 {"type":"heading","level":2,"id":"in-context","spans":[{"text":"In context"}]},
 {"type":"paragraph","spans":[{"text":"SSR","tooltip":"Server-Side Rendering","abbr":true},{"text":"-first output keeps the initial document visible before JavaScript runs. When measuring its reading experience, "},{"text":"LCP","tooltip":"Largest Contentful Paint","abbr":true},{"text":" and "},{"text":"CLS","tooltip":"Cumulative Layout Shift","abbr":true},{"text":" reveal whether the first visible content is fast and stable."}]},

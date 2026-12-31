@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Mermaid turns text descriptions in Markdown into diagrams. The examples below use Shirone's content workflow to demonstrate diagram types commonly used in technical articles and project notes."}]},
 {"type":"heading","level":2,"id":"flowchart","spans":[{"text":"Flowchart"}]},
 {"type":"paragraph","spans":[{"text":"Flowcharts describe a process, including decisions and paths that return to an earlier step."}]},

@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"heading","level":1,"id":"an-h1-header","spans":[{"text":"An h1 header"}]},
 {"type":"paragraph","spans":[{"text":"Paragraphs are separated by a blank line."}]},
 {"type":"paragraph","spans":[{"text":"2nd paragraph. "},{"italic":true,"text":"Italic"},{"text":", "},{"bold":true,"text":"bold"},{"text":", and "},{"text":"monospace","code":true},{"text":". Itemized lists"},{"text":" "},{"text":"look like:"}]},

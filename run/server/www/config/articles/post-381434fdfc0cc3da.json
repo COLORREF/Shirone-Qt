@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":":::grid","code":true},{"text":" is the blog's image gallery container directive. It arranges ordinary Markdown images in a responsive grid with a consistent aspect ratio and automatically enables lightbox viewing. Use it for article images, screenshots, portfolios, or small albums."}]},
 {"type":"paragraph","spans":[{"text":"Images in the same gallery use the same card ratio. By default, center cropping fills every card and keeps each row tidy; clicking an image opens the complete original in a lightbox. Every gallery has its own lightbox group and does not mix with other images in the post."}]},
 {"type":"quote","blocks":[{"type":"paragraph","spans":[{"text":"This post is both feature documentation and a visual test page. View the examples at desktop, tablet, and mobile widths, then click any image to verify lightbox grouping."}]}]},

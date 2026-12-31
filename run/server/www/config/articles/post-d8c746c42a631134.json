@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"heading","level":2,"id":"github-repository-cards","spans":[{"text":"GitHub Repository Cards"}]},
 {"type":"paragraph","spans":[{"text":"You can add dynamic cards that link to GitHub repositories, on page load, the repository information is pulled from the GitHub API."}]},
 {"type":"github","repo":"Fabrizz/MMM-OnSpotify"},

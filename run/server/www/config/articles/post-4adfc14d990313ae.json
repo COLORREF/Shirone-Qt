@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Admonitions keep supporting information visually distinct while preserving the article's reading flow. Every form is rendered on the server and uses the same compact M3E component."}]},
 {"type":"heading","level":2,"id":"semantic-variants","spans":[{"text":"Semantic variants"}]},
 {"type":"admonition","kind":"note","title":"Deployment context","spans":[{"text":"Deployment context"}],"blocks":[{"type":"paragraph","spans":[{"text":"The spaced form accepts a plain custom title while remaining compatible with the reference syntax."}]}]},

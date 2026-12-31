@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Content annotations keep supporting context close to a sentence without placing it directly in the reading flow. Activate the small note marker to reveal its content."}]},
 {"type":"heading","level":2,"id":"basic-syntax","spans":[{"text":"Basic syntax"}]},
 {"type":"paragraph","spans":[{"text":"Add a "},{"text":"[+label]","code":true},{"text":" reference in ordinary prose, then define the matching note elsewhere in the same article."}]},

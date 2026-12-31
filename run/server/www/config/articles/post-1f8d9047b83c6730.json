@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Shirone provides a collection of theme-exclusive Markdown extensions and custom syntax containers. Built on top of our native unified AST processing pipeline, all extensions render into accessible, semantic HTML during site build time with "},{"bold":true,"text":"zero client JavaScript hydration overhead"},{"text":" and "},{"bold":true,"text":"100% M3E design token alignment"},{"text":"."}]},
 {"type":"heading","level":2,"id":"file-trees","spans":[{"text":"File Trees"}]},
 {"type":"paragraph","spans":[{"text":"File Trees turn multi-level project structures, source hierarchies, and terminal directory outputs into compact, interactive tree views with automatic extension icons, diff highlighting, and collapsible branches."}]},

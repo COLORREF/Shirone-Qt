@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Option groups keep equivalent instructions together without repeating the surrounding explanation. Each option accepts full block Markdown, while the selected value can synchronize with another group on the same page."}]},
 {"type":"heading","level":2,"id":"choose-a-package-manager","spans":[{"text":"Choose a package manager"}]},
 {"type":"paragraph","spans":[{"text":"Use "},{"text":"@tab:active","code":true},{"text":" to select the initial option. A suffix after "},{"text":"#","code":true},{"text":" supplies a stable value without changing the visible title."}]},

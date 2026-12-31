@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Collapse panels keep related optional details in one compact group. Titles and bodies retain inline and block Markdown, while native disclosure semantics make every panel usable without client JavaScript."}]},
 {"type":"heading","level":2,"id":"independent-panels","spans":[{"text":"Independent panels"}]},
 {"type":"paragraph","spans":[{"text":"Items open independently by default. Prefix a title with "},{"text":":+","code":true},{"text":" to open that item initially or "},{"text":":-","code":true},{"text":" to keep it closed when the group uses "},{"text":"expand","code":true},{"text":"."}]},

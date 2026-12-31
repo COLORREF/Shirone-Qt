@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Marker highlights bring attention to a specific phrase without turning the surrounding paragraph into a separate component. They render as native "},{"text":"<mark>","code":true},{"text":" elements during the build and inherit the active M3E color system."}]},
 {"type":"heading","level":2,"id":"default-emphasis","spans":[{"text":"Default emphasis"}]},
 {"type":"paragraph","spans":[{"text":"Use "},{"text":"==text==","code":true},{"text":" when the article's primary color should carry the emphasis. This is useful for "},{"mark":"primary","text":"one decision that readers should retain"},{"text":" while they continue through an ordinary paragraph."}]},

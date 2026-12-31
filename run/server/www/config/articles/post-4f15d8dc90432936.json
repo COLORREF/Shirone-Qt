@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"These short Japanese voice fragments feel as though they were picked up from the edge of an anime scene: a teasing call, a bright greeting, a tiny laugh, and a few lines with no clear origin. They are mood samples rather than dialogue transcripts, so let the sound carry the meaning."}]},
 {"type":"paragraph","spans":[{"text":"Audio Reader keeps them quiet until you choose to listen. Each speaker button loads and plays its clip only after it is pressed."}]},
 {"type":"code","language":"markdown","title":"","frame":"code","wrap":true,"preserveIndent":true,"numbers":true,"start":1,"collapse":[],"lines":[{"spans":[{"text":":audio-reader[Clip title]{src=\"/assets/audio/filename.wav\"}","fg":["#24292E","#E1E4E8"]}]}]},

@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Here, we'll explore how code blocks look using "},{"href":"https://expressive-code.com/","text":"Expressive Code"},{"text":". The provided examples are based on the official documentation, which you can refer to for further details."}]},
 {"type":"heading","level":2,"id":"expressive-code","spans":[{"text":"Expressive Code"}]},
 {"type":"heading","level":3,"id":"syntax-highlighting","spans":[{"text":"Syntax Highlighting"}]},

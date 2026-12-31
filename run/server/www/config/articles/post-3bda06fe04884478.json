@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"paragraph","spans":[{"text":"Spoilers conceal a short answer or plot detail without removing it from the document. Hover, focus, or activate the native control to reveal the content."}]},
 {"type":"heading","level":2,"id":"inline-details","spans":[{"text":"Inline details"}]},
 {"type":"paragraph","spans":[{"text":"The answer is "},{"spoiler":true,"spoilerId":1,"bold":true,"text":"42"},{"text":", and this sentence remains ordinary Markdown around it."}]},
