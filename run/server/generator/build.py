@@ -22,7 +22,7 @@ from PIL import Image, UnidentifiedImageError
 from .article import Article
 from .article_links import article_url
 from .contract import SCHEMA_VERSION, validate_article
-from .diagnostics import Report, Source
+from .diagnostics import Report, Source, grouped_diagnostics
 from .reading import add_reading_links, license_override
 from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
@@ -396,7 +396,7 @@ if __name__ == "__main__":
     try:
         config = load_config(args.source)
         files = prepare(args.source, args.output, config)
-        for diagnostic in files.diagnostics:
+        for diagnostic in grouped_diagnostics(files.diagnostics):
             print(diagnostic, file=sys.stderr)
         if args.strict_markdown and files.diagnostics:
             parser.exit(1, f"严格检查发现 {len(files.diagnostics)} 条文章诊断，未写入文件\n")

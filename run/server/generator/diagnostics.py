@@ -15,8 +15,21 @@ class Diagnostic(Source):
     message: str = ""
 
     def __str__(self):
-        location = " → ".join((*self.chain, f"{self.path}:{self.line}"))
+        return self.describe([self.line])
+
+    def describe(self, lines):
+        location = " → ".join((*self.chain, f"{self.path}:{','.join(map(str, lines))}"))
         return f"{location} [{self.code}] {self.message}"
+
+
+def grouped_diagnostics(entries):
+    """同一文件内的重复故障合并展示。保留每个行号和不同的引用链。"""
+    groups = {}
+    for item in entries:
+        key = (item.chain, item.path, item.code, item.message)
+        groups.setdefault(key, []).append(item)
+    for items in groups.values():
+        yield items[0].describe(sorted(item.line for item in items))
 
 
 class Report:
@@ -42,3 +55,9 @@ class Report:
     def inherit(self, node, parent):
         if id(parent) in self._sources:
             self.track(node, self._sources[id(parent)])
+
+    def copy_span(self, span):
+        result = span.copy()
+        if "formula" in span:
+            self.inherit(result, span)
+        return result

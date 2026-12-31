@@ -8,11 +8,23 @@ from unittest.mock import patch
 from generator.article import Article
 from generator.build import article_json
 from generator.code_blocks import highlight_code
+from generator.diagnostics import grouped_diagnostics
 from generator.figures import render_figures
 from generator.processing import batches
 
 
 class ProcessingContract(unittest.TestCase):
+    def test_copied_formulas_keep_source_locations(self):
+        parser = Article(None, None, path="posts/test.md", first_line=7)
+        doc = parser.parse(":::tabs\n\n@tab A $i$\n\nfirst\n\n@tab B\n\nsecond\n\n:::\n\n"
+                           ":::collapse\n- Panel $x$\n\n  text\n:::\n\n"
+                           "<table><tr><td>\n\nA $y$\n\n</td></tr></table>")
+        with TemporaryDirectory() as tmp, patch("subprocess.run", side_effect=FileNotFoundError):
+            render_figures({"test": doc}, Path(tmp), parser.report)
+        self.assertEqual([d.line for d in parser.diagnostics], [9, 20, 27])
+        summary, = grouped_diagnostics(parser.diagnostics)
+        self.assertIn("posts/test.md:9,20,27 [MD_MATH]", summary)
+
     def test_missing_tools_preserve_content(self):
         article = Article(None, None, path="posts/demo.md", first_line=8)
         doc = article.parse('before $x$\n\n$$y$$\n\n~~~mermaid\nA-->B\n~~~\n\n'

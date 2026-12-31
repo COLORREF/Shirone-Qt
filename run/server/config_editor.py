@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from post_editor import PostManager
 from generator.build import changed_files, json_files, prepare, publication, write_files
 from generator.config import BOUNDS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
+from generator.diagnostics import grouped_diagnostics
 
 
 def button(label, action):
@@ -232,7 +233,7 @@ class Review(QDialog):
             if diagnostics:
                 report = QPlainTextEdit()
                 report.setReadOnly(True)
-                report.setPlainText("\n\n".join(map(str, diagnostics)))
+                report.setPlainText("\n\n".join(grouped_diagnostics(diagnostics)))
                 tabs.addTab(report, f"文章诊断（{len(diagnostics)}）")
             tabs.addTab(self.post_table(posts), "公开文章（按首页顺序）")
             tabs.addTab(split, "文件变更")

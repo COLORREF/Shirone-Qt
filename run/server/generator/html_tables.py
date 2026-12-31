@@ -140,7 +140,7 @@ def _serialize(cell, article):
             spans.append({"text": "\n", "blockBreak": True})
         if any(span.get("audio") or span.get("type") == "video" for span in row):
             article.warn("MD_HTML_TABLE_MEDIA", "单元格中的音视频已转换为静态链接。", cell.node.line)
-        content = article.text_spans(dict(span) for span in row)
+        content = article.text_spans(article.report.copy_span(span) for span in row)
         for span in content:
             span.pop("audio", None)
         content[0].update(layout)

@@ -178,7 +178,7 @@ def _grid(attrs, images, warn):
             "columns": int(columns) if re.fullmatch("[1-6]", columns) else 3}
 
 
-def _panels(items, spec):
+def _panels(items, spec, report):
     options = spec.lower()
     attrs = attributes(options)
     flags = set(re.split(r"[\s{}]+", options))
@@ -192,7 +192,7 @@ def _panels(items, spec):
         blocks = item["blocks"]
         if len(blocks) < 2 or blocks[0]["type"] != "paragraph":
             return None
-        spans = [span.copy() for span in blocks[0]["spans"]]
+        spans = [report.copy_span(span) for span in blocks[0]["spans"]]
         first = next((span for span in spans if "text" in span), {})
         marker = re.match(r"^:([+-])(?:[ \t]+|$)", first.get("text", ""))
         if marker:
@@ -210,11 +210,11 @@ def _panels(items, spec):
     return [{"type": "collapse", "accordion": accordion, "items": panels}]
 
 
-def _tab_label(spans):
+def _tab_label(spans, report):
     """只裁剪首尾文本中的控制标记，留下标题内部的行内样式。"""
     if any("text" not in span or span.get("id") for span in spans):
         return None
-    label = [span.copy() for span in spans if span.get("text")]
+    label = [report.copy_span(span) for span in spans if span.get("text")]
     if not label or not (marker := re.match(r"@tab(:active)?[ \t]+", label[0]["text"])):
         return None
     label[0]["text"] = label[0]["text"][marker.end():]
@@ -231,7 +231,7 @@ def _tab_label(spans):
             "open": bool(marker[1]), "blocks": []}
 
 
-def _tabs(nodes, blocks, group):
+def _tabs(nodes, blocks, group, report):
     # 软换行进入普通段落后会变为空格，须先确认标记独占一段。
     for node in nodes:
         if node.type == "paragraph" and re.match(r"@tab\b", node[0].content) and "\n" in node[0].content:
@@ -239,7 +239,7 @@ def _tabs(nodes, blocks, group):
     items, values = [], set()
     selected = False
     for block in blocks:
-        tab = _tab_label(block["spans"]) if block["type"] == "paragraph" else None
+        tab = _tab_label(block["spans"], report) if block["type"] == "paragraph" else None
         if not tab and any(s.get("text", "").startswith("@tab") for s in block.get("spans", [])):
             return None
         if tab:
@@ -308,11 +308,11 @@ def container(node, article):
                     blocks[0]["start"] = int(attrs["start"])
                 return blocks
             elif kind == "collapse" and not blocks[0]["ordered"]:
-                if panels := _panels(blocks[0]["items"], spec):
+                if panels := _panels(blocks[0]["items"], spec, article.report):
                     return panels
     elif kind == "tabs":
         key = spec[1:] if spec.startswith("#") else attrs.get("sync", "").strip()
-        if group := _tabs(node.children, blocks, key):
+        if group := _tabs(node.children, blocks, key, article.report):
             return [group]
     elif kind == "file-tree":
         if len(blocks) == 1 and blocks[0]["type"] == "list" and _file_items(blocks[0]["items"]):
