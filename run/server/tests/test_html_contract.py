@@ -196,6 +196,13 @@ class HtmlContract(unittest.TestCase):
         self.assertIn("〔动态内容〕", self.output)
         self.assertNotIn("private", self.output)
 
+    def test_block_media_keeps_source_anchor_and_fallback(self):
+        video, anchor, body = self.render('<div><video><source id="clip" src="/film.mp4">'
+                                          '<p>备用说明</p></video></div>')
+        self.assertEqual(video["src"], "/film.mp4")
+        self.assertEqual(anchor, {"type": "anchor", "id": "clip"})
+        self.assertEqual(body["spans"], [{"text": "备用说明"}])
+
     def test_media_is_static_in_table_and_unknown_iframe(self):
         table, link = self.render('<table><tr><td><video title="Film" src="/video.mp4"></video>'
                                   '<audio title="Song"><source src="/song.mp3"></audio></td></tr></table>\n\n'

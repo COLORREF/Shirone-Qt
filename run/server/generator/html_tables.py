@@ -1,5 +1,6 @@
 """HTML 表格的形状检查与 v1 单元格转换。保留块树到确认所有单元格都可平铺为止。"""
 from dataclasses import dataclass
+from itertools import chain
 import re
 
 
@@ -16,8 +17,7 @@ class _Cell:
     across: int
     down: int
     align: str
-    anchors: list
-    blocks: list | None = None
+    blocks: list
 
 
 class _UnsupportedTable(Exception):
@@ -36,22 +36,20 @@ def _elements(children, allowed):
 def _groups(children):
     """直接的 tr 自成行组，rowspan=0 不跨过行组。"""
     caption, groups = None, []
-    direct = False
     for element in _elements(children, {"caption", "thead", "tbody", "tfoot", "tr"}):
         if element.tag == "caption":
             if caption or groups:
                 raise _UnsupportedTable
             caption = element
         elif element.tag == "tr":
-            if not direct:
-                groups.append((None, []))
+            if not groups or groups[-1][0] is not None:
+                groups.append((None, []))  # None 表示没有显式行组
             groups[-1][1].append(element)
         else:
             rows = list(_elements(element.children, {"tr"}))
             if not rows:
                 raise _UnsupportedTable
-            groups.append((element.attrs.get("id"), rows))
-        direct = element.tag == "tr"
+            groups.append((element, rows))
     return caption, groups
 
 
@@ -67,25 +65,27 @@ def _grid(groups):
     height = sum(len(group) for _, group in groups)
     if not 1 <= height <= MAX_ROWS:
         raise _UnsupportedTable
+    limit = min(MAX_COLUMNS, MAX_CELLS // height)
     rows, width = [], 0
-    for group_id, group in groups:
-        occupied = [0] * MAX_COLUMNS
+    for section, group in groups:
+        occupied = [0] * limit
         for index, tr in enumerate(group):
             col, row = 0, []
             for td in _elements(tr.children, {"td", "th"}):
-                while col < MAX_COLUMNS and occupied[col] > index:
+                while col < limit and occupied[col] > index:
                     col += 1
                 across = _span(td.attrs.get("colspan"))
                 down = _span(td.attrs.get("rowspan"), zero=True) or len(group) - index
                 down = min(down, len(group) - index)
                 end = col + across
-                if end > MAX_COLUMNS or end * height > MAX_CELLS or any(n > index for n in occupied[col:end]):
+                if end > limit or any(n > index for n in occupied[col:end]):
                     raise _UnsupportedTable
-                ids = [] if row else [group_id if not index else None, tr.attrs.get("id")]
-                ids.append(td.attrs.get("id"))
+                # 行组和行锚点只附在首格。两种输出共用同一份原始块。
+                owners = (td,) if row else (section if not index else None, tr, td)
+                anchors = [{"type": "anchor", "id": e.attrs["id"]} for e in owners if e and e.attrs.get("id")]
                 align = td.attrs.get("align") or tr.attrs.get("align") or ""
                 row.extend([None] * (col - len(row)))
-                row.append(_Cell(td, across, down, align, [i for i in ids if i]))
+                row.append(_Cell(td, across, down, align, anchors))
                 occupied[col:end] = [index + down] * across
                 col = end
             if not row:
@@ -129,7 +129,7 @@ def _cell_lines(blocks, article, line, depth=0):
 
 
 def _serialize(cell, article):
-    spans, anchors = [], [{"text": "", "id": key} for key in cell.anchors]
+    spans, anchors = [], []
     for row, layout in _cell_lines(cell.blocks, article, cell.node.line):
         if layout is None:
             anchors.extend(row)
@@ -163,23 +163,15 @@ def table_blocks(html, node):
 
     if caption:
         yield from html.block(caption)
-    for row in rows:
-        for cell in row:
-            if cell:
-                cell.blocks = list(html.blocks(cell.node.children))
+    for cell in chain.from_iterable(rows):
+        if cell:
+            cell.blocks.extend(html.blocks(cell.node.children))
     try:
         data = [[_serialize(cell, article) if cell else None for cell in row] + [None] * (width - len(row))
                 for row in rows]
     except _UnsupportedTable:
         article.warn("MD_HTML_TABLE_FLOW", "单元格含无法平铺的内容，已按行保留各列原有正文和交互。", node.line)
-        items = []
-        for row in rows:
-            blocks = []
-            for cell in row:
-                if cell:
-                    blocks.extend({"type": "anchor", "id": key} for key in cell.anchors)
-                    blocks.extend(cell.blocks)
-            items.append({"blocks": blocks})
+        items = [{"blocks": [block for cell in row if cell for block in cell.blocks]} for row in rows]
         yield {"type": "list", "ordered": True, "start": 1, "items": items}
     else:
         yield {"type": "table", "align": ["left"] * width, "rows": data}
