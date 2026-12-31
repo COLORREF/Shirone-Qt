@@ -1,5 +1,7 @@
 #include "Core/AppResources/AppResources.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
+#include "Widgets/AlbumsPage/AlbumGallery.h"
+#include "Widgets/AlbumsPage/AlbumsPage.h"
 #include "Widgets/AnimePage/AnimeCard.h"
 #include "Widgets/AnimePage/AnimePage.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
@@ -56,6 +58,18 @@ namespace
         buffer.open(QIODevice::WriteOnly);
         image.save(&buffer, "PNG");
         return "data:image/png;base64," + QString::fromLatin1(buffer.data().toBase64());
+    }
+
+    Home::Albums albumsData()
+    {
+        Home::Albums data;
+        data.title = "相册";
+        data.tags = {"街景", "C++", "Events"};
+        data.items = {
+            {"Qt_6-8", "Orbit", "C++ & Qt", "2025-08-01", "Tokyo", imageUrl({40, 30}, Qt::blue), {"C++", "Events"}, 2},
+            {"OldTown", "巷口", "傍晚", "2025-07-01", "西安", {}, {"街景"}, 3},
+            {"Private", "随拍", {}, {}, {}, {}, {"街景"}, 0, true}};
+        return data;
     }
 
     Home::Anime animeData()
@@ -581,6 +595,189 @@ private slots:
         QTest::keyClick(&gallery, Qt::Key_Escape);
         QVERIFY(stage->isHidden());
         QCOMPARE(window.focusWidget(), tiles[1]);
+    }
+
+    void albumLinks()
+    {
+        Home::HomeData data;
+        const QUrl base("https://example.org/blog/");
+        const SiteLinks links(data);
+        QCOMPARE(links.resolve(QUrl("/albums/"), base).kind, SiteLinks::Kind::Albums);
+        // 详情可以直达未列入索引的相册。路径 ID 优先，保持大小写并保留列表筛选。
+        for (const auto *link: {"/albums/Hidden_1-X/?album=other&q=C%2B%2B+%26+Qt&tag=C%2B%2B",
+                                "?albums=1&album=Hidden_1-X&q=C%2B%2B+%26+Qt&tag=C%2B%2B"})
+        {
+            const auto target = links.resolve(QUrl(link), base);
+            QCOMPARE(target.kind, SiteLinks::Kind::Albums);
+            const QUrlQuery params(target.url);
+            QCOMPARE(params.allQueryItemValues("album"), QStringList{"Hidden_1-X"});
+            QCOMPARE(params.queryItemValue("q", QUrl::FullyDecoded), "C++ & Qt");
+            QCOMPARE(params.queryItemValue("tag", QUrl::FullyDecoded), "C++");
+        }
+        for (const auto *link: {"/albums/a/b/", "/albums/_bad/", "/albums/a.json", "/albums/a%5Cb/",
+                                "?albums=1&album=..%2Fsecret", "?albums=1&album=a%252Fb", "?albums=1&album="})
+            QCOMPARE(links.resolve(QUrl(link), base).kind, SiteLinks::Kind::Ignore);
+        QCOMPARE(links.resolve(QUrl("https://other.org/albums/a/"), base).kind, SiteLinks::Kind::External);
+        data.albums.enabled = false;
+        const SiteLinks disabled(data);
+        for (const auto *link: {"/albums/", "/albums/a/", "?albums=1&album=a"})
+            QCOMPARE(disabled.resolve(QUrl(link), base).kind, SiteLinks::Kind::Ignore);
+    }
+
+    void albums()
+    {
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new AlbumsPage(albumsData(), &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 1200);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/albums/"));
+        QTRY_VERIFY(button(page, "Orbit") && button(page, "巷口") && button(page, "随拍"));
+        auto *search = page->findChild<QLineEdit *>("albumsSearch");
+        auto *count = page->findChild<QLabel *>("albumsCount");
+        auto *empty = page->findChild<QLabel *>("albumsEmpty");
+        auto *street = button(page, "街景");
+        auto *cpp = button(page, "C++");
+        QVERIFY(search && count && empty && street && cpp);
+        QCOMPARE(count->text(), "3 个相册");
+        for (const auto *term: {"ORBIT", "qt", "tokyo", "events"})
+        {
+            search->selectAll();
+            QTest::keyClicks(search, term);
+            QTRY_VERIFY(button(page, "Orbit") && !button(page, "巷口") && count->text() == "1 个相册");
+        }
+        street->click();
+        QTRY_VERIFY(empty->isVisible() && !button(page, "Orbit"));
+        QCOMPARE(empty->text(), "没有符合条件的相册");
+        street->click();
+        QVERIFY(!QUrlQuery(page->location()).hasQueryItem("tag"));
+
+        const SiteLinks links(Home::HomeData{});
+        const QUrl base("https://example.org/blog/");
+        page->navigate(links.resolve(QUrl("?albums=1&q=C%2B%2B+%26+Qt&tag=C%2B%2B&page=2"), base).url);
+        QTRY_VERIFY(cpp->isChecked() && search->text() == "C++ & Qt" && !empty->isVisible());
+        auto *card = button(page, "Orbit");
+        QVERIFY(card);
+        QSignalSpy opened(page, &AlbumsPage::linkRequested);
+        QTest::keyClick(card, Qt::Key_Return);
+        QCOMPARE(opened.size(), 1);
+        const auto target = links.resolve(opened.first().first().toUrl(), base);
+        QCOMPARE(target.kind, SiteLinks::Kind::Albums);
+        const QUrlQuery params(target.url);
+        QCOMPARE(params.queryItemValue("album"), "Qt_6-8");
+        QCOMPARE(params.queryItemValue("q", QUrl::FullyDecoded), "C++ & Qt");
+        QCOMPARE(params.queryItemValue("tag", QUrl::FullyDecoded), "C++");
+        QVERIFY(!params.hasQueryItem("page"));
+        page->navigate(QUrl("/albums/?tag=unknown"));
+        QTRY_VERIFY(!cpp->isChecked() && search->text().isEmpty() && count->text() == "3 个相册");
+    }
+
+    void albumsLayout()
+    {
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new AlbumsPage(albumsData(), &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 2200);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/albums/"));
+        for (int width: {1200, 1199, 640, 639, 320, 1200})
+        {
+            pages.resize(qMin(width, 760), 2200);
+            page->applyLayout(ResponsiveLayout::forWidth(width));
+            const auto cards = page->findChildren<QAbstractButton *>("albumCard");
+            QCOMPARE(cards.size(), 3);
+            // 跨过字号断点时，Qt 在下一轮事件循环显示新面板并分配实际宽度。
+            QTRY_VERIFY(cards.first()->isVisible() && cards.first()->parentWidget()->width() > pages.width() / 2);
+            const int columns = width >= 1200 ? 3 : width >= 640 ? 2 : 1;
+            QTRY_COMPARE(
+                std::count_if(cards.begin(), cards.end(), [&](auto *card) { return card->y() == cards.first()->y(); }),
+                columns);
+            QCOMPARE(pages.width(), qMin(width, 760));
+            for (auto *card: cards)
+            {
+                QVERIFY(card->isVisible());
+                QVERIFY(pages.rect().contains(QRect(card->mapTo(&pages, QPoint()), card->size())));
+                for (auto *other: cards)
+                    if (other != card)
+                        QVERIFY(!card->geometry().intersects(other->geometry()));
+            }
+        }
+        auto *blank = new AlbumsPage({}, &footer, &pages);
+        pages.addWidget(blank);
+        blank->applyLayout(ResponsiveLayout::forWidth(320));
+        blank->navigate(QUrl("/albums/"));
+        QTRY_COMPARE(pages.currentWidget(), blank);
+        auto *empty = blank->findChild<QLabel *>("albumsEmpty");
+        auto *search = blank->findChild<QLineEdit *>("albumsSearch");
+        QVERIFY(empty && empty->isVisible());
+        QVERIFY(!search || !search->isVisible());
+    }
+
+    void albumGallery()
+    {
+        const auto thumb = imageUrl({18, 18}, Qt::gray);
+        const QVector<Home::MomentImage> photos{{imageUrl({80, 40}, Qt::red), thumb, "横图", {80, 40}},
+                                                {imageUrl({40, 80}, Qt::green), thumb, "竖图", {40, 80}},
+                                                {imageUrl({40, 40}, Qt::blue), thumb, "方图", {40, 40}}};
+        QWidget window;
+        window.resize(720, 640);
+        window.show();
+        for (int viewport: {480, 479})
+        {
+            AlbumGallery grid(photos, false, 3, ResponsiveLayout::forWidth(viewport), &window);
+            grid.resize(420, 1);
+            grid.show();
+            const auto tiles = grid.findChildren<QAbstractButton *>("albumPhoto");
+            QCOMPARE(tiles.size(), 3);
+            QVERIFY(tiles.first()->accessibleName().contains("横图"));
+            QCOMPARE(tiles[0]->size(), tiles[1]->size());
+            QVERIFY(tiles[1]->x() > tiles[0]->geometry().right());
+            if (viewport == 480)
+                QVERIFY(tiles[2]->x() > tiles[1]->geometry().right());
+            else
+                QVERIFY(tiles[2]->y() > tiles[0]->geometry().bottom());
+            for (auto *tile: tiles)
+                QVERIFY(grid.rect().contains(tile->geometry()));
+        }
+
+        // 两列瀑布流按图片方向排列，灯箱顺序与可见顺序一致。
+        QSignalSpy ready(&AppResources::instance(), &AppResources::imageReady);
+        AlbumGallery gallery(photos, true, 3, ResponsiveLayout::forWidth(1200), &window);
+        gallery.resize(500, 1);
+        gallery.show();
+        const auto tiles = gallery.findChildren<QAbstractButton *>("albumPhoto");
+        QCOMPARE(tiles.size(), 3);
+        QCOMPARE(tiles[0]->height(), tiles[0]->width() * 2);
+        QCOMPARE(tiles[1]->height(), tiles[1]->width());
+        QCOMPARE(tiles[2]->height() * 2, tiles[2]->width());
+        QVERIFY(tiles[1]->x() > tiles[0]->geometry().right());
+        QCOMPARE(tiles[2]->x(), tiles[1]->x());
+        QVERIFY(tiles[2]->y() > tiles[1]->geometry().bottom());
+        QTRY_COMPARE(ready.size(), 3);
+        for (const auto &args: ready)
+            QCOMPARE(args.at(1).toUrl(), QUrl(thumb));
+        QTest::keyClick(tiles[0], Qt::Key_Return);
+        QPointer<Markdown::Lightbox> box = window.findChild<Markdown::Lightbox *>();
+        QVERIFY(box && box->isVisible());
+        QCOMPARE(box->accessibleName(), "竖图");
+        QSignalSpy requested(box, &Markdown::Lightbox::imageRequested);
+        QTest::keyClick(box, Qt::Key_Right);
+        QCOMPARE(box->accessibleName(), "方图");
+        QCOMPARE(requested.size(), 1);
+        QCOMPARE(QUrl(requested.first().first().toString()), QUrl(photos[2].url));
+        gallery.hide();
+        QTRY_VERIFY(!box);
+        gallery.resize(400, 1);
+        gallery.show();
+        for (int i = 1; i < tiles.size(); ++i)
+            QVERIFY(tiles[i]->y() > tiles[i - 1]->geometry().bottom());
+        QCOMPARE(gallery.height(), tiles.last()->geometry().bottom() + 1);
     }
 
     void animeLinks()

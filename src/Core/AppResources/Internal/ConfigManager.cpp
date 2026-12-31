@@ -6,6 +6,27 @@
 #include <QHash>
 #include <utility>
 
+Home::MomentImage Home::MomentImage::fromJson(const QJsonObject &photo)
+{
+    return {photo["url"].toString(),
+            photo["thumbnail"].toString(),
+            photo["alt"].toString(),
+            {photo["width"].toInt(), photo["height"].toInt()}};
+}
+
+Home::Album Home::Album::fromJson(const QJsonObject &item)
+{
+    return {item["id"].toString(),
+            item["title"].toString(),
+            item["description"].toString(),
+            item["date"].toString(),
+            item["location"].toString(),
+            item["cover_url"].toString(),
+            item["tags"].toVariant().toStringList(),
+            item["photo_count"].toInt(),
+            item["protected"].toBool()};
+}
+
 namespace
 {
     using ResourcePath::Server::ConfigId;
@@ -139,13 +160,18 @@ namespace
                     entry.text = item["text"].toString();
                     entry.blocks = item["blocks"].toArray();
                     for (const auto &image: item["images"].toArray())
-                    {
-                        const auto photo = image.toObject();
-                        entry.images.append({photo["url"].toString(), photo["thumbnail"].toString(),
-                                             photo["alt"].toString(), {photo["width"].toInt(), photo["height"].toInt()}});
-                    }
+                        entry.images.append(Home::MomentImage::fromJson(image.toObject()));
                     moments.items.append(std::move(entry));
                 }
+                break;
+            }
+            case ConfigId::albums: {
+                auto &albums = data->albums;
+                readCollection(albums, o);
+                albums.enabled = o["enabled"].toBool(true);
+                albums.items.clear();
+                for (const auto &value: o["items"].toArray())
+                    albums.items.append(Home::Album::fromJson(value.toObject()));
                 break;
             }
             case ConfigId::anime: {

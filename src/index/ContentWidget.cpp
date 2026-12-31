@@ -25,6 +25,7 @@
 #include "Widgets/FooterBar/FooterBar.h"
 #include "Widgets/FriendsPage/FriendsPage.h"
 #include "Widgets/MomentsPage/MomentsPage.h"
+#include "Widgets/AlbumsPage/AlbumsPage.h"
 #include "Widgets/AnimePage/AnimePage.h"
 #include "Widgets/CompassPage/CompassPage.h"
 #include "Widgets/PostCard/PostCard.h"
@@ -337,6 +338,8 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _article = new ArticlePage(data, _footer, _pages);
     _collections.insert(SiteLinks::Kind::Friends, new FriendsPage(data.friends, _footer, _pages));
     _collections.insert(SiteLinks::Kind::Moments, new MomentsPage(data.moments, data.profile, _footer, _pages));
+    if (data.albums.enabled)
+        _collections.insert(SiteLinks::Kind::Albums, new AlbumsPage(data.albums, _footer, _pages));
     if (data.anime.enabled)
         _collections.insert(SiteLinks::Kind::Anime, new AnimePage(data.anime, _footer, _pages));
     if (data.compass.enabled)
@@ -707,6 +710,7 @@ void ContentWidget::openLink(const QUrl &url)
             return navigateArchive(target.view, target.id);
         case SiteLinks::Kind::Friends:
         case SiteLinks::Kind::Moments:
+        case SiteLinks::Kind::Albums:
         case SiteLinks::Kind::Anime:
         case SiteLinks::Kind::Compass:
             _pendingScroll = ScrollPolicy::Top;

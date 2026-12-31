@@ -39,6 +39,7 @@ protected:
         QString emptyLabel = tr("暂无数据");
         UiMetrics::IconKind emptyIcon = UiMetrics::IconKind::SearchOff;
         QString noResultsLabel;
+        QString detailKey;
     };
     CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer, QWidget *parent);
 
@@ -46,6 +47,7 @@ protected:
     {
         QString query, tag;
         int page = 1;
+        QString detail;
         bool operator==(const Filter &) const = default;
     };
     void filter(Filter state);
@@ -62,6 +64,7 @@ private:
     }
     virtual void buildFilters(CardFlow *flow);
     virtual void buildList(QVBoxLayout *body) = 0;
+    virtual void buildDetail(QVBoxLayout *) {}
     virtual int showResults() = 0;
     bool hasPendingContent() const override
     {

@@ -1,4 +1,5 @@
 #include "SiteLinks.h"
+#include <QRegularExpression>
 #include <QUrlQuery>
 
 namespace
@@ -20,6 +21,8 @@ SiteLinks::SiteLinks(const Home::HomeData &data) :
     _tags(indexItems(data.tags)),
     _series(indexItems(data.series))
 {
+    if (!data.albums.enabled)
+        _disabledCollections.insert(Kind::Albums);
     if (!data.anime.enabled)
         _disabledCollections.insert(Kind::Anime);
     if (!data.compass.enabled)
@@ -64,10 +67,23 @@ SiteLinks::Target SiteLinks::resolve(const QUrl &link, const QUrl &base) const
         return post(value("post"));
     for (const auto &route: collections)
     {
-        if (path != route.key && !(entry && query.hasQueryItem(route.key)))
+        const bool albumPath = route.kind == Kind::Albums && path.startsWith("albums/");
+        if (path != route.key && !albumPath && !(entry && query.hasQueryItem(route.key)))
             continue;
         if (_disabledCollections.contains(route.kind))
             return {};
+        if (route.kind == Kind::Albums && (albumPath || query.hasQueryItem("album")))
+        {
+            // 隐藏相册不在索引中。只允许单段 ID 用作静态详情文件名。
+            const auto id = albumPath ? path.section('/', 1) : value("album");
+            static const QRegularExpression validId(QStringLiteral(R"(\A[A-Za-z0-9][A-Za-z0-9_-]*\z)"));
+            if (!validId.match(id).hasMatch())
+                return {};
+            auto params = query;
+            params.removeAllQueryItems("album");
+            params.addQueryItem("album", id);
+            url.setQuery(params);
+        }
         // 浏览器的表单查询用 + 表示空格，QUrlQuery 则把 + 当作字面量。保留已编码的 %2B。
         url.setQuery(url.query(QUrl::FullyEncoded).replace('+', "%20"));
         return {route.kind, {}, {}, url};

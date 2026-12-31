@@ -126,6 +126,7 @@ namespace ResourcePath::Server
 
     enum class ConfigId
     {
+        albums,       // 相册索引和筛选标签
         announcement, // 公告内容
         anime,        // 番剧收藏和筛选状态
         archive,      // 归档分组索引

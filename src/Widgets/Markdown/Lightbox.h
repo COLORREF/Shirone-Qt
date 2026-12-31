@@ -19,6 +19,8 @@ namespace Markdown
 
     signals:
         void imageRequested(const QString &url);
+        // 有独立缩略图的宿主按需提供底栏预览，其余沿用原图缩放。
+        void thumbnailRequested(int index);
 
     private:
         class Decorations;

@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
+#include <QMetaMethod>
 #include <QMovie>
 #include <QPainter>
 #include <QPainterPath>
@@ -210,6 +211,7 @@ namespace Markdown
         painter.drawImage(thumb.rect(), image, crop);
         painter.end();
         _thumbnails.insert(url, thumb);
+        _decorations->update(_strip);
     }
 
     void Lightbox::fetch()
@@ -245,9 +247,16 @@ namespace Markdown
             if (_pending.size() < MaxRequests)
                 request((_index + count - offset) % count);
         }
-        for (int i = _first; i < _first + _visible && _pending.size() < MaxRequests; ++i)
-            if (!_thumbnails.contains(_photos[i].url))
+        const bool separate = isSignalConnected(QMetaMethod::fromSignal(&Lightbox::thumbnailRequested));
+        for (int i = _first; i < _first + _visible; ++i)
+        {
+            if (_thumbnails.contains(_photos[i].url))
+                continue;
+            if (separate)
+                emit thumbnailRequested(i);
+            else if (_pending.size() < MaxRequests)
                 request(i);
+        }
     }
 
     void Lightbox::present(int direction)

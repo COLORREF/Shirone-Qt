@@ -14,6 +14,7 @@ public:
         Archive,
         Friends,
         Moments,
+        Albums,
         Anime,
         Compass,
         External
@@ -27,6 +28,7 @@ public:
     static constexpr CollectionRoute collections[] = {
         {"moments", Kind::Moments, nullptr},
         {"friends", Kind::Friends, nullptr},
+        {"albums", Kind::Albums, "album"},
         {"anime", Kind::Anime, "status"},
         {"compass", Kind::Compass, "group"},
     };

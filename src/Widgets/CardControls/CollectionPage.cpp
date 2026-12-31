@@ -14,6 +14,14 @@
 
 namespace
 {
+    void setPanelMargins(QLayout *body, const ResponsiveLayout::Metrics &metrics)
+    {
+        const int rem = metrics.rootFontSize();
+        const int x = metrics.narrowArchive ? rem * 3 / 4 : 2 * rem;
+        const int y = metrics.narrowArchive ? rem : rem * 3 / 2;
+        body->setContentsMargins(x, y, x, y);
+    }
+
     class SearchField final : public QLineEdit
     {
     public:
@@ -109,8 +117,12 @@ void CollectionPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
     _metrics = metrics;
     if (changed && _panel)
     {
+        if (!_current.detail.isEmpty())
+            return setPanelMargins(_panel->layout(), metrics);
+        const auto pending = _target;
         buildPanel();
         updateResults();
+        _target = pending;
     }
 }
 
@@ -122,6 +134,8 @@ void CollectionPage::navigate(const QUrl &url)
     if (_section.filterKey == "tag" && !_collection.tags.contains(tag))
         tag.clear();
     _target = {read("q"), tag, _section.paginated ? qMax(1, read("page").toInt()) : 1};
+    if (!_section.detailKey.isEmpty())
+        _target.detail = read(_section.detailKey);
     emit contentRequested();
 }
 
@@ -135,6 +149,7 @@ QUrl CollectionPage::location() const
     };
     add("q", _current.query);
     add(_section.filterKey, _current.tag);
+    add(_section.detailKey, _current.detail);
     if (_section.paginated && _current.page > 1)
         add("page", QString::number(_current.page));
     url.setQuery(query);
@@ -143,15 +158,19 @@ QUrl CollectionPage::location() const
 
 void CollectionPage::commitContent()
 {
-    if (!_panel)
-        buildPanel();
+    const bool rebuild = !_panel || _current.detail != _target.detail;
     _current = _target;
+    if (rebuild)
+        buildPanel();
     updateResults();
 }
 
 QList<TransitionPage::Item> CollectionPage::transitionItems() const
 {
-    QList<Item> items{{_card, 0}};
+    // 详情可能包含很长的照片墙，避免转场按全部照片的总高度创建离屏贴图。
+    QList<Item> items;
+    if (_current.detail.isEmpty())
+        items.append({_card, 0});
     if (_footer->parentWidget() == this)
         items.append({_footer, UiMetrics::PageTransition::FooterDelayMs});
     return items;
@@ -179,11 +198,12 @@ void CollectionPage::buildPanel()
     _panel = new QWidget(_card);
     _card->layout()->addWidget(_panel);
     const int rem = _metrics.rootFontSize();
-    const int x = _metrics.narrowArchive ? rem * 3 / 4 : 2 * rem;
-    const int y = _metrics.narrowArchive ? rem : rem * 3 / 2;
     auto *body = new QVBoxLayout(_panel);
-    body->setContentsMargins(x, y, x, y);
+    setPanelMargins(body, _metrics);
     body->setSpacing(0);
+    // 详情和列表共用同一张页面卡片，返回时从地址恢复搜索和筛选。
+    if (!_current.detail.isEmpty())
+        return buildDetail(body);
     body->addWidget(new PageHeading(_panel, rem, _section.icon, _collection.title, _collection.description));
     body->addSpacing(3 * rem / 2);
     _search = new SearchField(rem, _panel);
@@ -252,6 +272,8 @@ void CollectionPage::filter(Filter state)
 
 void CollectionPage::updateResults()
 {
+    if (!_current.detail.isEmpty())
+        return;
     if (_search->text() != _current.query)
         _search->setText(_current.query);
     for (const auto &[key, button]: std::as_const(_chips).asKeyValueRange())

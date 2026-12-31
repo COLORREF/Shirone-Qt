@@ -195,6 +195,45 @@ async function compass(page) {
     assert.deepEqual([...new URL(page.url()).searchParams].sort(), [...params].sort());
 }
 
+async function albums(page) {
+    const {enabled, items} = await (await page.request.get(new URL('config/albums.json', site).href)).json();
+    if (!enabled) {
+        assert.equal(items.length, 0);
+        return open(page);
+    }
+    // 自定义站点可以替换或删除示例。存在示例时走完整的移动端详情与返回流程。
+    const album = items.find(item => item.id === 'AcgExample' && !item.protected);
+    if (!album) return open(page, '?albums=1');
+    const params = new URLSearchParams({albums: '1', q: album.title, from: 'share'});
+    if (album.tags.length) params.set('tag', album.tags[0]);
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    const [response] = await Promise.all([
+        responseFor(page, 'config/albums/' + album.id + '.json'),
+        open(page, '?' + params + '&album=' + album.id)
+    ]);
+    const {photos} = await response.json();
+    assert.equal(photos.length, album.photo_count);
+    // 固定点击坐标只适用于原示例的标题、标签行数和 22 张本地照片的版式。
+    if (album.title !== 'Some lovely pictures' || photos.length !== 22) return;
+    const originals = new Set(photos.map(photo => new URL(photo.url, site).href));
+    const thumbs = new Set(photos.map(photo => new URL(photo.thumbnail, site).href));
+    const opened = () => requests.filter(url => originals.has(url));
+    await page.waitForFunction(urls => performance.getEntriesByType('resource').some(entry =>
+        urls.includes(entry.name)), [...thumbs]);
+    assert.equal(opened().length, 0, '进入相册不应下载原图');
+    assert(requests.filter(url => thumbs.has(url)).length < photos.length, '首屏不应下载整本相册');
+    const nextImage = () => page.waitForResponse(r => originals.has(r.url()) && r.ok());
+    await Promise.all([nextImage(), page.mouse.click(110, 802)]);
+    assert.equal(opened().length, 1, '灯箱预览条不应额外下载原图');
+    await Promise.all([nextImage(), page.keyboard.press('ArrowRight')]);
+    assert.equal(new Set(opened()).size, 2);
+    await page.keyboard.press('Escape');
+    await page.mouse.click(59, 613);
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('album'));
+    assert.deepEqual([...new URL(page.url()).searchParams].sort(), [...params].sort());
+}
+
 async function video(page) {
     // 使用示例文章的版式。第一张卡片改为手动打开，第二张模拟旧文章中带自动播放参数的地址。
     await page.route(new URL('config/articles/*.json*', site).href, async route => {
@@ -273,6 +312,7 @@ try {
     await scenario('动态筛选直达、配图和分享链接', 1280, 960, moments);
     await scenario('番剧状态、搜索直达和本地封面', 1440, 1050, anime);
     await scenario('站点罗盘分组、域名搜索和分享链接', 390, 844, compass);
+    await scenario('相册直达、缩略图、原图翻页和返回筛选结果', 390, 844, albums);
     await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
 } finally {
     await browser.close();
