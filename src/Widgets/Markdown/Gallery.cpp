@@ -67,6 +67,7 @@ namespace Markdown
 
     Gallery::Gallery(const QJsonObject &block, QWidget *parent) :
         QWidget(parent),
+        _viewport(this, [this](const QRect &region) { releaseOutside(region); }),
         _columns(block["type"] == "grid" ? qMax(1, block["columns"].toInt()) : 0),
         _percent(qBound(0, block["percent"].toInt(), 100)),
         _display(block["display_width"].toInt(), block["display_height"].toInt()),
@@ -182,14 +183,13 @@ namespace Markdown
     void Gallery::request(int index)
     {
         auto &tile = _tiles[index];
-        if (tile.requested || tile.url.isEmpty())
+        if (tile.request || tile.url.isEmpty())
             return;
-        tile.requested = true;
+        tile.request = new QObject(_viewport.watch());
         // 仅在进入视口时索取原图，避免大图集一次解码占满 WASM 内存。
-        QTimer::singleShot(0, this, [this, index] {
+        QTimer::singleShot(0, tile.request, [this, index] {
             const auto &tile = _tiles.at(index);
-            if (tile.requested)
-                emit imageRequested(tile.url);
+            emit imageRequested(tile.url, tile.request);
         });
     }
 
@@ -198,7 +198,7 @@ namespace Markdown
         for (int i = 0; i < _tiles.size(); ++i)
         {
             auto &tile = _tiles[i];
-            if (!tile.requested || tile.url != url || !tile.image.isNull())
+            if (!tile.request || tile.url != url || !tile.image.isNull())
                 continue;
             if (image.isNull() && !tile.url.isEmpty() && !tile.retry)
             {
@@ -208,7 +208,7 @@ namespace Markdown
                     // 先交还焦点，避免隐藏按钮时滚动区自动跳到下一个可聚焦控件。
                     setFocus(Qt::OtherFocusReason);
                     failed.retry->hide();
-                    failed.requested = false;
+                    failed.release();
                     request(i);
                     update(failed.frame);
                 });
@@ -256,18 +256,30 @@ namespace Markdown
         animation.clear();
         image = {};
         thumbnail = {};
-        requested = false;
+        delete request;
+        request = nullptr;
     }
 
     void Gallery::releaseOutside(const QRect &region)
     {
+        bool active = false;
         for (auto &tile: _tiles)
-            if (tile.requested && !region.intersects(tile.frame) && (!tile.retry || tile.retry->isHidden()))
+        {
+            if (tile.request && !region.intersects(tile.frame))
+            {
+                if (tile.retry)
+                    tile.retry->hide();
                 tile.release();
+            }
+            active |= tile.request != nullptr;
+        }
+        if (!active)
+            _viewport.stop();
     }
 
     void Gallery::paintEvent(QPaintEvent *event)
     {
+        const auto visible = _viewport.visibleRect();
         QPainter p(this);
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
         for (int i = 0; i < _tiles.size(); ++i)
@@ -278,9 +290,12 @@ namespace Markdown
                 p.drawText(tile.caption, Qt::AlignCenter | Qt::TextWrapAnywhere | Qt::TextWordWrap, tile.title);
             if (!event->rect().intersects(tile.frame))
                 continue;
-            request(i);
-            if (!tile.animation.isEmpty())
-                play(i);
+            if (visible.intersects(tile.frame))
+            {
+                request(i);
+                if (!tile.animation.isEmpty())
+                    play(i);
+            }
             QPainterPath path;
             path.addRoundedRect(tile.frame, Radius, Radius);
             p.save();
@@ -348,10 +363,6 @@ namespace Markdown
     {
         _hover = -1;
         update();
-    }
-    void Gallery::hideEvent(QHideEvent *)
-    {
-        releaseOutside({});
     }
     void Gallery::mouseReleaseEvent(QMouseEvent *event)
     {

@@ -5,6 +5,7 @@
 #include "ProfileCard.h"
 #include "Core/SizeManager/Interaction.h"
 #include "AvatarButton.h"
+#include "Widgets/ViewportImage.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Defs.h"
 #include "Core/Paltette/Palette.h"
@@ -152,13 +153,13 @@ ProfileCard::ProfileCard(const Home::Profile &profile, QWidget *parent) :
 
     connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::updateColors);
     updateColors();
-    auto &resources = AppResources::instance();
-    connect(&resources, &AppResources::pixmapReady, this, &ProfileCard::onPixmapReady);
     setProfile(profile.name, profile.bio);
     if (!profile.avatarUrl.isEmpty())
     {
-        _avatarUrl = resources.resourceUrl(QUrl(profile.avatarUrl));
-        resources.requestImage(_avatarUrl, this);
+        auto *image = new ViewportImage(
+            _avatar, [avatar = _avatar](const QImage &image, const QByteArray &) { avatar->setAvatar(image); },
+            [avatar = _avatar] { avatar->setAvatar({}); });
+        image->setSource(QUrl(profile.avatarUrl));
     }
 }
 
@@ -167,11 +168,6 @@ void ProfileCard::setProfile(const QString &name, const QString &bio)
     _name->setText(name);
     _bioText = bio;
     applyBio();
-}
-
-void ProfileCard::setAvatar(const QPixmap &avatar) const
-{
-    _avatar->setAvatarPixmap(avatar);
 }
 
 void ProfileCard::setCompact(bool compact)
@@ -214,13 +210,4 @@ void ProfileCard::updateColors()
     bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
     _bio->setPalette(bioPalette);
     update();
-}
-
-void ProfileCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image) const
-{
-    if (requester == this && url == _avatarUrl)
-    {
-        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
-        setAvatar(image);
-    }
 }

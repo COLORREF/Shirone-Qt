@@ -22,7 +22,14 @@ namespace Markdown
     RepositoryCard::RepositoryCard(const QString &repo, const Style &style, QWidget *parent) :
         QAbstractButton(parent),
         _style(style),
-        _repo(repo)
+        _repo(repo),
+        _viewport(this, [this](const QRect &area) {
+            if (area.isEmpty())
+            {
+                _viewport.stop();
+                _avatar = {};
+            }
+        })
     {
         setAccessibleName(repo);
         setToolTip("https://github.com/" + repo);
@@ -34,7 +41,13 @@ namespace Markdown
     void RepositoryCard::setDetails(const QJsonObject &details)
     {
         _description = details["description"].toString().simplified();
-        _avatarUrl = details["owner"].toObject()["avatar_url"].toString();
+        const auto avatar = details["owner"].toObject()["avatar_url"].toString();
+        if (_avatarUrl != avatar)
+        {
+            _viewport.stop();
+            _avatar = {};
+            _avatarUrl = avatar;
+        }
         setAccessibleDescription(_description);
         _stats.clear();
         if (details.contains("stargazers_count"))
@@ -51,7 +64,7 @@ namespace Markdown
 
     void RepositoryCard::setAvatar(const QString &url, const QImage &image)
     {
-        if (!_avatarUrl.isEmpty() && _avatarUrl == url)
+        if (_viewport.active() && _avatarUrl == url)
         {
             _avatar = image;
             update();
@@ -65,10 +78,15 @@ namespace Markdown
 
     void RepositoryCard::paintEvent(QPaintEvent *)
     {
-        if (!_requested)
+        if (!_requested && !_viewport.visibleRect().isEmpty())
         {
             _requested = true;
             QTimer::singleShot(0, this, [this] { emit requested(_repo); });
+        }
+        if (!_viewport.active() && _avatarUrl.startsWith("https://") && !_viewport.visibleRect().isEmpty())
+        {
+            auto *request = _viewport.watch();
+            QTimer::singleShot(0, request, [this, request] { emit imageRequested(_avatarUrl, request); });
         }
         QPainter p(this);
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);

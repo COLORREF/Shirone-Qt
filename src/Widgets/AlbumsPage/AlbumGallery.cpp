@@ -5,6 +5,7 @@
 #include "Widgets/ArticlePage/ArticleMedia.h"
 #include "Widgets/Markdown/Lightbox.h"
 #include "Widgets/UiMotion.h"
+#include "Widgets/ViewportImage.h"
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -60,8 +61,18 @@ public:
         photo{articleMediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}},
         _gallery(gallery),
         _thumbnail(item.thumbnail.isEmpty() ? QUrl(photo.url) : articleMediaUrl(item.thumbnail)),
-        _size(item.size)
+        _size(item.size),
+        _request(
+            this, [this](const QImage &image, const QByteArray &animation) { setImage(image, animation); },
+            [this] {
+                _image = {};
+                _cache.setSource({});
+                photo.image = {};
+                photo.animation.clear();
+                _failed = false;
+            })
     {
+        _request.setSource(_thumbnail);
         setObjectName("albumPhoto");
         setAccessibleName(tr("打开图片 %1").arg(index + 1) + (item.alt.isEmpty() ? QString() : "：" + item.alt));
         setToolTip(item.alt);
@@ -78,52 +89,38 @@ public:
         return qRound(qBound(1., qreal(width) * size.height() / size.width(), 32768.));
     }
 
-    void provideThumbnail(Markdown::Lightbox *box)
+    QUrl provideThumbnail(Markdown::Lightbox *box) const
     {
         if (!_image.isNull())
             box->setThumbnail(photo.url, _image);
         else if (_thumbnail != QUrl(photo.url))
-            request();
+            return _thumbnail;
+        return {};
     }
 
     Markdown::Photo photo;
 
 private:
-    void request()
+    void setImage(const QImage &image, const QByteArray &animation)
     {
-        if (_requested)
-            return;
-        _requested = true;
-        auto &resources = AppResources::instance();
-        auto *request = new QObject(this);
-        connect(&resources, &AppResources::imageReady, request,
-                [this, request](QObject *owner, const QUrl &, const QImage &image, const QByteArray &animation) {
-                    if (owner != request)
-                        return;
-                    request->deleteLater();
-                    _failed = image.isNull();
-                    // 外链可能未提供缩略图，照片墙不常驻整套大图。
-                    if (qMax(image.width(), image.height()) > ThumbnailLimit)
-                        _image =
-                            image.scaled(ThumbnailLimit, ThumbnailLimit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                    else
-                        _image = image;
-                    _cache.setSource(_image);
-                    if (_thumbnail == QUrl(photo.url) && _image.size() == image.size())
-                    {
-                        photo.image = image;
-                        photo.animation = animation;
-                    }
-                    if (_gallery->_box)
-                        _gallery->_box->setThumbnail(photo.url, _image);
-                    if (_size.isEmpty() && !image.isNull())
-                    {
-                        _size = image.size();
-                        _gallery->arrange();
-                    }
-                    update();
-                });
-        resources.requestImage(_thumbnail, request, false);
+        _failed = image.isNull();
+        // 外链可能未提供缩略图，照片墙不常驻整套大图。
+        if (qMax(image.width(), image.height()) > ThumbnailLimit)
+            _image = image.scaled(ThumbnailLimit, ThumbnailLimit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        else
+            _image = image;
+        _cache.setSource(_image);
+        if (_thumbnail == QUrl(photo.url) && _image.size() == image.size())
+        {
+            photo.image = image;
+            photo.animation = animation;
+        }
+        if (_size.isEmpty() && !image.isNull())
+        {
+            _size = image.size();
+            _gallery->arrange();
+        }
+        update();
     }
 
     bool event(QEvent *event) override
@@ -144,9 +141,6 @@ private:
 
     void paintEvent(QPaintEvent *) override
     {
-        // 页面转场会截取整张卡片，离屏照片等到实际滚入窗口再加载。
-        if (!_requested && window()->rect().intersects(QRect(mapTo(window(), QPoint()), size())))
-            request();
         const auto &style = _gallery->_style;
         const QRectF bounds(rect());
         QPainter p(this);
@@ -184,7 +178,8 @@ private:
     QImage _image;
     ImageRenderCache _cache;
     UiMotion _hover{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
-    bool _requested = false, _failed = false;
+    bool _failed = false;
+    ViewportImage _request;
 };
 
 AlbumGallery::AlbumGallery(const QVector<Home::MomentImage> &photos, bool masonry, int columns,
@@ -272,15 +267,9 @@ void AlbumGallery::openPhoto(int index)
         photos.append(tile->photo);
     auto *box = new Markdown::Lightbox(this, _style, std::move(photos), index, 0);
     _box = box;
-    connect(box, &Markdown::Lightbox::thumbnailRequested, this,
-            [this, box](int i) { _tiles[i]->provideThumbnail(box); });
-    connect(box, &Markdown::Lightbox::imageRequested, box,
-            [box](const QString &source) { AppResources::instance().requestImage(QUrl(source), box, false); });
-    connect(&AppResources::instance(), &AppResources::imageReady, box,
-            [box](QObject *owner, const QUrl &url, const QImage &image, const QByteArray &bytes) {
-                if (owner == box)
-                    box->setImage(url.toString(QUrl::FullyEncoded), image, bytes);
-            });
+    bindLightboxMedia(box, [gallery = QPointer<AlbumGallery>(this), box](int i) {
+        return gallery ? gallery->_tiles[i]->provideThumbnail(box) : QUrl();
+    });
     const auto *origin = _tiles[index];
     box->open(QRectF(origin->mapTo(window(), QPoint{}), origin->size()));
 }

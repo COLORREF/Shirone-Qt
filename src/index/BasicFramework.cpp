@@ -208,10 +208,10 @@ void BasicFramework::updateBannerPlayback()
         return; // 配置和字体加载完成前，首页组件尚未创建。
     const QRect bannerRect(_bannerCarousel->mapTo(viewport(), QPoint()), _bannerCarousel->size());
     const auto state = QGuiApplication::applicationState();
-    const bool enabled = !_scrolling && !DisplaySettings::instance().options().reduceMotion && isVisible() &&
-                         _bannerCarousel->isVisible() && viewport()->rect().intersects(bannerRect) &&
+    const bool visible = _bannerCarousel->isVisible() && viewport()->rect().intersects(bannerRect);
+    const bool enabled = visible && !_scrolling && !DisplaySettings::instance().options().reduceMotion &&
                          state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended;
-    _bannerCarousel->setPlaybackEnabled(enabled);
+    _bannerCarousel->updatePlayback(visible, enabled);
     _typewriterLabel->setPlaybackEnabled(enabled && !_typewriterLabel->isHidden());
     _wave->setPlaybackEnabled(enabled);
 }

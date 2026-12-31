@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Style.h"
+#include "../ImageViewport.h"
 #include <QImage>
 #include <QJsonArray>
 #include <QWidget>
@@ -38,7 +39,7 @@ namespace Markdown
     signals:
         void activated(int index);
         void linkActivated(const QString &href);
-        void imageRequested(const QString &url);
+        void imageRequested(const QString &url, QObject *request);
         void heightChanged();
 
     protected:
@@ -46,7 +47,6 @@ namespace Markdown
         void mouseMoveEvent(QMouseEvent *event) override;
         void mouseReleaseEvent(QMouseEvent *event) override;
         void leaveEvent(QEvent *) override;
-        void hideEvent(QHideEvent *) override;
 
     private:
         struct Tile
@@ -57,7 +57,7 @@ namespace Markdown
             QImage image, thumbnail;
             QByteArray animation;
             QMovie *movie = nullptr;
-            bool requested = false;
+            QObject *request = nullptr;
             MediaButton *retry = nullptr;
 
             void release();
@@ -68,6 +68,7 @@ namespace Markdown
         void placeRetry(Tile &tile);
         int hit(QPoint pos) const;
 
+        ImageViewport _viewport;
         QList<Tile> _tiles;
         Style _style;
         int _columns, _percent;

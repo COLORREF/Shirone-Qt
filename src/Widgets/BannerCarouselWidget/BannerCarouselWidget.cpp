@@ -3,12 +3,12 @@
 #include "BannerCarouselWidget.h"
 #include <QApplication>
 #include <QDebug>
-#include <QPointer>
 #include <QQmlEngine>
 #include <QQmlError>
 #include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QUrl>
+#include <utility>
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/SizeManager.h"
@@ -31,22 +31,16 @@ public:
 
     void start()
     {
-        if (_cancelled || !DisplaySettings::instance().options().banner)
+        if (!DisplaySettings::instance().options().banner)
         {
             emit finished();
             return;
         }
-        auto &resources = AppResources::instance();
-        connect(&resources, &AppResources::imageReady, this,
-                [this](QObject *requester, const QUrl &, const QImage &image) {
-                    if (requester != this)
-                        return;
-                    _reply = nullptr;
-                    if (!_cancelled)
-                        _image = image;
-                    emit finished();
-                });
-        _reply = resources.requestImage(_url, this, false);
+        _request = AppResources::instance().loadImage(_url, this, [this](const QImage &image, const QByteArray &) {
+            _request = nullptr;
+            _image = image;
+            emit finished();
+        });
     }
 
     void cancel() override
@@ -54,19 +48,18 @@ public:
         QMetaObject::invokeMethod(
             this,
             [this] {
-                _cancelled = true;
-                if (_reply)
-                    _reply->abort();
-                // 已在解码时，等待 AppResources 完成通知后再交回引擎释放。
+                if (!_request)
+                    return;
+                delete std::exchange(_request, nullptr);
+                emit finished();
             },
             Qt::QueuedConnection);
     }
 
 private:
     QUrl _url;
-    QPointer<QNetworkReply> _reply;
+    QObject *_request = nullptr;
     QImage _image;
-    bool _cancelled = false;
 };
 
 class BannerCarouselWidget::ImageProvider : public QQuickAsyncImageProvider
@@ -85,7 +78,15 @@ public:
 
 BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
     QWidget(parent),
-    _view(new QQuickWidget(this))
+    _view(new QQuickWidget(this)),
+    _viewport(this, [this](const QRect &area) {
+        if (area.isEmpty())
+        {
+            _viewport.stop();
+            if (auto *root = _view->rootObject())
+                root->setProperty("resident", false);
+        }
+    })
 {
     _view->setAttribute(Qt::WA_TransparentForMouseEvents);
     _view->lower();
@@ -120,8 +121,15 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
         updateSources();
 }
 
-void BannerCarouselWidget::setPlaybackEnabled(bool enabled)
+void BannerCarouselWidget::updatePlayback(bool visible, bool enabled)
 {
+    // 滚动中暂停动画，只有远离视口或隐藏横幅时才清空双图层。
+    if (visible && !_viewport.active())
+    {
+        _viewport.watch();
+        if (auto *root = _view->rootObject())
+            root->setProperty("resident", true);
+    }
     if (_playbackEnabled == enabled)
         return;
     _playbackEnabled = enabled;

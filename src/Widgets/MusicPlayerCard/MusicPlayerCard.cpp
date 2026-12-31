@@ -1,5 +1,6 @@
 #include "Core/Defs.h"
 #include "MusicPlayerCard.h"
+#include "Widgets/ViewportImage.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
@@ -281,7 +282,16 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     connect(&Palette::instance(), &Palette::appColorChange, this, recolor);
     recolor();
     const auto &resources = AppResources::instance();
-    connect(&resources, &AppResources::pixmapReady, this, &MusicPlayerCard::onPixmapReady);
+    _coverRequest = new ViewportImage(
+        _cover,
+        [this](const QImage &image, const QByteArray &) {
+            _coverSource = image;
+            rebuildCover();
+        },
+        [this] {
+            _coverSource = {};
+            rebuildCover();
+        });
     const auto &music = resources.home().music;
     const Home::MusicTrack *selected = nullptr;
     if (music.enabled)
@@ -318,28 +328,7 @@ void MusicPlayerCard::setTrack(const MusicTrack &track)
     // 换曲后回到未播放状态，避免上一首的播放外观残留
     _playButton->setChecked(false);
     updateEnabledState();
-    const auto url = empty || track.coverUrl.isEmpty() ? QUrl() : AppResources::instance().resourceUrl(track.coverUrl);
-    if (url != _coverUrl)
-    {
-        _coverUrl = url;
-        clearCover();
-        if (!url.isEmpty())
-            AppResources::instance().requestImage(url, this);
-    }
-    if (empty)
-        clearCover();
-}
-
-void MusicPlayerCard::setCover(const QPixmap &cover)
-{
-    _coverSource = cover;
-    rebuildCover();
-}
-
-void MusicPlayerCard::clearCover()
-{
-    _coverSource = QPixmap();
-    rebuildCover();
+    _coverRequest->setSource(empty ? QUrl() : track.coverUrl);
 }
 
 void MusicPlayerCard::setVolumePercent(int percent)
@@ -387,8 +376,7 @@ void MusicPlayerCard::rebuildCover()
                      Palette::instance()[ColorRole::SecondaryContainer]);
     if (!_coverSource.isNull())
     {
-        const QImage image =
-            ImageScaler::scale(_coverSource.toImage(), QSize(Metrics::ArtworkSize, Metrics::ArtworkSize), dpr);
+        const QImage image = ImageScaler::scale(_coverSource, QSize(Metrics::ArtworkSize, Metrics::ArtworkSize), dpr);
         painter.drawImage(QRectF(Metrics::CoverInset, Metrics::CoverInset, Metrics::ArtworkSize, Metrics::ArtworkSize),
                           image);
     }
@@ -398,13 +386,4 @@ void MusicPlayerCard::rebuildCover()
     painter.drawEllipse(QRectF(Metrics::BorderInset, Metrics::BorderInset, Metrics::BorderSize, Metrics::BorderSize));
     painter.end();
     _cover->setPixmap(result);
-}
-
-void MusicPlayerCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
-{
-    if (requester == this && url == _coverUrl)
-    {
-        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
-        setCover(image);
-    }
 }

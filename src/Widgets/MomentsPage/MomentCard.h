@@ -7,8 +7,8 @@ class MomentCard final : public QWidget
 {
     Q_OBJECT
 public:
-    MomentCard(const Home::Moment &item, const Home::Profile &profile, int rem, QWidget *parent);
-    void setAvatar(const QImage &image);
+    MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar, int rem,
+               QWidget *parent);
 
 signals:
     void linkRequested(const QUrl &url);
@@ -23,7 +23,8 @@ private:
     QStringList _tags;
     bool _pinned;
     UiMetrics::IconKind _mood;
-    ImageRenderCache _avatar;
+    // 同一页所有动态的头像和显示尺寸相同，共用一份缩放结果。
+    ImageRenderCache &_avatar;
     QRect _identity, _moodBadge, _pinBadge, _place;
     QVector<QRect> _tagRects;
 };

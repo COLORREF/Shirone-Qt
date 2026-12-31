@@ -1,7 +1,8 @@
 #pragma once
 
 #include "Widgets/CardControls/CollectionPage.h"
-#include <QImage>
+#include "Widgets/ViewportImage.h"
+#include "ImageProcessing/ImageRenderCache.h"
 
 class MomentCard;
 class ShironeButton;
@@ -18,7 +19,8 @@ private:
 
     const Home::Moments _data;
     const Home::Profile _profile;
-    QImage _avatar;
+    ImageRenderCache _avatar;
+    ViewportImage _avatarRequest;
     QVBoxLayout *_list = nullptr;
     QVector<MomentCard *> _cards;
     ShironeButton *_more = nullptr;

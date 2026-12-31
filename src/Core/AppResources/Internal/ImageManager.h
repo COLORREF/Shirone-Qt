@@ -1,11 +1,10 @@
 #ifndef SHIRONE_QT_IMAGEMANAGER_H
 #define SHIRONE_QT_IMAGEMANAGER_H
 
-#include "Core/Defs.h"
 #include <QImage>
-#include <QNetworkReply>
-#include <QPixmap>
-#include <QPointer>
+#include <QList>
+#include <QObject>
+#include <QUrl>
 
 class ImageManager final : public QObject
 {
@@ -14,27 +13,27 @@ class ImageManager final : public QObject
 public:
     static ImageManager &instance();
 
-    QNetworkReply *requestImage(const QUrl &url, QObject *requester, bool needPixmap = true,
-                                int timeoutMs = ResourceDefaults::TimeoutMs);
+    void requestImage(const QUrl &url, QObject *requester, int timeoutMs);
 
 signals:
-    void pixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
-
     void imageReady(QObject *requester, const QUrl &url, const QImage &image, const QByteArray &animation);
 
 private:
     ImageManager();
 
-    void decodeImage(const QByteArray &bytes, const QPointer<QObject> &requester, const QUrl &url, bool needPixmap);
-
+    struct Request;
     struct Decoded
     {
         QImage image;
         QByteArray animation;
     };
-    void deliverImage(const Decoded &result, const QPointer<QObject> &requester, const QUrl &url, bool needPixmap);
+    void start(Request *request);
+    void decodeImage(Request *request, const QByteArray &bytes);
+    void finish(Request *request, const Decoded &result);
 
-    void convertPixmap(const QImage &image, const QPointer<QObject> &requester, const QUrl &url);
+    // 队首的 MaxActive 项正在下载或解码，其余按加入顺序等待。
+    static constexpr int MaxActive = 4;
+    QList<Request *> _requests;
 };
 
 #endif // SHIRONE_QT_IMAGEMANAGER_H

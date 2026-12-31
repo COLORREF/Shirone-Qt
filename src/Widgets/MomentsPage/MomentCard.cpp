@@ -15,7 +15,8 @@
 
 using Icon = SvgIcon::Kind;
 
-MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, int rem, QWidget *parent) :
+MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar, int rem,
+                       QWidget *parent) :
     QWidget(parent),
     _rem(rem),
     _padding(rem == UiMetrics::Viewport::CompactRem ? 16 : 20),
@@ -24,7 +25,8 @@ MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, i
     _location(item.location),
     _tags(item.tags),
     _pinned(item.pinned),
-    _mood(item.mood)
+    _mood(item.mood),
+    _avatar(avatar)
 {
     setObjectName("moment-" + item.id);
     setAccessibleName((_pinned ? tr("置顶 ") : QString()) + _name + " " + _time);
@@ -63,12 +65,6 @@ MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, i
     if (!item.images.isEmpty())
         body->addWidget(new MomentGallery(item.images, rem, this));
     arrange();
-}
-
-void MomentCard::setAvatar(const QImage &image)
-{
-    _avatar.setSource(image);
-    update();
 }
 
 void MomentCard::resizeEvent(QResizeEvent *event)

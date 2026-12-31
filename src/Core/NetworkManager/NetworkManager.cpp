@@ -29,12 +29,10 @@ QNetworkReply *NetworkManager::get(const QUrl &url, QObject *context, Callback c
         callback(reply->readAll());
     });
     connect(context, &QObject::destroyed, reply, [reply, delivery] {
-        // QWidget 析构时 QPointer 可能仍有效，必须先断开结果回调再取消。
+        // 有些回复的 isFinished() 已为真，finished 信号仍在排队。先断开回调，再取消下载。
+        QObject::disconnect(delivery);
         if (!reply->isFinished())
-        {
-            QObject::disconnect(delivery);
             reply->abort();
-        }
     });
     return reply;
 }

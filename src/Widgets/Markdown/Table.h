@@ -20,7 +20,7 @@ namespace Markdown
         void collectAnchors(QHash<QString, int> &anchors, int top) const;
 
     signals:
-        void imageRequested(const QString &url);
+        void imageRequested(const QString &url, QObject *request);
         void heightChanged();
         void linkActivated(const QString &href);
 

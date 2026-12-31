@@ -43,7 +43,7 @@ namespace Markdown
         void playbackStopped();
         void repositoryRequested(const QString &repo);
         void diagramRequested(const QString &url);
-        void imageRequested(const QString &url);
+        void imageRequested(const QString &url, QObject *request);
         void linkActivated(const QString &href);
         void anchorCopyRequested(const QString &id);
         void layoutChanged();

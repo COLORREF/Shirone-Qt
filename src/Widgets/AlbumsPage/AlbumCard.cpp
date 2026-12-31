@@ -12,13 +12,13 @@ using Icon = SvgIcon::Kind;
 
 namespace
 {
-    void drawCover(QPainter &p, CardImage &cover, QWidget *owner, const QRect &area, int radius, bool card)
+    void drawCover(QPainter &p, const CardImage &cover, const QRect &area, int radius, bool card)
     {
         p.save();
         QPainterPath clip;
         clip.addRoundedRect(area.adjusted(0, 0, 0, card ? radius : 0), radius, radius);
         p.setClipPath(clip);
-        const auto &image = cover.pixmap(owner, area.size());
+        const auto &image = cover.pixmap(area.size(), p.device()->devicePixelRatioF());
         if (!image.isNull())
             p.drawPixmap(area, image);
         else
@@ -128,7 +128,7 @@ namespace
 AlbumCard::AlbumCard(const Home::Album &album, int rem, QWidget *parent) :
     GridTile(album.title, rem, parent),
     _album(album),
-    _cover(album.coverUrl)
+    _cover(this, album.coverUrl, CardImage::PreviewSide)
 {
     setObjectName("albumCard");
     setAccessibleDescription((album.isProtected ? tr("受保护相册。") : QString()) + album.description);
@@ -175,7 +175,7 @@ void AlbumCard::paintContent(QPainter &p)
 {
     const int d = hasFocus() ? UiMetrics::Button::FocusWidth : 1;
     const QRect area(d, d, width() - 2 * d, 3 * width() / 4 - d);
-    drawCover(p, _cover, this, area, _rem - d, true);
+    drawCover(p, _cover, area, _rem - d, true);
     if (_album.isProtected)
     {
         const QRect badge(width() - 3 * _rem, _rem, 2 * _rem, 2 * _rem);
@@ -192,7 +192,7 @@ AlbumHeader::AlbumHeader(const Home::Album &album, int rem, QWidget *parent) :
     QWidget(parent),
     _rem(rem),
     _hasCover(!album.coverUrl.isEmpty()),
-    _cover(album.coverUrl)
+    _cover(this, album.coverUrl, CardImage::PreviewSide)
 {
     auto *body = new QVBoxLayout(this);
     body->setContentsMargins(0, 0, 0, 0);
@@ -227,6 +227,6 @@ void AlbumHeader::paintEvent(QPaintEvent *)
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        drawCover(p, _cover, this, _area, qMin(_rem, _area.width() / 4), false);
+        drawCover(p, _cover, _area, qMin(_rem, _area.width() / 4), false);
     }
 }

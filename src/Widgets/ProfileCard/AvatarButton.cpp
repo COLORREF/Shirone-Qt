@@ -33,9 +33,9 @@ AvatarButton::AvatarButton(QWidget *parent) :
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 
-void AvatarButton::setAvatarPixmap(const QPixmap &pixmap)
+void AvatarButton::setAvatar(const QImage &image)
 {
-    _image.setSource(pixmap.toImage());
+    _image.setSource(image);
     recalcSizeAndPixmap();
     rebuildCache();
 }

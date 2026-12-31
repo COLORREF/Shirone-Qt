@@ -111,8 +111,6 @@ namespace Markdown
             if (card->repo() == repo)
                 card->setDetails(details);
         _layout->reflow();
-        if (const auto avatar = details["owner"].toObject()["avatar_url"].toString(); avatar.startsWith("https://"))
-            emit imageRequested(avatar);
     }
 
     void View::setImage(const QString &url, const QImage &image, const QByteArray &animation)

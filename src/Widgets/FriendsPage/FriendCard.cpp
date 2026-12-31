@@ -1,5 +1,4 @@
 #include "FriendCard.h"
-#include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardText.h"
@@ -12,7 +11,8 @@
 FriendCard::FriendCard(const Home::Friend &item, int rem, QWidget *parent) :
     QAbstractButton(parent),
     _rem(rem),
-    _item(item)
+    _item(item),
+    _avatar(this, item.avatarUrl)
 {
     setText(item.title);
     setAccessibleName(item.title);
@@ -25,23 +25,6 @@ FriendCard::FriendCard(const Home::Friend &item, int rem, QWidget *parent) :
     policy.setHeightForWidth(true);
     setSizePolicy(policy);
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
-}
-
-void FriendCard::showEvent(QShowEvent *event)
-{
-    QAbstractButton::showEvent(event);
-    if (_item.avatarUrl.isEmpty())
-        return;
-    auto &resources = AppResources::instance();
-    connect(&resources, &AppResources::imageReady, this, [this](QObject *owner, const QUrl &, const QImage &image) {
-        if (owner == this)
-        {
-            _avatar.setSource(image);
-            update();
-        }
-    });
-    resources.requestImage(QUrl(_item.avatarUrl), this, false);
-    _item.avatarUrl.clear();
 }
 
 void FriendCard::keyPressEvent(QKeyEvent *event)
@@ -87,8 +70,9 @@ int FriendCard::layoutContent(int width, QPainter *painter) const
     QPainterPath circle;
     circle.addEllipse(face);
     p.setClipPath(circle);
-    if (_avatar.hasSource())
-        p.drawPixmap(face, _avatar.pixmap());
+    const auto &avatar = _avatar.pixmap(face.size(), devicePixelRatioF());
+    if (!avatar.isNull())
+        p.drawPixmap(face, avatar);
     else
     {
         p.fillRect(face, colors[ColorRole::PrimaryContainer]);
@@ -128,6 +112,5 @@ void FriendCard::paintEvent(QPaintEvent *)
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(bounds, _rem, _rem);
     }
-    _avatar.rebuild({3 * _rem, 3 * _rem}, devicePixelRatioF());
     layoutContent(width(), &p);
 }

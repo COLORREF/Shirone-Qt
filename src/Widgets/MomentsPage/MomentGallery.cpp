@@ -5,6 +5,7 @@
 #include "ImageProcessing/ImageRenderCache.h"
 #include "Widgets/ArticlePage/ArticleMedia.h"
 #include "Widgets/Markdown/Lightbox.h"
+#include "Widgets/ViewportImage.h"
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -22,7 +23,23 @@ public:
     Picture(MomentGallery *gallery, int index) :
         QAbstractButton(gallery),
         _gallery(gallery),
-        _index(index)
+        _index(index),
+        _request(
+            this,
+            [this](const QImage &result, const QByteArray &bytes) {
+                image = result;
+                _cache.setSource(image);
+                if (_index < 0 || _gallery->_images.size() == 1)
+                    animation = bytes;
+                _loaded = true;
+                update();
+            },
+            [this] {
+                image = {};
+                _cache.setSource({});
+                animation.clear();
+                _loaded = false;
+            })
     {
         setFocusPolicy(Qt::StrongFocus);
         setCursor(Qt::PointingHandCursor);
@@ -33,16 +50,7 @@ public:
     void setSource(const QString &url, const QString &alt)
     {
         setToolTip(alt);
-        if (_source == url)
-            return;
-        // 切换主图时取消旧请求，迟到的解码结果也不会覆盖当前图片。
-        delete _request;
-        _request = nullptr;
-        _source = url;
-        image = {};
-        _cache.setSource({});
-        animation.clear();
-        _loaded = false;
+        _request.setSource(url.isEmpty() ? QUrl() : articleMediaUrl(url));
         update();
     }
 
@@ -53,27 +61,6 @@ private:
     void paintEvent(QPaintEvent *) override
     {
         const bool stage = _index < 0;
-        if (!_loaded && !_request && !_source.isEmpty())
-        {
-            auto &resources = AppResources::instance();
-            _request = new QObject(this);
-            connect(&resources, &AppResources::imageReady, _request,
-                    [this, request = _request](QObject *owner, const QUrl &, const QImage &result,
-                                               const QByteArray &bytes) {
-                        if (owner != request)
-                            return;
-                        owner->deleteLater();
-                        _request = nullptr;
-                        image = result;
-                        _cache.setSource(image);
-                        if (_index < 0)
-                            animation = bytes;
-                        _loaded = true;
-                        update();
-                    });
-            resources.requestImage(articleMediaUrl(_source), _request, false);
-        }
-
         const auto &style = _gallery->_style;
         const int count = _gallery->_images.size();
         const int radius = stage || count == 1 ? _gallery->_rem : Gap;
@@ -119,8 +106,7 @@ private:
     MomentGallery *_gallery;
     ImageRenderCache _cache;
     int _index;
-    QObject *_request = nullptr;
-    QString _source;
+    ViewportImage _request;
     bool _loaded = false;
 };
 
@@ -265,21 +251,27 @@ void MomentGallery::openOriginal()
     QList<Markdown::Photo> photos;
     for (const auto &item: std::as_const(_images))
         photos.append({articleMediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}});
-    photos[index].image = _stage->image;
-    photos[index].animation = _stage->animation;
-    auto *box = new Markdown::Lightbox(this, _style, photos, index, 0);
+    const auto *origin = _index < 0 ? _tiles.first() : _stage;
+    const auto &item = _images[index];
+    if (_index >= 0 || item.thumbnail.isEmpty() || item.thumbnail == item.url)
+    {
+        photos[index].image = origin->image;
+        photos[index].animation = origin->animation;
+    }
+    auto *box = new Markdown::Lightbox(this, _style, std::move(photos), index, 0);
     _box = box;
     // 灯箱底栏沿用网格已解码的缩略图，避免为同一排缩略图再下载整组原图。
-    for (int i = 0; i < _tiles.size(); ++i)
-        box->setThumbnail(photos[i].url, _tiles[i]->image);
-    connect(box, &Markdown::Lightbox::imageRequested, box,
-            [box](const QString &source) { AppResources::instance().requestImage(QUrl(source), box, false); });
-    connect(&AppResources::instance(), &AppResources::imageReady, box,
-            [box](QObject *owner, const QUrl &url, const QImage &image, const QByteArray &bytes) {
-                if (owner == box)
-                    box->setImage(url.toString(QUrl::FullyEncoded), image, bytes);
-            });
-    const auto *origin = _index < 0 ? _tiles.first() : _stage;
+    bindLightboxMedia(box, [gallery = QPointer<MomentGallery>(this), box](int i) -> QUrl {
+        if (!gallery)
+            return {};
+        const auto &photo = gallery->_images.at(i);
+        const auto &thumb = gallery->_tiles[i]->image;
+        if (!thumb.isNull())
+            box->setThumbnail(articleMediaUrl(photo.url).toString(QUrl::FullyEncoded), thumb);
+        else if (!photo.thumbnail.isEmpty() && photo.thumbnail != photo.url)
+            return articleMediaUrl(photo.thumbnail);
+        return {};
+    });
     box->open(QRectF(origin->mapTo(window(), QPoint{}), origin->size()));
 }
 

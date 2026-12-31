@@ -2,7 +2,6 @@
 #include "PostCard.h"
 #include "Core/SizeManager/Interaction.h"
 #include "PostCover.h"
-#include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
@@ -203,13 +202,24 @@ PostCard::~PostCard() = default;
 PostCard::PostCard(const PostCardData &data, QWidget *parent) :
     ShironeCard(parent),
     _data(data),
-    _cover(new PostCover(this))
+    _cover(new PostCover(this)),
+    _coverImage(
+        _cover,
+        [this](const QImage &image, const QByteArray &) {
+            _cover->setSource(image, image.isNull());
+            emit appearanceChanged();
+        },
+        [this] {
+            _cover->setSource({});
+            emit appearanceChanged();
+        })
 {
     setBorderVisible(false);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMinimumWidth(0);
     setMouseTracking(true);
     setFocusPolicy(Qt::TabFocus);
+    _coverImage.setSource(data.hasCover ? data.coverUrl : QUrl());
     connect(_cover, &QAbstractButton::clicked, this, [this] { emit activated(_data.id); });
     connect(&_arrow, &UiMotion::valueChanged, this, [this](const QVariant &frame) {
         _shift = frame.toReal();
@@ -223,16 +233,12 @@ PostCard::PostCard(const PostCardData &data, QWidget *parent) :
 
 void PostCard::setData(const PostCardData &data)
 {
-    const bool changed = data.id != _data.id || data.hasCover != _data.hasCover || data.coverUrl != _data.coverUrl;
+    if (data.id != _data.id)
+        _coverImage.release();
     _data = data;
+    _coverImage.setSource(data.hasCover ? data.coverUrl : QUrl());
     setAccessibleName(_data.title);
     createLinks();
-    if (changed)
-    {
-        releaseCover();
-        if (isVisible())
-            requestCover();
-    }
     updateLayout();
 }
 
@@ -255,18 +261,6 @@ void PostCard::createLinks()
         _tags.append(link);
         link->show();
     }
-}
-
-void PostCard::setCover(const QPixmap &cover)
-{
-    _cover->setSource(cover.toImage(), cover.isNull());
-    emit appearanceChanged();
-}
-
-void PostCard::clearCover()
-{
-    _cover->setSource({});
-    emit appearanceChanged();
 }
 
 void PostCard::setMode(Mode mode)
@@ -409,7 +403,6 @@ void PostCard::showEvent(QShowEvent *event)
 {
     ShironeCard::showEvent(event);
     updateLayout();
-    requestCover();
 }
 
 void PostCard::hideEvent(QHideEvent *event)
@@ -417,7 +410,6 @@ void PostCard::hideEvent(QHideEvent *event)
     _pressed = false;
     _arrow.stop();
     _shift = 0;
-    releaseCover();
     _layout.reset();
     ShironeCard::hideEvent(event);
 }
@@ -575,27 +567,4 @@ void PostCard::updateLayout()
     setFixedHeight(height);
     updateGeometry();
     update();
-}
-
-void PostCard::requestCover()
-{
-    if (!_data.hasCover || _data.coverUrl.isEmpty() || _coverRequest)
-        return;
-
-    // 每次显示使用独立上下文。同一地址再次请求时，上一轮的解码结果也不会串入。
-    auto &resources = AppResources::instance();
-    _coverRequest = new QObject(this);
-    connect(&resources, &AppResources::pixmapReady, _coverRequest,
-            [this](QObject *requester, const QUrl &, const QPixmap &image) {
-                if (requester == _coverRequest)
-                    setCover(image);
-            });
-    resources.requestImage(_data.coverUrl, _coverRequest);
-}
-
-void PostCard::releaseCover()
-{
-    delete _coverRequest;
-    _coverRequest = nullptr;
-    _cover->setSource({});
 }

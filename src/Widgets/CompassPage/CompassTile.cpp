@@ -10,7 +10,7 @@ CompassTile::CompassTile(const Home::CompassEntry &entry, int rem, QWidget *pare
     GridTile(entry.label, rem, parent),
     _icon(entry.imageUrl.isEmpty() ? entry.icon : SvgIcon::Kind::Count),
     _note(entry.note),
-    _image(entry.imageUrl)
+    _image(this, entry.imageUrl, CardImage::PreviewSide)
 {
     if (_note.isEmpty())
         _note = entry.host.startsWith("www.") ? entry.host.mid(4) : entry.host;
@@ -30,9 +30,10 @@ void CompassTile::paintIcon(QPainter &p, const QRect &box) const
     p.setPen(Qt::NoPen);
     p.setBrush(colors[ColorRole::SecondaryContainer]);
     p.drawRoundedRect(box, radius, radius);
-    if (!_iconPixmap.isNull())
+    const int side = box.width() - 16;
+    const auto &pixmap = _image.pixmap({side, side}, devicePixelRatioF(), ImageScaler::Fit::Contain);
+    if (!pixmap.isNull())
     {
-        const auto &pixmap = _iconPixmap;
         QRectF target(QPointF(), pixmap.deviceIndependentSize());
         target.moveCenter(QRectF(box).center());
         QPainterPath clip;
@@ -79,7 +80,5 @@ int CompassTile::layoutContent(int width, QPainter *painter) const
 
 void CompassTile::paintContent(QPainter &p)
 {
-    const int imageSide = qRound(2.75 * _rem) - 16;
-    _iconPixmap = _image.pixmap(this, {imageSide, imageSide}, ImageScaler::Fit::Contain);
     layoutContent(width(), &p);
 }

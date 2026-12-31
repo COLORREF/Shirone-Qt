@@ -24,8 +24,6 @@ public:
 
     void setProfile(const QString &name, const QString &bio);
 
-    void setAvatar(const QPixmap &avatar) const;
-
     void setCompact(bool compact);
 
 protected:
@@ -36,7 +34,6 @@ private:
 
     void applyBio();
 
-    QUrl _avatarUrl;
     bool _compact = false;
     QString _bioText;
     QVBoxLayout *_cardLayout;
@@ -49,8 +46,6 @@ signals:
 
 private slots:
     void updateColors();
-
-    void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image) const;
 };
 
 #endif // SHIRONE_QT_PROFILECARD_H

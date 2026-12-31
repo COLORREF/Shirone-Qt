@@ -7,6 +7,7 @@ Item {
 
     property list<string> imageSources: []
     property bool darkMode: false
+    property bool resident: false
     property bool playbackEnabled: false
     property bool reducedMotion: false
     required property int intervalMs
@@ -42,7 +43,7 @@ Item {
         if (loadingFailed)
             return
         clear()
-        if (imageSources.length > 0)
+        if (resident && imageSources.length > 0)
             front.source = imageSources[0]
     }
 
@@ -57,7 +58,7 @@ Item {
         if (loadingFailed)
             return
         if (currentIndex < 0 && layer === layers[currentLayer]) {
-            currentIndex = 0
+            currentIndex = pendingIndex
             layer.opacity = 1
             // 与 Shirone 的 immediate 路径一致：首图静止，切换后开始运镜。
             preload()
@@ -104,6 +105,16 @@ Item {
         advance()
     }
 
+    onResidentChanged: {
+        if (!resident) {
+            // 只记住离开时的索引。清空 source 同时取消尚未完成的预取。
+            const index = Math.max(0, currentIndex)
+            clear()
+            pendingIndex = index
+        } else if (!loadingFailed && imageSources.length > 0) {
+            front.source = imageSources[pendingIndex]
+        }
+    }
     onImageSourcesChanged: reset()
     onReducedMotionChanged: reset()
     onPlaybackEnabledChanged: updatePlayback()

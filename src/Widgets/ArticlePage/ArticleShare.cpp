@@ -81,7 +81,7 @@ namespace ArticleEnd
                                 generate();
                         });
                 for (const auto &url: std::as_const(urls))
-                    resources.requestImage(url, this, false, 8000);
+                    resources.requestImage(url, this, 8000);
             }
 
             void generate()

@@ -14,7 +14,14 @@ namespace Markdown
         QAbstractButton(parent),
         _style(style),
         _host(QUrl(data["href"].toString()).host()),
-        _logoUrl(safeUrl(data["logo_url"].toString(), Resource::Image))
+        _logoUrl(safeUrl(data["logo_url"].toString(), Resource::Image)),
+        _viewport(this, [this](const QRect &area) {
+            if (area.isEmpty())
+            {
+                _viewport.stop();
+                _logo = {};
+            }
+        })
     {
         setText(data["title"].toString());
         setToolTip(data["href"].toString());
@@ -32,20 +39,18 @@ namespace Markdown
 
     void VideoLinkCard::setLogo(const QString &url, const QImage &image)
     {
-        if (_logoUrl.isEmpty() || url != _logoUrl)
+        if (!_viewport.active() || url != _logoUrl)
             return;
-        // 同一平台的其他卡片可能已发起请求，尚未滚入视口的卡片也能复用结果。
-        _requested = true;
         _logo = image;
         update();
     }
 
     void VideoLinkCard::paintLogo(QPainter &p, const QRect &tile)
     {
-        if (!_requested && !_logoUrl.isEmpty())
+        if (!_viewport.active() && !_logoUrl.isEmpty() && !_viewport.visibleRect().isEmpty())
         {
-            _requested = true;
-            QTimer::singleShot(0, this, [this] { emit imageRequested(_logoUrl); });
+            auto *request = _viewport.watch();
+            QTimer::singleShot(0, request, [this, request] { emit imageRequested(_logoUrl, request); });
         }
         p.setPen(Qt::NoPen);
         p.setBrush(_logo.isNull() ? _style.primaryContainer : _style.lowest);

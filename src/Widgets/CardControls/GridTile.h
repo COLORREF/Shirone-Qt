@@ -2,20 +2,20 @@
 
 #include "ImageProcessing/ImageRenderCache.h"
 #include "Widgets/UiMotion.h"
+#include "Widgets/ViewportImage.h"
 #include <QAbstractButton>
 
-// 仅在卡片首次绘制时请求资源，控件销毁后自动断开回调。
+// 绘制时按需加载，离开保留范围时同时释放源图和缩放结果。
 class CardImage final
 {
 public:
-    explicit CardImage(const QString &url) :
-        _url(url)
-    {}
-    const QPixmap &pixmap(QWidget *owner, QSize size, ImageScaler::Fit fit = ImageScaler::Fit::Cover);
+    static constexpr int PreviewSide = 640;
+    CardImage(QWidget *owner, const QString &url, int maxSide = 0);
+    const QPixmap &pixmap(QSize size, qreal dpr, ImageScaler::Fit fit = ImageScaler::Fit::Cover) const;
 
 private:
-    QString _url;
-    ImageRenderCache _cache;
+    mutable ImageRenderCache _cache;
+    ViewportImage _request;
 };
 
 class GridTile : public QAbstractButton

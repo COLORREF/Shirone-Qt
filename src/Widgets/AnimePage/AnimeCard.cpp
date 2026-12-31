@@ -1,10 +1,9 @@
 #include "AnimeCard.h"
 #include "AnimeStatus.h"
-#include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
-#include "ImageProcessing/ImageRenderCache.h"
 #include "Widgets/CardControls/CardText.h"
+#include "Widgets/CardControls/GridTile.h"
 #include "Widgets/CardControls/WavyProgress.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Widgets/UiMotion.h"
@@ -21,7 +20,8 @@ public:
     explicit Cover(AnimeCard *card) :
         QAbstractButton(card),
         _card(card),
-        _rating(QString::number(card->_item.rating))
+        _rating(QString::number(card->_item.rating)),
+        _image(this, card->_item.coverUrl)
     {
         const auto &item = card->_item;
         setObjectName("animeCover");
@@ -58,23 +58,6 @@ private:
 
     void paintEvent(QPaintEvent *) override
     {
-        // 第一次滚入视口时请求，切换布局和筛选复用同一张封面。
-        if (!_requested && !_card->_item.coverUrl.isEmpty())
-        {
-            _requested = true;
-            auto &resources = AppResources::instance();
-            auto *request = new QObject(this);
-            connect(&resources, &AppResources::imageReady, request,
-                    [this, request](QObject *owner, const QUrl &, const QImage &image) {
-                        if (owner == request)
-                        {
-                            request->deleteLater();
-                            _image.setSource(image);
-                            update();
-                        }
-                    });
-            resources.requestImage(QUrl(_card->_item.coverUrl), request, false);
-        }
         const auto &colors = Palette::instance();
         const auto rem = _card->_rem;
         const QRectF area(rect());
@@ -84,13 +67,13 @@ private:
         QPainterPath clip;
         clip.addRoundedRect(area.adjusted(0, 0, 0, _card->_list ? 0 : radius), radius, radius);
         p.setClipPath(clip);
-        if (_image.hasSource())
+        const auto &image = _image.pixmap(size(), devicePixelRatioF());
+        if (!image.isNull())
         {
-            _image.rebuild(size(), devicePixelRatioF());
             const qreal scale = DisplaySettings::instance().options().reduceMotion ? 1. : 1 + .04 * _hover;
             QRectF target(QPointF(), area.size() * scale);
             target.moveCenter(area.center());
-            p.drawPixmap(target, _image.pixmap(), QRectF(_image.pixmap().rect()));
+            p.drawPixmap(target, image, QRectF(image.rect()));
         }
         else
         {
@@ -133,8 +116,7 @@ private:
 
     AnimeCard *_card;
     QString _rating;
-    ImageRenderCache _image;
-    bool _requested = false;
+    CardImage _image;
     qreal _hover = 0;
     UiMotion _motion{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
 };

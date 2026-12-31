@@ -6,9 +6,7 @@
 #include <QImage>
 #include <QJsonObject>
 #include <functional>
-#include <QNetworkReply>
 #include <QObject>
-#include <QPixmap>
 
 // 应用级资源单例：协调初始化并向控件提供统一的资源接口，独立于窗口生命周期。
 class AppResources final : public QObject
@@ -38,10 +36,13 @@ public:
         return _baseUrl.resolved(url);
     }
 
-    // 始终发送 imageReady；下载/解码失败时发送空图，不区分错误原因。
-    // needPixmap=true 时再发送 pixmapReady（失败时同样为空）。
-    QNetworkReply *requestImage(const QUrl &url, QObject *requester, bool needPixmap = true,
-                                int timeoutMs = ResourceDefaults::TimeoutMs);
+    // 相同 URL 和超时的在途请求共享下载与解码。销毁 requester 即可取消自己的订阅。
+    // 完成时发送 imageReady，下载/解码失败时发送空图。
+    void requestImage(const QUrl &url, QObject *requester, int timeoutMs = ResourceDefaults::TimeoutMs);
+
+    // 单次回调版。返回的请求对象属于 context，完成后自动释放，提前销毁可取消请求。
+    QObject *loadImage(const QUrl &url, QObject *context,
+                       std::function<void(const QImage &, const QByteArray &)> ready);
 
     void requestJson(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready);
 
@@ -49,8 +50,6 @@ signals:
     void ready();
 
     void failed();
-
-    void pixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 
     // image 是静态图或首帧。仅多帧图片附带编码数据，供需要播放的接收者使用。
     void imageReady(QObject *requester, const QUrl &url, const QImage &image, const QByteArray &animation);

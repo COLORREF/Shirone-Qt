@@ -26,7 +26,7 @@ public:
     explicit AvatarButton(QWidget *parent);
 
     /// 设置原始头像图片
-    void setAvatarPixmap(const QPixmap &pixmap);
+    void setAvatar(const QImage &image);
 
 protected:
     void resizeEvent(QResizeEvent *event) override;

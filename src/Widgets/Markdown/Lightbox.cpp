@@ -216,28 +216,51 @@ namespace Markdown
 
     void Lightbox::fetch()
     {
-        // 只常驻相邻原图。缩略图条额外需要的图片缩小后即释放。
+        if (isHidden())
+            return;
         const int count = _photos.size();
+        const bool separate = isSignalConnected(QMetaMethod::fromSignal(&Lightbox::thumbnailRequested));
+        QSet<QString> strip, wanted;
+        for (int i = _first; i < _first + _visible; ++i)
+            strip.insert(_photos[i].url);
+        if (!separate)
+            wanted = strip;
+        // 只保留当前及相邻原图，底栏只留可见缩略图。快速翻页时同步撤销已移出范围的请求。
         for (int i = 0; i < count; ++i)
         {
             auto &photo = _photos[i];
-            if (photo.image.isNull())
-                continue;
-            setThumbnail(photo.url, photo.image);
+            if (strip.contains(photo.url))
+                setThumbnail(photo.url, photo.image);
             const int distance = qAbs(i - _index);
-            if (qMin(distance, count - distance) > _preload)
+            if (qMin(distance, count - distance) <= _preload)
+                wanted.insert(photo.url);
+            else
             {
                 photo.image = {};
                 photo.animation.clear();
             }
         }
+        _thumbnails.removeIf([&](auto it) { return !strip.contains(it.key()); });
+        const auto cancelOutside = [](auto &pending, const auto &keys) {
+            pending.removeIf([&](auto it) {
+                if (keys.contains(it.key()))
+                    return false;
+                delete it.value();
+                return true;
+            });
+        };
+        cancelOutside(_pending, wanted);
+        cancelOutside(_thumbRequests, strip);
+
         // 当前页优先。限制并发解码，避免宽屏缩略图条同时索取几十张大图。
         auto request = [this](int index) {
             const auto &photo = _photos[index];
-            if (!photo.image.isNull() || _pending.contains(photo.url) || _failed.contains(photo.url))
+            if (photo.url.isEmpty() || !photo.image.isNull() || _pending.contains(photo.url) ||
+                _failed.contains(photo.url))
                 return;
-            _pending.insert(photo.url);
-            emit imageRequested(photo.url);
+            auto *request = new QObject(this);
+            _pending.insert(photo.url, request);
+            emit imageRequested(photo.url, request);
         };
         request(_index);
         for (int offset = 1; offset <= qMin(_preload, count / 2); ++offset)
@@ -247,13 +270,17 @@ namespace Markdown
             if (_pending.size() < MaxRequests)
                 request((_index + count - offset) % count);
         }
-        const bool separate = isSignalConnected(QMetaMethod::fromSignal(&Lightbox::thumbnailRequested));
         for (int i = _first; i < _first + _visible; ++i)
         {
-            if (_thumbnails.contains(_photos[i].url))
+            const auto &url = _photos[i].url;
+            if (url.isEmpty() || _thumbnails.contains(url) || _thumbRequests.contains(url))
                 continue;
             if (separate)
-                emit thumbnailRequested(i);
+            {
+                auto *token = new QObject(this);
+                _thumbRequests.insert(url, token);
+                emit thumbnailRequested(i, url, token);
+            }
             else if (_pending.size() < MaxRequests)
                 request(i);
         }
@@ -277,8 +304,10 @@ namespace Markdown
 
     void Lightbox::setImage(const QString &url, const QImage &image, const QByteArray &animation)
     {
-        if (!_pending.remove(url))
+        auto *request = _pending.take(url);
+        if (!request)
             return;
+        request->deleteLater();
         if (image.isNull())
             _failed.insert(url);
         for (auto &photo: _photos)

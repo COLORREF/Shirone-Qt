@@ -185,7 +185,6 @@ void ArticlePage::updateScroll(int localY)
     if (!_view)
         return;
     const int y = localY - _view->mapTo(this, QPoint()).y();
-    _view->retainImagesAround(y, window()->height());
     // 定位到标题时优先显示目标章节，避免阅读基线提前选中紧接着的子标题。
     const int baseline = y + qRound(window()->height() * .35);
     const int target = _view->anchorY(_anchor);

@@ -17,5 +17,4 @@ private:
     const UiMetrics::IconKind _icon;
     QString _initial, _note;
     CardImage _image;
-    QPixmap _iconPixmap;
 };

@@ -5,10 +5,12 @@
 #include "Core/SizeManager/SizeManager.h"
 #include "Core/UiFont.h"
 #include "Widgets/Markdown/View.h"
+#include "Widgets/Markdown/Lightbox.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QFontDatabase>
 #include <QJsonObject>
-#include <memory>
+#include <QPointer>
+#include <utility>
 
 Markdown::Style markdownStyle(const ResponsiveLayout::Metrics &metrics)
 {
@@ -130,27 +132,38 @@ Markdown::Style markdownStyle()
     return markdownStyle(SizeManager::manager()->metrics());
 }
 
+namespace
+{
+    template <typename Target> void bindImages(Target *target)
+    {
+        // 灯箱和注解弹窗挂在窗口下，关闭后可能比所属正文晚一个事件循环销毁。
+        QObject::connect(target, &Target::imageRequested, target,
+                         [target = QPointer<Target>(target)](const QString &url, QObject *request) {
+                             AppResources::instance().loadImage(
+                                 QUrl(url), request, [target, url](const QImage &image, const QByteArray &animation) {
+                                     if (target)
+                                         target->setImage(url, image, animation);
+                                 });
+                         });
+    }
+} // namespace
+
+void bindLightboxMedia(Markdown::Lightbox *box, std::function<QUrl(int)> thumbnail)
+{
+    bindImages(box);
+    QObject::connect(box, &Markdown::Lightbox::thumbnailRequested, box,
+                     [box, thumbnail = std::move(thumbnail)](int index, const QString &url, QObject *request) {
+                         if (const auto source = thumbnail(index); !source.isEmpty())
+                             AppResources::instance().loadImage(source, request,
+                                                                [box, url](const QImage &image, const QByteArray &) {
+                                                                    box->setThumbnail(url, image);
+                                                                });
+                     });
+}
+
 void bindMarkdownMedia(Markdown::View *view)
 {
-    // 每个视图只合并自己的在途请求，切换文章或移除动态时随视图一起释放。
-    auto pending = std::make_shared<QHash<QUrl, QString>>();
-    QObject::connect(view, &Markdown::View::imageRequested, view, [view, pending](const QString &url) {
-        if (url.isEmpty())
-            return view->setImage(url, {});
-        auto &resources = AppResources::instance();
-        const auto resolved = resources.resourceUrl(QUrl(url));
-        if (!pending->contains(resolved))
-        {
-            pending->insert(resolved, url);
-            resources.requestImage(resolved, view, false);
-        }
-    });
-    QObject::connect(
-        &AppResources::instance(), &AppResources::imageReady, view,
-        [view, pending](QObject *owner, const QUrl &url, const QImage &image, const QByteArray &animation) {
-            if (owner == view)
-                view->setImage(pending->take(url), image, animation);
-        });
+    bindImages(view);
     QObject::connect(view, &Markdown::View::diagramRequested, view, [view](const QString &url) {
         AppResources::instance().requestJson(QUrl(url), view, [view, url](const QJsonObject &doc) {
             view->setDiagram(url, doc["svg"].toString().toUtf8());

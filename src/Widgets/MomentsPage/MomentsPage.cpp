@@ -1,28 +1,23 @@
 #include "MomentsPage.h"
 #include "MomentCard.h"
-#include "Core/AppResources/AppResources.h"
 #include "Core/UiFont.h"
 #include "Widgets/ShironeButton/ShironeButton.h"
 #include <QVBoxLayout>
 #include <algorithm>
-#include <utility>
 
 MomentsPage::MomentsPage(const Home::Moments &data, const Home::Profile &profile, QWidget *footer, QWidget *parent) :
     CollectionPage({"moments", UiMetrics::IconKind::Moments, tr("%1 条动态"), false}, data, data.items.isEmpty(),
                    footer, parent),
     _data(data),
-    _profile(profile)
-{
-    connect(&AppResources::instance(), &AppResources::imageReady, this,
-            [this](QObject *owner, const QUrl &, const QImage &image) {
-                if (owner != this)
-                    return;
-                _avatar = image;
-                for (auto *card: std::as_const(_cards))
-                    if (card)
-                        card->setAvatar(image);
-            });
-}
+    _profile(profile),
+    _avatarRequest(
+        this,
+        [this](const QImage &image, const QByteArray &) {
+            _avatar.setSource(image);
+            update();
+        },
+        [this] { _avatar.setSource({}); })
+{}
 
 void MomentsPage::buildList(QVBoxLayout *body)
 {
@@ -38,10 +33,7 @@ void MomentsPage::buildList(QVBoxLayout *body)
     _list->addWidget(_more, 0, Qt::AlignHCenter);
     connect(_more, &QAbstractButton::clicked, this,
             [this] { filter({_current.query, _current.tag, _current.page + 1}); });
-    const bool firstVisit = _cards.isEmpty();
     _cards.fill(nullptr, _data.items.size());
-    if (firstVisit && !_cards.isEmpty() && !_profile.avatarUrl.isEmpty())
-        AppResources::instance().requestImage(QUrl(_profile.avatarUrl), this, false);
 }
 
 int MomentsPage::showResults()
@@ -63,9 +55,8 @@ int MomentsPage::showResults()
         const bool visible = match && count <= limit;
         if (visible && !card)
         {
-            card = new MomentCard(item, _profile, _metrics.rootFontSize(), _list->parentWidget());
+            card = new MomentCard(item, _profile, _avatar, _metrics.rootFontSize(), _list->parentWidget());
             connect(card, &MomentCard::linkRequested, this, &CollectionPage::linkRequested);
-            card->setAvatar(_avatar);
             _list->insertWidget(position, card);
         }
         if (card)
@@ -74,6 +65,7 @@ int MomentsPage::showResults()
             ++position;
         }
     }
+    _avatarRequest.setSource(count ? QUrl(_profile.avatarUrl) : QUrl());
     _more->setVisible(count > limit);
     return count;
 }

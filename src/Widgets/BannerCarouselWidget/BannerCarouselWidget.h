@@ -1,5 +1,6 @@
 #ifndef SHIRONE_QT_BANNERCAROUSELWIDGET_H
 #define SHIRONE_QT_BANNERCAROUSELWIDGET_H
+#include "Widgets/ImageViewport.h"
 #include <QQuickWidget>
 
 // 容器只转发图片列表、主题和可见性；轮播与图层生命周期由 QML 管理。
@@ -11,7 +12,7 @@ class BannerCarouselWidget : public QWidget
 public:
     explicit BannerCarouselWidget(QWidget *parent = nullptr);
 
-    void setPlaybackEnabled(bool enabled);
+    void updatePlayback(bool visible, bool enabled);
 
     [[nodiscard]] QImage grabFramebuffer() const
     {
@@ -36,6 +37,7 @@ private:
     void updateVisibility();
 
     QQuickWidget *_view;
+    ImageViewport _viewport;
     bool _playbackEnabled = true;
 };
 #endif // SHIRONE_QT_BANNERCAROUSELWIDGET_H

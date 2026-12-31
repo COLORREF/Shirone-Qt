@@ -3,6 +3,7 @@
 #include "Core/Home/HomeTypes.h"
 #include "Widgets/UiMotion.h"
 #include "Widgets/ShironeCard/ShironeCard.h"
+#include "Widgets/ViewportImage.h"
 #include <QAbstractButton>
 #include <QUrl>
 #include <memory>
@@ -18,7 +19,7 @@ struct PostCardData
     QString wordCount;
     QString description;
     QList<Home::TaxonomyItem> tags;
-    QUrl coverUrl; // 卡片自行向 AppResources 请求此封面
+    QUrl coverUrl;
     bool pinned = false;
     bool encrypted = false;
     bool hasCover = false;
@@ -40,10 +41,6 @@ public:
     {
         return _data;
     }
-
-    void setCover(const QPixmap &cover);
-
-    void clearCover();
 
     enum class Mode
     {
@@ -89,16 +86,13 @@ private:
 
     void createLinks();
     bool articleTarget(QPoint point) const;
-    void requestCover();
 
-    void releaseCover();
-
-    QObject *_coverRequest = nullptr;
     bool _pressed = false;
     Mode _mode = Mode::List;
     PostCardData _data;
     std::unique_ptr<Layout> _layout;
     PostCover *_cover;
+    ViewportImage _coverImage;
     QAbstractButton *_category = nullptr;
     QList<PostLink *> _tags;
     UiMotion _arrow{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};

@@ -206,6 +206,7 @@ namespace Markdown
             {
                 auto *card = new RepositoryCard(node.data["repo"].toString(), style, view);
                 QObject::connect(card, &RepositoryCard::requested, view, &View::repositoryRequested);
+                QObject::connect(card, &RepositoryCard::imageRequested, view, &View::imageRequested);
                 QObject::connect(card, &QAbstractButton::clicked, view,
                                  [this, card] { emit view->linkActivated("https://github.com/" + card->repo()); });
                 node.widget = card;

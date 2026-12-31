@@ -5,6 +5,7 @@
 #include "Core/NetworkManager/NetworkManager.h"
 #include <QJsonDocument>
 #include <QCoreApplication>
+#include <utility>
 
 AppResources &AppResources::instance()
 {
@@ -31,9 +32,27 @@ const QList<QUrl> &AppResources::bannerImages(bool mobile, bool dark) const
     return ConfigManager::instance().bannerImages(mobile, dark);
 }
 
-QNetworkReply *AppResources::requestImage(const QUrl &url, QObject *requester, bool needPixmap, int timeoutMs)
+void AppResources::requestImage(const QUrl &url, QObject *requester, int timeoutMs)
 {
-    return ImageManager::instance().requestImage(resourceUrl(url), requester, needPixmap, timeoutMs);
+    ImageManager::instance().requestImage(resourceUrl(url), requester, timeoutMs);
+}
+
+QObject *AppResources::loadImage(const QUrl &url, QObject *context,
+                                 std::function<void(const QImage &, const QByteArray &)> ready)
+{
+    if (!context)
+        return nullptr;
+    auto *request = new QObject(context);
+    connect(this, &AppResources::imageReady, request,
+            [request, ready = std::move(ready)](QObject *owner, const QUrl &, const QImage &image,
+                                                const QByteArray &animation) {
+                if (owner != request)
+                    return;
+                request->deleteLater();
+                ready(image, animation);
+            });
+    requestImage(url, request);
+    return request;
 }
 
 void AppResources::requestJson(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready)
@@ -54,7 +73,6 @@ AppResources::AppResources() :
     connect(&fonts, &FontManager::ready, this, &AppResources::onFontsReady);
     connect(&fonts, &FontManager::failed, this, &AppResources::onInitializationFailed);
     connect(&images, &ImageManager::imageReady, this, &AppResources::imageReady);
-    connect(&images, &ImageManager::pixmapReady, this, &AppResources::pixmapReady);
 }
 
 void AppResources::onConfigReady()

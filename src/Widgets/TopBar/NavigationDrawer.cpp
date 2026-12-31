@@ -1,6 +1,7 @@
 #include "NavigationDrawer.h"
 #include "TopBarButton.h"
 #include "Core/AppResources/AppResources.h"
+#include "Widgets/ViewportImage.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardFlow.h"
@@ -27,18 +28,19 @@ namespace
         {
             if (portrait)
                 setFixedSize(M::Portrait + 2 * M::PortraitRing, M::Portrait + 2 * M::PortraitRing);
-            auto &assets = AppResources::instance();
-            connect(
-                &assets, &AppResources::pixmapReady, this, [this](QObject *target, const QUrl &, const QPixmap &pix) {
-                    if (target != this)
-                        return;
+            auto *request = new ViewportImage(
+                this,
+                [this](const QImage &image, const QByteArray &) {
+                    if (image.isNull())
+                        return hide();
                     const int side = qRound(M::Portrait * devicePixelRatioF());
-                    _pix = _portrait ? pix.scaled(side, side, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation)
-                                     : pix;
-                    setVisible(!pix.isNull());
+                    _pix = _portrait
+                               ? image.scaled(side, side, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation)
+                               : image;
                     update();
-                });
-            assets.requestImage(url, this);
+                },
+                [this] { _pix = {}; });
+            request->setSource(QUrl(url));
         }
         void paintEvent(QPaintEvent *) override
         {
@@ -59,12 +61,12 @@ namespace
             target.moveCenter(rect().center());
             if (!_portrait)
                 target.moveBottom(rect().bottom());
-            p.drawPixmap(target, _pix);
+            p.drawImage(target, _pix);
         }
 
     private:
         bool _portrait;
-        QPixmap _pix;
+        QImage _pix;
     };
 
     class DrawerGroup final : public QWidget

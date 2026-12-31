@@ -1,33 +1,27 @@
 #include "GridTile.h"
-#include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
 #include <QKeyEvent>
 #include <QPainter>
-#include <utility>
+#include <QUrl>
 
-const QPixmap &CardImage::pixmap(QWidget *owner, QSize size, ImageScaler::Fit fit)
+CardImage::CardImage(QWidget *owner, const QString &url, int maxSide) :
+    _request(
+        owner,
+        [this, owner, maxSide](const QImage &image, const QByteArray &) {
+            // 外链可能直接指向原图，预览卡片只保留与生成器缩略图相同的最大尺寸。
+            _cache.setSource(maxSide > 0 && qMax(image.width(), image.height()) > maxSide
+                                 ? image.scaled(maxSide, maxSide, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                                 : image);
+            owner->update();
+        },
+        [this] { _cache.setSource({}); })
 {
-    if (!_url.isEmpty() &&
-        owner->window()->rect().intersects(QRect(owner->mapTo(owner->window(), QPoint()), owner->size())))
-    {
-        auto &resources = AppResources::instance();
-        auto *request = new QObject(owner);
-        QObject::connect(&resources, &AppResources::imageReady, request,
-                         [this, owner, request](QObject *recipient, const QUrl &, const QImage &image) {
-                             if (recipient != request)
-                                 return;
-                             request->deleteLater();
-                             // 外链封面有时直接指向原图。和生成器一样只保留预览尺寸。
-                             constexpr int limit = 640;
-                             _cache.setSource(
-                                 qMax(image.width(), image.height()) > limit
-                                     ? image.scaled(limit, limit, Qt::KeepAspectRatio, Qt::SmoothTransformation)
-                                     : image);
-                             owner->update();
-                         });
-        resources.requestImage(QUrl(std::exchange(_url, QString())), request, false);
-    }
-    _cache.rebuild(size, owner->devicePixelRatioF(), fit);
+    _request.setSource(QUrl(url));
+}
+
+const QPixmap &CardImage::pixmap(QSize size, qreal dpr, ImageScaler::Fit fit) const
+{
+    _cache.rebuild(size, dpr, fit);
     return _cache.pixmap();
 }
 

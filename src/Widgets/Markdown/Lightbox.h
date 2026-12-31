@@ -18,9 +18,9 @@ namespace Markdown
         void setStyle(const Style &style);
 
     signals:
-        void imageRequested(const QString &url);
+        void imageRequested(const QString &url, QObject *request);
         // 有独立缩略图的宿主按需提供底栏预览，其余沿用原图缩放。
-        void thumbnailRequested(int index);
+        void thumbnailRequested(int index, const QString &url, QObject *request);
 
     private:
         class Decorations;
@@ -62,7 +62,8 @@ namespace Markdown
         QList<Photo> _photos;
         int _index, _preload;
         QHash<QString, QImage> _thumbnails;
-        QSet<QString> _pending, _failed;
+        QHash<QString, QObject *> _pending, _thumbRequests;
+        QSet<QString> _failed;
         QList<MediaButton *> _tools, _actions;
         MediaButton *_retry, *_play, *_fullscreen, *_prev, *_next;
         QRect _viewport, _strip, _caption;

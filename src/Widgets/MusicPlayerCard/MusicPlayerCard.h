@@ -1,7 +1,8 @@
 #ifndef SHIRONE_QT_MUSICPLAYERCARD_H
 #define SHIRONE_QT_MUSICPLAYERCARD_H
 #include "Widgets/SidebarCards/SidebarCards.h"
-#include <QPixmap>
+#include <QImage>
+class ViewportImage;
 #include <QUrl>
 class QLabel;
 class CardButton;
@@ -33,10 +34,6 @@ public:
         return _track;
     }
 
-    void setCover(const QPixmap &cover);
-
-    void clearCover();
-
     void setVolumePercent(int percent);
 
 protected:
@@ -58,12 +55,9 @@ private:
     CardButton *_muteButton;
     QList<CardButton *> _controls;
     MusicTrack _track;
-    QUrl _coverUrl;
-    QPixmap _coverSource;
+    ViewportImage *_coverRequest;
+    QImage _coverSource;
     QLabel *_cover;
-
-private slots:
-    void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 
 #endif // SHIRONE_QT_MUSICPLAYERCARD_H

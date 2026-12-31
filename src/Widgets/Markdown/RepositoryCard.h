@@ -1,5 +1,6 @@
 #pragma once
 #include "Style.h"
+#include "../ImageViewport.h"
 #include <QAbstractButton>
 #include <QImage>
 #include <QJsonObject>
@@ -21,6 +22,7 @@ namespace Markdown
 
     signals:
         void requested(const QString &repo);
+        void imageRequested(const QString &url, QObject *request);
 
     private:
         int layoutCard(int width, QPainter *p) const;
@@ -29,6 +31,7 @@ namespace Markdown
         const QString _repo;
         QString _description, _avatarUrl;
         QImage _avatar;
+        ImageViewport _viewport;
         QList<QPair<Icon, QString>> _stats;
         bool _requested = false;
     };

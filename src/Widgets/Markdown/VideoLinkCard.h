@@ -1,5 +1,6 @@
 #pragma once
 #include "Style.h"
+#include "../ImageViewport.h"
 #include <QAbstractButton>
 #include <QImage>
 
@@ -15,7 +16,7 @@ namespace Markdown
         void setLogo(const QString &url, const QImage &image);
 
     signals:
-        void imageRequested(const QString &url);
+        void imageRequested(const QString &url, QObject *request);
 
     private:
         void paintLogo(QPainter &p, const QRect &tile);
@@ -25,6 +26,6 @@ namespace Markdown
         const QString _host;
         const QString _logoUrl;
         QImage _logo;
-        bool _requested = false;
+        ImageViewport _viewport;
     };
 } // namespace Markdown
