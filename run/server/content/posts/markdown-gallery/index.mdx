@@ -1,0 +1,856 @@
+---
+title: "Markdown 渲染全览 · 光影放映室"
+published: 2026-12-31
+updated: 2026-12-31
+pinned: true
+description: "一张电影票，带你试遍文字排版、图集、折叠面板、代码树、公式与图表。还可以点开短片，亲手调一调 MDX 放映台。"
+image: "./cover.png"
+tags: [Markdown, Shirone, MDX, Mermaid, 渲染演示]
+category: "功能展示"
+draft: false
+---
+
+import Button from "@components/atoms/action/Button.svelte";
+import Chips from "@components/atoms/action/Chips.svelte";
+import Card from "@components/atoms/display/Card.svelte";
+import AccentBar from "@components/atoms/display/AccentBar.svelte";
+import Badge from "@components/atoms/display/Badge.svelte";
+import Divider from "@components/atoms/display/Divider.svelte";
+import Skeleton from "@components/atoms/display/Skeleton.svelte";
+import LoadingIndicator from "@components/atoms/feedback/LoadingIndicator.svelte";
+import ProgressIndicator from "@components/atoms/feedback/ProgressIndicator.svelte";
+import TextField from "@components/atoms/input/TextField.svelte";
+import Switch from "@components/atoms/selection/Switch.svelte";
+import Checkbox from "@components/atoms/selection/Checkbox.svelte";
+import SegmentedButton from "@components/atoms/selection/SegmentedButton.svelte";
+import Slider from "@components/atoms/selection/Slider.svelte";
+
+export const ticket = { room: "白音一号厅", time: "19:30", seat: "C 排 07 座" };
+export const shows = [
+  { name: "晨雾", time: "09:00", kind: "filled", note: "一封没有寄出的信。" },
+  { name: "午后四点", time: "16:00", kind: "outlined", note: "橘猫睡在售票窗口。" },
+  { name: "星光散场", time: "19:30", kind: "elevated", note: "最后一班车停在海边。" }
+];
+export const genres = [
+  { value: "short", label: "短片" },
+  { value: "live", label: "实拍" },
+  { value: "anime", label: "动画" },
+  { value: "music", label: "音乐剧", disabled: true }
+];
+export const sessions = [
+  { value: "am", label: "早场" },
+  { value: "pm", label: "午场" },
+  { value: "night", label: "晚场" }
+];
+
+<a name="lobby"></a>
+
+<div class="flex items-center gap-4 p-4 rounded-xl bg-[var(--surface-container-high)]">
+  <AccentBar size="large" />
+  <div class="flex-1">
+    <span class="font-bold text-lg">{ticket.room + " · " + ticket.time}</span>
+    <p class="text-sm text-[var(--on-surface-variant)] m-0">{ticket.seat + "　凭票入场"}</p>
+  </div>
+  <Badge>首映</Badge>
+</div>
+
+[字样](#type) · [表格](#tables) · [交互](#panels) · [图集](#photos) · [代码](#code) · [公式与图表](#charts) · [放映台](#controls) · [影音](#media)
+
+**先猜一猜**　片头从几开始倒数？:spoiler[从 **5** 开始。最后一节的无声短片里有答案。]
+
+<h1 id="type">光影放映室</h1>
+
+## 01　文字与层级
+
+### 片名与副标题 <img src="/Images/Profile/avatar.webp" width="28" height="28" alt="放映员" data-no-enhance>
+
+#### 第三场 · `C07`
+
+##### 镜头五　侧逆光
+
+###### 第六帧　红色的眼镜
+
+普通正文，**粗体**，*斜体*，***粗斜体***，~~删去的对白~~，`行内代码`。中文**（全角括号）**紧邻正文，英文**镜头名(Close-up)**也能加粗。
+
+==默认高亮==　==主色=={.primary}　==次色=={.secondary}　==第三色=={.tertiary}　==错误=={.error}　==提示=={.tip}
+
+==这句里有**加粗**和 `24 fps`==。试着点开 :spoiler[**同一组**里有斜体、*片名*和 `C07`]，再揭开 :spoiler[另一张票]。
+
+这是一次普通的软换行，
+两行会连在同一段里。\
+这一行从左边重新开始。<br>这里是 HTML 换行。转义后的 \*星号\* 与 `==字面写法==` 保留原样。
+
+**HTML 字样**　<strong>强调</strong>、<b>粗体</b>、<em>重读</em>、<i>斜体</i>、<del>旧版</del>、<s>作废</s>、<strike>停售</strike>、<ins>补录</ins>、<u>下划线</u>、<mark>荧光笔</mark>。
+
+H<sub>2</sub>O　·　24<sup>2</sup>　·　<code>frame[7]</code>　·　<kbd>Ctrl</kbd> + <kbd>C</kbd>　·　&amp;　&copy;　&lt;片尾&gt;
+
+### 链接、脚注与弹出注解
+
+[站内文章](../markdown.md "基础 Markdown 示例")　·　[参考式链接][gallery-guide]　·　<https://github.com/LyraVoid/Shirone>　·　[邮件](mailto:screening@example.com)　·　<a href="#media" title="跳到片尾">跳到影音区</a>
+
+*[FPS]: 每秒播放的画面帧数
+
+把鼠标移到 FPS 或 <abbr title="数字电影包">DCP</abbr> 上。镜头旁的小加号可以展开场记 [+场记]。这一句有脚注[^ticket]，同一条脚注也能从这里跳转[^ticket]。
+
+[+场记]: **场记一**　镜头朝向售票窗口。
+  - 前景放一张红色电影票。
+  - 背景保留一盏灯。
+
+[+场记]: **场记二**　同一个标签可以有多段注解。
+
+  `pixels = 1920 × 1080`，见[场次表](#tables)。
+
+  ```text
+  C07 / TAKE 02
+  ```
+
+[gallery-guide]: ../guide/index.md "写作指南"
+
+[^ticket]: 这是一张演示票。选择任一回箭头，返回对应的引用位置。
+
+---
+
+### 引用与列表
+
+> 灯光暗下去的时候，最后一排有人轻轻咳了一声。
+>
+> > “等一等，胶片好像装反了。”
+>
+> —— 放映日志，第 **07** 页
+
+- 拍摄清单
+  - 远景
+    1. 空荡的站台
+    2. 亮灯的窗口
+  - 特写
+    - 票根上的齿孔
+- 收音清单
+  - [x] 门铃
+  - [x] 翻页声
+  - [ ] 末班车进站
+
+7. 从第七场开始编号。
+8. 第八场保留第二段。
+
+   这里仍然属于第八场。
+
+<h2 id="tables">02　表格与 HTML 排版</h2>
+
+### 普通表格 · 左、中、右对齐
+
+| 片名 | 场次 | 时长 | 备注 |
+| :--- | :---: | ---: | --- |
+| **晨雾** | 09:00 | 12 分 | ==已映=={.secondary} |
+| *午后四点* | 16:00 | 8 分 | `A \| B` 双版本 |
+| [星光散场](#media) | 19:30 | 6 秒 | 场记 [+场记] |
+
+### 合并单元格 · 图文、列表与预格式文本
+
+<table>
+<caption>放映单　·　同一影厅的三场放映</caption>
+<thead>
+<tr><th rowspan="2">影厅</th><th colspan="2" align="center">场次安排</th><th rowspan="2">检查项目</th><th rowspan="2">放映记录</th></tr>
+<tr><th>场次</th><th align="right">开始时间</th></tr>
+</thead>
+<tbody>
+<tr><td rowspan="0"><img src="/Images/Profile/avatar.webp" width="52" alt="白音头像"><br>一号厅</td><td><b>早场</b></td><td align="right">09:00</td><td><ul><li>画面<ul><li>亮度</li><li>对焦</li></ul></li><li>声道</li></ul></td><td><pre>L   ▮▮▮▮
+R   ▮▮▮</pre></td></tr>
+<tr><td>午场</td><td align="right">16:00</td><td><ol start="3"><li>灯光</li><li>字幕</li></ol></td><td><p>窗口已开。</p><p>票号 <code>PM-04</code></p></td></tr>
+<tr><td>晚场</td><td align="right">19:30</td><td colspan="2" align="center"><a href="#controls">前往放映台</a> · <mark>准备就绪</mark></td></tr>
+</tbody>
+<tfoot><tr><th colspan="5" align="right">共 3 场</th></tr></tfoot>
+</table>
+
+### 宽表 · 横向滚动与放大
+
+| 场次编号 | 片名 | 影厅 | 开始 | 结束 | 排号 | 座位 | 画面尺寸 | 画幅 | 帧率 | 字幕 | 音轨 | 文件编号 |
+| :--- | :--- | :---: | ---: | ---: | :---: | ---: | :---: | :---: | ---: | :---: | :---: | :--- |
+| AM-0900 | 晨雾 | 01 | 09:00 | 09:12 | A | 05 | 1920×1080 | 16∶9 | 24 | 中文 | 双声道 | `MORNING-001` |
+| PM-1600 | 午后四点 | 01 | 16:00 | 16:08 | B | 12 | 1440×1080 | 4∶3 | 25 | 中英 | 单声道 | `AFTERNOON-004` |
+| PM-1930 | 星光散场 | 01 | 19:30 | 19:30:06 | C | 07 | 960×540 | 16∶9 | 24 | 无 | 无声 | `SHOWTIME-007` |
+
+<article>
+<section>
+<h3 id="html-note">HTML 段落与分组</h3>
+<div><p>灯牌写着 <span><strong>今日满座</strong></span>。</p><blockquote>雨停以前，欢迎在门厅等候。</blockquote></div>
+<details open><summary><strong>默认展开</strong> · 纸质票根</summary>
+<pre><code>SHIRONE CINEMA
+  ROW  C     SEAT  07
+  TIME       19:30</code></pre>
+</details>
+<hr>
+</section>
+</article>
+
+<h2 id="panels">03　提示、步骤与折叠</h2>
+
+> [!NOTE]
+> 蓝色铅笔圈出的座位还没有人选。
+
+:::info[场次信息]
+今日共三场，晚场在 **{ticket.room}** 放映。
+:::
+
+:::tip[小提示]
+用 `Tab` 聚焦折叠标题，按回车切换。
+:::
+
+:::important[检票]
+请保留纸质票根。
+:::
+
+::: warning 拍摄中
+门口的红灯亮起时，场内正在录音。
+:::
+
+:::caution[易碎道具]
+玻璃杯只用来反射光线。
+:::
+
+:::details[单独折叠 · 打开查看隐藏镜头]
+镜头从眼镜上的倒影移向**窗外**，画面渐暗。
+:::
+
+### 步骤条
+
+:::steps[开场前的三件小事]
+1. **选座**
+
+   取一张印有 `C07` 的票。
+
+2. **落座**
+
+   - 靠窗的座位看得见月亮。
+   - 过道旁的座位离出口近。
+
+3. **开场**
+
+   灯光熄灭，字幕升起。
+:::
+
+:::steps{title="接上次编号" start="4"}
+1. 谢幕。
+2. 亮灯。
+:::
+
+### 联动选项卡
+
+切换任意一组的场次，另一组会跟着切换。
+
+:::tabs#cinema
+
+@tab 早场#am
+
+**晨雾**　09:00 开始。
+
+@tab 午场#pm
+
+**午后四点**　16:00 开始。
+
+@tab:active **晚场**#night
+
+**星光散场**　19:30 开始。
+
+:::
+
+:::tabs{sync="cinema"}
+
+@tab 一杯咖啡#am
+
+热拿铁与牛角包。
+
+@tab 一杯红茶#pm
+
+冰红茶与柠檬。
+
+@tab:active 一杯可可#night
+
+热可可与半份焦糖爆米花。
+
+:::
+
+### 手风琴与多项展开
+
+::: collapse accordion
+- :+ **镜头一**　门厅
+
+  一只猫从海报后探出头。
+
+- 镜头二　`B-02`
+
+  售票窗口缓缓合上。
+
+- 镜头三　放映室
+
+  胶片转动，银幕亮起。
+:::
+
+:::collapse{expand=true}
+- 默认展开
+
+  两个面板可以同时打开。
+
+- :- 指定收起
+
+  这张票根上有一枚星形印章。
+:::
+
+<h2 id="photos">04　图片、图注与轮播</h2>
+
+### 独立图片 · 百分比宽度
+
+![横幅剧照 w-65%](/Images/Posts/image-grid-demo/landscape-3.webp "第 01 格　·　宽度为正文的 65%，点开可浏览散图。")
+
+行内小图 <img src="/Images/Profile/avatar.webp" width="32" height="32" alt="头像" title="行内头像" data-no-enhance> 与文字在同一行。下面两幅缩略图也排在同一行。
+
+<img src="/Images/Posts/image-grid-demo/feature-landscape-1.webp" width="120" alt="样片甲" data-no-enhance> <img src="/Images/Posts/image-grid-demo/feature-landscape-2.webp" width="120" alt="样片乙" data-no-enhance>
+
+<figure>
+<img src="/Images/Posts/image-grid-demo/landscape-4.webp" width="45%" alt="独立画幅" title="原图提示">
+<figcaption>第 02 格　·　HTML 图片与独立图注</figcaption>
+</figure>
+
+### 三列图组 · 等比裁剪
+
+:::grid{columns="3" aspect="4/3" fit="cover"}
+![样片一](/Images/Posts/image-grid-demo/landscape-2.webp)
+![样片二](/Images/Posts/image-grid-demo/portrait-2.webp)
+![红色毛衣与墨镜](/Images/Posts/image-grid-demo/landscape-6.webp)
+:::
+
+### 两列图组 · 完整画面与透明底
+
+:::grid{columns="2" aspect="1/1" fit="contain"}
+![竖幅原片](/Images/Posts/image-grid-demo/portrait-3.webp)
+![透明图层](/Images/Posts/image-grid-demo/transparent-1.webp)
+:::
+
+### 动图 · GIF 与 WebP
+
+:::grid{columns="2" aspect="3/2" fit="contain"}
+![胶片转盘 · GIF](./reel.gif)
+![放映光束 · WebP](./beam.webp)
+:::
+
+[回到门厅](#lobby)
+
+<h2 id="code">05　代码与文件</h2>
+
+### 行号、行标记与折叠
+
+```ts title="放映单.ts" showLineNumbers startLineNumber=20 {"入口":1} del={2} ins={3} {8} "return" collapse={4-6} wrap
+function projection(frame: number) {
+  const fps = 12
+  const fps = 24
+  const minute = Math.floor(frame / (fps * 60))
+  const second = Math.floor(frame / fps) % 60
+  const offset = frame % fps
+  const label = [minute, second, offset].join(":")
+  return label
+}
+```
+
+### 行内标记与长行
+
+```js title="字幕.js" ins="首映" del="预告" /C0[1-9]/ wrap preserveIndent=false
+const before = "C03 · 预告"
+const after = "C07 · 首映"
+const message =
+  "画面从车窗里的剪影切到街角的放映厅，红色霓虹在雨水里一闪一闪。末班车已经拐过路口，最后一位观众推开了门。"
+```
+
+```text frame="none" wrap=false showLineNumbers=false
+CINEMA / ROLL-07 / SHOT-012 / TAKE-04 / TIMECODE-00:01:03:12 / 24FPS / 1920x1080 / WIDESCREEN / SUBTITLES-ZH / END
+```
+
+### 差异与终端
+
+```diff lang="js" title="排片变更"
+ const hall = "一号厅"
+-const seat = "A03"
++const seat = "C07"
+ const ready = true
+```
+
+```bash frame="terminal" title="放映室终端" showLineNumbers=false
+printf '当前场次 %s\n' '19:30'
+printf '当前座位 %s\n' 'C07'
+```
+
+```ansi title="信号灯" showLineNumbers=false
+[1;32m● 就绪[0m   [33m● 等待[0m   [31m● 暂停[0m   [36m● 待机[0m
+```
+
+### 缩进代码与波浪线围栏
+
+    01  灯光由亮转暗
+        02  片头字幕
+            03  远景
+
+~~~markdown title="原样展示.md"
+**这里保留星号**　==这里保留等号==
+<!-- @include: snippets/cinema-ticket.md -->
+<Button>{ticket.seat}</Button>
+~~~
+
+### 文件树 · 列表与终端输出
+
+:::file-tree{title="放映室"}
+- cinema
+  - **schedule.json** # 当日排片
+  - films/
+    - ++ countdown.mp4 # 新增
+    - -- preview.mp4 # 已移除
+  - art
+    - reel.gif
+    - beam.webp
+- README.md
+:::
+
+```file-tree title="拷贝清单" icon="simple"
+release
+├── audio/
+│   ├── voice.wav
+│   └── bell.wav
+└── video
+    └── countdown.mp4
+```
+
+### 代码树 · 在目录里切换文件
+
+:::code-tree{title="放映台源码" height="320px" entry="src/main.ts"}
+```ts title="src/main.ts" :active
+import { show } from "./session"
+console.log(show.title, show.time)
+```
+
+```ts title="src/session.ts"
+export const show = {
+  title: "星光散场",
+  time: "19:30",
+  hall: 1,
+}
+```
+
+```json title="seats.json"
+{ "row": "C", "number": 7, "sold": true }
+```
+:::
+
+@[code-tree title="目录导入 · 站点配置" entry="albumsConfig.ts" height="280px"](/src/config)
+
+### 共享片段 · 全文、指定行、命名区域
+
+<!-- @include: snippets/cinema-ticket.md -->
+
+<!-- @include: snippets/cinema-scenes.md{2-3} -->
+
+<!-- @include: snippets/cinema-scenes.md#ending -->
+
+### 字段卡片
+
+:::: field-group
+
+::: field title
+@type string
+@required
+
+海报上的**中文片名**。
+:::
+
+::: field format
+@type `'wide' | 'classic'`
+@default `'wide'`
+@optional
+
+默认宽银幕，可切换为经典画幅。
+:::
+
+::: field mono
+@type boolean
+@deprecated
+
+旧版单声道开关，保留给旧胶片。
+:::
+
+::::
+
+::: field
+@name duration
+@type number
+@default `6`
+@description 短片时长，单位为秒。
+@optional
+
+- 片头和正片分别计时。
+- 片尾不重复累计。
+:::
+
+### 仓库卡片与行内链接
+
+::github{repo="LyraVoid/Shirone"}
+
+同一仓库也可以放在句中，试试 :github[Shirone 源码]{repo="LyraVoid/Shirone"}。
+
+<h2 id="charts">06　公式与图表</h2>
+
+### 行内公式、独立公式与颜色
+
+每秒 $24$ 帧，时长 $t=6\,\mathrm{s}$，总帧数 $$N=24\times 6=144$$。胶片上的票价写成 \$12。
+
+$$
+\color{#d75141}{\frac{1920}{1080}}=\frac{16}{9}
+\qquad
+d=\sqrt{w^2+h^2}
+$$
+
+$$
+\begin{aligned}
+I(t)&=\frac{1+\cos(2\pi t)}{2}\\
+\overline I&=\int_0^1 I(t)\,\mathrm{d}t=\frac{1}{2}
+\end{aligned}
+$$
+
+### Mermaid · 流程与关系
+
+切换标签查看不同的图，点图表右上角的菜单可放大。
+
+:::tabs
+
+@tab:active 流程图
+
+```mermaid
+flowchart LR
+    A["取票<br/>C 排 07 座"] --> B{"到点了吗？"}
+    B -->|还早| C[在门厅等候]
+    C --> B
+    B -->|正好| D[入场]
+    D --> E[开映]
+```
+
+@tab 时序图
+
+```mermaid
+sequenceDiagram
+    actor A as 观众
+    participant B as 票台
+    participant C as 一号厅
+    A->>B: 选择晚场
+    B-->>A: 交付票根
+    A->>C: 检票入座
+    C-->>A: 熄灯开映
+```
+
+@tab 状态图
+
+```mermaid
+stateDiagram-v2
+    state "待机" as Ready
+    state "播放" as Play
+    state "暂停" as Pause
+    [*] --> Ready
+    Ready --> Play: 开始
+    Play --> Pause: 暂停
+    Pause --> Play: 继续
+    Play --> [*]: 散场
+```
+
+@tab 实体关系图
+
+```mermaid
+erDiagram
+    FILM ||--o{ SHOW : "排片"
+    SHOW ||--o{ TICKET : "售票"
+    FILM {
+        int id PK
+        string title
+    }
+    SHOW {
+        int id PK
+        string time
+    }
+    TICKET {
+        string seat
+    }
+```
+
+@tab 类图
+
+```mermaid
+classDiagram
+    class Film {
+        +String title
+        +int duration
+    }
+    class Projector {
+        +play()
+        +pause()
+    }
+    Projector --> Film : 放映
+```
+
+:::
+
+### Mermaid · 统计与计划
+
+:::tabs
+
+@tab:active 柱线图
+
+```mermaid
+xychart-beta
+    title "五日入场人次"
+    x-axis [1, 2, 3, 4, 5]
+    y-axis "人数" 0 --> 100
+    bar [42, 65, 48, 80, 90]
+    line [38, 56, 51, 72, 86]
+```
+
+@tab 饼图
+
+```mermaid
+pie showData
+    title 今日票种
+    "早场" : 25
+    "午场" : 35
+    "晚场" : 40
+```
+
+@tab 甘特图
+
+```mermaid
+gantt
+    title 放映周
+    dateFormat YYYY-MM-DD
+    axisFormat %m/%d
+    section 准备
+    选片 :done, a, 2026-12-25, 2d
+    试映 :active, b, after a, 1d
+    section 公开
+    售票 :c, after b, 3d
+    首映 :milestone, d, after c, 0d
+```
+
+@tab 桑基图
+
+A 为窗口购票，B 为线上预约。80 人进入影厅后，按前、中、后三个区域就座。
+
+```mermaid
+sankey-beta
+A,Hall,30
+B,Hall,50
+Hall,Front,20
+Hall,Center,45
+Hall,Back,15
+```
+
+:::
+
+### Mermaid · 记录与协作
+
+:::tabs
+
+@tab:active 思维导图
+
+```mermaid
+mindmap
+  root((放映室))
+    影片
+      晨雾
+      星光散场
+    设备
+      放映机
+      银幕
+    观众
+      选座
+      检票
+```
+
+@tab 时间线
+
+```mermaid
+timeline
+    title 晚场时间线
+    傍晚 : 领票 : 等候
+    入夜 : 入场 : 开映
+    夜深 : 谢幕
+```
+
+@tab 旅程图
+
+```mermaid
+journey
+    title 从入场到散场
+    section 门厅
+      取票: 4: 观众
+      选座: 5: 观众
+    section 影厅
+      观影: 5: 观众
+      离场: 3: 观众
+```
+
+@tab 看板
+
+```mermaid
+kanban
+  todo[待办]
+    poster[张贴海报]
+  doing[进行中]
+    preview[检查字幕]
+  done[完成]
+    film[选择影片]
+```
+
+@tab Git 分支图
+
+```mermaid
+gitGraph
+    commit id: "初剪"
+    branch color
+    checkout color
+    commit id: "调色"
+    checkout main
+    commit id: "字幕"
+    merge color id: "合成"
+    commit id: "成片"
+```
+
+:::
+
+<h2 id="controls">07　MDX 原生放映台</h2>
+
+### 静态数据与三种卡片
+
+当前影厅为 **{ticket.room}**。下面的三张卡片来自同一份排片表。
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 my-4">
+  {shows.map((film, i) => (
+    <Card key={film.name} variant={film.kind} class="!p-5">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs flex items-center justify-center font-bold">{i + 1}</span>
+        <span class="font-bold text-[var(--primary)]">{film.time}</span>
+      </div>
+      <div class="font-bold text-lg mb-1">{film.name}</div>
+      <p class="text-sm text-[var(--on-surface-variant)] m-0">{film.note}</p>
+    </Card>
+  ))}
+</div>
+
+### 按钮、选项与输入
+
+<div class="flex flex-wrap items-center gap-3 my-4">
+  <Button variant="filled" href="#media">看短片</Button>
+  <Button variant="elevated" href="#photos">看图集</Button>
+  <Button variant="tonal" href="#charts">看图表</Button>
+  <Button variant="outlined" href="#lobby">回门厅</Button>
+  <Button variant="text" disabled>已售罄</Button>
+</div>
+
+可以直接选择、勾选、拖动或输入。下方控件只演示当前页面内的状态。
+
+<Card variant="outlined" class="!p-5">
+  <div class="flex flex-col gap-4">
+    <span class="font-bold">影片类型 · 多选</span>
+    <Chips items={genres} multiple values={["short","anime"]} />
+    <Divider />
+    <span class="font-bold">选择场次 · 单选</span>
+    <SegmentedButton options={sessions} value="night" />
+    <Divider />
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div class="flex items-center gap-2"><Switch checked={true} icons label="中文字幕" /><span class="text-sm">中文字幕</span></div>
+      <div class="flex items-center gap-2"><Switch checked={false} label="夜间场" /><span class="text-sm">夜间场</span></div>
+      <div class="flex items-center gap-2"><Switch disabled label="锁定" /><span class="text-sm">锁定</span></div>
+      <div class="flex items-center gap-2"><Checkbox checked={true} label="海报" /><span class="text-sm">海报</span></div>
+      <div class="flex items-center gap-2"><Checkbox checked={false} label="票根" /><span class="text-sm">票根</span></div>
+      <div class="flex items-center gap-2"><Checkbox checked={null} triState label="部分选中" /><span class="text-sm">部分选中</span></div>
+    </div>
+    <Divider />
+    <span class="text-sm font-bold">银幕亮度</span>
+    <Slider min={0} max={100} step={5} value={65} label="银幕亮度" />
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <TextField variant="filled" label="票面昵称" value="七号观众" />
+      <TextField variant="outlined" label="短评" placeholder="写下你最喜欢的一帧" />
+    </div>
+  </div>
+</Card>
+
+### 加载动画与进度
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3 my-4">
+  <div class="flex flex-col items-center gap-2 p-4 rounded-xl bg-[var(--surface-container-low)]">
+    <LoadingIndicator client:visible />
+    <span class="text-sm">循环加载</span>
+  </div>
+  <div class="flex flex-col items-center gap-2 p-4 rounded-xl bg-[var(--surface-container-low)]">
+    <LoadingIndicator client:visible contained />
+    <span class="text-sm">带底色</span>
+  </div>
+  <div class="flex flex-col items-center gap-2 p-4 rounded-xl bg-[var(--surface-container-low)]">
+    <LoadingIndicator client:visible progress={0.65} />
+    <span class="text-sm">固定进度 65%</span>
+  </div>
+</div>
+
+<div class="flex flex-col gap-3 my-4 p-5 rounded-xl bg-[var(--surface-container)]">
+  <span class="text-sm">拷贝胶片 · 80%</span>
+  <ProgressIndicator progress={0.8} showStop gapSize={4} />
+  <span class="text-sm">寻找下一帧</span>
+  <ProgressIndicator indeterminate="double" />
+</div>
+
+### 骨架屏 · 圆形、文字与矩形
+
+<div class="flex flex-col gap-3 p-5 rounded-xl border border-[var(--outline-variant)]">
+  <div class="flex items-center gap-3">
+    <Skeleton variant="circle" width="2.5rem" height="2.5rem" />
+    <div class="flex flex-col gap-1.5 flex-1">
+      <Skeleton variant="text" width="54%" height="1rem" />
+      <Skeleton variant="text" width="30%" height="0.75rem" />
+    </div>
+  </div>
+  <Skeleton variant="rect" width="100%" height="3rem" radius="0.5rem" />
+</div>
+
+<h2 id="media">08　语音与视频</h2>
+
+### 行内语音
+
+门口传来一声 :audio-reader[招呼]{src="/assets/audio/Ciallo.wav"}，接着是 <audio src="/assets/audio/Ehe.wav" title="一声轻笑"></audio>。点扬声器播放，再点一次暂停。
+
+### 本地短片 · 六秒倒计时
+
+::artplayer{src="/Images/Posts/markdown-gallery/countdown.mp4" title="光影放映室 · 无声片头"}
+
+### 平台卡片与 HTML 嵌入
+
+切换标签查看各个平台。外部视频需要网络，桌面版从浏览器打开平台原页。
+
+:::tabs
+
+@tab:active 哔哩哔哩
+
+::bilibili{bvid="BV1fK4y1s7Qf" p=1 title="哔哩哔哩 · 第一分集" preload="none"}
+
+@tab YouTube（预加载）
+
+::youtube{id="5gIf0_xpFPI" title="YouTube · 视频卡片" preload="auto"}
+
+@tab AcFun
+
+::acfun{acid="ac48649632" title="AcFun · 视频卡片" preload="none"}
+
+@tab HTML 平台嵌入
+
+<iframe src="https://www.youtube.com/embed/5gIf0_xpFPI" title="YouTube · 嵌入地址"></iframe>
+
+@tab HTML 本地视频
+
+<video title="无声片头 · 本地视频"><source src="/Images/Posts/markdown-gallery/countdown.mp4"></video>
+
+:::
+
+同一段视频还可以作为行内链接打开，点这里看 :youtube[平台原页]{id="5gIf0_xpFPI" title="YouTube"}。
+
+---
+
+**放映结束**　[回到门厅](#lobby)　·　[重新选座](#controls)　·　[查看图片](#photos)

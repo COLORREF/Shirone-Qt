@@ -7,7 +7,7 @@
 - `post-assets/` 保存[文章管理](../../../docs/markdown.md)导入的私有配图，按文章标识和原相对路径组织。
 - `code-trees/` 保存允许通过 [`@[code-tree]`](../../../docs/markdown.md#文件树和代码树) 公开的示例源码。构建时会递归读取指令指定的目录，把文件内容写进正文 JSON。请勿放入密钥或私有源码。
 
-- `posts/`：22 篇 Markdown/MDX 原稿（包含草稿和加密演示），保留目录与 frontmatter。不能通过静态文件服务公开此目录。
+- `posts/` 中有 22 篇迁移原稿和 1 篇本地编写的[中文渲染全览](posts/markdown-gallery/index.mdx)，包含草稿和加密演示。不能通过静态文件服务公开此目录。
 - `series/`：2 个系列定义，用于标题、默认分类与统计。
 - `moments/`：6 条瞬间原稿，本阶段只用于站点统计。
 - `snippets/`：文章引用的片段，不是独立文章，不计入统计。
@@ -20,4 +20,8 @@
 
 复制范围覆盖已实现首页的数据来源、文章随附图片与 Audio Reader 示例引用的五段语音（公开路径为 `assets/audio/`）。未复制 Live2D、相册、项目页等未实现页面的专用资源；已有字体和 Qt SVG 继续沿用原路径。不要将此目录整体移入 `www`：其中加密演示的原稿含示例密码与正文，草稿也应保持非公开。
 
-生成流程见仓库根目录 `docs/static-home.md`。
+## 中文渲染全览
+
+本地预览打开 `/?post=markdown-gallery`。文章按置顶和发布日期排序，使用 `snippets/cinema-*.md` 演示整篇引用、行号范围和命名区域。封面、两张动图和 6 秒无声片头位于 [Images/Posts/markdown-gallery/](../www/Images/Posts/markdown-gallery/)。这些本地示例未列入上游迁移清单。图集、语音和站点配置代码树复用仓库已有资源。外部仓库卡片与平台视频需要网络。
+
+生成流程见[静态站点说明](../../../docs/static-home.md)。
