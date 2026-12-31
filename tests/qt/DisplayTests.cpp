@@ -12,11 +12,13 @@
 #include "Widgets/MomentsPage/MomentCard.h"
 #include "Widgets/MomentsPage/MomentGallery.h"
 #include "Widgets/MomentsPage/MomentsPage.h"
+#include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
 #include "Widgets/PageTexture/PageTexture.h"
 #include "Widgets/Pagination/Pagination.h"
 #include "Widgets/TopBar/TopBar.h"
 #include "index/SiteLinks.h"
 
+#include <QAbstractAnimation>
 #include <QAbstractButton>
 #include <QBuffer>
 #include <QLabel>
@@ -37,9 +39,9 @@ namespace
         return nullptr;
     }
 
-    QSlider *slider(DisplayPanel *panel, const QString &label)
+    QSlider *slider(QWidget *parent, const QString &label)
     {
-        for (auto *item: panel->findChildren<QSlider *>())
+        for (auto *item: parent->findChildren<QSlider *>())
             if (item->accessibleName() == label && item->isVisible())
                 return item;
         return nullptr;
@@ -157,6 +159,66 @@ private slots:
         QTRY_VERIFY(notice.isHidden());
         QCOMPARE(dismissed.size(), 1);
         QCOMPARE(dismissed.takeFirst().at(0).toString(), data.id);
+    }
+
+    void musicProgress()
+    {
+        MusicPlayerCard card;
+        card.setTrack({"Preview", "Artist", 240, {}});
+        card.resize(300, card.sizeHint().height());
+        card.show();
+        auto *progress = slider(&card, "播放进度");
+        QAbstractButton *play = nullptr;
+        for (auto *action: card.findChildren<QAbstractButton *>())
+            if (action->accessibleName() == "播放")
+                play = action;
+        QVERIFY(progress && play);
+        QCOMPARE(progress->maximum(), 240);
+        QTest::mousePress(progress, Qt::LeftButton, {}, QPoint(8, progress->height() / 2));
+        QVERIFY(progress->isSliderDown() && progress->value() < 10);
+        QTest::mouseRelease(progress, Qt::LeftButton, {}, progress->rect().center());
+        QVERIFY(!progress->isSliderDown() && qAbs(progress->value() - 120) <= 1);
+        const int middle = progress->value();
+        QTest::keyClick(progress, Qt::Key_Right);
+        QCOMPARE(progress->value(), middle + 1);
+        // 只比较已播放区间的中段，避免把滑块前移当作波浪动画。
+        const QRect segment(progress->width() / 8, 0, progress->width() / 4, progress->height());
+        const auto frame = [&] { return progress->grab(segment).toImage(); };
+        const auto flat = frame();
+        auto &settings = DisplaySettings::instance();
+        auto options = settings.options();
+        options.reduceMotion = false;
+        settings.apply(options);
+        play->click();
+        QCOMPARE(play->accessibleName(), "暂停");
+        QTest::qWait(550); // 等振幅展开，单独验证波形持续流动。
+        const auto wave = frame();
+        QVERIFY(wave != flat);
+        QTRY_VERIFY(frame() != wave);
+        play->click();
+        const int paused = progress->value();
+        QTRY_COMPARE(frame(), flat);
+        QTest::qWait(80);
+        QCOMPARE(frame(), flat);
+        QCOMPARE(progress->value(), paused);
+
+        settings.reset();
+        play->click();
+        QTRY_VERIFY(progress->value() > paused);
+        const auto reduced = frame();
+        QTest::qWait(80);
+        QCOMPARE(frame(), reduced);
+        card.setTrack({"Next", "Artist", 90, {}});
+        QCOMPARE(progress->value(), 0);
+        QCOMPARE(progress->maximum(), 90);
+        QCOMPARE(play->accessibleName(), "播放");
+        QVERIFY(!play->isChecked());
+        progress->setValue(89);
+        play->click();
+        QTRY_VERIFY(!play->isChecked());
+        QCOMPARE(progress->value(), 90);
+        play->click();
+        QCOMPARE(progress->value(), 0);
     }
 
     void tagWrapping()
@@ -625,6 +687,63 @@ private slots:
             QVERIFY(!button(page, "看完"));
             QCOMPARE(page->findChildren<AnimeCard *>().size(), count);
         }
+    }
+
+    void animeProgress()
+    {
+        QWidget viewport;
+        AnimeCard card(animeData().items[1], 16, &viewport);
+        viewport.resize(280, card.heightForWidth(280));
+        card.resize(viewport.size());
+        viewport.show();
+        auto *wave = card.findChild<QAbstractAnimation *>(Qt::FindDirectChildrenOnly);
+        QVERIFY(wave);
+        const auto frame = [&] { return card.grab().toImage(); };
+        const auto initial = frame();
+        QVERIFY(wave->state() != QAbstractAnimation::Running);
+        auto &settings = DisplaySettings::instance();
+        auto options = settings.options();
+        options.reduceMotion = false;
+        settings.apply(options);
+        QTRY_COMPARE(wave->state(), QAbstractAnimation::Running);
+        QTRY_VERIFY(frame() != initial);
+
+        // 一个周期后必须无缝回到原图，两个布局都要有实际的像素变化。
+        for (bool list: {false, true})
+        {
+            card.setListMode(list);
+            wave->setCurrentTime(0);
+            const auto first = frame();
+            wave->setCurrentTime(250);
+            QVERIFY(frame() != first);
+            wave->setCurrentTime(1000);
+            QCOMPARE(frame(), first);
+        }
+        card.move(0, 1 - card.height());
+        QTRY_COMPARE(wave->state(), QAbstractAnimation::Paused);
+        card.move(0, 0);
+        QTRY_COMPARE(wave->state(), QAbstractAnimation::Running);
+        card.hide();
+        QCOMPARE(wave->state(), QAbstractAnimation::Paused);
+        card.show();
+        QTRY_COMPARE(wave->state(), QAbstractAnimation::Running);
+        for (int watched: {10, 95})
+        {
+            auto item = animeData().items[1];
+            item.watched = watched;
+            item.total = 100;
+            AnimeCard edge(item, 16, &viewport);
+            edge.resize(viewport.size());
+            edge.show();
+            edge.grab();
+            auto *motion = edge.findChild<QAbstractAnimation *>(Qt::FindDirectChildrenOnly);
+            QVERIFY(!motion || motion->state() != QAbstractAnimation::Running);
+        }
+        settings.reset();
+        QCOMPARE(wave->state(), QAbstractAnimation::Paused);
+        const auto still = frame();
+        QTest::qWait(60);
+        QCOMPARE(frame(), still);
     }
 
     void animeLayout()

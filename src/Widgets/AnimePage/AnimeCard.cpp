@@ -5,48 +5,15 @@
 #include "Core/UiFont.h"
 #include "ImageProcessing/ImageRenderCache.h"
 #include "Widgets/CardControls/CardText.h"
+#include "Widgets/CardControls/WavyProgress.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Widgets/UiMotion.h"
 #include <QAbstractButton>
 #include <QKeyEvent>
+#include <QPaintEvent>
 #include <QPainterPath>
 
 using Icon = UiMetrics::IconKind;
-
-namespace
-{
-    void paintProgress(QPainter &p, QRect area, const QString &label, qreal ratio)
-    {
-        const auto &colors = Palette::instance();
-        p.setPen(colors[ColorRole::OnSurfaceVariant]);
-        p.drawText(area, Qt::AlignRight | Qt::AlignVCenter, label);
-        const int y = area.center().y(), left = area.left() + 2;
-        const int right = area.right() - p.fontMetrics().horizontalAdvance(label) - 14;
-        if (right <= left)
-            return;
-        const qreal end = left + (right - left) * ratio;
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(colors[ColorRole::SecondaryContainer], 4, Qt::SolidLine, Qt::RoundCap));
-        const auto start = ratio > 0 ? end + 8 : left;
-        if (start < right)
-            p.drawLine(QPointF(start, y), QPointF(right, y));
-        p.setPen(QPen(colors[ColorRole::Primary], 4, Qt::SolidLine, Qt::RoundCap));
-        p.drawPoint(right, y);
-        // 进度接近两端时回到直线，短轨道也保留圆头和间隙。
-        if (ratio <= .1 || ratio >= .95)
-        {
-            if (ratio > 0)
-                p.drawLine(QPointF(left, y), QPointF(end, y));
-            return;
-        }
-        QPainterPath wave(QPointF(left, y));
-        const int halves = qMax(1, qRound((end - left) / 20));
-        const qreal step = (end - left) / halves;
-        for (int i = 0; i < halves; ++i)
-            wave.quadTo(left + (i + .5) * step, y + (i % 2 ? 6 : -6), left + (i + 1) * step, y);
-        p.drawPath(wave);
-    }
-} // namespace
 
 class AnimeCard::Cover final : public QAbstractButton
 {
@@ -182,7 +149,10 @@ AnimeCard::AnimeCard(const Home::AnimeItem &item, int rem, QWidget *parent) :
     info.removeAll(QString());
     _meta = info.join(" · ");
     if (item.status == "watching" && item.total > 0)
+    {
         _progress = QString::number(item.watched) + "/" + QString::number(item.total);
+        _wave = new WavyProgress(this);
+    }
     setAccessibleName(item.title);
     setAccessibleDescription(
         QStringList{animeStatus(item.status).label, _progress, item.description, _meta, item.genres.join(' ')}
@@ -217,6 +187,12 @@ void AnimeCard::resizeEvent(QResizeEvent *)
     _cover->setGeometry(coverRect(width()));
 }
 
+void AnimeCard::paintTrack(QPainter &p, QRect area) const
+{
+    const qreal ratio = qreal(_item.watched) / _item.total;
+    _wave->paint(p, area, ratio, ratio > .1 && ratio < .95 ? 1. : 0.);
+}
+
 int AnimeCard::heightForWidth(int width) const
 {
     return layoutContent(width, nullptr);
@@ -232,7 +208,7 @@ int AnimeCard::layoutContent(int width, QPainter *painter) const
     const CardText desc(_item.description, w, font(), qRound(_rem * 1.09), _list ? 3 : 2);
     const int statusHeight = _rem + 6;
     const int progressY = top + statusHeight + gap + title.height() + gap;
-    const int descY = progressY + (_progress.isEmpty() ? 0 : _rem + 4 + gap);
+    const int descY = progressY + (_wave ? _rem + 4 + gap : 0);
     const int metaHeight = _meta.isEmpty() ? 0 : _rem + gap;
     const auto tagFont = UiFont::make(qRound(_rem * .6875), QFont::Medium);
     const QFontMetrics tagMetrics(tagFont);
@@ -268,8 +244,13 @@ int AnimeCard::layoutContent(int width, QPainter *painter) const
                    colors[status.foreground]);
     p.setPen(colors[status.foreground]);
     p.drawText(pill.adjusted(14 + side, 0, -10, 0), Qt::AlignCenter, status.label);
-    if (!_progress.isEmpty())
-        paintProgress(p, QRect(left, progressY + 4, w, _rem), _progress, qMin(1., qreal(_item.watched) / _item.total));
+    if (_wave)
+    {
+        const QRect row(left, progressY + 4, w, _rem);
+        p.setPen(muted);
+        p.drawText(row, Qt::AlignRight | Qt::AlignVCenter, _progress);
+        paintTrack(p, row.adjusted(0, 0, -p.fontMetrics().horizontalAdvance(_progress) - 12, 0));
+    }
     title.draw(p, QRect(left, pill.bottom() + 1 + gap, w, 0), colors[ColorRole::OnSurface]);
     desc.draw(p, QRect(left, descY, w, 0), muted);
     // 同一行卡片等高，题材和制作信息从底边向上对齐。
@@ -291,11 +272,17 @@ int AnimeCard::layoutContent(int width, QPainter *painter) const
     return total;
 }
 
-void AnimeCard::paintEvent(QPaintEvent *)
+void AnimeCard::paintEvent(QPaintEvent *event)
 {
     const auto &colors = Palette::instance();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
+    // 动画帧只刷新轨道，跳过文字和标签的重新排版。
+    if (_wave && _wave->area().contains(event->rect()))
+    {
+        p.fillRect(event->rect(), colors[ColorRole::CardBg]);
+        return paintTrack(p, _wave->area());
+    }
     p.setPen(colors[ColorRole::OutlineVariant]);
     p.setBrush(colors[ColorRole::CardBg]);
     p.drawRoundedRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5), _rem, _rem);

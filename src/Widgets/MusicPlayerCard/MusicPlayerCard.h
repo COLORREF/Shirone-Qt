@@ -6,7 +6,8 @@
 class QLabel;
 class CardButton;
 class TrackLabel;
-class MusicSlider;
+class MusicProgress;
+class QSlider;
 
 struct MusicTrack
 {
@@ -51,8 +52,8 @@ private:
     TrackLabel *_titleLabel;
     TrackLabel *_artistLabel;
     QLabel *_timeLabel;
-    MusicSlider *_progress;
-    MusicSlider *_volume;
+    MusicProgress *_progress;
+    QSlider *_volume;
     CardButton *_playButton;
     CardButton *_muteButton;
     QList<CardButton *> _controls;

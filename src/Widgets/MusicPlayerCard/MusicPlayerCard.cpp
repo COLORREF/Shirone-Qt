@@ -5,11 +5,16 @@
 #include "Core/UiFont.h"
 #include "ImageProcessing/ImageScaler.h"
 #include "Widgets/CardControls/CardButton.h"
+#include "Widgets/CardControls/WavyProgress.h"
+#include "Widgets/UiMotion.h"
 #include <QEvent>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QSlider>
+#include <QStyle>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace Metrics = UiMetrics::Music;
@@ -63,19 +68,15 @@ private:
     ColorRole _role;
 };
 
-class MusicSlider : public QSlider
+class VolumeSlider final : public QSlider
 {
 public:
-    MusicSlider(bool volume, QWidget *parent) :
-        QSlider(Qt::Horizontal, parent),
-        _volume(volume)
+    explicit VolumeSlider(QWidget *parent) :
+        QSlider(Qt::Horizontal, parent)
     {
-        setFixedHeight(Metrics::SliderHeight);
-        setMinimumWidth(0);
-        if (volume)
-            setFixedWidth(Metrics::VolumeWidth);
+        setFixedSize(Metrics::VolumeWidth, Metrics::SliderHeight);
         setCursor(Qt::PointingHandCursor);
-        connect(&Palette::instance(), &Palette::appColorChange, this, &MusicSlider::updateColors);
+        connect(&Palette::instance(), &Palette::appColorChange, this, &VolumeSlider::updateColors);
         updateColors();
     }
 
@@ -83,7 +84,7 @@ private:
     void updateColors()
     {
         const auto &colors = Palette::instance();
-        const int handle = _volume ? Metrics::VolumeHandle : Metrics::ProgressHandle;
+        const int handle = Metrics::VolumeHandle;
         setStyleSheet(QString("QSlider::groove:horizontal {height:%7px; border-radius:%8px; background:%1;}"
                               "QSlider::sub-page:horizontal {background:%2; border-radius:%8px;}"
                               "QSlider::handle:horizontal {width:%3px; height:%3px; margin:-%4px 0; "
@@ -100,8 +101,79 @@ private:
                           .arg(Metrics::SliderBorder)
                           .arg(Metrics::SliderFocusRadius));
     }
+};
 
-    bool _volume;
+class MusicProgress final : public QSlider
+{
+public:
+    explicit MusicProgress(QWidget *parent) :
+        QSlider(Qt::Horizontal, parent)
+    {
+        setFixedHeight(Metrics::SliderHeight);
+        setCursor(Qt::PointingHandCursor);
+        connect(&Palette::instance(), &Palette::appColorChange, this, qOverload<>(&QWidget::update));
+        connect(&_amplitude, &UiMotion::valueChanged, this, qOverload<>(&QWidget::update));
+    }
+
+    void setPlaying(bool playing)
+    {
+        const qreal from = _amplitude.currentValue().toReal();
+        QEasingCurve easing(QEasingCurve::BezierSpline);
+        if (playing)
+            easing.addCubicBezierSegment({.2, 0}, {0, 1}, {1, 1});
+        else
+            easing.addCubicBezierSegment({.3, 0}, {.8, .15}, {1, 1});
+        _amplitude.setEasingCurve(easing);
+        _amplitude.play(from, playing ? 1. : 0.);
+    }
+
+private:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const qreal ratio = maximum() ? qreal(value()) / maximum() : 0;
+        _wave.paint(p, rect(), ratio, _amplitude.currentValue().toReal(), Metrics::ProgressHandle);
+        if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange))
+        {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(Palette::instance()[ColorRole::Primary]);
+            p.drawRoundedRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5), Metrics::SliderFocusRadius,
+                              Metrics::SliderFocusRadius);
+        }
+    }
+
+    void seek(int x)
+    {
+        const int span = width() - Metrics::ProgressHandle - 1;
+        setSliderPosition(QStyle::sliderValueFromPosition(0, maximum(), x - Metrics::ProgressHandle / 2, span));
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton)
+            return event->ignore();
+        setSliderDown(true);
+        seek(event->pos().x());
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (isSliderDown())
+            seek(event->pos().x());
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton && isSliderDown())
+        {
+            seek(event->pos().x());
+            setSliderDown(false);
+        }
+    }
+
+    WavyProgress _wave{this};
+    UiMotion _amplitude{this, 500, UiMetrics::Motion::Emphasized};
 };
 
 MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
@@ -131,7 +203,7 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     submeta->addStretch();
     _muteButton = new CardButton(SvgIcon::Kind::Volume, QStringLiteral("静音"), CardButton::Style::Plain,
                                  Metrics::MuteSize, this);
-    _volume = new MusicSlider(true, this);
+    _volume = new VolumeSlider(this);
     _volume->setRange(0, Metrics::MaxVolume);
     _volume->setValue(Metrics::InitialVolume);
     _volume->setAccessibleName(QStringLiteral("音量"));
@@ -140,7 +212,7 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     details->addLayout(submeta);
     trackRow->addLayout(details, 1);
     contentLayout->addLayout(trackRow);
-    _progress = new MusicSlider(false, this);
+    _progress = new MusicProgress(this);
     _progress->setAccessibleName(QStringLiteral("播放进度"));
     contentLayout->addWidget(_progress);
     auto *controls = new QHBoxLayout;
@@ -167,8 +239,27 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     contentLayout->addLayout(controls);
     _playButton->setCheckable(true);
     mode->setCheckable(true);
-    // TODO: 仅预览播放/暂停、音量和进度状态，正式媒体播放由后续模块接入。
-    connect(_playButton, &QAbstractButton::toggled, this, [this](bool checked) {
+    // 仅用本地计时预览进度，不加载音频。拖动时由用户控制位置。
+    auto *preview = new QTimer(this);
+    preview->setInterval(1000);
+    connect(preview, &QTimer::timeout, this, [this] {
+        if (_progress->isSliderDown())
+            return;
+        if (_progress->value() < _progress->maximum())
+            _progress->setValue(_progress->value() + 1);
+        if (_progress->value() == _progress->maximum())
+            _playButton->setChecked(false);
+    });
+    connect(_playButton, &QAbstractButton::toggled, this, [this, preview](bool checked) {
+        if (checked && _progress->maximum() > 0)
+        {
+            if (_progress->value() == _progress->maximum())
+                _progress->setValue(0);
+            preview->start();
+        }
+        else
+            preview->stop();
+        _progress->setPlaying(checked);
         _playButton->setIconKind(checked ? SvgIcon::Kind::Pause : SvgIcon::Kind::Play);
         _playButton->setAccessibleName(checked ? QStringLiteral("暂停") : QStringLiteral("播放"));
         _playButton->setToolTip(_playButton->accessibleName());
