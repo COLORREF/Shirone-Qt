@@ -12,6 +12,7 @@ public:
         Home,
         Post,
         Archive,
+        Friends,
         External
     };
     struct Target

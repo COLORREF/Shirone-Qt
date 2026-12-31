@@ -30,6 +30,7 @@ python -m venv run/server/.venv
 | post_list.json | 每页篇数、封面、日期、分类、字数、摘要、标签 | 展示开关不影响索引和筛选。隐藏封面后卡片不会请求图片。桌面列表的 `cover_position` 可选 `right`（默认）或 `left` |
 | sidebar.json | 左栏、左栏吸顶区、右栏、各列表上限、统计项目顺序 | 同一组件只能放入一个区域。移除即隐藏，窄屏沿用原有断点，右栏隐藏，单栏取消吸顶 |
 | profile.json | 昵称、简介、头像、抽屉插画、社交平台图标与地址 | 平台顺序按列表，图标使用 Qt 已打包的资源。空地址仅展示图标 |
+| friends.json | 标题、换链说明、每页条数、名片列表 | 校验网站和本地头像，提取域名，生成头像版本号及去重排序的筛选标签 |
 | announcement.json | 公告标识、启用、标题、正文、关闭与操作按钮 | 启用并放入侧栏且正文非空时显示，关闭后本次会话内隐藏 |
 | music.json | 启用、曲目、默认曲目标识、音量与顺序模式 | 默认标识留空使用首曲。当前仅展示，不播放音频 |
 | footer.json | 版权模板、链接名称、署名、版本 | 支持 `{year}`、`{name}`、`{site}`，分别取站点时区的年份、资料昵称和站名。版本留空隐藏 |
@@ -37,9 +38,15 @@ python -m venv run/server/.venv
 
 移动导航抽屉使用资料卡的头像、昵称和社交链接。`drawer_illustration` 可指定站点图片或 HTTPS 地址，留空关闭底部插画。桌面和移动搜索共用已加载的公开文章摘要，按标题、简介、分类和标签匹配，多个关键词需全部命中。输入后按回车可打开首条结果。主题菜单和导航下拉支持上下方向键、Home 和 End。Escape 关闭最上层面板并返回触发控件。
 
-资料卡和公告支持 HTTP(S) 链接，也可填站内路径 `/`、`/archive/`、`/categories/`、`/series/` 或 `/tags/`。公告的 `action_external` 控制入口箭头样式。
+资料卡和公告支持 HTTP(S) 链接，也可填站内路径 `/`、`/archive/`、`/friends/`、`/categories/`、`/series/` 或 `/tags/`。公告的 `action_external` 控制入口箭头样式。
 
 站点配置不包含间距、字号、动画参数、轮播间隔和断点等设计参数。它们继续由 `UiMetrics` 管理。固定界面文案继续由 Qt 端维护。原稿中不公开的内容不要填入站点配置，显示开关不提供访问控制。
+
+## 友链
+
+在配置编辑器的「友链」栏目或 [friends.json](../run/server/content/config/friends.json) 中维护名片。按列表顺序展示，默认每页 12 条。网站地址需包含 `https://` 或 `http://`。头像文件放在公开目录中，例如 `Images/Friends/astro.png`，留空时显示站名的首字。编辑后重新导出静态站点，部署时带上图片文件和 [生成的配置](../run/server/www/config/friends.json)。旧配置目录缺少该栏目时，生成器会发布空列表。
+
+顶部导航和移动抽屉均通过站内路径 `/friends/` 打开页面。Qt 从本地索引筛选，搜索词可以匹配站名、简介、域名或标签，忽略大小写。单击已选标签可取消筛选。WASM 在原部署路径上使用查询参数，例如 `?friends=1&q=theme&tag=Blog`，翻页后附加 `page`，复制地址即可分享当前结果。
 
 ## 显示设置
 
@@ -64,10 +71,10 @@ npm ci --ignore-scripts
 两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
-- `www/config/` 下有 18 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余 10 个栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
+- `www/config/` 下有 19 份启动配置，另有按需加载的[文章正文](markdown.md)存放在 `articles/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
 - `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
-- 本次升级新增 `post_list` 和 `sidebar`，字体清单结构也有变化。首次部署需要同步更新 Qt 程序和公开文件。以后只改配置值或原稿无需重编译。
+- 新增启动配置时需要同步部署 Qt 程序和公开文件，包括 `config/friends.json`。以后只改配置值或原稿无需重编译。
 
 ## 内容规则
 
@@ -125,7 +132,7 @@ npm ci --ignore-scripts
 ```text
 www/
 ├── index.html
-├── config/      # 18 份生成的运行时 JSON
+├── config/      # 19 份生成的运行时 JSON
 ├── Images/
 └── font/
 ```

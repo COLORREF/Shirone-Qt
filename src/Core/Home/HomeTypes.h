@@ -142,6 +142,21 @@ namespace Home
         QStringList subtitles;
     };
 
+    struct Friend
+    {
+        QString title, description, host, avatarUrl;
+        QUrl url;
+        QStringList tags;
+    };
+
+    struct Friends
+    {
+        QString title, description;
+        int pageSize = 12;
+        QStringList tags;
+        QVector<Friend> items;
+    };
+
     struct Profile
     {
         QString name;
@@ -220,6 +235,7 @@ namespace Home
         HomeText homeText;
         TopBar topBar;
         Footer footer;
+        Friends friends;
         DisplayOptions display;
         QString themeMode = "system";
         PostList postList;

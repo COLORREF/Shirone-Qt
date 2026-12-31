@@ -96,6 +96,22 @@ namespace
                                 o["version"].toString()};
                 break;
             }
+            case ConfigId::friends: {
+                auto &friends = data->friends;
+                friends.title = o["title"].toString();
+                friends.description = o["description"].toString();
+                friends.pageSize = qMax(1, o["page_size"].toInt(friends.pageSize));
+                friends.tags = o["tags"].toVariant().toStringList();
+                friends.items.clear();
+                for (const auto &value: o["items"].toArray())
+                {
+                    const auto item = value.toObject();
+                    friends.items.append({item["title"].toString(), item["description"].toString(),
+                                          item["host"].toString(), item["avatar_url"].toString(),
+                                          QUrl(item["url"].toString()), item["tags"].toVariant().toStringList()});
+                }
+                break;
+            }
             case ConfigId::top_bar: {
                 auto &bar = data->topBar;
                 bar.title = o["title"].toString();

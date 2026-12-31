@@ -27,6 +27,7 @@ class CalendarCard;
 class CategoryBar;
 class PostCard;
 class ArticlePage;
+class FriendsPage;
 class ReadingControls;
 class PostListWidget;
 class Pagination;
@@ -80,9 +81,11 @@ private:
     void navigateArchive(ArchivePage::View view, const QString &id = {}, ScrollPolicy scroll = ScrollPolicy::Top);
     ScrollPolicy _pendingScroll = ScrollPolicy::Preserve;
     void placeFooter();
+    void updateCategoryBar();
     TransitionStackedWidget *_pages = nullptr;
     ArchivePage *_archive = nullptr;
     ArticlePage *_article = nullptr;
+    FriendsPage *_friends = nullptr;
     bool _stacked = false;
     void arrangeSidebar(const Home::HomeData &data);
 

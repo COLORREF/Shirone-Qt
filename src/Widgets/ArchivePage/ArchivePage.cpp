@@ -3,6 +3,7 @@
 #include "ArchiveControls.h"
 #include "Widgets/UiMotion.h"
 #include "Widgets/CardControls/CardFlow.h"
+#include "Widgets/CardControls/PageHeading.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
@@ -22,40 +23,6 @@ using Icon = SvgIcon::Kind;
 
 namespace
 {
-    class Heading final : public QWidget
-    {
-    public:
-        Heading(QWidget *parent, Controls::Scale scale, Icon icon, const QString &title, const QString &summary) :
-            QWidget(parent),
-            s(scale),
-            _icon(icon),
-            _title(title),
-            _summary(summary)
-        {
-            setAccessibleName(title + " " + summary);
-            setFixedHeight(s.px(M::PageTitleHeight) +
-                           (summary.isEmpty() ? 0 : s.px(M::SubtitleGap + M::SubtitleHeight)));
-        }
-        void paintEvent(QPaintEvent *) override
-        {
-            const auto &colors = Palette::instance();
-            QPainter p(this);
-            const int icon = s.px(M::PageIcon), line = s.px(M::PageTitleHeight), x = icon + s.px(M::RowGap);
-            SvgIcon::paint(p, _icon, QRect(0, (line - icon) / 2, icon, icon), colors[ColorRole::Primary]);
-            p.setPen(colors[ColorRole::OnSurface]);
-            p.setFont(UiFont::make(s.px(M::PageTitle), QFont::Bold));
-            p.drawText(QRect(x, 0, width() - x, line), Qt::AlignVCenter, _title);
-            p.setPen(colors[ColorRole::OnSurfaceVariant]);
-            p.setFont(UiFont::make(s.px(M::Body)));
-            p.drawText(rect().adjusted(0, line + s.px(M::SubtitleGap), 0, 0), Qt::AlignVCenter, _summary);
-        }
-
-    private:
-        Controls::Scale s;
-        Icon _icon;
-        QString _title, _summary;
-    };
-
     // 只裁剪正文容器，折叠动画期间不重新测量每篇文章。宽度变化时按展开比例恢复。
     class GroupCard final : public QWidget
     {
@@ -310,7 +277,7 @@ void ArchivePage::buildSwitch()
 void ArchivePage::addHeading(Icon icon, const QString &title, const QString &summary)
 {
     const Controls::Scale s{_rem, _stacked};
-    _body->addWidget(new Heading(_card, s, icon, title, summary));
+    _body->addWidget(new PageHeading(_card, _rem, icon, title, summary));
     _body->addSpacing(s.px(summary.isEmpty() ? M::TextGap : M::HeaderGap));
 }
 

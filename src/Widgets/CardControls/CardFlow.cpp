@@ -2,6 +2,7 @@
 #include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
 #include <QKeyEvent>
 #include <QPainter>
 #include <QVBoxLayout>
@@ -129,16 +130,26 @@ namespace
         {
             const auto &colors = Palette::instance();
             const int inset = px(T::Inset);
-            const auto radius = height() / 2.;
+            const auto radius = isCheckable() ? px(T::Height / 4) : height() / 2.;
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing);
-            p.setPen(Qt::NoPen);
-            p.setBrush(colors[isDown()       ? ColorRole::BtnRegularBgActive
-                              : underMouse() ? ColorRole::BtnRegularBgHover
-                                             : ColorRole::BtnRegularBg]);
-            p.drawRoundedRect(rect(), radius, radius);
+            if (isCheckable())
+            {
+                p.setPen(isChecked() ? Qt::transparent : colors[ColorRole::Outline]);
+                p.setBrush(isChecked() ? colors[ColorRole::SecondaryContainer] : Qt::transparent);
+                p.drawRoundedRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5), radius, radius);
+            }
+            else
+            {
+                p.setPen(Qt::NoPen);
+                p.setBrush(colors[isDown()       ? ColorRole::BtnRegularBgActive
+                                  : underMouse() ? ColorRole::BtnRegularBgHover
+                                                 : ColorRole::BtnRegularBg]);
+                p.drawRoundedRect(rect(), radius, radius);
+            }
             if (underMouse() || hasFocus() || isDown())
             {
+                p.setPen(Qt::NoPen);
                 auto layer = colors[ColorRole::Primary];
                 layer.setAlphaF(isDown() ? M::ItemPressed : M::ItemHover);
                 p.setBrush(layer);
@@ -151,9 +162,17 @@ namespace
                 p.setBrush(Qt::NoBrush);
                 p.drawRoundedRect(rect().adjusted(d, d, -d, -d), radius, radius);
             }
-            p.setPen(colors[ColorRole::BtnContent]);
+            p.setPen(colors[isChecked()     ? ColorRole::OnSecondaryContainer
+                            : isCheckable() ? ColorRole::OnSurfaceVariant
+                                            : ColorRole::BtnContent]);
             const auto wrap = width() < sizeHint().width() ? Qt::TextWrapAnywhere : Qt::TextSingleLine;
-            p.drawText(QRect(inset, 0, width() - reserved(), height()), Qt::AlignCenter | wrap, text());
+            if (isChecked())
+            {
+                const int side = px(18);
+                SvgIcon::paint(p, SvgIcon::Kind::Check, QRect(px(8), (height() - side) / 2, side, side),
+                               colors[ColorRole::OnSecondaryContainer]);
+            }
+            p.drawText(QRect(inset + checkWidth(), 0, width() - reserved(), height()), Qt::AlignCenter | wrap, text());
             if (!_badge)
                 return;
             const int h = px(T::BadgeHeight);
@@ -175,15 +194,28 @@ namespace
         {
             return UiFont::make(px(T::BadgeFont), QFont::DemiBold);
         }
+        int checkWidth() const
+        {
+            return isChecked() ? px(22) : 0;
+        }
         int reserved() const
         {
-            return 2 * px(T::Inset) + (_badge ? _badge + px(T::IndexGap) : 0);
+            return 2 * px(T::Inset) + checkWidth() + (_badge ? _badge + px(T::IndexGap) : 0);
         }
         qreal _scale;
         QString _count;
         int _badge = 0;
     };
 } // namespace
+
+QAbstractButton *CardFlow::addFilter(const QString &text, int rem)
+{
+    auto *chip = new Chip(this, {{}, text}, false, rem);
+    chip->setCheckable(true);
+    add(chip);
+    connect(chip, &QAbstractButton::toggled, this, [this] { setFixedHeight(arrange(width(), true)); });
+    return chip;
+}
 
 TagCloud::TagCloud(const QList<Home::TaxonomyItem> &tags, Style style, int rem, QWidget *parent) :
     QWidget(parent)

@@ -23,6 +23,7 @@
 #include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
 #include "Widgets/Pagination/Pagination.h"
 #include "Widgets/FooterBar/FooterBar.h"
+#include "Widgets/FriendsPage/FriendsPage.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include <QDesktopServices>
@@ -117,12 +118,13 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics)
 
     _archive->applyLayout(metrics);
     _article->applyLayout(metrics);
+    _friends->applyLayout(metrics);
     _stacked = metrics.stacked;
     placeFooter();
     _footer->applyLayout(metrics);
     _leftBar->setVisible(_hasLeft && !focused);
     _rightBar->setVisible(_hasRight && metrics.rightVisible && !focused);
-    _categoryBar->setVisible(!focused && (_pages->currentWidget() != _archive || !_archive->isIndex()));
+    updateCategoryBar();
     _footer->setVisible(!focused);
     // Below lg, Shirone places the primary sidebar after the main content.
     _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
@@ -205,6 +207,12 @@ void ContentWidget::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     const auto area = rect().adjusted(0, _bannerOverlap, 0, 0).intersected(event->rect());
     _texture->paint(painter, area);
+}
+
+void ContentWidget::updateCategoryBar()
+{
+    const auto *page = _pages->currentWidget();
+    _categoryBar->setVisible(!reading() && page != _friends && (page != _archive || !_archive->isIndex()));
 }
 
 void ContentWidget::placeFooter()
@@ -293,12 +301,17 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _pages = new TransitionStackedWidget(_middleBar);
     connect(_pages, &TransitionStackedWidget::fadingOutChanged, _texture, &PageTexture::setFadingOut);
     connect(_pages, &TransitionStackedWidget::pageChanged, this, [this] {
-        _categoryBar->setVisible(!reading() && (_pages->currentWidget() != _archive || !_archive->isIndex()));
+        updateCategoryBar();
+        // 等淡出结束再同步导航与地址，未提交就取消的切换不应改写友链筛选状态。
         if (const auto *post = currentArticle())
         {
             _categoryBar->setSelectedCategory(post->category.id, CategoryBar::Highlight::Article);
             emit activeLinkChanged(QUrl("/posts/" + post->id + "/"));
         }
+        else if (_pages->currentWidget() == _friends)
+            emit activeLinkChanged(_friends->location());
+        else
+            emit activeLinkChanged(QUrl(_pages->currentWidget() == _archive ? "/archive/" : "/"));
         const auto scroll = _pendingScroll;
         emit pageChanged();
         if (scroll == ScrollPolicy::Top)
@@ -317,9 +330,11 @@ void ContentWidget::buildUi(const Home::HomeData &data)
 
     _archive = new ArchivePage(data, _footer, _pages);
     _article = new ArticlePage(data, _footer, _pages);
+    _friends = new FriendsPage(data.friends, _footer, _pages);
     _pages->addWidget(_postContainer);
     _pages->addWidget(_archive);
     _pages->addWidget(_article);
+    _pages->addWidget(_friends);
     connect(_pages, &TransitionStackedWidget::currentChanged, this, [this] {
         // 文章页保留日历，目录在其下方吸顶。恢复时尊重未启用或已关闭的侧栏卡片。
         const bool article = currentArticle() != nullptr;
@@ -405,6 +420,12 @@ void ContentWidget::connectInteractions()
             [this](int number) { navigateHome(number, ScrollPolicy::Top); });
     connect(_postContainer, &PostListWidget::pageSelected, this, &ContentWidget::showPosts);
     connect(_archive, &ArchivePage::postRequested, this, [this](const QString &id) { showPost(id); });
+    connect(_friends, &FriendsPage::linkRequested, this, &ContentWidget::openLink);
+    connect(_friends, &FriendsPage::locationChanged, this, [this] {
+        if (_pages->currentWidget() == _friends)
+            emit activeLinkChanged(_friends->location());
+    });
+    connect(_friends, &FriendsPage::scrollRequested, this, [this] { emit scrollRequested(0); });
     connect(_article, &ArticlePage::linkRequested, this, &ContentWidget::openLink);
     connect(_article, &ArticlePage::categoryRequested, this, &ContentWidget::selectCategory);
     connect(_article, &ArticlePage::tagRequested, this,
@@ -484,7 +505,6 @@ void ContentWidget::navigateHome(int number, ScrollPolicy scroll)
 {
     _pendingScroll = scroll;
     _categoryBar->setSelectedCategory({});
-    emit activeLinkChanged(QUrl("/"));
     _postContainer->setPageNumber(number);
 }
 
@@ -513,7 +533,6 @@ void ContentWidget::navigateArchive(ArchivePage::View view, const QString &id, S
 {
     _pendingScroll = scroll;
     _categoryBar->setSelectedCategory(view == ArchivePage::View::Category ? id : QString());
-    emit activeLinkChanged(QUrl("/archive/"));
     _archive->navigate(view, id);
 }
 
@@ -541,6 +560,7 @@ void ContentWidget::showPosts(int number)
     cardsOnPage.append(_categoryBar);
     cardsOnPage.append(_archive->card());
     cardsOnPage.append(_article->card());
+    cardsOnPage.append(_friends->card());
     for (auto *card: _visibleCards)
         cardsOnPage.append(card);
     _texture->setCards(cardsOnPage);
@@ -670,6 +690,10 @@ void ContentWidget::openLink(const QUrl &url)
             return showHome();
         case SiteLinks::Kind::Archive:
             return navigateArchive(target.view, target.id);
+        case SiteLinks::Kind::Friends:
+            _pendingScroll = ScrollPolicy::Top;
+            _categoryBar->setSelectedCategory({});
+            return _friends->navigate(target.url);
         case SiteLinks::Kind::Post:
             return showPost(target.id, url.fragment(QUrl::FullyDecoded));
         case SiteLinks::Kind::External:

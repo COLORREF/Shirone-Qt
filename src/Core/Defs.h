@@ -134,6 +134,7 @@ namespace ResourcePath::Server
         display,      // 本次浏览的显示默认值
         fonts,        // 字体配置
         footer,       // 页脚信息
+        friends,      // 友链名片和筛选标签
         home_text,    // 首页文案
         music,        // 音乐配置
         post_list,    // 文章展示选项

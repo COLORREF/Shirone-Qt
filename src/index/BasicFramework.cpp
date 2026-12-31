@@ -40,6 +40,37 @@ namespace Metrics = UiMetrics::Page;
 
 namespace
 {
+#ifdef Q_OS_WASM
+    // 静态站点没有 /friends/ 文件，保留入口路径和其他参数，仅替换友链筛选状态。
+    void syncFriendsLocation(const QUrl &active)
+    {
+        const bool friends = active.path() == "/friends/";
+        const auto browser = emscripten::val::global("window");
+        const auto href = browser["location"]["href"].as<std::string>();
+        QUrl url(QString::fromStdString(href));
+        QUrlQuery query(url);
+        if (!friends && !query.hasQueryItem("friends"))
+            return;
+        for (const auto *key: {"friends", "q", "tag", "page"})
+            query.removeAllQueryItems(key);
+        if (friends)
+        {
+            url.setFragment({});
+            query.removeAllQueryItems("post");
+            query.addQueryItem("friends", "1");
+            for (const auto &item: QUrlQuery(active).queryItems(QUrl::FullyEncoded))
+                query.addQueryItem(item.first, item.second);
+        }
+        url.setQuery(query);
+        const auto target = url.toEncoded().toStdString();
+        if (target != href)
+        {
+            const auto history = browser["history"];
+            history.call<void>("replaceState", history["state"], std::string(), target);
+        }
+    }
+#endif
+
     void logBannerFont(const char *role, const BannerTextLabel *label, const QString &sample)
     {
         const auto &font = label->font();
@@ -257,7 +288,8 @@ void BasicFramework::initMainUI()
     _topBar->show();
     connect(_topBar, &TopBar::postRequested, _content, [this](const QString &id) { _content->showPost(id); });
     connect(_topBar, &TopBar::linkRequested, _content, &ContentWidget::openLink);
-    connect(_content, &ContentWidget::activeLinkChanged, _topBar, &TopBar::setActiveLink);
+    connect(_content, &ContentWidget::activeLinkChanged, _topBar,
+            [this](const QUrl &url) { _topBar->setActiveLink(url.adjusted(QUrl::RemoveQuery)); });
     connect(_content, &ContentWidget::pageChanged, this, [this] {
         const auto *post = _content->currentArticle();
         if (post)
@@ -353,10 +385,11 @@ void BasicFramework::initMainUI()
     motion(settings.options().reduceMotion);
 
 #ifdef Q_OS_WASM
-    // 分享链接仅用于初始导航，静态资源仍相对入口文件所在的目录加载。
+    connect(_content, &ContentWidget::activeLinkChanged, this, syncFriendsLocation);
     const auto uri = emscripten::val::global("document")["baseURI"].as<std::string>();
     const QUrl url(QString::fromStdString(uri));
-    if (QUrlQuery(url).hasQueryItem("post"))
+    const QUrlQuery query(url);
+    if (query.hasQueryItem("post") || query.hasQueryItem("friends"))
         _content->openLink(url);
 #endif
 }
