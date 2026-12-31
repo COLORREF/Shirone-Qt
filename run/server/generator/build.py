@@ -20,13 +20,15 @@ import yaml
 from PIL import Image, UnidentifiedImageError
 
 from .article import Article
-from .diagnostics import Report
+from .article_links import article_url
+from .contract import SCHEMA_VERSION, validate_article
+from .diagnostics import Report, Source
 from .reading import add_reading_links, license_override
 from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
-from .markdown_text import count_words, summary_from_blocks
+from .markdown_text import count_words, summary_from_blocks, words_from_blocks
 
 
 def read_post(path, *, with_line=False):
@@ -95,12 +97,26 @@ def article_image(value, output, relative_dir):
 
 def article_json(article):
     """正文按块分行，避免代码 token 缩进占用大量下载体积，便于编辑器预览差异。"""
+    validate_article(article)
+
     def compact(value):
-        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
     cover = '"cover":' + compact(article["cover"]) + "," if "cover" in article else ""
     blocks = ",\n".join(map(compact, article["blocks"]))
-    return "{" + cover + '"blocks":[\n' + blocks + "\n]}\n"
+    return '{"schemaVersion":' + str(SCHEMA_VERSION) + "," + cover + '"blocks":[\n' + blocks + "\n]}\n"
+
+
+def image_urls(value):
+    """只发布最终正文和封面实际引用的图片，排除转换时舍弃的候选节点。"""
+    if isinstance(value, dict):
+        if isinstance(value.get("url"), str):
+            yield value["url"]
+        for child in value.values():
+            yield from image_urls(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from image_urls(child)
 
 
 def archive_index(posts):
@@ -180,24 +196,37 @@ def prepare(source: Path, output: Path, config, now=None):
         updated = meta.get("updatedAt", meta.get("updated"))
         body_url = None
         cover = meta.get("image") or meta.get("cover")
-        def resolve(value):
-            if not encrypted:
-                directory = source / "post-assets" / relative.parent
-                image = imported_image(value, directory, output, imported)
-                if image:
-                    return image
-            return article_image(value, output, relative.parent)
 
-        cover_url = resolve(cover)["url"] or None if cover and not hidden_body else None
-        if not encrypted:
+        def resolve(value):
+            if not isinstance(value, str) or not article_url(value, image=True):
+                return {"url": ""}
+            try:
+                if not encrypted:
+                    directory = source / "post-assets" / relative.parent
+                    image = imported_image(value, directory, output, imported)
+                    if image:
+                        return image
+                return article_image(value, output, relative.parent)
+            except (OSError, ValueError, KeyError, Image.DecompressionBombError):
+                return {"url": ""}
+
+        cover_image = resolve(cover) if cover and not hidden_body else None
+        cover_url = cover_image["url"] or None if cover_image else None
+        if cover_image and not cover_url:
+            report.warn(Source(path.relative_to(source).as_posix(), 1), "MD_COVER",
+                        "封面不存在或地址无效，已省略封面。请检查文章头部的 image 或 cover。")
+        if encrypted:
+            word_count = None if hidden_body else count_words(body)
+        else:
             directory = relative.parent.as_posix()
             parser = Article(resolve, source / "snippets", directory, tree_root=source / "code-trees",
                              report=report, path=path.relative_to(source).as_posix(), first_line=first_line)
             article = parser.parse(body, mdx=path.suffix.lower() == ".mdx")
+            word_count = words_from_blocks(article["blocks"])
             if not description:
                 description = summary_from_blocks(article["blocks"])
             if cover_url:
-                article["cover"] = {**resolve(cover), "alt": str(meta["title"])}
+                article["cover"] = {**cover_image, "alt": str(meta["title"])}
             name = "articles/" + identifier("post", post_id)
             articles[name] = article
             body_url = name
@@ -206,7 +235,7 @@ def prepare(source: Path, output: Path, config, now=None):
             "updated_at": timestamp(updated, tz).isoformat() if updated else None,
             "description": description, "category_id": identifier("category", category),
             "category_name": category, "tags": tags, "series_id": series_id,
-            "word_count": None if hidden_body else count_words(body if encrypted else parser.source),
+            "word_count": word_count,
             "pinned": bool(meta.get("pinned")), "encrypted": encrypted,
             "cover_url": cover_url, "body_url": body_url,
         })
@@ -214,7 +243,9 @@ def prepare(source: Path, output: Path, config, now=None):
             posts[-1]["license"] = license_override(meta["license"], data["article"], post_id)
     figures = render_figures(articles, output, report)
     highlight_code(articles, report)
-    figures.update(imported)
+    if imported:
+        referenced = set(image_urls(articles))
+        figures.update({path: data for path, data in imported.items() if path.relative_to(output).as_posix() in referenced})
     for post in posts:
         if name := post["body_url"]:
             version = hashlib.sha256(article_json(articles[name]).encode()).hexdigest()[:12]

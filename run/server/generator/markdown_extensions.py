@@ -10,13 +10,13 @@ from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 from mdit_py_plugins.gfm import gfm_plugin
 
+from .contract import ADMONITIONS, CONTAINERS, EXTENSIONS
 from .directives import attributes, directive, embed_rule
 from .markdown_text import is_cjk, visible_text
 from .html_content import install_html_rules
 from .mdx import component_rule, expression_rule
 from .trees import file_tree
 
-_ADMONITIONS = {"note", "info", "tip", "important", "warning", "caution", "details"}
 _CONTAINER = re.compile(r"^\s*([a-zA-Z][\w-]*)(?=[\s#{\[]|$)")
 _MARKER = re.compile(r"(?<!=)==(?!=)((?:[^=\n]|=(?!=))+)==(?!=)(?:\{\.([^}\n]*)})?")
 _MARKS = {"primary", "secondary", "tertiary", "error", "tip"}
@@ -162,13 +162,17 @@ def _field(spec, nodes, render):
             "value_type": meta.get("type", ""), "default": meta.get("default", ""), "blocks": blocks}
 
 
-def _grid(attrs, images):
+def _grid(attrs, images, warn):
     columns = attrs.get("columns", "")
     aspect = attrs.get("aspect", "")
     ratio = 16 / 10
-    if match := re.fullmatch(r"(\d{1,6}(?:\.\d+)?)/(\d{1,6}(?:\.\d+)?)", aspect):
-        if float(match[1]) > 0 and float(match[2]) > 0:
-            ratio = float(match[1]) / float(match[2])
+    match = re.fullmatch(r"(\d{1,6}(?:\.\d{1,6})?)/(\d{1,6}(?:\.\d{1,6})?)", aspect)
+    if match and float(match[2]) and .01 <= float(match[1]) / float(match[2]) <= 100:
+        ratio = float(match[1]) / float(match[2])
+    elif "aspect" in attrs:
+        warn("MD_GRID_ASPECT", "图组比例无效，已采用默认比例。请使用 16/9 等宽高比。")
+    if ("columns" in attrs and not re.fullmatch("[1-6]", columns)) or attrs.get("fit", "cover") not in ("cover", "contain"):
+        warn("MD_GRID_OPTION", "无效的图组选项已恢复默认值。列数为 1 至 6，裁剪模式为 cover 或 contain。")
     return {"type": "grid", "images": images, "aspect": ratio,
             "fit": "contain" if attrs.get("fit") == "contain" else "cover",
             "columns": int(columns) if re.fullmatch("[1-6]", columns) else 3}
@@ -208,6 +212,8 @@ def _panels(items, spec):
 
 def _tab_label(spans):
     """只裁剪首尾文本中的控制标记，留下标题内部的行内样式。"""
+    if any("text" not in span or span.get("id") for span in spans):
+        return None
     label = [span.copy() for span in spans if span.get("text")]
     if not label or not (marker := re.match(r"@tab(:active)?[ \t]+", label[0]["text"])):
         return None
@@ -234,6 +240,8 @@ def _tabs(nodes, blocks, group):
     selected = False
     for block in blocks:
         tab = _tab_label(block["spans"]) if block["type"] == "paragraph" else None
+        if not tab and any(s.get("text", "").startswith("@tab") for s in block.get("spans", [])):
+            return None
         if tab:
             if not tab["title"] or tab["value"] in values:
                 return None
@@ -249,14 +257,33 @@ def _tabs(nodes, blocks, group):
         return {"type": "tabs", "id": group, "items": items}
 
 
+def _file_items(items):
+    """文件树每项只有一组文件名和可选子列表。拒绝会被目录转换器丢弃的内容。"""
+    for item in items:
+        blocks = item["blocks"]
+        if not blocks or "checked" in item or blocks[0]["type"] != "paragraph":
+            return False
+        spans = blocks[0]["spans"]
+        if any(span.keys() - {"text", "bold", "code"} for span in spans):
+            return False
+        if not "".join(s.get("text", "") for s in spans).strip(" /\\"):
+            return False
+        if any(child["type"] != "list" or not _file_items(child["items"]) for child in blocks[1:]):
+            return False
+    return True
+
+
 def container(node, article):
     render = article.blocks
     kind = _CONTAINER.match(node.info)[1].lower()
     spec = node.info.strip()[len(kind):].strip()
-    if kind.lower() == "field":
+    attrs = attributes(spec)
+    capability = CONTAINERS.get(kind)
+    if capability and attrs.keys() - set(EXTENSIONS[capability].attributes):
+        article.warn("MD_CONTAINER_ATTRIBUTE", "已忽略未支持的容器属性，请核对扩展参数。")
+    if kind == "field":
         return [_field(spec, node.children, render)]
     blocks = render(node.children)
-    attrs = attributes(spec)
     source = attrs.get("title") or spec.split("{", 1)[0].strip().removeprefix("[").removesuffix("]")
     title = visible_text(source)
     if kind == "grid":
@@ -271,7 +298,7 @@ def container(node, article):
                     article.warn("MD_GRID_MIXED", "图组含其他内容，已按原顺序显示。请将说明移到图组外。")
                     return blocks
         if images:
-            return [_grid(attrs, images)]
+            return [_grid(attrs, images, article.warn)]
         article.warn("MD_GRID_EMPTY", "空图组无法显示，请添加图片。")
     elif kind in ("steps", "collapse"):
         if len(blocks) == 1 and blocks[0]["type"] == "list":
@@ -279,23 +306,28 @@ def container(node, article):
                 blocks[0].update(steps=True, title=title)
                 if re.fullmatch(r"\d{1,9}", attrs.get("start", "")):
                     blocks[0]["start"] = int(attrs["start"])
+                return blocks
             elif kind == "collapse" and not blocks[0]["ordered"]:
-                return _panels(blocks[0]["items"], spec) or blocks
+                if panels := _panels(blocks[0]["items"], spec):
+                    return panels
     elif kind == "tabs":
         key = spec[1:] if spec.startswith("#") else attrs.get("sync", "").strip()
         if group := _tabs(node.children, blocks, key):
             return [group]
     elif kind == "file-tree":
-        if len(blocks) == 1 and blocks[0]["type"] == "list":
+        if len(blocks) == 1 and blocks[0]["type"] == "list" and _file_items(blocks[0]["items"]):
             return [file_tree(attrs, blocks[0]["items"])]
     elif kind == "code-tree":
         return article.code_tree(attrs, blocks)
-    elif kind.lower() == "field-group":
+    elif kind == "field-group" and blocks and all(b["type"] == "field" for b in blocks):
         return [{"type": "field-group", "blocks": blocks}]
-    elif kind in _ADMONITIONS:
+    elif kind in ADMONITIONS:
         spans = article.title_spans(source) if source else []
         return [{"type": "admonition", "kind": kind, "title": "".join(s.get("text", "") for s in spans),
                  "spans": spans, "blocks": blocks}]
-    elif title:
+    if kind != "grid":
+        article.warn("MD_CONTAINER_SHAPE" if capability else "MD_CONTAINER_UNKNOWN",
+                     "容器结构不符合要求，已保留普通正文。" if capability else "未支持的容器已转为普通正文。")
+    if title and kind not in ("tabs", "collapse"):
         return [{"type": "paragraph", "spans": [{"text": title, "bold": True}]}, *blocks]
-    return blocks
+    return blocks or [{"type": "paragraph", "spans": [{"text": "〔此处内容暂时无法显示〕"}]}]

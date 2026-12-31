@@ -3,13 +3,14 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from .article_links import article_url, link_style
+from .contract import DIRECTIVES, EXTENSIONS
 
 _DIRECTIVE = re.compile(
     r'::(?P<block>[\w-]+)\{(?P<args>[^{}\n]*)}'
     r'|:(?P<inline>[\w-]+)\[(?P<label>[^]\n]*)]\{(?P<options>[^{}\n]*)}'
     r'|(?:@\[|\[@)code-tree(?P<tree>(?:\s+[^]\n]*)?)]\((?P<dir>[^)\n]+)\)'
 )
-_VIDEO_KINDS = {"youtube", "bilibili", "acfun", "artplayer"}
+_VIDEO_KINDS = {key for key, spec in EXTENSIONS.items() if spec.output == "video"}
 # 官网首页或应用清单公布的图标。导出时只写入地址，不下载图片。
 _VIDEO_LOGOS = {
     "youtube": "https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144_v2.png",
@@ -131,6 +132,11 @@ def embed_rule(state, start, end, silent):
     if not line.startswith(("::", "@[", "[@")) or not (block := embed(line)):
         return False
     if not silent:
+        match = _DIRECTIVE.fullmatch(line.strip())
+        kind = match["block"] or "code-tree"
+        attrs = attributes(match["args"] or match["tree"] or "")
+        if attrs.keys() - set(EXTENSIONS[DIRECTIVES[kind]].attributes) and "warn" in state.env:
+            state.env["warn"]("MD_DIRECTIVE_ATTRIBUTE", "已忽略未支持的指令属性，请核对参数。", start + 1)
         token = state.push("embed", "", 0)
         token.meta = block
         token.map = [start, start + 1]
@@ -158,7 +164,7 @@ def _fallback(match):
         if video := _video_directive(kind, attrs):
             return {"text": label, "href": video["href"]}
         return {"text": match[0]}
-    return {"text": label or kind}
+    return {"text": label or "〔此处内容暂时无法显示〕"}
 
 
 def directive(state, silent):
@@ -166,7 +172,13 @@ def directive(state, silent):
     if not match:
         return False
     if not silent:
-        state.push("directive", "", 0).meta = _fallback(match)
+        token = state.push("directive", "", 0)
+        token.meta = _fallback(match)
+        kind = match["block"] or match["inline"] or "code-tree"
+        if kind not in DIRECTIVES:
+            token.info = "MD_DIRECTIVE_UNKNOWN"
+        elif kind != "code-tree" and not token.meta.get("href"):
+            token.info = "MD_DIRECTIVE_INVALID"
     state.pos = match.end()
     return True
 

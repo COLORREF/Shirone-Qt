@@ -111,13 +111,6 @@ def _module_statement_end(text: str, start: int) -> int:
     return length
 
 
-def strip_mdx_preamble(text: str) -> str:
-    """只略过 MDX 开头的模块声明，正文示例中的 import / export 保留原文。"""
-    while match := re.match(r"\s*(?:import|export)\b", text):
-        text = text[_module_statement_end(text, match.end()):]
-    return text
-
-
 def _strip_mdx_modules(text: str) -> str:
     """移除行首的 MDX ``import``/``export`` 语句（可跨行）。"""
 
@@ -156,50 +149,71 @@ def visible_text(markdown: str) -> str:
     return " ".join(strip_markup(markdown).split())
 
 
-def _summary_spans(spans):
+_NOTICE = re.compile(r"〔(?:动态内容|(?:引用片段|代码目录|媒体|图片|链接)不可用|此处内容暂时无法显示)〕")
+
+
+def _span_text(spans, summary):
     parts = []
     hidden = False
     for span in spans:
-        if span.get("spoiler"):
+        if summary and span.get("spoiler"):
             if not hidden:
                 parts.append("…")
             hidden = True
-        else:
-            hidden = False
-            if not span.get("note") and not span.get("formula") and not span.get("pre"):
-                parts.append(span.get("text", ""))
+            continue
+        hidden = False
+        if not span.get("note") and not span.get("formula") and not span.get("pre"):
+            parts.append(span.get("text", ""))
     return "".join(parts)
 
 
-def _summary_lines(blocks):
-    """仅遍历初次打开正文时展示的段落，跳过代码、弹窗和收起的面板。"""
+def _component_text(node):
+    """只读展示标签，不遍历任意组件数据、输入框值或事件。"""
+    props = node.get("props", {})
+    yield node.get("text") or props.get("label") or ""
+    for item in props.get("items", props.get("options", [])):
+        yield item["label"]
+    for child in node.get("children", []):
+        yield from _component_text(child)
+
+
+def _lines(blocks, *, summary):
+    """摘要只含初始可见正文。字数还包含其他选项、折叠正文和剧透。"""
     for block in blocks:
         kind = block["type"]
         if kind in ("paragraph", "heading", "admonition"):
-            yield _summary_spans(block.get("spans", []))
-        if kind == "admonition" and block["kind"] == "details" and not block.get("open"):
+            yield _span_text(block.get("spans", []), summary)
+        if summary and kind == "admonition" and block["kind"] == "details" and not block.get("open"):
             continue
-        if kind == "tabs":
+        if kind in ("tabs", "list"):
             items = block["items"]
-            active = next((item for item in items if item["open"]), items[0])
-            yield from _summary_lines(active["blocks"])
-        elif kind == "list":
-            for item in block["items"]:
-                yield from _summary_lines(item["blocks"])
+            if summary and kind == "tabs":
+                items = [next((item for item in items if item["open"]), items[0])]
+            for item in items:
+                yield from _lines(item["blocks"], summary=summary)
         elif kind == "collapse":
-            yield from _summary_lines(block["items"])
+            yield from _lines(block["items"], summary=summary)
         elif kind == "table":
             for row in block["rows"]:
                 for cell in row:
                     if cell:
-                        yield _summary_spans(cell if isinstance(cell, list) else cell["spans"])
+                        yield _span_text(cell if isinstance(cell, list) else cell["spans"], summary)
+        elif kind == "mdx":
+            yield from _component_text(block["root"])
         elif "blocks" in block:
-            yield from _summary_lines(block["blocks"])
+            yield from _lines(block["blocks"], summary=summary)
+
+
+def _prose(blocks, summary):
+    return _NOTICE.sub(" ", _URL.sub(" ", " ".join(_lines(blocks, summary=summary))))
 
 
 def summary_from_blocks(blocks, limit: int = 160) -> str:
-    text = _URL.sub(" ", " ".join(_summary_lines(blocks)))
-    return " ".join(text.split())[:limit]
+    return " ".join(_prose(blocks, True).split())[:limit]
+
+
+def words_from_blocks(blocks):
+    return _count_text(_prose(blocks, False))
 
 
 def summary_from_markdown(markdown: str, limit: int = 160) -> str:
@@ -216,11 +230,15 @@ def is_cjk(char: str) -> bool:
 
 
 def count_words(markdown: str) -> int:
-    """统计清洗后文本的词数（CJK 逐字，拉丁/数字连续串计 1）。"""
+    """仅供允许显示字数的加密文章使用。不解析组件或读取引用。"""
+    return _count_text(strip_markup(markdown))
+
+
+def _count_text(text):
 
     total = 0
     in_latin_run = False
-    for char in strip_markup(markdown):
+    for char in text:
         if is_cjk(char):
             total += 1
             in_latin_run = False

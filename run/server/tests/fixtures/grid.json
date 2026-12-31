@@ -1,4 +1,4 @@
-{"blocks":[
+{"schemaVersion":1,"blocks":[
 {"type":"image","url":"a.png","alt":"A","title":"","percent":0},
 {"type":"paragraph","spans":[{"text":"说明"}]},
 {"type":"image","url":"b.png","alt":"B","title":"","percent":0},

@@ -11,11 +11,13 @@ from .html_content import HtmlContent
 from .mdx import Mdx
 from .code_blocks import code_block
 from .diagnostics import Report, Source
+from .html_tables import MAX_CELLS, MAX_COLUMNS, MAX_ROWS
 from .trees import code_tree, terminal_tree
 from .includes import expand_includes
 from .markdown_extensions import container, make_parser
 
 _PARSER = make_parser()
+_CONTENT_ERRORS = (ValueError, TypeError, LookupError, AttributeError, RecursionError, ArithmeticError, AssertionError)
 _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
 _WIDTH = re.compile(r"(?<!\S)w-(\d{1,3})%(?!\S)")
 
@@ -61,6 +63,20 @@ class Article:
         self.report.warn(self.locate(line) if line else self.location, code, message)
 
     def parse(self, body, *, mdx=False):
+        self.lines.clear()
+        self.headings.clear()
+        self.spoiler = 0
+        try:
+            return self._parse(body, mdx)
+        except _CONTENT_ERRORS as error:
+            # 只隔离正文解析。配置、发布资格、资源写入等错误仍由构建流程处理。
+            return {"blocks": [self.failure(error)]}
+
+    def failure(self, error):
+        self.warn("MD_INTERNAL", f"正文解析异常（{type(error).__name__}），已显示占位。请检查原文及解析器。")
+        return {"type": "paragraph", "spans": [{"text": "〔此处内容暂时无法显示〕"}]}
+
+    def _parse(self, body, mdx):
         if "@include:" in body:
             body = expand_includes(body, self.snippets, self.directory, origin=self.origin,
                                    locations=self.lines, report=self.report)
@@ -70,7 +86,7 @@ class Article:
             body = mdx.body
         self.source = body
         self.mdx = mdx
-        env = {"mdx": mdx}
+        env = {"mdx": mdx, "warn": self.warn}
         root = SyntaxTreeNode(_PARSER.parse(body, env))
         self.footnotes = env.get("footnotes", {}).get("list", {})
         for key, note in self.footnotes.items():
@@ -157,6 +173,8 @@ class Article:
             elif kind == "image":
                 yield {**style, **self.picture(node.attrs, _alt_text(node.children, self.mdx))}
             elif kind == "directive":
+                if node.info:
+                    self.warn(node.info, "指令未登记或参数无效，已显示静态内容。请检查名称、地址和必填项。")
                 yield {**style, **node.meta}
             elif kind == "footnote_ref":
                 index = node.meta["id"] + 1
@@ -271,7 +289,10 @@ class Article:
 
     def block(self, node):
         with self.at(node):
-            yield from self._block(node)
+            try:
+                yield from self._block(node)
+            except _CONTENT_ERRORS as error:
+                yield self.failure(error)
 
     def _block(self, node):
         kind = node.type
@@ -312,6 +333,20 @@ class Article:
             yield {"type": "list", "items": items, "ordered": kind == "ordered_list",
                    "start": int(node.attrs.get("start", 1))}
         elif kind == "table":
+            width = len(node[0][0].children)
+            height = sum(len(section.children) for section in node.children)
+            if width > MAX_COLUMNS or height > MAX_ROWS or width * height > MAX_CELLS:
+                self.warn("MD_TABLE_LIMIT", "表格超出阅读器限制，已按行显示文字。请拆分表格。")
+                for section in node.children:
+                    for row in section.children:
+                        spans = []
+                        for i, cell in enumerate(row.children):
+                            if i:
+                                spans.append({"text": " | "})
+                            spans.extend(self.spans(cell[0]))
+                        if spans:
+                            yield {"type": "paragraph", "spans": spans}
+                return
             yield {"type": "table",
                    "align": [cell.attrs.get("style", "left").removeprefix("text-align:")
                              for cell in node[0][0].children],
@@ -333,3 +368,7 @@ class Article:
                     body[-1]["spans"].append({"text": "  ↩" + (str(ref) if count > 1 else ""),
                                               "href": f"#fnref-{index}-{ref}", "tooltip": f"返回引用 {ref}"})
                 yield from body
+        elif kind != "footnote_anchor":  # 脚注回链由上面的脚注组统一创建
+            self.warn("MD_BLOCK_UNKNOWN", "未登记的正文块已改为普通内容，请检查语法。")
+            children = self.blocks(node.children) if node.children else []
+            yield from children or [{"type": "paragraph", "spans": [{"text": "〔此处内容暂时无法显示〕"}]}]
