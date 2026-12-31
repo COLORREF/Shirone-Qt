@@ -82,17 +82,17 @@
   {
     "id": "tag-d434e4eb5746102a",
     "name": "MDX",
-    "count": 1
+    "count": 2
   },
   {
     "id": "tag-0e52f6b9d02515c5",
     "name": "Markdown",
-    "count": 18
+    "count": 19
   },
   {
     "id": "tag-1356a57a7a4b2869",
     "name": "Mermaid",
-    "count": 1
+    "count": 2
   },
   {
     "id": "tag-8f6fb4eb7f42c0e2",
@@ -102,7 +102,7 @@
   {
     "id": "tag-528525d3f00cd1cc",
     "name": "Shirone",
-    "count": 11
+    "count": 12
   },
   {
     "id": "tag-1de3df70ddf4faab",
@@ -132,6 +132,11 @@
   {
     "id": "tag-d534be829e32196b",
     "name": "Video",
+    "count": 1
+  },
+  {
+    "id": "tag-8525f45a98a925de",
+    "name": "渲染演示",
     "count": 1
   }
 ]

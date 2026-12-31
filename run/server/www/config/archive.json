@@ -3,6 +3,7 @@
     {
       "name": "2026",
       "posts": [
+        "markdown-gallery",
         "audio-reader",
         "collapse-panels",
         "markdown-abbreviations",
@@ -65,6 +66,12 @@
         "mdx-showcase",
         "markdown-enhancements",
         "markdown-extended"
+      ]
+    },
+    {
+      "name": "功能展示",
+      "posts": [
+        "markdown-gallery"
       ]
     }
   ],
@@ -188,6 +195,7 @@
     {
       "name": "Markdown",
       "posts": [
+        "markdown-gallery",
         "collapse-panels",
         "markdown-abbreviations",
         "markdown-includes",
@@ -211,12 +219,14 @@
     {
       "name": "MDX",
       "posts": [
+        "markdown-gallery",
         "mdx-showcase"
       ]
     },
     {
       "name": "Mermaid",
       "posts": [
+        "markdown-gallery",
         "markdown-mermaid"
       ]
     },
@@ -229,6 +239,7 @@
     {
       "name": "Shirone",
       "posts": [
+        "markdown-gallery",
         "collapse-panels",
         "markdown-abbreviations",
         "markdown-includes",
@@ -277,6 +288,12 @@
       "name": "Video",
       "posts": [
         "video"
+      ]
+    },
+    {
+      "name": "渲染演示",
+      "posts": [
+        "markdown-gallery"
       ]
     }
   ]

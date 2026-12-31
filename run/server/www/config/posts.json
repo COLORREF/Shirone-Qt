@@ -1,5 +1,40 @@
 [
   {
+    "id": "markdown-gallery",
+    "title": "Markdown 渲染全览 · 光影放映室",
+    "published_at": "2026-12-31T00:00:00+08:00",
+    "updated_at": "2026-12-31T00:00:00+08:00",
+    "description": "一张电影票，带你试遍文字排版、图集、折叠面板、代码树、公式与图表。还可以点开短片，亲手调一调 MDX 放映台。",
+    "category_id": "category-865ff20f908fc093",
+    "category_name": "功能展示",
+    "tags": [
+      "MDX",
+      "Markdown",
+      "Mermaid",
+      "Shirone",
+      "渲染演示"
+    ],
+    "series_id": null,
+    "word_count": 1867,
+    "pinned": true,
+    "encrypted": false,
+    "cover_url": "Images/Posts/markdown-gallery/cover.png?v=e90a26c21bd2",
+    "body_url": "config/articles/post-9d1d0a1f4828ddfb.json?v=382263de416f",
+    "reading": {
+      "prev": "guide",
+      "next": null,
+      "related": [
+        "mdx-showcase",
+        "markdown-mermaid",
+        "guide"
+      ],
+      "random": [
+        "image-grid-demo",
+        "video"
+      ]
+    }
+  },
+  {
     "id": "guide",
     "title": "Shirone Authoring & Usage Guide",
     "published_at": "2026-08-26T00:00:00+08:00",
@@ -22,7 +57,7 @@
     "body_url": "config/articles/post-83ca68be6227af2f.json?v=d74e6e88dc95",
     "reading": {
       "prev": "encrypted-demo",
-      "next": null,
+      "next": "markdown-gallery",
       "related": [
         "expressive-code",
         "markdown",
@@ -98,8 +133,8 @@
         "marker-highlights"
       ],
       "random": [
-        "spoilers",
-        "encrypted-demo"
+        "markdown-gallery",
+        "spoilers"
       ]
     }
   },
@@ -464,9 +499,9 @@
       "prev": "image-grid-demo",
       "next": "steps",
       "related": [
+        "markdown-gallery",
         "markdown-enhancements",
-        "collapse-panels",
-        "markdown-abbreviations"
+        "collapse-panels"
       ],
       "random": [
         "markdown-mermaid",
@@ -533,12 +568,12 @@
       "next": "image-grid-demo",
       "related": [
         "markdown-extended",
-        "encrypted-demo",
-        "image-grid-demo"
+        "markdown-gallery",
+        "encrypted-demo"
       ],
       "random": [
         "steps",
-        "video"
+        "image-grid-demo"
       ]
     }
   },
