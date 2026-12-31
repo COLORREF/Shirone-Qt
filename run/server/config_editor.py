@@ -209,7 +209,7 @@ class Form(QWidget):
 
 class Review(QDialog):
     """左侧列出全部计划文件，右侧显示所选文件的实际差异或生成结果。"""
-    def __init__(self, parent, plan, summary, action, posts=None):
+    def __init__(self, parent, plan, summary, action, posts=None, diagnostics=()):
         super().__init__(parent)
         self.setWindowTitle("检查待写入内容")
         self.resize(900, 580)
@@ -229,6 +229,11 @@ class Review(QDialog):
             layout.addWidget(split)
         else:
             tabs = QTabWidget()
+            if diagnostics:
+                report = QPlainTextEdit()
+                report.setReadOnly(True)
+                report.setPlainText("\n\n".join(map(str, diagnostics)))
+                tabs.addTab(report, f"文章诊断（{len(diagnostics)}）")
             tabs.addTab(self.post_table(posts), "公开文章（按首页顺序）")
             tabs.addTab(split, "文件变更")
             layout.addWidget(tabs)
@@ -377,7 +382,7 @@ class Editor(QMainWindow):
             else:
                 validate(config, self.output)
                 summary, action = "仅保存配置源，公开目录保持不变", "保存配置"
-            dialog = Review(self, plan, summary, action, posts)
+            dialog = Review(self, plan, summary, action, posts, files.diagnostics if publish else ())
             accepted = dialog.exec()
             changes = dialog.changes
             dialog.deleteLater()

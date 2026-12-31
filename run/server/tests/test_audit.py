@@ -73,12 +73,12 @@ class Audit(unittest.TestCase):
         self.assertTrue(h["spans"][0]["bold"])
 
     def test_image_lines(self):
-        p,img,q,pair,grid=blocks('before\n![图 w-40%](a "Caption")\nafter\n\n![one](x) ![two](y)\n\n:::grid{columns="2"}\n![A](a)\n\nText\n\n![B](b)\n:::')
+        p,img,q,pair,a,text,b=blocks('before\n![图 w-40%](a "Caption")\nafter\n\n![one](x) ![two](y)\n\n:::grid{columns="2"}\n![A](a)\n\nText\n\n![B](b)\n:::')
         self.assertEqual(img['title'],'Caption')
         self.assertEqual(img['percent'],40)
         self.assertEqual([p['type'],q['type'],pair['type']],['paragraph']*3)
         self.assertEqual([s['url'] for s in pair['spans'] if 'url' in s],['x','y'])
-        self.assertEqual([s['url'] for s in grid['images']],['a','b'])
+        self.assertEqual((a["url"], text["spans"], b["url"]), ("a", [{"text": "Text"}], "b"))
         a,b=blocks('<img src="a" alt="Alt w-40%" title="T" data-no-enhance />\n\n<img src="b" width="45%" />')
         self.assertEqual((a['alt'],a['percent'],a['title'],a['tooltip']),('Alt w-40%',0,'','T'))
         self.assertEqual(b['percent'],45)

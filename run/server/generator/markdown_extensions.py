@@ -257,11 +257,19 @@ def container(node, article):
     source = attrs.get("title") or spec.split("{", 1)[0].strip().removeprefix("[").removesuffix("]")
     title = visible_text(source)
     if kind == "grid":
-        images = [item for block in blocks
-                  for item in (block["spans"] if block["type"] == "paragraph" else [block])
-                  if item.get("type") == "image" and not item.get("spoiler")]
+        images = []
+        for block in blocks:
+            for item in block["spans"] if block["type"] == "paragraph" else [block]:
+                if item.get("type") == "image" and not item.get("spoiler"):
+                    images.append(item)
+                elif item.keys() == {"text"} and not item["text"].strip():
+                    continue
+                else:
+                    article.warn("MD_GRID_MIXED", "图组含其他内容，已按原顺序显示。请将说明移到图组外。")
+                    return blocks
         if images:
             return [_grid(attrs, images)]
+        article.warn("MD_GRID_EMPTY", "空图组无法显示，请添加图片。")
     elif kind in ("steps", "collapse"):
         if len(blocks) == 1 and blocks[0]["type"] == "list":
             if kind == "steps" and blocks[0]["ordered"]:

@@ -1,0 +1,6 @@
+{"blocks":[
+{"type":"image","url":"a.png","alt":"A","title":"","percent":0},
+{"type":"paragraph","spans":[{"text":"说明"}]},
+{"type":"image","url":"b.png","alt":"B","title":"","percent":0},
+{"type":"grid","images":[{"type":"image","url":"c.png","alt":"C","title":"","percent":0},{"type":"image","url":"d.png","alt":"D","title":"","percent":0}],"aspect":1.6,"fit":"cover","columns":3}
+]}

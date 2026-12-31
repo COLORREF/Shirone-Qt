@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 import unicodedata
 from collections import Counter
 from copy import deepcopy
@@ -19,6 +20,7 @@ import yaml
 from PIL import Image, UnidentifiedImageError
 
 from .article import Article
+from .diagnostics import Report
 from .reading import add_reading_links, license_override
 from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
@@ -28,10 +30,13 @@ from .includes import expand_includes
 from .markdown_text import count_words, summary_from_blocks
 
 
-def read_post(path):
+def read_post(path, *, with_line=False):
     text = path.read_text(encoding="utf-8-sig")
     try:
-        return split_post(text, required=True)
+        meta, body = split_post(text, required=True)
+        if with_line:
+            return meta, body, 1 + text.count("\n", 0, len(text) - len(body))
+        return meta, body
     except (ValueError, yaml.YAMLError) as exc:
         raise ValueError(f"{path}: {exc}") from exc
 
@@ -117,9 +122,10 @@ def archive_index(posts):
 
 class SiteFiles(dict):
     """配置映射及同批发布的二进制资源。"""
-    def __init__(self, configs, images):
+    def __init__(self, configs, images, diagnostics):
         super().__init__(configs)
         self.images = images
+        self.diagnostics = diagnostics
 
 
 def prepare(source: Path, output: Path, config, now=None):
@@ -151,10 +157,11 @@ def prepare(source: Path, output: Path, config, now=None):
         definitions[path.stem] = read_post(path)[0]
 
     posts, articles, imported, series_order = [], {}, {}, {}
+    report = Report()
     for path in sorted((source / "posts").rglob("*")):
         if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
             continue
-        meta, body = read_post(path)
+        meta, body, first_line = read_post(path, with_line=True)
         published = timestamp(meta.get("publishedAt", meta.get("published")), tz)
         if meta.get("draft") or meta.get("hidden") or published > now:
             continue
@@ -187,7 +194,8 @@ def prepare(source: Path, output: Path, config, now=None):
             directory = relative.parent.as_posix()
             if "@include:" in body:
                 body = expand_includes(body, source / "snippets", directory)
-            parser = Article(resolve, None, directory, tree_root=source / "code-trees")
+            parser = Article(resolve, None, directory, tree_root=source / "code-trees",
+                             report=report, path=path.relative_to(source).as_posix(), first_line=first_line)
             article = parser.parse(body, mdx=path.suffix.lower() == ".mdx")
             if not description:
                 description = summary_from_blocks(article["blocks"])
@@ -251,7 +259,7 @@ def prepare(source: Path, output: Path, config, now=None):
         "stats": stats, "posts": posts, "archive": archive_index(posts),
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
-    return SiteFiles({**articles, **files}, figures)
+    return SiteFiles({**articles, **files}, figures, report.entries)
 
 
 def render_index(output, site):
@@ -355,10 +363,15 @@ if __name__ == "__main__":
     parser.add_argument("--source", type=Path, default=SOURCE)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--check", action="store_true", help="校验并列出待更新文件，不写入")
+    parser.add_argument("--strict-markdown", action="store_true", help="出现文章降级诊断时退出且不写入")
     args = parser.parse_args()
     try:
         config = load_config(args.source)
         files = prepare(args.source, args.output, config)
+        for diagnostic in files.diagnostics:
+            print(diagnostic, file=sys.stderr)
+        if args.strict_markdown and files.diagnostics:
+            parser.exit(1, f"严格检查发现 {len(files.diagnostics)} 条文章诊断，未写入文件\n")
         changes = changed_files(publication(args.output, config, files))
         count = sum(name.startswith("articles/") for name in files)
         print(f"{len(files) - count} 份配置，{len(files['posts'])} 篇公开文章，{count} 份正文，{len(changes)} 个文件有变化")

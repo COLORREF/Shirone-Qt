@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 
 from markdown_it.tree import SyntaxTreeNode
 
@@ -9,6 +10,7 @@ from .article_links import link_style
 from .html_content import HtmlContent
 from .mdx import Mdx
 from .code_blocks import code_block
+from .diagnostics import Report, Source
 from .trees import code_tree, terminal_tree
 from .includes import expand_includes
 from .markdown_extensions import container, make_parser
@@ -24,13 +26,37 @@ def _alt_text(nodes):
 
 
 class Article:
-    def __init__(self, image, snippets, directory="", *, tree_root=None):
+    def __init__(self, image, snippets, directory="", *, tree_root=None,
+                 report=None, path="正文", first_line=1):
         self.directory = directory
         self.tree_root = tree_root
         self.image = image
         self.snippets = snippets
         self.headings = set()
         self.spoiler = 0
+        self.report = report or Report()
+        self.diagnostics = self.report.entries
+        self.origin = Source(path, first_line)
+        self.location = self.origin
+        self.lines = []
+
+    def locate(self, line):
+        if 1 <= line <= len(self.lines):
+            return self.lines[line - 1]
+        return Source(self.origin.path, self.origin.line + line - 1, self.origin.chain)
+
+    @contextmanager
+    def at(self, node):
+        previous = self.location
+        if node.map:
+            self.location = self.locate(node.map[0] + 1)
+        try:
+            yield
+        finally:
+            self.location = previous
+
+    def warn(self, code, message, line=None):
+        self.report.warn(self.locate(line) if line else self.location, code, message)
 
     def parse(self, body, *, mdx=False):
         if self.snippets and "@include:" in body:
@@ -39,6 +65,7 @@ class Article:
         if mdx is True:
             mdx = Mdx(body, self.directory)
             body = mdx.body
+        self.source = body
         self.mdx = mdx
         env = {"mdx": mdx}
         root = SyntaxTreeNode(_PARSER.parse(body, env))
@@ -57,7 +84,8 @@ class Article:
 
     def annotation(self, key):
         # 注解与正文共用块格式，单独的解析环境避免定义引用自身。
-        items = [Article(self.image, None, self.directory, tree_root=self.tree_root).parse(text, mdx=self.mdx)
+        items = [Article(self.image, None, self.directory, tree_root=self.tree_root, report=self.report,
+                         path=self.location.path, first_line=self.location.line).parse(text, mdx=self.mdx)
                  for text in self.notes[key]]
         blocks = items[0]["blocks"] if len(items) == 1 else [
             {"type": "list", "annotations": True, "ordered": True, "items": items}
@@ -205,6 +233,10 @@ class Article:
         return [block for node in nodes for block in self.block(node)]
 
     def block(self, node):
+        with self.at(node):
+            yield from self._block(node)
+
+    def _block(self, node):
         kind = node.type
         if kind == "paragraph":
             yield from self.paragraph(node[0])
