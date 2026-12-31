@@ -1,0 +1,324 @@
+{
+  "title": "动态",
+  "description": "随手记录的碎碎念 —— 生活、折腾与一切小确幸。",
+  "page_size": 10,
+  "items": [
+    {
+      "id": "2026-08-15-welcome",
+      "published_at": "2026-08-15T10:00:00+08:00",
+      "pinned": true,
+      "location": "",
+      "mood": "material-symbols:sentiment-excited-outline-rounded",
+      "tags": [
+        "announcement"
+      ],
+      "images": [],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Welcome to Moments!"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "This is the blog's rambling channel — stray thoughts that never grew into posts, random screenshots, and on-going little experiments."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Lighter than an article, freer than a timeline."
+            }
+          ]
+        }
+      ],
+      "text": "Welcome to Moments! This is the blog's rambling channel — stray thoughts that never grew into posts, random screenshots, and on-going little experiments. Lighter than an article, freer than a timeline."
+    },
+    {
+      "id": "2026-08-12-riverside",
+      "published_at": "2026-08-12T18:30:00+08:00",
+      "pinned": false,
+      "location": "",
+      "mood": "material-symbols:sentiment-excited-outline-rounded",
+      "tags": [
+        "wallpaper",
+        "daily"
+      ],
+      "images": [
+        {
+          "url": "Images/moments/girls-trio/girl-1.webp?v=0857075327b1",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Lovely girl wallpaper one",
+          "thumbnail": "Images/moments/thumbnails/girls-trio/girl-1-384.webp?v=cdefa9fb7d3a"
+        },
+        {
+          "url": "Images/moments/girls-trio/girl-2.webp?v=32d83ef48c86",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Lovely girl wallpaper two",
+          "thumbnail": "Images/moments/thumbnails/girls-trio/girl-2-384.webp?v=614c1c425ce5"
+        },
+        {
+          "url": "Images/moments/girls-trio/girl-3.webp?v=c203c5b235be",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Lovely girl wallpaper three",
+          "thumbnail": "Images/moments/thumbnails/girls-trio/girl-3-384.webp?v=caf882073e63"
+        }
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Three new wallpapers, all lovely girls."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "My desktop got brighter, and so did my mood for writing code. Turns out you don't need much — just enough eye candy."
+            }
+          ]
+        }
+      ],
+      "text": "Three new wallpapers, all lovely girls. My desktop got brighter, and so did my mood for writing code. Turns out you don't need much — just enough eye candy."
+    },
+    {
+      "id": "2026-08-08-late-night-coding",
+      "published_at": "2026-08-08T23:40:00+08:00",
+      "pinned": false,
+      "location": "",
+      "mood": "material-symbols:code-blocks-outline-rounded",
+      "tags": [
+        "dev",
+        "daily"
+      ],
+      "images": [
+        {
+          "url": "Images/moments/night/window-sun.webp?v=ba95d1ec8b28",
+          "width": 1920,
+          "height": 1080,
+          "alt": "A girl by a sunlit window, the room dark around her",
+          "thumbnail": "Images/moments/thumbnails/night/window-sun-384.webp?v=8f06ee27eb82"
+        }
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Switched to a new wallpaper — a girl by a sunlit window, the room dark except for her."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Coding past midnight, the screen light and the wallpaper light make quite a pair. Today's lesson: don't put side effects inside Svelte 5's "
+            },
+            {
+              "text": "$derived",
+              "code": true
+            },
+            {
+              "text": ", or state updates become magic. Note to self, before I trip again."
+            }
+          ]
+        }
+      ],
+      "text": "Switched to a new wallpaper — a girl by a sunlit window, the room dark except for her. Coding past midnight, the screen light and the wallpaper light make quite a pair. Today's lesson: don't put side effects inside Svelte 5's $derived, or state updates become magic. Note to self, before I trip again."
+    },
+    {
+      "id": "2026-08-03-film-roll",
+      "published_at": "2026-08-03T09:15:00+08:00",
+      "pinned": false,
+      "location": "At my desk",
+      "mood": "material-symbols:sentiment-excited-outline-rounded",
+      "tags": [
+        "wallpaper",
+        "daily"
+      ],
+      "images": [
+        {
+          "url": "Images/moments/girls-roll/roll-1.webp?v=da37a51c3ad7",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Girl wallpaper one",
+          "thumbnail": "Images/moments/thumbnails/girls-roll/roll-1-384.webp?v=1cfe88456126"
+        },
+        {
+          "url": "Images/moments/girls-roll/roll-2.webp?v=f71bf86a70ef",
+          "width": 1920,
+          "height": 1200,
+          "alt": "Girl wallpaper two",
+          "thumbnail": "Images/moments/thumbnails/girls-roll/roll-2-384.webp?v=0e41d28910d0"
+        },
+        {
+          "url": "Images/moments/girls-roll/roll-3.webp?v=f693f5203db5",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Girl wallpaper three",
+          "thumbnail": "Images/moments/thumbnails/girls-roll/roll-3-384.webp?v=aa96d1c35f72"
+        },
+        {
+          "url": "Images/moments/girls-roll/roll-4.webp?v=f1fd6c166ac5",
+          "width": 1919,
+          "height": 1080,
+          "alt": "Girl wallpaper four",
+          "thumbnail": "Images/moments/thumbnails/girls-roll/roll-4-384.webp?v=7286fdcfcc93"
+        },
+        {
+          "url": "Images/moments/girls-roll/roll-5.webp?v=87a728f3edbd",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Girl wallpaper five",
+          "thumbnail": "Images/moments/thumbnails/girls-roll/roll-5-384.webp?v=93cdd4c0187f"
+        },
+        {
+          "url": "Images/moments/girls-roll/roll-6.webp?v=e9f4c80336c6",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Girl wallpaper six",
+          "thumbnail": "Images/moments/thumbnails/girls-roll/roll-6-384.webp?v=8518bad255fc"
+        },
+        {
+          "url": "Images/moments/girls-roll/roll-7.webp?v=00dc0c8c1886",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Girl wallpaper seven",
+          "thumbnail": "Images/moments/thumbnails/girls-roll/roll-7-384.webp?v=4c4d61a20c75"
+        }
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Went through my whole wallpaper library at my desk and picked out seven girls. Couldn't bear to delete any, so here they all are."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Different styles, same cuteness — this hoarding habit is beyond saving."
+            }
+          ]
+        }
+      ],
+      "text": "Went through my whole wallpaper library at my desk and picked out seven girls. Couldn't bear to delete any, so here they all are. Different styles, same cuteness — this hoarding habit is beyond saving."
+    },
+    {
+      "id": "2026-07-30-desk-setup",
+      "published_at": "2026-07-30T14:20:00+08:00",
+      "pinned": false,
+      "location": "",
+      "mood": "material-symbols:desktop-windows-outline-rounded",
+      "tags": [
+        "life",
+        "wallpaper"
+      ],
+      "images": [
+        {
+          "url": "Images/moments/scenery/scene-1.webp?v=fcdbc628a586",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Anime scenery wallpaper one",
+          "thumbnail": "Images/moments/thumbnails/scenery/scene-1-384.webp?v=ae352f57fdb9"
+        },
+        {
+          "url": "Images/moments/scenery/scene-2.webp?v=4400e39d4f3e",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Anime scenery wallpaper two",
+          "thumbnail": "Images/moments/thumbnails/scenery/scene-2-384.webp?v=d0cb24508b4c"
+        },
+        {
+          "url": "Images/moments/scenery/scene-3.webp?v=3daefceeb988",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Anime scenery wallpaper three",
+          "thumbnail": "Images/moments/thumbnails/scenery/scene-3-384.webp?v=fdc96e760048"
+        },
+        {
+          "url": "Images/moments/scenery/scene-4.webp?v=5dbe41d1ed9f",
+          "width": 1920,
+          "height": 933,
+          "alt": "Anime scenery wallpaper four",
+          "thumbnail": "Images/moments/thumbnails/scenery/scene-4-384.webp?v=1a31463698fc"
+        }
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Picked up a set of anime scenery wallpapers — mountains, sea, sky, each with its own palette."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "I rotate them as my desktop, one every few days. Cheaper joy than a new mousepad."
+            }
+          ]
+        }
+      ],
+      "text": "Picked up a set of anime scenery wallpapers — mountains, sea, sky, each with its own palette. I rotate them as my desktop, one every few days. Cheaper joy than a new mousepad."
+    },
+    {
+      "id": "2026-07-27-reading",
+      "published_at": "2026-07-27T20:05:00+08:00",
+      "pinned": false,
+      "location": "",
+      "mood": "material-symbols:auto-stories-outline-rounded",
+      "tags": [
+        "life",
+        "reading"
+      ],
+      "images": [],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Finally finished the book I'd been putting off for three months. The ending wasn't bad, though hardly a surprise — but finishing it at all is healing on its own."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "The next one is already queued up; feel free to reach out via the About page to swap reading lists."
+            }
+          ]
+        }
+      ],
+      "text": "Finally finished the book I'd been putting off for three months. The ending wasn't bad, though hardly a surprise — but finishing it at all is healing on its own. The next one is already queued up; feel free to reach out via the About page to swap reading lists."
+    }
+  ],
+  "tags": [
+    "announcement",
+    "daily",
+    "dev",
+    "life",
+    "reading",
+    "wallpaper"
+  ]
+}

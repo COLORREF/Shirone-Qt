@@ -14,6 +14,7 @@ from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import quote, unquote, urlsplit
+from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -29,7 +30,7 @@ from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
 from .processing import article_nodes
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
-from .markdown_text import count_words, summary_from_blocks, words_from_blocks
+from .markdown_text import count_words, search_from_blocks, summary_from_blocks, words_from_blocks
 
 
 def read_post(path, *, with_line=False):
@@ -83,17 +84,104 @@ def public_image(value, output, relative_dir=None):
     return quote(target.relative_to(output.resolve()).as_posix()) + "?v=" + version
 
 
-def article_image(value, output, relative_dir):
+def article_image(value, output, relative_dir, *, verify=False):
     url = public_image(value, output, relative_dir)
     width = height = 0
     if url and not urlsplit(url).scheme:
+        path = output / unquote(urlsplit(url).path)
         try:
-            with Image.open(output / unquote(urlsplit(url).path)) as image:
+            with Image.open(path) as image:
                 width, height = image.size
+                if verify:
+                    if max(width, height) > 32768:
+                        raise ValueError("图片尺寸超限")
+                    image.load()
         except UnidentifiedImageError:
-            # SVG 等格式由客户端加载后取得实际尺寸。
-            pass
+            # SVG 由 Qt 确定显示尺寸。只有可解析且根元素为 svg 的文件才作为动态图片发布。
+            if verify and (path.suffix.lower() != ".svg" or ElementTree.parse(path).getroot().tag not in
+                           ("svg", "{http://www.w3.org/2000/svg}svg")):
+                raise
     return {"url": url or "", "width": width, "height": height}
+
+
+def normalized_tags(tags):
+    return list(dict.fromkeys(unicodedata.normalize("NFC", tag.strip()) for tag in tags))
+
+
+def filter_tags(items):
+    return sorted({tag for item in items for tag in item["tags"]}, key=lambda tag: (tag.casefold(), tag))
+
+
+def publication_order(item):
+    return not item["pinned"], -datetime.fromisoformat(item["published_at"]).timestamp(), item["id"]
+
+
+def moment_image(value, output):
+    if not valid_image_url(value) or any(c.isspace() for c in urlsplit(value).netloc):
+        return {"url": ""}
+    try:
+        image = article_image(value, output, None, verify=True)
+        if valid_image_url(image["url"]):
+            return image
+    except (OSError, ValueError, SyntaxError, LookupError, Image.DecompressionBombError):
+        pass
+    return {"url": ""}
+
+
+def moment_feed(source, output, options, now, report):
+    root = source / "moments"
+    items = []
+    for path in sorted(root.rglob("*.md")):
+        if not path.is_file():
+            continue
+        meta, body, first_line = read_post(path, with_line=True)
+        # 先排除非公开动态，不解析正文、标签或资源。YAML 中的数字 0 也可能是密码。
+        if (meta.get("draft") or meta.get("hidden") or meta.get("encrypted")
+                or meta.get("password") not in (None, "")):
+            continue
+        relative = path.relative_to(source).as_posix()
+        try:
+            published = timestamp(meta.get("publishedAt", meta.get("published", meta.get("date"))), now.tzinfo)
+        except ValueError as exc:
+            raise ValueError(f"{relative} 缺少有效的动态发布时间") from exc
+        if published > now:
+            continue
+        tags, images = meta.get("tags", []), meta.get("images", [])
+        if not isinstance(tags, list) or not all(isinstance(tag, str) and tag.strip() for tag in tags):
+            raise ValueError(f"{relative} 的 tags 应为非空文字组成的列表")
+        if not isinstance(images, list):
+            raise ValueError(f"{relative} 的 images 应为图片列表")
+        if not isinstance(meta.get("pinned", False), bool):
+            raise ValueError(f"{relative} 的 pinned 应为布尔值")
+        for key in ("mood", "location"):
+            if not isinstance(meta.get(key, ""), str):
+                raise ValueError(f"{relative} 的 {key} 应为文字")
+
+        parser = Article(lambda value: moment_image(value, output), source / "snippets",
+                         tree_root=source / "code-trees", report=report, path=relative, first_line=first_line)
+        blocks = parser.parse(body)["blocks"]
+        photos = []
+        for number, item in enumerate(images, 1):
+            if not isinstance(item, dict) or not isinstance(item.get("alt", ""), str):
+                raise ValueError(f"{relative} 的 images 第 {number} 项应包含图片地址和可选的替代文字")
+            image = moment_image(item.get("src"), output)
+            alt = item.get("alt", "")
+            if not image["url"]:
+                report.warn(Source(relative, 1), "MD_IMAGE", f"动态第 {number} 张图片无效，已改用替代文字。")
+                blocks.append({"type": "paragraph", "spans": [{"text": alt or "〔图片不可用〕"}]})
+                continue
+            thumbnail = None
+            if image["url"].startswith("Images/moments/"):
+                name = Path(urlsplit(image["url"]).path).relative_to("Images/moments").with_suffix("")
+                thumbnail = moment_image(f"Images/moments/thumbnails/{name.as_posix()}-384.webp", output)["url"]
+            photos.append({**image, "alt": alt, "thumbnail": thumbnail or image["url"]})
+        items.append({
+            "id": path.relative_to(root).with_suffix("").as_posix(), "published_at": published.isoformat(),
+            "pinned": meta.get("pinned", False), "location": meta.get("location", ""), "mood": meta.get("mood", ""),
+            "tags": normalized_tags(tags), "images": photos, "blocks": blocks,
+        })
+    items.sort(key=publication_order)
+    return {**options, "items": items, "tags": filter_tags(items)}
 
 
 def article_json(article):
@@ -164,14 +252,12 @@ def prepare(source: Path, output: Path, config, now=None):
     for track in music.get("tracks", []):
         track["cover_url"] = public_image(track.get("cover_url"), output)
     friends = data["friends"]
-    filters = set()
     for item in friends["items"]:
         item["host"] = urlsplit(item["url"]).hostname.removeprefix("www.")
         # 编辑器保存的是本地文件名，其中的 #、% 等字符也属于路径。
         item["avatar_url"] = public_image(quote(item["avatar_url"]), output) or ""
-        item["tags"] = list(dict.fromkeys(unicodedata.normalize("NFC", tag.strip()) for tag in item["tags"]))
-        filters.update(item["tags"])
-    friends["tags"] = sorted(filters, key=lambda tag: (tag.casefold(), tag))
+        item["tags"] = normalized_tags(item["tags"])
+    friends["tags"] = filter_tags(friends["items"])
 
     definitions = {}
     for path in sorted((source / "series").glob("*.md")):
@@ -251,8 +337,17 @@ def prepare(source: Path, output: Path, config, now=None):
         })
         if meta.get("license") is not None:
             posts[-1]["license"] = license_override(meta["license"], data["article"], post_id)
-    figures = render_figures(articles, output, report)
-    highlight_code(articles, report)
+    moments = moment_feed(source, output, data["moments"], now, report)
+    # 动态和文章共用同一批图表、公式与代码排版，复用上次发布的公式缓存。
+    documents = {**articles, "moments": moments}
+    figures = render_figures(documents, output, report)
+    highlight_code(documents, report)
+    for item in moments["items"]:
+        try:
+            validate_article(item)
+            item["text"] = search_from_blocks(item["blocks"])
+        except (ValueError, RecursionError) as exc:
+            raise ValueError(f"moments/{item['id']}.md: {exc}") from exc
     if imported:
         referenced = set(image_urls(articles))
         figures.update({path: data for path, data in imported.items() if path.relative_to(output).as_posix() in referenced})
@@ -265,7 +360,7 @@ def prepare(source: Path, output: Path, config, now=None):
                 raise ValueError(f"{article_paths[name]}: {exc}") from exc
             version = hashlib.sha256(bodies[name].encode()).hexdigest()[:12]
             post["body_url"] = f"config/{name}.json?v={version}"
-    posts.sort(key=lambda p: (not p["pinned"], -datetime.fromisoformat(p["published_at"]).timestamp(), p["id"]))
+    posts.sort(key=publication_order)
     if len({p["id"] for p in posts}) != len(posts):
         raise ValueError("文章 ID 重复，请检查 index.md 与同名文章")
 
@@ -274,11 +369,6 @@ def prepare(source: Path, output: Path, config, now=None):
     categories = Counter(p["category_name"] for p in posts)
     tags = Counter(t for p in posts for t in p["tags"])
     series = Counter(p["series_id"] for p in posts if p["series_id"])
-    moments = 0
-    for path in (source / "moments").glob("*.md"):
-        meta, _ = read_post(path)
-        published = timestamp(meta.get("publishedAt", meta.get("published", meta.get("date"))), tz)
-        moments += not meta.get("draft") and not meta.get("hidden") and published <= now
     dates = [datetime.fromisoformat(p["published_at"]) for p in posts]
     activity = [max(datetime.fromisoformat(p["published_at"]), datetime.fromisoformat(p["updated_at"] or p["published_at"])) for p in posts]
     calendar = Counter(moment.date().isoformat() for moment in dates)
@@ -286,7 +376,7 @@ def prepare(source: Path, output: Path, config, now=None):
     if site["started_on"]:
         started = date.fromisoformat(site["started_on"])
     stats = {
-        "posts": len(posts), "moments": moments, "categories": len(categories),
+        "posts": len(posts), "moments": len(moments["items"]), "categories": len(categories),
         "tags": len(tags), "series": len(series), "words": sum(p["word_count"] or 0 for p in posts),
         "started_on": started.isoformat() if started else None,
         "running_days": max(0, (now.date() - started).days) if started else 0,
@@ -295,7 +385,7 @@ def prepare(source: Path, output: Path, config, now=None):
     files = {
         "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],
         "display": data["display"], "footer": footer, "top_bar": top_bar, "home_text": home_text,
-        "profile": profile, "announcement": announcement, "music": music, "friends": friends,
+        "profile": profile, "announcement": announcement, "music": music, "friends": friends, "moments": moments,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],

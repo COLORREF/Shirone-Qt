@@ -1,4 +1,4 @@
-"""从正文块提取摘要与字数。加密文章的字数和容器标题只做纯文本清洗。"""
+"""从正文块提取摘要、字数与检索文本。加密文章的字数和容器标题只做纯文本清洗。"""
 
 from __future__ import annotations
 
@@ -117,18 +117,20 @@ def visible_text(markdown: str) -> str:
 _NOTICE = re.compile(r"〔(?:动态内容|(?:引用片段|代码目录|媒体|图片|链接)不可用|此处内容暂时无法显示)〕")
 
 
-def _span_text(spans, summary):
+def _span_text(spans, mode):
     parts = []
     hidden = False
     for span in spans:
-        if summary and span.get("spoiler"):
+        if mode == "summary" and span.get("spoiler"):
             if not hidden:
                 parts.append("…")
             hidden = True
             continue
         hidden = False
-        if not span.get("note") and not span.get("formula") and not span.get("pre"):
+        if mode == "search" or not (span.get("note") or span.get("formula") or span.get("pre")):
             parts.append(span.get("text", ""))
+        if mode == "search" and span.get("note"):
+            parts.extend((" ", search_from_blocks(span["note"]["blocks"]), " "))
     return "".join(parts)
 
 
@@ -142,12 +144,35 @@ def _component_text(node):
         yield from _component_text(child)
 
 
-def _lines(blocks, *, summary):
+def _tree_names(items):
+    for item in items:
+        yield item["name"]
+        yield from _tree_names(item.get("items", []))
+
+
+def _lines(blocks, mode):
     """摘要只含初始可见正文。字数还包含其他选项、折叠正文和剧透。"""
+    summary = mode == "summary"
     for block in blocks:
         kind = block["type"]
+        if mode == "search":
+            # 从排版后的可读字段提取，避免把目标链接、资源地址和组件属性混入正文。
+            if not block.get("spans") and block.get("title"):
+                yield block["title"]
+            if kind == "code":
+                for line in block["lines"]:
+                    yield _span_text(line["spans"], mode)
+            elif kind in ("file-tree", "code-tree"):
+                yield from _tree_names(block["items"])
+                yield from _lines(block.get("files", []), mode)
+            elif kind == "field":
+                yield from (block["name"], block["value_type"], block["default"])
+            elif kind == "github":
+                yield block["repo"]
+            elif kind == "equation":
+                yield block["text"]
         if kind in ("paragraph", "heading", "admonition"):
-            yield _span_text(block.get("spans", []), summary)
+            yield _span_text(block.get("spans", []), mode)
         if summary and kind == "admonition" and block["kind"] == "details" and not block.get("open"):
             continue
         if kind in ("tabs", "list"):
@@ -155,30 +180,37 @@ def _lines(blocks, *, summary):
             if summary and kind == "tabs":
                 items = [next((item for item in items if item["open"]), items[0])]
             for item in items:
-                yield from _lines(item["blocks"], summary=summary)
+                if mode == "search" and kind == "tabs":
+                    yield item["title"]
+                yield from _lines(item["blocks"], mode)
         elif kind == "collapse":
-            yield from _lines(block["items"], summary=summary)
+            yield from _lines(block["items"], mode)
         elif kind == "table":
             for row in block["rows"]:
                 for cell in row:
                     if cell:
-                        yield _span_text(cell if isinstance(cell, list) else cell["spans"], summary)
+                        yield _span_text(cell if isinstance(cell, list) else cell["spans"], mode)
         elif kind == "mdx":
             yield from _component_text(block["root"])
         elif "blocks" in block:
-            yield from _lines(block["blocks"], summary=summary)
+            yield from _lines(block["blocks"], mode)
 
 
-def _prose(blocks, summary):
-    return _NOTICE.sub(" ", _URL.sub(" ", " ".join(_lines(blocks, summary=summary))))
+def _prose(blocks, mode):
+    return _NOTICE.sub(" ", _URL.sub(" ", " ".join(_lines(blocks, mode))))
 
 
 def summary_from_blocks(blocks, limit: int = 160) -> str:
-    return " ".join(_prose(blocks, True).split())[:limit]
+    return " ".join(_prose(blocks, "summary").split())[:limit]
+
+
+def search_from_blocks(blocks):
+    """保留显示的网址、代码和可展开内容，无摘要长度上限。"""
+    return " ".join(" ".join(_lines(blocks, "search")).split())
 
 
 def words_from_blocks(blocks):
-    return _count_text(_prose(blocks, False))
+    return _count_text(_prose(blocks, "count"))
 
 
 def summary_from_markdown(markdown: str, limit: int = 160) -> str:

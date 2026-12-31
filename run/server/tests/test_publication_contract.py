@@ -52,6 +52,11 @@ class PublicationContract(unittest.TestCase):
         text = f"---\ntitle: Demo\n{published}{meta}---\n{body}"
         (self.root / f"posts/{name}.md").write_text(text, encoding="utf8")
 
+    def moment(self, name, meta, body=""):
+        path = self.root / f"moments/{name}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"---\n{meta}\n---\n{body}", encoding="utf8")
+
     def preview(self):
         return prepare(self.root, self.output, load_config(self.root), self.now)
 
@@ -134,6 +139,117 @@ class PublicationContract(unittest.TestCase):
                 prepare(self.root, self.output, config, self.now)
         self.assertFalse(self.output.exists())
 
+    def test_moments_only_publish_public_items_and_use_site_timezone(self):
+        (self.root / "config/moments.json").unlink()
+        self.moment("2024/start", "date: 2024-01-01\npinned: true\ntags: [Dev, daily, Dev]\n"
+                    "location: 桌前\nmood: material-symbols:desktop-windows-outline-rounded",
+                    "**第一段**\n\n" + "字" * 200 + " [最后一行](https://example.org)")
+        self.moment("b", "published: 2025-12-31T23:59:59Z\ntags: [daily]", "第二条")
+        self.moment("a", "publishedAt: 2026-01-01T07:59:59", "第三条")
+        for i, flag in enumerate(("hidden: true", "draft: true", "encrypted: true",
+                                  "password: 0", "password: abc", "published: 2026-01-01T08:00:01")):
+            self.moment(f"secret{i}", f"{flag}\ntags: bad\nimages: [{{src: /missing.png}}]", "PRIVATE")
+        files = self.preview()
+        plan = publication(self.output, load_config(self.root), files)
+        feed = json.loads(plan[self.output / "config/moments.json"])
+        self.assertEqual((feed["title"], feed["page_size"], feed["tags"]), ("动态", 10, ["daily", "Dev"]))
+        self.assertEqual(files["stats"]["moments"], 3)
+        self.assertEqual([m["id"] for m in feed["items"]], ["2024/start", "a", "b"])
+        first, a, b = feed["items"]
+        self.assertEqual(first["tags"], ["Dev", "daily"])
+        self.assertEqual(first["location"], "桌前")
+        self.assertEqual(first["mood"], "material-symbols:desktop-windows-outline-rounded")
+        self.assertEqual(first["text"], "第一段 " + "字" * 200 + " 最后一行")
+        self.assertEqual(first["blocks"][1]["spans"][-1]["href"], "https://example.org")
+        self.assertEqual(a["published_at"], "2026-01-01T07:59:59+08:00")
+        self.assertEqual(a["published_at"], b["published_at"])
+        self.assertNotIn("PRIVATE", json.dumps(files))
+        self.assertFalse(any(d.path.startswith("moments/") for d in files.diagnostics))
+
+    def test_moment_images_support_thumbnails_and_visible_fallbacks(self):
+        for name in ("scene/1.png", "scene/2.png", "thumbnails/scene/1-384.webp"):
+            path = self.output / "Images/moments" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            Image.new("RGB", (8, 5)).save(path)
+        self.moment("photos", "published: 2025-02-01\nimages:\n"
+                    "  - {src: /images/moments/scene/1.png, alt: 第一张}\n"
+                    "  - {src: /Images/moments/scene/2.png}\n"
+                    "  - {src: /images/moments/missing.png, alt: 缺图}\n"
+                    "  - {src: 'javascript:foo', alt: 无效地址}\n"
+                    "  - {src: 'https://bad host/1.png', alt: 域名无效}\n"
+                    "  - {src: '../content/config/site.json', alt: 路径越界}",
+                    "![正文图](/images/moments/scene/1.png)")
+        files = self.preview()
+        item, = files["moments"]["items"]
+        first, second = item["images"]
+        self.assertEqual((first["width"], first["height"], first["alt"]), (8, 5, "第一张"))
+        for key, name in (("url", "scene/1.png"), ("thumbnail", "thumbnails/scene/1-384.webp")):
+            digest = hashlib.sha256((self.output / "Images/moments" / name).read_bytes()).hexdigest()[:12]
+            self.assertEqual(first[key], f"Images/moments/{name}?v={digest}")
+        self.assertEqual(second["thumbnail"], second["url"])
+        self.assertEqual(item["blocks"][0]["url"], first["url"])
+        self.assertEqual(item["text"], "缺图 无效地址 域名无效 路径越界")
+        self.assertNotIn("javascript:", json.dumps(item))
+        self.assertEqual([d.code for d in files.diagnostics if d.path == "moments/photos.md"], ["MD_IMAGE"] * 4)
+
+    def test_moment_uses_article_code_fallback_and_diagnostics(self):
+        self.moment("demo", "published: 2025-03-01", "~~~python\nprint(42)\n~~~")
+        with patch("generator.code_blocks._highlight", side_effect=OSError):
+            files = self.preview()
+        block, = files["moments"]["items"][0]["blocks"]
+        self.assertEqual(block["lines"][0]["spans"][0]["text"], "print(42)")
+        self.assertEqual(files["moments"]["items"][0]["text"], "print(42)")
+        warning, = [d for d in files.diagnostics if d.path == "moments/demo.md"]
+        self.assertEqual((warning.code, warning.line), ("MD_HIGHLIGHT", 4))
+
+    def test_moment_search_keeps_visible_urls_and_code_without_altering_post_summary(self):
+        body = ("打开 <https://example.org/test> [页面](https://example.org/target)\n\n"
+                "~~~python\nprint(42)\n~~~\n\n<details><summary>更多</summary>\n\n代码示例\n\n</details>")
+        self.moment("demo", "published: 2025-03-01", body)
+        self.post("demo", "", body)
+        code = {"type": "code", "lines": [{"spans": [{"text": "print"}, {"text": "(42)"}]}]}
+        with patch("generator.code_blocks._highlight", return_value=[code, code]):
+            files = self.preview()
+        self.assertEqual(files["moments"]["items"][0]["text"], "打开 https://example.org/test 页面 print(42) 更多 代码示例")
+        post = next(p for p in files["posts"] if p["id"] == "demo")
+        self.assertEqual(post["description"], "打开 页面 更多")
+
+    def test_moment_checks_local_images_and_falls_back_from_bad_thumbnails(self):
+        photos = self.output / "Images/moments"
+        (photos / "thumbnails").mkdir(parents=True)
+        (self.output / "config").mkdir()
+        (self.output / "config/posts.json").write_text("[]", encoding="utf8")
+        Image.new("RGB", (32, 32)).save(photos / "good.png")
+        # 保留完整的图片头，让只读取尺寸的检查也能通过。
+        (photos / "broken.png").write_bytes((photos / "good.png").read_bytes()[:45])
+        (photos / "thumbnails/good-384.webp").write_bytes(b"invalid")
+        (photos / "broken.svg").write_text("<html/>", encoding="utf8")
+        (photos / "good.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"/>', encoding="utf8")
+        self.moment("photos", "published: 2025-02-01\nimages:\n"
+                    "  - {src: /images/moments/good.png}\n"
+                    "  - {src: /images/moments/good.svg}\n"
+                    "  - {src: 'https://example.org/photo'}\n"
+                    "  - {src: /config/posts.json, alt: 配置文件}\n"
+                    "  - {src: /images/moments/broken.png, alt: 损坏的位图}\n"
+                    "  - {src: /images/moments/broken.svg, alt: 无效的矢量图}",
+                    "![正文损坏](/images/moments/broken.png)")
+        files = self.preview()
+        item, = files["moments"]["items"]
+        png, svg, remote = item["images"]
+        self.assertTrue(png["url"].startswith("Images/moments/good.png?v="))
+        self.assertEqual(png["thumbnail"], png["url"])
+        self.assertTrue(svg["url"].startswith("Images/moments/good.svg?v="))
+        self.assertEqual(remote["url"], "https://example.org/photo")
+        self.assertEqual(item["text"], "正文损坏 配置文件 损坏的位图 无效的矢量图")
+        self.assertEqual([d.code for d in files.diagnostics if d.path == "moments/photos.md"], ["MD_IMAGE"] * 4)
+
+    def test_invalid_moment_metadata_is_reported_with_source_path(self):
+        for field in ("tags: tag", "tags: [' ']", "tags: [3]", "images: string", "images: [1]", "pinned: 1"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "moments/bad.md"):
+                self.moment("bad", f"published: 2025-03-01\n{field}")
+                self.preview()
+        self.assertFalse(self.output.exists())
+
     def test_invalid_site_settings_prevent_publication(self):
         for section, changes in [
             ("site", {"timezone": "Unknown/Region"}),
@@ -142,6 +258,7 @@ class PublicationContract(unittest.TestCase):
             ("display", {"hue": True}),
             ("article", {"related_count": -1}),
             ("friends", {"page_size": 0}),
+            ("moments", {"page_size": 0}),
             ("music", {"default_track_id": "missing"}),
             ("footer", {"copyright": "{unknown}"}),
             ("sidebar", {"left": ["tags"], "right": ["tags"]}),

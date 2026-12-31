@@ -116,6 +116,10 @@ SECTIONS = {
             "tags": rows("标签", text("标签名")),
         }),
     }),
+    "moments": ("动态", {
+        "title": text("页面标题"), "description": Field("页面说明"),
+        "page_size": Field("每次加载条数", "count"),
+    }),
     "sidebar": ("侧栏", {
         "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
         "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
@@ -164,8 +168,8 @@ def load_config(source=SOURCE):
     result = {}
     for key in SECTIONS:
         path = source / "config" / f"{key}.json"
-        if key == "article" and not path.exists():
-            path = SOURCE / "config" / "article.json"
+        if key in ("article", "moments") and not path.exists():
+            path = SOURCE / "config" / f"{key}.json"
         if key == "friends" and not path.exists():
             # 旧站点首次升级时保留空列表，避免把示例站点及其头像发布到用户站点。
             result[key] = {"title": "友链", "description": "", "page_size": 12, "items": []}
