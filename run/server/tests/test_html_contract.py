@@ -138,6 +138,46 @@ class HtmlContract(unittest.TestCase):
         self.assertEqual(inline["spans"][0]["text"], "<script>literal</script>")
         self.assertEqual(code["code"], "<style>literal</style>\n")
 
+    def test_hidden_content_can_begin_in_heading_or_pipe_table(self):
+        for first in ("# Title <script>hide", "Title <script>hide\n---",
+                      "| Title |\n| --- |\n| <script>hide |"):
+            with self.subTest(first=first):
+                blocks = self.render(first + "\n\nPRIVATE\n\n![hidden](private.png)\n\n</script>\n\n# After")
+                self.assertIn("MD_HTML_HIDDEN", self.codes)
+                self.assertFalse(self.images)
+                self.assertNotIn("PRIVATE", self.output)
+                self.assertEqual(summary_from_blocks(blocks), "Title After")
+                self.assertEqual(blocks[-1]["id"], "after")
+
+    def test_image_alt_excludes_non_visible_content(self):
+        for tag in ("script", "style", "template", "head"):
+            with self.subTest(tag=tag):
+                image, = self.render(f'![A<{tag}>**PRIVATE**</{tag}>B](pic.png)')
+                self.assertIn("MD_HTML_HIDDEN", self.codes)
+                self.assertEqual(image["alt"], "AB")
+                self.assertNotIn("PRIVATE", self.output)
+
+    def test_mdx_html_expressions_are_masked_before_html_tokenization(self):
+        for expression, fallback in [
+            ('<ThirdParty onClick={() => show("PRIVATE")} title="Visible"/>', "Visible"),
+            ('{call("}") + PRIVATE}', "〔动态内容〕"),
+            ('{items.map(item => <b>PRIVATE</b>)}', "〔动态内容〕"),
+        ]:
+            with self.subTest(expression=expression):
+                table, tail = self.render('<table><tr><td>Left' + expression +
+                                          'Right</td></tr></table>\n\n# After', mdx=True)
+                self.assertIn("MD_MDX_DYNAMIC", self.codes)
+                self.assertNotIn("PRIVATE", self.output)
+                self.assertEqual("".join(s["text"] for s in table["rows"][0][0]["spans"]),
+                                 "Left" + fallback + "Right")
+                self.assertEqual(tail["id"], "after")
+        literal = '{call("}") + original}'
+        ordinary, = self.render("<p>" + literal + "</p>")
+        self.assertEqual(ordinary["spans"][0]["text"], literal)
+        code, = self.render("<pre><code>" + literal + "</code></pre>", mdx=True)
+        self.assertEqual(code["code"], literal)
+        self.assertFalse(self.codes)
+
     def test_attributes_unknown_tags_and_active_links(self):
         blocks = self.render('<div class="raw" onclick="secret()">First\n'
                              '<unrecognized style="color:red"><p>Middle <a href="javascript:secret()">text</a>'

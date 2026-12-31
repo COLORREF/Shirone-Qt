@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 import re
 
-from markdown_it.rules_block import html_block, paragraph
+from markdown_it.rules_block import heading, html_block, lheading, paragraph, table
 from markdown_it.rules_inline import html_inline
 from markdown_it.tree import SyntaxTreeNode
 
@@ -11,7 +11,7 @@ from .article_links import link_style
 from .code_blocks import code_block
 from .directives import audio_span, html_video
 from .html_tables import table_blocks
-from .mdx import extend_mdx_paragraph, fallback_label
+from .mdx import _expression_end, extend_mdx_paragraph, fallback_label
 
 _VOID = set("area base br col embed hr img input link meta param source track wbr".split())
 _SKIP = {"script", "style", "template", "head"}
@@ -43,7 +43,10 @@ _INLINE_LITERAL = re.compile(r"<(code|kbd|script|style)(?=[\s>])", re.I)
 
 def install_html_rules(md):
     md.block.ruler.at("html_block", html_block_rule, {"alt": ["paragraph", "reference", "blockquote"]})
-    md.block.ruler.at("paragraph", html_paragraph_rule)
+    md.block.ruler.at("paragraph", _protect_inline_blocks(paragraph))
+    md.block.ruler.at("heading", _protect_inline_blocks(heading), {"alt": ["paragraph", "reference", "blockquote"]})
+    md.block.ruler.at("lheading", _protect_inline_blocks(lheading))
+    md.block.ruler.at("table", _protect_inline_blocks(table), {"alt": ["paragraph", "reference"]})
     md.inline.ruler.at("html_inline", html_inline_rule)
 
 
@@ -65,6 +68,9 @@ def html_inline_rule(state, silent):
 
 class _RawRegion(HTMLParser):
     """避免空行将预格式文本、脚本等切回 Markdown。"""
+
+    # 不支持的 title/textarea 是普通包装，不应把内部脚本转成可见文字。
+    RCDATA_CONTENT_ELEMENTS = ()
 
     def __init__(self):
         super().__init__()
@@ -95,28 +101,43 @@ def html_block_rule(state, start, end, silent):
     return True
 
 
-def html_paragraph_rule(state, start, end, silent):
-    """行内开始的脚本可能跨越多个段落，先排除转义和行内代码里的标签示例。"""
-    if not paragraph(state, start, end, silent):
-        return False
-    token = state.tokens[-2]
-    if silent or state.line >= end:
+def _protect_inline_blocks(rule):
+    """标题、段落和管道表格都可能开始一段跨行脚本。保留原生分块和代码转义。"""
+    def protected(state, start, end, silent):
+        offset = len(state.tokens)
+        if not rule(state, start, end, silent):
+            return False
+        if silent:
+            return True
+        if rule == paragraph and state.line < end and state.env.get("mdx"):
+            token = state.tokens[-2]
+            if "{" in token.content:
+                extend_mdx_paragraph(state, start, end, token)
+        if not _ACTIVE_START.search(state.src, state.bMarks[start], state.eMarks[state.line - 1]):
+            return True
+        hidden = []
+        for token in state.tokens[offset:]:
+            if token.type != "inline":
+                continue
+            if hidden:
+                # 表格各单元格会独立转换，延续前一格未闭合的隐藏区域。
+                token.content = "".join(f"<{tag}>" for tag in hidden) + token.content
+            if not _ACTIVE_START.search(token.content):
+                continue
+            region = _RawRegion()
+            tokens = []
+            state.md.inline.parse(token.content, state.md, {}, tokens)
+            for part in tokens:
+                if part.type == "html_inline":
+                    region.feed(part.content)
+            hidden = [tag for tag in region.pending if tag in _SKIP]
+        if hidden and state.line < end:
+            line = _extend_raw(state, end, region)
+            token = next(t for t in reversed(state.tokens) if t.type == "inline")
+            token.content += "\n" + state.getLines(state.line, line, state.blkIndent, False)
+            state.line = token.map[1] = state.tokens[offset].map[1] = line
         return True
-    if state.env.get("mdx") and "{" in token.content:
-        extend_mdx_paragraph(state, start, end, token)
-    if state.line >= end or not _ACTIVE_START.search(token.content):
-        return True
-    region = _RawRegion()
-    tokens = []
-    state.md.inline.parse(token.content, state.md, {}, tokens)
-    for part in tokens:
-        if part.type == "html_inline":
-            region.feed(part.content)
-    if any(tag in _SKIP for tag in region.pending):
-        line = _extend_raw(state, end, region)
-        token.content += "\n" + state.getLines(state.line, line, state.blkIndent, False)
-        state.line = token.map[1] = state.tokens[-3].map[1] = line
-    return True
+    return protected
 
 
 def _extend_raw(state, end, region):
@@ -153,6 +174,8 @@ def _is_block(child):
 
 
 class HtmlContent(HTMLParser):
+    RCDATA_CONTENT_ELEMENTS = ()
+
     def __init__(self, article):
         super().__init__()
         self.article = article
@@ -244,6 +267,17 @@ class HtmlContent(HTMLParser):
         self.finish()
         yield from self.inline(self.root.children, style)
 
+    def plain_text(self, nodes):
+        """图片描述只收集可见文字，复用相同的隐藏标签处理，不触发链接、图片和注解。"""
+        for node in nodes:
+            if node.type == "html_inline":
+                self.feed(node.content)
+            elif not self.hidden:
+                mdx = self.article.mdx
+                self.handle_data(mdx.text(node.content) if mdx and node.type == "text" else node.content)
+        self.finish()
+        return "".join(_text(self.root.children))
+
     def media(self, node, style):
         tag, attrs = node.tag, node.attrs
         src = attrs.get("src") or next((e.attrs["src"] for e in _elements(node.children, "source")
@@ -313,7 +347,7 @@ class HtmlContent(HTMLParser):
             if node.type == "html_block":
                 with self.article.at(node):
                     self.line_offset = node.map[0] + 1 - self.getpos()[0] if node.map else None
-                    self.feed(node.content)
+                    self.feed(_mask_expressions(node.content, self.article, node.map[0] + 1 if node.map else 1))
                     # 完整的 pre/code 已由块规则保护。破损的代码区在本片段结束，
                     # 不把后续 Markdown 节点或未确认可见性的原稿并入代码。
                     for i, entry in enumerate(self.stack):
@@ -349,8 +383,6 @@ class HtmlContent(HTMLParser):
         yield from self.flush_blocks()
 
     def flush_blocks(self):
-        if self.article.mdx:
-            _collapse_expressions(self.root, self.article)
         yield from self.blocks(self.root.children)
         self.root.children.clear()
 
@@ -436,25 +468,40 @@ def _text(children):
             yield child
 
 
-def _collapse_expressions(parent, article):
-    """跨标签的 JSX 表达式只显示一次占位，保留其前后的静态兄弟节点。"""
-    depth = 0
-    result = []
-    for child in parent.children:
-        if not isinstance(child, str):
-            if not depth:
-                if isinstance(child, Element) and child.tag not in ("code", "pre"):
-                    _collapse_expressions(child, article)
-                result.append(child)
+def _mask_expressions(source, article, line):
+    """在 HTML 分词前遮住 JSX。箭头和字符串中的 >、} 不能截断属性或泄露表达式。"""
+    if not article.mdx or "{" not in source:
+        return source
+    region = _RawRegion()
+    parts = []
+    pos = 0
+    while (start := source.find("{", pos)) != -1:
+        prefix = source[pos:start]
+        region.feed(prefix)
+        parts.append(prefix)
+        line += prefix.count("\n")
+        if region.pending or region.rawdata.startswith("<!--"):
+            # pre/code 内的字面量、注释和本来就会被移除的脚本不进入 MDX 处理。
+            boundary = "-->" if region.rawdata.startswith("<!--") else "</"
+            pos = source.find(boundary, start)
+            if pos == -1:
+                return "".join(parts) + source[start:]
+            literal = source[start:pos]
+            parts.append(literal)
+            region.feed(literal)
+            line += literal.count("\n")
             continue
-        for part in re.split(r"([{}])", child):
-            if part == "{":
-                if not depth:
-                    result.append("〔动态内容〕")
-                    article.warn("MD_MDX_DYNAMIC", "HTML 内含动态表达式，已改为占位。", parent.line)
-                depth += 1
-            elif depth and part == "}":
-                depth -= 1
-            elif part and not depth:
-                result.append(part)
-    parent.children = result
+        end = _expression_end(source, start, len(source)) or len(source)
+        article.warn("MD_MDX_DYNAMIC", "HTML 内的动态表达式已忽略或改为占位。", line)
+        # 不完整标签由 HTMLParser 暂存。保留属性位置的花括号，让白名单拒收该值。
+        replacement = "〔动态内容〕"
+        if region.rawdata.startswith("<"):
+            replacement = '"{}"' if region.rawdata.rstrip().endswith("=") else "{}"
+        lines = source.count("\n", start, end)
+        replacement += "\n" * lines
+        parts.append(replacement)
+        region.feed(replacement)
+        line += lines
+        pos = end
+    parts.append(source[pos:])
+    return "".join(parts)

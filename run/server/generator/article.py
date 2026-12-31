@@ -22,11 +22,15 @@ _INLINES = {"strong": "bold", "em": "italic", "s": "strike"}
 _WIDTH = re.compile(r"(?<!\S)w-(\d{1,3})%(?!\S)")
 
 
-def _alt_text(nodes, mdx):
-    """替代文字只取标签内容，不创建注解、缩写等交互对象。"""
-    return "".join(_alt_text(n.children, mdx) if n.children else
-                   mdx.text(n.content) if mdx and n.type == "text" else n.content
-                   for n in nodes if n.type != "html_inline")
+def _alt_text(nodes, article):
+    def leaves(children):
+        for child in children:
+            if child.children:
+                yield from leaves(child.children)
+            else:
+                yield child
+
+    return HtmlContent(article).plain_text(leaves(nodes))
 
 
 class Article:
@@ -171,7 +175,7 @@ class Article:
                     self.warn("MD_LINK", "链接地址不可用，已保留链接文字。")
                 yield from self.inline(node.children, **{**style, **link})
             elif kind == "image":
-                yield {**style, **self.picture(node.attrs, _alt_text(node.children, self.mdx))}
+                yield {**style, **self.picture(node.attrs, _alt_text(node.children, self))}
             elif kind == "directive":
                 if node.info:
                     self.warn(node.info, "指令未登记或参数无效，已显示静态内容。请检查名称、地址和必填项。")

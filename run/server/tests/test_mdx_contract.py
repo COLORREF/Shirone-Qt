@@ -131,6 +131,12 @@ import D from "@components/atoms/display/Divider.svelte";
             f"export const n{i} = n{i-1} + n{i-1};\n" for i in range(1, 60))
         self.assertEqual(self.parse(source + "\n{n59}")[0]["spans"], [{"text": "〔动态内容〕"}])
 
+    def test_literal_html_code_in_plain_layout(self):
+        code, paragraph = self.parse('<div><pre>{x}</pre><p><code>{run()}</code></p></div>')
+        self.assertEqual(code["code"].strip(), "{x}")
+        self.assertEqual(paragraph["spans"], [{"text": "{run()}", "code": True}])
+        self.assertEqual(self.diagnostics, [])
+
     def test_showcase_needs_no_degradation(self):
         path = Path(__file__).resolve().parents[1] / "content/posts/mdx-showcase.mdx"
         self.parse(split_post(path.read_text(encoding="utf-8"), required=True)[1])

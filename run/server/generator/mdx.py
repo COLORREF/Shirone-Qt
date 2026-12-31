@@ -463,7 +463,8 @@ def component_rule(state, start, end, silent):
         if unknown and tail.endswith(close):
             return False  # 有正文的第三方组件继续按 HTML 解析，保留链接和行内样式。
         source = state.getLines(start, line + 1, state.blkIndent, False)
-        if name in _LAYOUT and "{" not in source and not any(f"<{k}" in source for k in mdx.components):
+        if (name in _LAYOUT and ("{" not in source or re.search(r"<(?:pre|code)(?=[\s>])", source))
+                and not any(f"<{k}" in source for k in mdx.components)):
             if tail.endswith(close) and mdx.block(source, silent=True):
                 return False  # 普通 HTML 沿用原有链接、图片和行内样式的解析。
             continue
