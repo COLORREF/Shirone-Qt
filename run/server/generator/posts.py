@@ -1,7 +1,8 @@
 """私有文章原稿和导入资源。编辑器保存与站点发布分开进行。"""
 import hashlib
+import ntpath
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import unquote, urlsplit
 
 import yaml
@@ -39,13 +40,15 @@ def post_id(path):
 
 
 def destination(posts, slug, suffix):
-    if not re.fullmatch(r"[\w-]+", slug) or Path(slug).is_reserved():
+    # 使用相同的保留名规则，避免在不同平台间同步原稿时出现无法检出的目录。
+    reserved = ntpath.isreserved(slug) if hasattr(ntpath, "isreserved") else PureWindowsPath(slug).is_reserved()
+    if not re.fullmatch(r"[\w-]+", slug) or reserved:
         raise ValueError("文章标识请使用中文、字母、数字、下划线或短横线，不能使用系统保留名称。")
-    if (posts / slug).exists() or any(
-        p.suffix.lower() in EXTENSIONS and post_id(p).casefold() == slug.casefold()
-        for p in posts.glob("*")
-    ):
-        raise ValueError("该文章标识已经存在，请更换标识，或从列表编辑已有文章。")
+    # 文章标识相对 posts 计算。单文件与目录入口共享名称，跨系统时也按大小写不敏感比较。
+    key = slug.casefold()
+    for path in posts.glob("*"):
+        if path.name.casefold() == key or (path.suffix.lower() in EXTENSIONS and path.stem.casefold() == key):
+            raise ValueError("该文章标识已经存在，请更换标识，或从列表编辑已有文章。")
     return posts / slug / ("index" + suffix.lower())
 
 
