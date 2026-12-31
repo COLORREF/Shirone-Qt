@@ -163,6 +163,15 @@ def prepare(source: Path, output: Path, config, now=None):
         profile[key] = public_image(profile.get(key), output)
     for track in music.get("tracks", []):
         track["cover_url"] = public_image(track.get("cover_url"), output)
+    friends = data["friends"]
+    filters = set()
+    for item in friends["items"]:
+        item["host"] = urlsplit(item["url"]).hostname.removeprefix("www.")
+        # 编辑器保存的是本地文件名，其中的 #、% 等字符也属于路径。
+        item["avatar_url"] = public_image(quote(item["avatar_url"]), output) or ""
+        item["tags"] = list(dict.fromkeys(unicodedata.normalize("NFC", tag.strip()) for tag in item["tags"]))
+        filters.update(item["tags"])
+    friends["tags"] = sorted(filters, key=lambda tag: (tag.casefold(), tag))
 
     definitions = {}
     for path in sorted((source / "series").glob("*.md")):
@@ -286,7 +295,7 @@ def prepare(source: Path, output: Path, config, now=None):
     files = {
         "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],
         "display": data["display"], "footer": footer, "top_bar": top_bar, "home_text": home_text,
-        "profile": profile, "announcement": announcement, "music": music,
+        "profile": profile, "announcement": announcement, "music": music, "friends": friends,
         "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
         "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
         "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],

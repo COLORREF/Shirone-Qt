@@ -30,6 +30,7 @@ class PublicationContract(unittest.TestCase):
         config = load_config()
         config["site"]["icon"] = ""
         config["profile"].update(avatar_url="", drawer_illustration="")
+        config["friends"]["items"] = []
         config["music"].update(default_track_id="", tracks=[])
         config["fonts"]["files"] = []
         for key in ("desktop_light", "desktop_dark", "mobile_light", "mobile_dark"):
@@ -89,6 +90,50 @@ class PublicationContract(unittest.TestCase):
         self.assertEqual(site["calendar"], [{"date": "2023-01-01", "count": 1}, {"date": "2024-01-01", "count": 2},
                                             {"date": "2025-06-01", "count": 1}])
 
+    def test_friends_publish_local_avatars_and_distinct_tags_without_changing_source(self):
+        avatar = self.output / "Images/Friends/头像#1.png"
+        avatar.parent.mkdir(parents=True)
+        Image.new("RGB", (2, 2)).save(avatar)
+        config = load_config(self.root)
+        items = [
+            dict(title="B", description="Demo", url="https://www.Example.org/blog?q=1",
+                 avatar_url="/Images/Friends/头像#1.png", tags=[" Theme ", "blog", "Theme"]),
+            dict(title="A", description="", url="http://a.example:8080", avatar_url="", tags=["Design", "blog"]),
+        ]
+        config["friends"].update(items=items, page_size=1)
+        files = prepare(self.root, self.output, config, self.now)
+        plan = publication(self.output, config, files)
+        friends = json.loads(plan[self.output / "config/friends.json"])
+        self.assertEqual(friends["page_size"], 1)
+        self.assertEqual(friends["tags"], ["blog", "Design", "Theme"])
+        first, second = friends["items"]
+        self.assertEqual([first["host"], second["host"]], ["example.org", "a.example"])
+        self.assertEqual(first["tags"], ["Theme", "blog"])
+        version = hashlib.sha256(avatar.read_bytes()).hexdigest()[:12]
+        self.assertEqual(first["avatar_url"], f"Images/Friends/%E5%A4%B4%E5%83%8F%231.png?v={version}")
+        self.assertEqual(second["avatar_url"], "")
+        self.assertNotIn("host", items[0])
+        self.assertEqual(items[0]["tags"], [" Theme ", "blog", "Theme"])
+
+    def test_legacy_site_has_an_empty_friends_page(self):
+        (self.root / "config/friends.json").unlink()
+        friends = self.preview()["friends"]
+        self.assertEqual(friends, {"title": "友链", "description": "", "page_size": 12, "items": [], "tags": []})
+
+    def test_invalid_friends_are_rejected_before_publication(self):
+        config = load_config(self.root)
+        friend = dict(title="Demo", description="", url="https://example.org", avatar_url="", tags=[])
+        for invalid in [
+            {"url": ""}, {"url": "/relative"}, {"url": "//example.org"}, {"url": "javascript:void(0)"},
+            {"url": "https://bad host"}, {"url": "https://a.example:80888"},
+            {"avatar_url": "missing.png"}, {"avatar_url": "https://example.org/avatar.png"},
+            {"avatar_url": "../content/config/friends.json"}, {"tags": [" "]},
+        ]:
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "友链"):
+                config["friends"]["items"] = [{**friend, **invalid}]
+                prepare(self.root, self.output, config, self.now)
+        self.assertFalse(self.output.exists())
+
     def test_invalid_site_settings_prevent_publication(self):
         for section, changes in [
             ("site", {"timezone": "Unknown/Region"}),
@@ -96,6 +141,7 @@ class PublicationContract(unittest.TestCase):
             ("display", {"texture_opacity": 1.1}),
             ("display", {"hue": True}),
             ("article", {"related_count": -1}),
+            ("friends", {"page_size": 0}),
             ("music", {"default_track_id": "missing"}),
             ("footer", {"copyright": "{unknown}"}),
             ("sidebar", {"left": ["tags"], "right": ["tags"]}),

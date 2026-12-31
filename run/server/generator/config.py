@@ -9,6 +9,8 @@ from string import Formatter
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .article_links import article_url, valid_image_url
+
 BASE = Path(__file__).resolve().parents[1]
 SOURCE = BASE / "content"
 OUTPUT = BASE / "www"
@@ -104,6 +106,16 @@ SECTIONS = {
         "last_updated": Field("显示更新提醒", "bool"),
         "minimum_age_days": Field("更新提醒天数", "age", hint="0 表示立即显示"),
     }),
+    "friends": ("友链", {
+        "title": text("页面标题"), "description": Field("页面说明"),
+        "page_size": Field("每页条数", "count"),
+        "items": rows("友链", {
+            "title": text("网站名称"), "description": Field("简介"),
+            "url": Field("网站地址", "website", required=True),
+            "avatar_url": Field("头像", "local_asset", hint="留空显示网站名称首字母"),
+            "tags": rows("标签", text("标签名")),
+        }),
+    }),
     "sidebar": ("侧栏", {
         "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
         "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
@@ -154,6 +166,10 @@ def load_config(source=SOURCE):
         path = source / "config" / f"{key}.json"
         if key == "article" and not path.exists():
             path = SOURCE / "config" / "article.json"
+        if key == "friends" and not path.exists():
+            # 旧站点首次升级时保留空列表，避免把示例站点及其头像发布到用户站点。
+            result[key] = {"title": "友链", "description": "", "page_size": 12, "items": []}
+            continue
         try:
             result[key] = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
@@ -197,12 +213,18 @@ def check_field(value, field, where, output):
         raise ValueError(f"{where} 需要填写文本")
     elif field.choices and value not in field.choices:
         raise ValueError(f"{where} 不支持 {value}")
-    elif kind in ("asset", "url") and value:
+    elif kind == "website":
+        url = article_url(value)
+        if not url or url.scheme not in ("https", "http") or any(c.isspace() for c in value):
+            raise ValueError(f"{where} 需要填写完整的 HTTP(S) 网站地址")
+    elif kind in ("asset", "local_asset", "url") and value:
+        if kind == "local_asset" and not valid_image_url(value, local=True):
+            raise ValueError(f"{where} 仅支持公开目录内的资源")
         url = urlsplit(value)
         if url.scheme:
             if url.scheme not in ("https", "http") or not url.hostname:
                 raise ValueError(f"{where} 仅支持 HTTP(S) 或站内路径")
-        elif kind == "asset":
+        elif kind != "url":
             path = (output / value.lstrip("/")).resolve()
             if url.netloc or not path.is_relative_to(output.resolve()) or not path.is_file():
                 raise ValueError(f"{where} 公开目录中找不到资源 {value}")

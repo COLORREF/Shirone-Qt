@@ -32,13 +32,13 @@ def button(label, action):
 
 
 class AssetInput(QWidget):
-    def __init__(self, value, output):
+    def __init__(self, value, output, local=False):
         super().__init__()
         self.output = output
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.path = QLineEdit(value)
-        self.path.setPlaceholderText("公开目录内的路径或 https://…")
+        self.path.setPlaceholderText("公开目录内的路径" if local else "公开目录内的路径或 https://…")
         layout.addWidget(self.path)
         layout.addWidget(button("选择文件…", self.browse))
 
@@ -158,8 +158,8 @@ class Form(QWidget):
             if kind == "list":
                 widget = RowList(field, value or [], output)
                 read = lambda w=widget: w.values
-            elif kind == "asset":
-                widget = AssetInput(value or "", output)
+            elif kind in ("asset", "local_asset"):
+                widget = AssetInput(value or "", output, local=kind == "local_asset")
                 read = widget.path.text
             elif kind == "bool":
                 widget = QCheckBox()

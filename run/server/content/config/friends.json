@@ -1,0 +1,35 @@
+{
+  "title": "友链",
+  "description": "欢迎交换友链，申请方式见「关于」页。",
+  "page_size": 12,
+  "items": [
+    {
+      "title": "Mizuki",
+      "description": "Another Fuwari-based blog theme with docs",
+      "url": "https://mizuki.mysqil.com",
+      "avatar_url": "/Images/Friends/mizuki.jpg",
+      "tags": [
+        "Blog",
+        "Theme"
+      ]
+    },
+    {
+      "title": "Astro",
+      "description": "The web framework for content-driven websites",
+      "url": "https://astro.build",
+      "avatar_url": "/Images/Friends/astro.png",
+      "tags": [
+        "Framework"
+      ]
+    },
+    {
+      "title": "Material 3",
+      "description": "Material Design 3 — the next generation of Material Design",
+      "url": "https://m3.material.io",
+      "avatar_url": "/Images/Friends/material3.png",
+      "tags": [
+        "Design"
+      ]
+    }
+  ]
+}
