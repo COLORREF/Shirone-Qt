@@ -265,8 +265,15 @@ async function music(page) {
     page.on('request', request => {
         if ([first, second].includes(request.url())) requests.push(request.url());
     });
+    const cover = tracks[0].cover_url && new URL(tracks[0].cover_url, site);
+    const ready = cover?.origin === site.origin ? responseFor(page, cover.href) : null;
     await open(page, '?projects=1&page=2');
     await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    // 地址规范化时侧栏尚未完成首帧布局，等待封面和 Qt 的下一轮绘制。
+    await ready;
+    const painted = () => page.evaluate(() => new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await painted();
     assert.equal(requests.length, 0, '点击播放前不应请求音频');
 
     const toggle = () => page.mouse.click(157, 271);
@@ -297,6 +304,7 @@ async function music(page) {
     await finish();
     await playing(first);
     await page.mouse.click(261, 271);
+    await painted();
     await page.mouse.click(126, 382);
     await playing(second);
     await page.mouse.click(54, 271);
