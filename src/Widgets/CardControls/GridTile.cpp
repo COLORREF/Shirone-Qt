@@ -2,28 +2,6 @@
 #include "Core/Paltette/Palette.h"
 #include <QKeyEvent>
 #include <QPainter>
-#include <QUrl>
-
-CardImage::CardImage(QWidget *owner, const QString &url, int maxSide) :
-    _request(
-        owner,
-        [this, owner, maxSide](const QImage &image, const QByteArray &) {
-            // 外链可能直接指向原图，预览卡片只保留与生成器缩略图相同的最大尺寸。
-            _cache.setSource(maxSide > 0 && qMax(image.width(), image.height()) > maxSide
-                                 ? image.scaled(maxSide, maxSide, Qt::KeepAspectRatio, Qt::SmoothTransformation)
-                                 : image);
-            owner->update();
-        },
-        [this] { _cache.setSource({}); })
-{
-    _request.setSource(QUrl(url));
-}
-
-const QPixmap &CardImage::pixmap(QSize size, qreal dpr, ImageScaler::Fit fit) const
-{
-    _cache.rebuild(size, dpr, fit);
-    return _cache.pixmap();
-}
 
 GridTile::GridTile(const QString &title, int rem, QWidget *parent) :
     QAbstractButton(parent),

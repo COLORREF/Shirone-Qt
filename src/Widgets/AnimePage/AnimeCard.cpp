@@ -3,7 +3,7 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardText.h"
-#include "Widgets/CardControls/GridTile.h"
+#include "Widgets/CardControls/CardImage.h"
 #include "Widgets/CardControls/WavyProgress.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Widgets/UiMotion.h"

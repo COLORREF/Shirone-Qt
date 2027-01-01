@@ -2,6 +2,7 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardText.h"
+#include "Widgets/CardControls/PreviewImage.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QPainterPath>
 #include <QTextBoundaryFinder>
@@ -10,7 +11,7 @@ CompassTile::CompassTile(const Home::CompassEntry &entry, int rem, QWidget *pare
     GridTile(entry.label, rem, parent),
     _icon(entry.imageUrl.isEmpty() ? entry.icon : SvgIcon::Kind::Count),
     _note(entry.note),
-    _image(this, entry.imageUrl, CardImage::PreviewSide)
+    _image(this, entry.imageUrl, PreviewImageSide)
 {
     if (_note.isEmpty())
         _note = entry.host.startsWith("www.") ? entry.host.mid(4) : entry.host;

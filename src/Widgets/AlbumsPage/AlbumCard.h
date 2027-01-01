@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Home/HomeTypes.h"
+#include "Widgets/CardControls/CardImage.h"
 #include "Widgets/CardControls/GridTile.h"
 
 class AlbumCard final : public GridTile

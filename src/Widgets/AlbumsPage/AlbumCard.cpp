@@ -4,6 +4,7 @@
 #include "Widgets/CardControls/CardFlow.h"
 #include "Widgets/CardControls/CardText.h"
 #include "Widgets/CardControls/PageHeading.h"
+#include "Widgets/CardControls/PreviewImage.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QPainterPath>
 #include <QVBoxLayout>
@@ -128,7 +129,7 @@ namespace
 AlbumCard::AlbumCard(const Home::Album &album, int rem, QWidget *parent) :
     GridTile(album.title, rem, parent),
     _album(album),
-    _cover(this, album.coverUrl, CardImage::PreviewSide)
+    _cover(this, album.coverUrl, PreviewImageSide)
 {
     setObjectName("albumCard");
     setAccessibleDescription((album.isProtected ? tr("受保护相册。") : QString()) + album.description);
@@ -192,7 +193,7 @@ AlbumHeader::AlbumHeader(const Home::Album &album, int rem, QWidget *parent) :
     QWidget(parent),
     _rem(rem),
     _hasCover(!album.coverUrl.isEmpty()),
-    _cover(this, album.coverUrl, CardImage::PreviewSide)
+    _cover(this, album.coverUrl, PreviewImageSide)
 {
     auto *body = new QVBoxLayout(this);
     body->setContentsMargins(0, 0, 0, 0);

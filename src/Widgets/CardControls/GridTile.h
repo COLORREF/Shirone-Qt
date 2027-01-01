@@ -1,22 +1,7 @@
 #pragma once
 
-#include "ImageProcessing/ImageRenderCache.h"
 #include "Widgets/UiMotion.h"
-#include "Widgets/ViewportImage.h"
 #include <QAbstractButton>
-
-// 绘制时按需加载，离开保留范围时同时释放源图和缩放结果。
-class CardImage final
-{
-public:
-    static constexpr int PreviewSide = 640;
-    CardImage(QWidget *owner, const QString &url, int maxSide = 0);
-    const QPixmap &pixmap(QSize size, qreal dpr, ImageScaler::Fit fit = ImageScaler::Fit::Cover) const;
-
-private:
-    mutable ImageRenderCache _cache;
-    ViewportImage _request;
-};
 
 class GridTile : public QAbstractButton
 {

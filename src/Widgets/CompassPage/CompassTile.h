@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Home/HomeTypes.h"
+#include "Widgets/CardControls/CardImage.h"
 #include "Widgets/CardControls/GridTile.h"
 
 class CompassTile final : public GridTile

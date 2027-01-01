@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Core/Home/HomeTypes.h"
-#include "Widgets/CardControls/GridTile.h"
+#include "Widgets/CardControls/CardImage.h"
 #include <QAbstractButton>
 
 class FriendCard final : public QAbstractButton
