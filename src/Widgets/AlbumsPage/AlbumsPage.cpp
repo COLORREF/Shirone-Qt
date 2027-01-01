@@ -153,7 +153,6 @@ int AlbumsPage::showResults()
             !QStringList{album.title, album.description, album.location, album.tags.join(' ')}.join(' ').contains(
                 term, Qt::CaseInsensitive))
             continue;
-        _cards[i]->reveal(matches.size());
         matches.append(_cards[i]);
     }
     const int count = matches.size();

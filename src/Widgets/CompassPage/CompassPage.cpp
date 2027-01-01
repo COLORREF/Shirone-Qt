@@ -71,9 +71,7 @@ int CompassPage::showResults()
                 if (!term.isEmpty() &&
                     !QStringList{entry.label, entry.note, entry.host}.join(' ').contains(term, Qt::CaseInsensitive))
                     continue;
-                auto *tile = shelf.tiles[j];
-                tile->reveal(matches.size());
-                matches.append(tile);
+                matches.append(shelf.tiles[j]);
             }
         }
         count += matches.size();
