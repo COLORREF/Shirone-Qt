@@ -818,6 +818,44 @@ class PublicationContract(unittest.TestCase):
                 self.preview()
         self.assertFalse(self.output.exists())
 
+    def test_music_versions_local_tracks_and_preserves_remote_and_legacy_entries(self):
+        local = self.output / "audio/示例 #1.wav"
+        local.parent.mkdir(parents=True)
+        local.write_bytes((OUTPUT / "assets/audio/Baka.wav").read_bytes())
+        version = hashlib.sha256(local.read_bytes()).hexdigest()[:12]
+        config = load_config(self.root)
+        remote = "https://example.org/stream?track=1&v=2"
+        track = dict(title="示例", artist="", cover_url="")
+        config["music"].update(default_track_id="local", tracks=[
+            dict(track, id="local", audio_url="/audio/示例 #1.wav"),
+            dict(track, id="stream", audio_url=remote, duration_seconds=-1),
+            dict(track, id="legacy", duration_seconds=45),
+        ])
+        for mode in ("sequence", "repeat-one", "shuffle"):
+            config["music"]["default_mode"] = mode
+            music = prepare(self.root, self.output, config, self.now)["music"]
+            self.assertEqual(music["default_mode"], mode)
+            first, second, third = music["tracks"]
+            self.assertEqual(first["audio_url"], f"audio/%E7%A4%BA%E4%BE%8B%20%231.wav?v={version}")
+            self.assertEqual(first["duration_seconds"], -1)
+            self.assertEqual(second["audio_url"], remote)
+            self.assertEqual((third["audio_url"], third["duration_seconds"]), ("", 45))
+        self.assertEqual(config["music"]["tracks"][0]["audio_url"], "/audio/示例 #1.wav")
+        self.assertNotIn("audio_url", config["music"]["tracks"][2])
+
+    def test_music_rejects_invalid_sources(self):
+        self.output.mkdir()
+        (self.output / "index.html").write_text("test", encoding="utf8")
+        (self.root / "private.mp3").write_bytes(b"private")
+        config = load_config(self.root)
+        track = dict(id="track", title="示例", artist="", cover_url="")
+        config["music"]["tracks"] = [track]
+        for path in ("../content/private.mp3", "missing.mp3", "index.html", "//example.org/clip.mp3",
+                     "file:///clip.mp3", "https://user:secret@example.org/audio", "https://bad host/audio"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "音乐.*音频"):
+                track["audio_url"] = path
+                prepare(self.root, self.output, config, self.now)
+
     def test_invalid_site_settings_prevent_publication(self):
         for section, changes in [
             ("site", {"timezone": "Unknown/Region"}),
@@ -829,6 +867,7 @@ class PublicationContract(unittest.TestCase):
             ("moments", {"page_size": 0}),
             ("anime", {"page_size": 0}),
             ("music", {"default_track_id": "missing"}),
+            ("music", {"default_mode": "other"}),
             ("footer", {"copyright": "{unknown}"}),
             ("sidebar", {"left": ["tags"], "right": ["tags"]}),
             ("top_bar", {"links": [{"label": "parent", "url": "/a", "children": [{"label": "child"}]}]}),

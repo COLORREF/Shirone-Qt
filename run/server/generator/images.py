@@ -1,13 +1,13 @@
 """生成站点图片地址和版本，并按引用场景读取尺寸或校验图片。"""
-import hashlib
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 from PIL import Image, UnidentifiedImageError
 
 from .article_links import valid_image_url
+from .file_plan import public_file
 
 
 def webp_bytes(image, quality):
@@ -45,14 +45,7 @@ def public_image(value, output, relative_dir=None):
         path = "Images/" + path[len("images/"):]
     if relative_dir is not None and not value.startswith("/") and not path.startswith("Images/"):
         path = (Path("Images/Posts") / relative_dir / path).as_posix()
-    target = (output / path).resolve()
-    if not target.is_relative_to(output.resolve()):
-        raise ValueError(f"图片路径越界: {value}")
-    if not target.is_file():
-        return None
-    # 资源更新后可直接刷新，不依赖程序重编译或清空浏览器缓存。
-    version = hashlib.sha256(target.read_bytes()).hexdigest()[:12]
-    return quote(target.relative_to(output.resolve()).as_posix()) + "?v=" + version
+    return public_file(path, output)
 
 
 def article_image(value, output, relative_dir, *, verify=False):

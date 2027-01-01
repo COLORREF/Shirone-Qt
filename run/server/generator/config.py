@@ -102,6 +102,7 @@ CARDS = dict(profile="个人资料", music="音乐", announcement="公告", cate
              series="系列", tags="标签", stats="站点统计", calendar="日历")
 STATS = dict(posts="文章", moments="瞬间", categories="分类", tags="标签", series="系列",
              words="总字数", running_days="运行天数", last_activity="最近更新")
+AUDIO_EXTENSIONS = (".mp3", ".m4a", ".aac", ".flac", ".wav", ".ogg", ".oga", ".opus", ".webm")
 STYLES = dict(tonalSpot="柔和", vibrant="鲜艳", content="内容", expressive="表现力",
               rainbow="彩虹", fruitSalad="水果沙拉", monochrome="单色", neutral="中性", fidelity="保真")
 TEXTURES = {"none": "无纹理", "starlight": "星芒光斑", "cyber-dots": "极客点阵",
@@ -237,8 +238,9 @@ SECTIONS = {
     "music": ("音乐", {
         "enabled": Field("启用", "bool"), "default_track_id": Field("默认曲目标识", hint="留空使用首曲"),
         "default_volume": Field("默认音量", "fraction"),
-        "default_mode": choice("播放模式", {"sequence": "顺序播放"}),
+        "default_mode": choice("播放模式", {"sequence": "顺序播放", "repeat-one": "单曲循环", "shuffle": "随机播放"}),
         "tracks": rows("曲目", {"id": text("标识"), "title": text("曲名"), "artist": Field("歌手"),
+                              "audio_url": Field("音频", "audio", hint="选择公开目录中的音频文件或填写 HTTP(S) 直链"),
                               "duration_seconds": Field("时长（秒）", "duration"), "cover_url": Field("封面", "asset")}),
     }),
     "footer": ("页脚", {
@@ -304,7 +306,7 @@ def check_fields(data, fields, where, output):
     if unknown:
         raise ValueError(f"{where} 未知配置项：{', '.join(sorted(unknown))}")
     for key, field in fields.items():
-        if key not in data and not field.required and ("label" in fields or
+        if key not in data and not field.required and (field.kind in ("audio", "duration") or "label" in fields or
                                                       "category" in fields and not field.choices or
                                                       "entries" in fields and key in ("icon", "blurb")):
             continue
@@ -347,10 +349,12 @@ def check_field(value, field, where, output):
             raise ValueError(f"{where} 需要填写完整的 HTTP(S) 网站地址")
     elif kind == "cover" and value and not valid_image_url(value):
         raise ValueError(f"{where} 请填写公开目录内的路径或图片网址")
-    elif kind in ("asset", "local_asset", "local_cover", "url") and value:
+    elif kind in ("asset", "audio", "local_asset", "local_cover", "url") and value:
         if kind in ("local_asset", "local_cover") and not valid_image_url(value, local=True):
             raise ValueError(f"{where} 仅支持公开目录内的资源")
-        url = urlsplit(value)
+        url = article_url(value) if kind == "audio" else urlsplit(value)
+        if kind == "audio" and (not url or url.scheme and any(c.isspace() for c in value)):
+            raise ValueError(f"{where} 请填写公开目录内的音频路径或 HTTP(S) 直链")
         if url.scheme:
             if url.scheme not in ("https", "http") or not url.hostname:
                 raise ValueError(f"{where} 仅支持 HTTP(S) 或站内路径")
@@ -358,6 +362,8 @@ def check_field(value, field, where, output):
             path = (output / value.lstrip("/")).resolve()
             if url.netloc or not path.is_relative_to(output.resolve()) or (kind != "local_cover" and not path.is_file()):
                 raise ValueError(f"{where} 公开目录中找不到资源 {value}")
+            if kind == "audio" and path.suffix.lower() not in AUDIO_EXTENSIONS:
+                raise ValueError(f"{where} 请指定音频文件")
 
 
 def validate(config, output):

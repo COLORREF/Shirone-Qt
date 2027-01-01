@@ -19,7 +19,9 @@ from PySide6.QtWidgets import (
 
 from post_editor import PostManager
 from generator.build import json_files, prepare, publication
-from generator.config import BOUNDS, DECIMALS, OPTIONAL_NUMBERS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
+from generator.config import (
+    AUDIO_EXTENSIONS, BOUNDS, DECIMALS, OPTIONAL_NUMBERS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate,
+)
 from generator.diagnostics import grouped_diagnostics
 from generator.file_plan import changed_files, preview_text, write_files
 
@@ -32,18 +34,19 @@ def button(label, action):
 
 
 class AssetInput(QWidget):
-    def __init__(self, value, output, local=False):
+    def __init__(self, value, output, kind):
         super().__init__()
         self.output = output
+        self.file_filter = "音频文件 (" + " ".join("*" + ext for ext in AUDIO_EXTENSIONS) + ")" if kind == "audio" else ""
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.path = QLineEdit(value)
-        self.path.setPlaceholderText("公开目录内的路径" if local else "公开目录内的路径或 https://…")
+        self.path.setPlaceholderText("公开目录内的路径" if kind.startswith("local_") else "公开目录内的路径或 https://…")
         layout.addWidget(self.path)
         layout.addWidget(button("选择文件…", self.browse))
 
     def browse(self):
-        path, _ = QFileDialog.getOpenFileName(self, "选择站点资源", str(self.output))
+        path, _ = QFileDialog.getOpenFileName(self, "选择站点资源", str(self.output), self.file_filter)
         if path:
             try:
                 self.path.setText(Path(path).resolve().relative_to(self.output.resolve()).as_posix())
@@ -171,8 +174,8 @@ class Form(QWidget):
             if kind == "list":
                 widget = RowList(field, value or [], output)
                 read = lambda w=widget: w.values
-            elif kind in ("asset", "cover", "local_asset", "local_cover"):
-                widget = AssetInput(value or "", output, local=kind.startswith("local_"))
+            elif kind in ("asset", "audio", "cover", "local_asset", "local_cover"):
+                widget = AssetInput(value or "", output, kind)
                 read = widget.path.text
             elif kind == "bool":
                 widget = QCheckBox()
@@ -184,6 +187,8 @@ class Form(QWidget):
                     widget.setDecimals(DECIMALS[kind])
                     widget.setSingleStep(0.01 if kind == "fraction" else 0.1)
                 widget.setRange(*BOUNDS[kind])
+                if kind == "duration":
+                    widget.setSpecialValueText("播放时读取")
                 if kind in OPTIONAL_NUMBERS:
                     # 未填写和 0 小时、0 分是不同的展示状态。
                     step = OPTIONAL_NUMBERS[kind]

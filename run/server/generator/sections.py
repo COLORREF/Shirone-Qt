@@ -9,6 +9,7 @@ from .article import Article
 from .config import SHOWCASES
 from .contract import validate_article
 from .diagnostics import Source
+from .file_plan import public_file
 from .images import checked_image, public_image
 from .markdown_text import search_from_blocks
 from .posts import is_encrypted, publication_order, read_post, timestamp
@@ -59,7 +60,10 @@ def home_sections(data, output, now):
     for key in ("avatar_url", "drawer_illustration"):
         profile[key] = public_image(profile.get(key), output)
     for track in music.get("tracks", []):
-        track["cover_url"] = public_image(track.get("cover_url"), output)
+        track.setdefault("duration_seconds", -1)
+        for key in ("audio_url", "cover_url"):
+            path = track.get(key, "")
+            track[key] = public_file(path, output) if path and not urlsplit(path).scheme else path
     data["post_list"]["article"] = data["article"]
     return {
         "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],

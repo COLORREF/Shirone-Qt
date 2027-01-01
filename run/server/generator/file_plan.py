@@ -4,6 +4,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from urllib.parse import quote
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,19 @@ class FileCopy:
         with self.source.open("rb") as stream:
             if self.scan(stream, destination) != self:
                 raise ValueError(f"原文件已变更，请重新预览：{self.source}")
+
+
+def public_file(path, output):
+    """将公开目录中的原始文件名编码成带版本的地址，流式计算大文件的摘要。"""
+    root = output.resolve()
+    target = (root / path.lstrip("/")).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError(f"资源路径越界: {path}")
+    if not target.is_file():
+        return None
+    with target.open("rb") as stream:
+        version = FileCopy.scan(stream).digest[:12]
+    return quote(target.relative_to(root).as_posix()) + "?v=" + version
 
 
 def changed_files(plan):
