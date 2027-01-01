@@ -1,9 +1,9 @@
 #include "AnimePage.h"
 #include "AnimeCard.h"
 #include "AnimeStatus.h"
+#include "Core/Home/CollectionFilter.h"
 #include "Widgets/CardControls/SegmentedControl.h"
 #include "Widgets/CardControls/CardFlow.h"
-#include <algorithm>
 
 #ifdef Q_OS_WASM
 #include <emscripten.h>
@@ -77,9 +77,7 @@ bool AnimePage::matches(int index, const QString &term) const
     const auto &item = _items[index];
     if (!_current.selection.isEmpty() && item.status != _current.selection)
         return false;
-    const auto found = [&](const QString &value) { return value.contains(term, Qt::CaseInsensitive); };
-    return term.isEmpty() || found(item.title) || found(item.description) || found(item.studio) || found(item.year) ||
-           std::any_of(item.genres.cbegin(), item.genres.cend(), found);
+    return Home::matchesField(term, {item.title, item.description, item.studio, item.year}, item.genres);
 }
 
 QWidget *AnimePage::createCard(int index, QWidget *parent)

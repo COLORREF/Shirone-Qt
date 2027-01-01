@@ -1,6 +1,6 @@
 #include "FriendsPage.h"
 #include "FriendCard.h"
-#include <algorithm>
+#include "Core/Home/CollectionFilter.h"
 
 FriendsPage::FriendsPage(const Home::Friends &data, QWidget *footer, QWidget *parent) :
     PagedCollectionPage({Site::Friends, UiMetrics::IconKind::Friends, tr("%1 个友链")}, data, data.items.size(),
@@ -18,10 +18,8 @@ int FriendsPage::columns(int width) const
 bool FriendsPage::matches(int index, const QString &term) const
 {
     const auto &item = _items[index];
-    const auto found = [&](const QString &value) { return value.contains(term, Qt::CaseInsensitive); };
     return (_current.selection.isEmpty() || item.tags.contains(_current.selection)) &&
-           (term.isEmpty() || found(item.title) || found(item.description) || found(item.host) ||
-            std::any_of(item.tags.cbegin(), item.tags.cend(), found));
+           Home::matchesField(term, {item.title, item.description, item.host}, item.tags);
 }
 
 QWidget *FriendsPage::createCard(int index, QWidget *parent)

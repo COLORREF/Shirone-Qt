@@ -1,11 +1,11 @@
 #include "MomentsPage.h"
 #include "MomentCard.h"
+#include "Core/Home/CollectionFilter.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/ShironeButton/ShironeButton.h"
 #include <QVBoxLayout>
-#include <algorithm>
 #include <utility>
 
 MomentsPage::MomentsPage(const Home::Moments &data, const Home::Profile &profile, QWidget *footer, QWidget *parent) :
@@ -59,7 +59,6 @@ bool MomentsPage::refreshListLayout()
 int MomentsPage::showResults()
 {
     const auto term = _current.query.trimmed();
-    const auto found = [&](const QString &value) { return value.contains(term, Qt::CaseInsensitive); };
     const auto limit = qint64(_current.page) * _data.pageSize;
     int count = 0, position = 0;
     // 按原顺序插入首次显示的动态，避免搜索或加载更多时重建已有的正文和图库。
@@ -68,8 +67,7 @@ int MomentsPage::showResults()
         const auto &item = _data.items[i];
         auto *&card = _cards[i];
         const bool match = (_current.selection.isEmpty() || item.tags.contains(_current.selection)) &&
-                           (term.isEmpty() || found(item.text) || found(item.location) ||
-                            std::any_of(item.tags.cbegin(), item.tags.cend(), found));
+                           Home::matchesField(term, {item.text, item.location}, item.tags);
         if (match)
             ++count;
         const bool visible = match && count <= limit;

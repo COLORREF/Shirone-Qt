@@ -649,6 +649,8 @@ private slots:
         next->click();
         QTRY_VERIFY(button(page, "Tools") && !button(page, "Mizuki"));
         QCOMPARE(QUrlQuery(page->location()).queryItemValue("page"), "2");
+        QTest::keyClicks(search, "Astro Web");
+        QTRY_VERIFY(empty->isVisible());
         for (const auto *field: {"ASTRO", "Web", "two.test", "Framework"})
         {
             search->selectAll();
@@ -992,7 +994,7 @@ private slots:
         auto *cpp = button(page, "C++");
         QVERIFY(search && count && empty && street && cpp);
         QCOMPARE(count->text(), "3 个相册");
-        for (const auto *term: {"ORBIT", "qt", "tokyo", "events"})
+        for (const auto *term: {"ORBIT", "orbit c++", "qt", "tokyo", "events"})
         {
             search->selectAll();
             QTest::keyClicks(search, term);
@@ -1407,7 +1409,7 @@ private slots:
         QCOMPARE(opened[0].first().toUrl(), data.groups[0].entries[0].url);
         QCOMPARE(opened[1].first().toUrl(), data.groups[1].entries[0].url);
 
-        for (const auto *term: {"ORBIT", "C++", "www.guide"})
+        for (const auto *term: {"ORBIT", "orbit c++", "C++", "www.guide"})
         {
             search->selectAll();
             QTest::keyClicks(search, term);
