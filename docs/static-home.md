@@ -2,7 +2,7 @@
 
 ## 日常更新
 
-站点设置在 [content/config/](../run/server/content/config/) 中维护。仅部署 `run/server/www/`。文章、系列、动态原稿和相册源文件都放在私有的 [content/](../run/server/content/) 目录。
+站点设置在 [content/config/](../run/server/content/config/) 中维护。仅部署 `run/server/www/`。文章、系列、动态、关于页原稿和相册源文件都放在私有的 [content/](../run/server/content/) 目录。
 
 首次使用在仓库根目录执行以下命令。已有虚拟环境可跳过第一行。
 
@@ -35,6 +35,12 @@ python -m venv run/server/.venv
 | anime.json | 启用、标题、页面说明、每页条数、番剧清单 | 校验条目和本地封面，生成带版本号的封面地址及按首次出现顺序排列的状态筛选项 |
 | compass.json | 启用、标题、页面说明、站点分组、外链和图标 | 校验分组标识与地址，提取域名，为本地图片生成版本号，跳过空分组 |
 | albums.json | 启用、标题和页面说明 | 扫描相册目录，发布列表、封面、缩略图和按需读取的照片清单 |
+| [timeline.json](../run/server/content/config/timeline.json) | 时间线节点、日期范围、要点和相关链接 | 按起止日期稳定排序，保留原始日期文字 |
+| [projects.json](../run/server/content/config/projects.json) | 项目阶段、技术栈、网站和仓库 | 生成封面地址，保留项目顺序 |
+| [devices.json](../run/server/content/config/devices.json) | 设备品牌、规格、状态和详情链接 | 生成图片地址，保留设备顺序 |
+| [games.json](../run/server/content/config/games.json) | 游戏状态、评分、游玩时长、平台和标签 | 生成封面地址，省略未填写的评分和时长 |
+| [skills.json](../run/server/content/config/skills.json) | 技能、图标、说明和熟练度 | 只发布已启用的技能和对应分类 |
+| [about.json](../run/server/content/config/about.json) | 关于页开关、标题和说明 | 将 [about.md](../run/server/content/about.md) 编译成正文块，写入同名配置 |
 | announcement.json | 公告标识、启用、标题、正文、关闭与操作按钮 | 启用并放入侧栏且正文非空时显示，关闭后本次会话内隐藏 |
 | music.json | 启用、曲目、默认曲目标识、音量与顺序模式 | 默认标识留空使用首曲。播放器使用本地计时预览进度，不加载音频 |
 | footer.json | 版权模板、链接名称、署名、版本 | 支持 `{year}`、`{name}`、`{site}`，分别取站点时区的年份、资料昵称和站名。版本留空隐藏 |
@@ -42,7 +48,7 @@ python -m venv run/server/.venv
 
 移动导航抽屉使用资料卡的头像、昵称和社交链接。`drawer_illustration` 可指定站点图片或 HTTPS 地址，留空关闭底部插画。桌面和移动搜索共用已加载的公开文章摘要，按标题、简介、分类和标签匹配，多个关键词需全部命中。输入后按回车可打开首条结果。主题菜单和导航下拉支持上下方向键、Home 和 End。Escape 关闭最上层面板并返回触发控件。
 
-资料卡和公告支持 HTTP(S) 链接，也可填站内路径 `/`、`/archive/`、`/friends/`、`/moments/`、`/anime/`、`/categories/`、`/series/` 或 `/tags/`。公告的 `action_external` 控制入口箭头样式。
+资料卡和公告支持 HTTP(S) 链接，也可填站内路径 `/`、`/archive/`、`/friends/`、`/moments/`、`/anime/`、`/compass/`、`/albums/`、`/categories/`、`/series/`、`/tags/` 或[「更多」菜单中的页面](#更多菜单)。公告的 `action_external` 控制入口箭头样式。
 
 站点配置不包含间距、字号、动画参数、轮播间隔和断点等设计参数。它们继续由 `UiMetrics` 管理。固定界面文案继续由 Qt 端维护。原稿中不公开的内容不要填入站点配置，显示开关不提供访问控制。
 
@@ -136,6 +142,25 @@ images:
 
 重新生成后同步部署 `www/config/albums.json`、`www/config/albums/` 和 `www/Images/albums/`。删除相册、改为受保护或关闭页面时，部署端也需要同步移除旧文件。开关变化还需部署 `config/top_bar.json`。参考项目的示例图片仅供开发测试，发布前请换成有权使用的图片。
 
+## 更多菜单
+
+在 [top_bar.json](../run/server/content/config/top_bar.json) 的「更多」子菜单中使用下表的站内路径。每页独立设置 `enabled`、`title`、`description`。关闭页面或旧站点缺少该配置时，生成器隐藏站内入口，清空公开条目或正文，保留外部链接。启用后请确认菜单中仍配置了对应路径。
+
+| 站内路径 | 主要字段与用法 |
+| --- | --- |
+| `/timeline/` | `date` 可写 `2026.08` 或 `2025.03 – 至今`。页面的 `order` 取 `desc`（倒序）或 `asc`（正序）。`highlights` 存放要点，`links` 每项含 `label`、`url` 和可选 `icon` |
+| `/projects/` | `phase` 取 `shipped`、`building` 或 `exploring`。用 `technologies` 列出技术栈，`website` 和 `repository` 可独立配置 |
+| `/devices/` | `status` 取 `active`、`backup`、`archived` 或 `wishlist`。卡片展示 `specs` 摘要，`link` 指向详情 |
+| `/games/` | `status` 取 `playing`、`completed`、`backlog` 或 `wishlist`。`rating` 为 0 至 5 分，按半分填写。`hours` 为非负整数。两项均可留空，填 0 会显示 |
+| `/skills/` | `level` 从低到高依次为 `beginner`、`intermediate`、`advanced`、`expert` |
+| `/about/` | 在 `content/about.md` 直接编写 [Markdown](markdown.md)，无需文章头部。正文不计入文章索引和统计 |
+
+前五页用 `categories` 定义筛选项，`key` 是唯一标识，`label` 是显示名称。`items` 中每条记录用 `category` 引用标识，时间线可不分类。条目的 `enabled` 设为 `false` 时不发布，空分类自动隐藏。图标填写 Qt 已打包的名称，例如 `code-rounded` 或 `simple-icons:python`。
+
+再次点击选中的分类可取消筛选。项目、设备和游戏支持叠加关键词搜索。WASM 可直接分享 `?projects=1&category=android&q=Kotlin`、`?skills=1&category=backend` 或 `?about=1` 等地址。
+
+项目和游戏的 `cover_url`、设备的 `image_url` 可填公开目录内的路径或 HTTP(S) 地址。发布时同步对应的 `www/config/*.json` 和图片，修改开关或导航时还需同步 `config/top_bar.json`。关闭栏目不会删除手动放入公开目录的图片。关于页原稿及 `Images/Projects/`、`Images/Games/` 示例素材来自 Shirone，见[迁移清单](../run/server/archive/manifest.json)。公开部署前请换成有权使用的图片。
+
 ## 显示设置
 
 点击顶部调色板打开面板。宽度不足 640 像素时，面板从底部展开。切换「配色」「背景」「布局」时，选项区回到顶部。方向键可切换分类、色卡和纹理，Home 和 End 可跳到组首与组尾。滑块支持方向键微调、Shift 加方向键跨十步调整、双击恢复该项默认值。
@@ -146,7 +171,7 @@ images:
 
 在 `run/server/` 下运行模块命令。旧版私有内容目录已上移一级，自定义脚本请将源路径改为 `content/`。资源清单移入 `archive/`，不会参与生成。
 
-[配置编辑器](../run/server/config_editor.py)和命令行共用 [build.py](../run/server/generator/build.py) 的生成流程。[config.py](../run/server/generator/config.py) 定义字段和校验规则，[sections.py](../run/server/generator/sections.py) 生成各栏目的公开数据，[images.py](../run/server/generator/images.py) 处理图片地址、尺寸与版本。文章和动态共用一批公式、图表排版及代码高亮任务。
+[配置编辑器](../run/server/config_editor.py)和命令行共用 [build.py](../run/server/generator/build.py) 的生成流程。[config.py](../run/server/generator/config.py) 定义字段和校验规则，[sections.py](../run/server/generator/sections.py) 生成各栏目的公开数据，[images.py](../run/server/generator/images.py) 处理图片地址、尺寸与版本。文章、动态和关于页共用公式、图表、代码高亮及视频封面生成流程。
 
 ```powershell
 cd run/server
@@ -161,10 +186,10 @@ npm ci --ignore-scripts
 [相册生成器](../run/server/generator/albums.py)对无需转码的原图只记录源路径、大小和内容摘要。暂存时分块复制并复核摘要。若待复制的原图在预览后发生变化，本批文件不会替换，请重新预览再生成。缩略图和转码结果保留在内存中。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
-- `www/config/` 下有 23 份启动配置，按需加载的[文章正文](markdown.md)与[相册详情](#相册)分别存放在 `articles/` 和 `albums/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
-- `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 由公开内容和站点设置推导。编辑器只预览这些结果。文章支持 Markdown 和 MDX，动态使用 Markdown。
+- `www/config/` 下有 29 份启动配置，按需加载的[文章正文](markdown.md)与[相册详情](#相册)分别存放在 `articles/` 和 `albums/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
+- `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 由公开内容和站点设置推导。编辑器只预览这些结果。文章支持 Markdown 和 MDX，动态和关于页使用 Markdown。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
-- 新增启动配置时需要同步部署 Qt 程序和公开文件，包括 `config/friends.json`、`config/moments.json`、`config/anime.json`、`config/compass.json` 和 `config/albums.json`。以后只改配置值或原稿无需重编译。
+- 升级 Qt 程序时请同步部署完整的 `www/config/`。即使关闭[更多菜单](#更多菜单)中的页面，也要部署 `timeline.json`、`projects.json`、`devices.json`、`games.json`、`skills.json` 和 `about.json`。以后只改配置值或原稿无需重编译。
 
 ## 内容规则
 
@@ -184,8 +209,8 @@ npm ci --ignore-scripts
 ## Qt 代码入口
 
 - `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，按发布目录 config/ 下的 JSON 文件名手动维护成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
-- [HomeTypes.h](../src/Core/Home/HomeTypes.h) 只保存数据类型。动态配图和相册照片共用 `Photo`，相册详情以 `AlbumDetail` 表达。
-- [CollectionRoute](../src/Core/Home/CollectionRoute.h) 定义五个集合页的路径、筛选键、详情键和页码规则。`SiteLinks` 处理基址与栏目开关，`ContentWidget` 在导航提交后提供当前地址，WASM 用 `browserLocation` 更新入口查询参数。动态追加批次和番剧布局偏好只在本地保存。
+- [HomeTypes.h](../src/Core/Home/HomeTypes.h) 只保存数据类型。动态配图和相册照片共用 `Photo`，相册详情以 `AlbumDetail` 表达。[CollectionData](../src/Core/AppResources/Internal/CollectionData.cpp) 负责解析五个分类列表的公共字段和各自的条目。
+- [CollectionRoute](../src/Core/Home/CollectionRoute.h) 定义各栏目的路径、搜索开关、筛选键、详情键和页码规则。`SiteLinks` 处理基址与栏目开关，`ContentWidget` 在导航提交后提供当前地址，WASM 用 `browserLocation` 更新入口查询参数。动态追加批次和番剧布局偏好只在本地保存。
 - [CollectionPage](../src/Widgets/CardControls/CollectionPage.cpp) 管理页眉、搜索框、筛选、计数、空态和详情切换。跨断点时保留搜索框，隐藏的列表在下次打开时应用新布局。动态页原位更新正文、内联图片和灯箱样式。`PagedCollectionPage` 只为友链和番剧增加分页和按需建卡。
 - [CollectionFilter](../src/Core/Home/CollectionFilter.h) 供友链、番剧和动态逐字段检索。相册和罗盘继续匹配拼接文本，允许搜索词跨相邻字段。标签、分组和状态仍由各栏目单独判断。
 - [CardControls](../src/Widgets/CardControls/) 中的 `SegmentedControl` 管理归档和番剧的互斥选择。`CardGrid` 只对新进入结果的卡片触发入场，并和相册的普通网格共用等高行布局。`TileButton` 负责卡片的键盘激活、焦点与绘制，`GridTile` 增加入场和悬停动画。
@@ -228,7 +253,7 @@ npm ci --ignore-scripts
 ```text
 www/
 ├── index.html
-├── config/      # 23 份启动配置及文章、相册详情子目录
+├── config/      # 29 份启动配置及文章、相册详情子目录
 ├── Images/
 └── font/
 ```
