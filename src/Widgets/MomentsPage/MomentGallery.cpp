@@ -196,6 +196,7 @@ void MomentGallery::select(int index)
     setFocus();
     _stage->setPhoto(item);
     arrange();
+    _stage->reuseOriginal(*_tiles[index]);
     update();
 }
 

@@ -68,6 +68,7 @@ private slots:
     void retryImages();
     void galleryViewport();
     void galleryOriginalFallback();
+    void galleryOriginalReuse();
     void lightboxRequests();
     void animatedImages_data();
     void animatedImages();
@@ -398,6 +399,59 @@ void MediaTests::galleryOriginalFallback()
     album.hide();
     QTRY_VERIFY(!box);
     QVERIFY(entries.first()->image().isNull());
+}
+
+void MediaTests::galleryOriginalReuse()
+{
+    QVector<Home::Photo> photos;
+    for (const auto color: {Qt::red, Qt::green})
+    {
+        QImage source(48, 48, QImage::Format_RGB32);
+        source.fill(color);
+        QBuffer buffer;
+        QVERIFY(buffer.open(QIODevice::WriteOnly));
+        QVERIFY(source.save(&buffer, "PNG"));
+        const auto url = "data:image/png;base64," + QString::fromLatin1(buffer.data().toBase64());
+        photos.append({url, url, {}, source.size()});
+    }
+    QWidget window;
+    window.resize(640, 640);
+    MomentGallery moments(photos, 16, &window);
+    moments.resize(480, 1);
+    window.show();
+    const auto tiles = moments.findChildren<PhotoButton *>("momentTile");
+    QCOMPARE(tiles.size(), 2);
+    for (auto *tile: tiles)
+        QTRY_VERIFY(!tile->image().isNull());
+    auto *stage = moments.findChild<PhotoButton *>("momentStage");
+    QVERIFY(stage);
+    QSignalSpy ready(&AppResources::instance(), &AppResources::imageReady);
+    for (auto *tile: tiles)
+    {
+        tile->click();
+        QCOMPARE(stage->image().cacheKey(), tile->image().cacheKey());
+        stage->grab();
+    }
+    QTest::keyClick(stage, Qt::Key_Escape);
+    QVERIFY(stage->image().isNull());
+    QVERIFY(ready.isEmpty());
+
+    // 打开灯箱时第二张网格图尚未就绪。底栏等待网格回填，不单独请求原图。
+    tiles.last()->hide();
+    QVERIFY(tiles.last()->image().isNull());
+    QPointer<Lightbox> box = tiles.first()->openLightbox(mediaStyle(), tiles, 0);
+    const auto secondThumb = [&] {
+        const auto sample = box->grab(QRect(box->width() / 2 + 32, box->height() - 56, 8, 8)).toImage();
+        return sample.pixelColor(sample.rect().center());
+    };
+    QVERIFY(secondThumb() != QColor(Qt::green));
+    tiles.last()->show();
+    tiles.last()->grab();
+    QTRY_VERIFY(!tiles.last()->image().isNull());
+    QTRY_COMPARE(secondThumb(), QColor(Qt::green));
+    QCOMPARE(ready.size(), 1);
+    box->close();
+    QTRY_VERIFY(!box);
 }
 
 void MediaTests::lightboxRequests()

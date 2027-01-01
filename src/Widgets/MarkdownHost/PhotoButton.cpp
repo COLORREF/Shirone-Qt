@@ -37,6 +37,16 @@ void PhotoButton::setPhoto(const Home::Photo &item, int index)
     update();
 }
 
+void PhotoButton::reuseOriginal(const PhotoButton &preview)
+{
+    if (_mode != Mode::Original || !preview._hasOriginal || preview._original != _original || _request.active() ||
+        _request.visibleRect().isEmpty())
+        return;
+    // 复用已解码的小图也要独立跟踪主图的可见范围，离屏或收起时照常释放。
+    _request.watch();
+    setImage(preview._image, preview._animation);
+}
+
 void PhotoButton::setImage(const QImage &image, const QByteArray &animation)
 {
     _loaded = true;
@@ -86,16 +96,24 @@ Markdown::Lightbox *PhotoButton::openLightbox(const Markdown::Style &style, cons
     }
     auto *box = new Markdown::Lightbox(parentWidget(), style, std::move(photos), index, 0);
     // 底栏只按需请求独立缩略图，避免为了预览下载相邻原图。
-    MarkdownHost::bindLightbox(box, [owner = QPointer<QWidget>(parentWidget()), tiles, box](int i) -> QUrl {
-        if (!owner)
+    MarkdownHost::bindLightbox(
+        box, [owner = QPointer<QWidget>(parentWidget()), tiles, box](int i, QObject *request) -> QUrl {
+            if (!owner)
+                return {};
+            const auto *tile = tiles[i];
+            if (tile->_image.isNull() && tile->_source != tile->_original)
+                return tile->_source;
+            const auto provide = [tile, box, url = tile->_original] {
+                if (tile->_original == url)
+                    box->setThumbnail(url.toString(QUrl::FullyEncoded), tile->_image);
+            };
+            if (!tile->_image.isNull())
+                provide();
+            else
+                // 没有独立缩略图时等网格图就绪，翻页或关闭灯箱会随底栏请求解除连接。
+                QObject::connect(tile, &PhotoButton::imageLoaded, request, provide, Qt::SingleShotConnection);
             return {};
-        const auto *tile = tiles[i];
-        if (!tile->_image.isNull())
-            box->setThumbnail(tile->_original.toString(QUrl::FullyEncoded), tile->_image);
-        else if (tile->_source != tile->_original)
-            return tile->_source;
-        return {};
-    });
+        });
     box->open(QRectF(mapTo(window(), QPoint{}), size()));
     return box;
 }

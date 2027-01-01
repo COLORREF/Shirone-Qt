@@ -35,12 +35,12 @@ bool MarkdownHost::isLocalAnchor(const QUrl &url)
     return url.isRelative() && url.authority().isEmpty() && url.path().isEmpty() && !url.hasQuery() && url.hasFragment();
 }
 
-void MarkdownHost::bindLightbox(Markdown::Lightbox *box, std::function<QUrl(int)> thumbnail)
+void MarkdownHost::bindLightbox(Markdown::Lightbox *box, std::function<QUrl(int, QObject *)> thumbnail)
 {
     bindImages(box);
     QObject::connect(box, &Markdown::Lightbox::thumbnailRequested, box,
                      [box, thumbnail = std::move(thumbnail)](int index, const QString &url, QObject *request) {
-                         if (const auto source = thumbnail(index); !source.isEmpty())
+                         if (const auto source = thumbnail(index, request); !source.isEmpty())
                              AppResources::instance().loadImage(source, request,
                                                                 [box, url](const QImage &image, const QByteArray &) {
                                                                     box->setThumbnail(url, image);

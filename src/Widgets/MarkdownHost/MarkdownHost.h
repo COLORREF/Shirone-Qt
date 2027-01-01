@@ -21,7 +21,7 @@ public:
     static Markdown::Style style();
     static QUrl mediaUrl(const QString &source);
     static bool isLocalAnchor(const QUrl &url);
-    static void bindLightbox(Markdown::Lightbox *box, std::function<QUrl(int)> thumbnail);
+    static void bindLightbox(Markdown::Lightbox *box, std::function<QUrl(int, QObject *)> thumbnail);
 
 private:
     static void bindAudio(Markdown::View *view);
