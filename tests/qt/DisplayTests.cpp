@@ -24,6 +24,7 @@
 #include "Widgets/Pagination/Pagination.h"
 #include "Widgets/ShowcasePage/ShowcasePage.h"
 #include "Widgets/TimelinePage/TimelinePage.h"
+#include "Widgets/TopBar/NavigationDrawer.h"
 #include "Widgets/TopBar/TopBar.h"
 #include "Widgets/ViewportImage.h"
 #include "index/SiteLinks.h"
@@ -109,6 +110,25 @@ namespace
         second.genres = {"Action", "Sci-Fi"};
         second.watched = 8;
         second.total = 12;
+        return data;
+    }
+
+    Home::TopBar navigationData()
+    {
+        using Icon = UiMetrics::IconKind;
+        Home::TopBar data;
+        data.title = "Shirone";
+        data.links = {{"首页", Icon::HomeOutline, QUrl("/")},
+                      {"更多",
+                       Icon::Apps,
+                       {},
+                       {{"时间线", Icon::Timeline, QUrl("/timeline/")},
+                        {"项目", Icon::Projects, QUrl("/projects/")},
+                        {"我的设备", Icon::Devices, QUrl("/devices/")},
+                        {"游戏", Icon::Games, QUrl("/games/")},
+                        {"技能", Icon::Skills, QUrl("/skills/")},
+                        {"关于", Icon::About, QUrl("/about/")},
+                        {"GitHub", Icon::GitHub, QUrl("https://github.com/")}}}};
         return data;
     }
 
@@ -1615,6 +1635,87 @@ private slots:
         auto *search = blank->findChild<QLineEdit *>("compassSearch");
         QVERIFY(empty && empty->isVisible() && empty->text() == "暂无数据");
         QVERIFY(!search || !search->isVisible());
+    }
+
+    void navigationSubmenu_data()
+    {
+        QTest::addColumn<int>("height");
+        QTest::addColumn<int>("rows");
+        QTest::newRow("desktop") << 900 << 7;
+        QTest::newRow("short") << 260 << 4;
+    }
+
+    void navigationSubmenu()
+    {
+        QFETCH(int, height);
+        QFETCH(int, rows);
+        QWidget viewport;
+        viewport.resize(1320, height);
+        const auto data = navigationData();
+        TopBar bar(data, &viewport);
+        bar.setActiveLink(QUrl("/projects/"));
+        bar.applyLayout(ResponsiveLayout::forWidth(viewport.width()));
+        viewport.show();
+        QVERIFY(QTest::qWaitForWindowActive(&viewport));
+        auto *trigger = button(&bar, "更多");
+        QVERIFY(trigger);
+        trigger->click();
+        QVERIFY(trigger->isChecked());
+        auto *panel = viewport.findChild<QWidget *>("topBarPanel");
+        QVERIFY(panel && panel->isVisible());
+        QVERIFY(!panel->findChild<QAbstractScrollArea *>());
+        QVERIFY(viewport.rect().contains(panel->geometry()));
+        QCOMPARE(panel->pos(), trigger->geometry().bottomLeft() + QPoint(0, 5));
+        QCOMPARE(panel->height(), rows * 44 + 16);
+        const auto &links = data.links.last().children;
+        if (rows == links.size())
+            QCOMPARE(panel->width(), 192);
+        for (int i = 0; i < links.size(); ++i)
+        {
+            auto *item = button(panel, links[i].label);
+            QVERIFY(item);
+            QVERIFY(panel->rect().contains(item->geometry()));
+            QCOMPARE(item->height(), 44);
+            QCOMPARE(item->y(), 8 + i % rows * 44);
+            if (rows == links.size())
+                QCOMPARE(item->geometry().right(), panel->rect().right() - 8);
+        }
+        QTest::keyClick(trigger, Qt::Key_End);
+        QCOMPARE(QApplication::focusWidget(), button(panel, "GitHub"));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QVERIFY(!trigger->isChecked());
+        QVERIFY(!panel->isVisible());
+    }
+
+    void drawerOverlaysScrollBar()
+    {
+        QWidget viewport;
+        viewport.resize(390, 375);
+        TopBar bar(navigationData(), &viewport);
+        bar.applyLayout(ResponsiveLayout::forWidth(viewport.width()));
+        viewport.show();
+        QVERIFY(QTest::qWaitForWindowActive(&viewport));
+        auto *trigger = button(&bar, "菜单");
+        QVERIFY(trigger);
+        trigger->click();
+        auto *drawer = viewport.findChild<NavigationDrawer *>();
+        QVERIFY(drawer);
+        auto *area = drawer->findChild<QScrollArea *>();
+        auto *close = button(drawer, "关闭导航");
+        auto *more = button(drawer, "更多");
+        QVERIFY(area && close && more);
+        more->click();
+        auto *scroll = area->verticalScrollBar();
+        QTRY_VERIFY(scroll->isVisible() && scroll->maximum() > 0);
+        QCOMPARE(area->viewport()->width(), drawer->width());
+        QCOMPARE(area->widget()->width(), drawer->width());
+        QCOMPARE(close->mapTo(drawer, QPoint(close->width(), 0)).x(), drawer->width() - 8);
+        QCOMPARE(scroll->mapTo(drawer, QPoint(scroll->width(), 0)).x(), drawer->width());
+        QCOMPARE(scroll->mapTo(drawer, QPoint()).x(), drawer->width() - 8);
+        scroll->setValue(scroll->maximum());
+        auto *last = button(drawer, "GitHub");
+        QVERIFY(last);
+        QVERIFY(area->viewport()->rect().contains(QRect(last->mapTo(area->viewport(), QPoint()), last->size())));
     }
 
     void panel_data()

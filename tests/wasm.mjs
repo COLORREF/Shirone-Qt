@@ -254,8 +254,10 @@ async function morePages(page) {
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams),
                      {projects: '1', category: 'theme', q: 'Shirone', from: 'menu'});
     for (const [i, key] of keys.entries()) {
-        await page.mouse.move(960, 33);
-        await page.mouse.click(962, 90 + i * 48);
+        if (i === 0) await page.mouse.move(960, 33);
+        else await page.mouse.click(960, 33);
+        // 点击菜单行靠右一侧，覆盖以前被滚动条裁掉的区域。
+        await page.mouse.click(1080, 86 + i * 44);
         await page.waitForFunction(name => new URL(location.href).searchParams.has(name), key);
         assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {[key]: '1', from: 'menu'});
         await page.mouse.move(705, 98);
