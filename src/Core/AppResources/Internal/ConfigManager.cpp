@@ -275,7 +275,8 @@ namespace
                 {
                     const auto t = value.toObject();
                     m.tracks.append({t["id"].toString(), t["title"].toString(), t["artist"].toString(),
-                                     t["cover_url"].toString(), t["duration_seconds"].toInt(-1)});
+                                     t["cover_url"].toString(), t["duration_seconds"].toInt(-1),
+                                     t["audio_url"].toString()});
                 }
                 break;
             }

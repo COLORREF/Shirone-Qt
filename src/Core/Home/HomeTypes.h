@@ -359,6 +359,7 @@ namespace Home
         QString artist;
         QString coverUrl;
         int durationSeconds = -1; // -1 表示未知时长
+        QString audioUrl;
     };
 
     struct Music
@@ -366,7 +367,7 @@ namespace Home
         bool enabled = false;
         QString defaultTrackId;
         double defaultVolume = ResourceDefaults::MusicVolume;
-        QString defaultMode = QStringLiteral("sequence"); // 合约当前只定义 sequence
+        QString defaultMode = QStringLiteral("sequence");
         QVector<MusicTrack> tracks;
     };
 
