@@ -39,5 +39,6 @@ private:
     UiMetrics::IconKind _trailing = UiMetrics::IconKind::Count;
     int _rem = UiMetrics::Viewport::NormalRem;
     qreal _bannerRatio = 0;
+    qreal _arrowAngle = 0;
     bool _selected = false;
 };

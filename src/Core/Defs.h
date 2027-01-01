@@ -725,11 +725,16 @@ namespace UiMetrics
         inline constexpr int ThemePaddingX = 4;
         inline constexpr int ThemePaddingY = 8;
         inline constexpr int ThemeRowRem = 3;
+        inline constexpr int MenuMinWidthRem = 12;
+        inline constexpr int MenuPadding = 8;
+        inline constexpr qreal MenuRowRem = 2.75;
         inline constexpr qreal MenuItemPaddingRem = 1;
+        inline constexpr int MenuShadowOffset = 2;
+        inline constexpr int MenuShadowBlur = 6;
+        inline constexpr qreal MenuShadowOpacity = .12;
         inline constexpr int TransitionMs = 250; // M3 medium
         inline constexpr int ShortMs = 150;      // M3 short
         inline constexpr qreal ThemeClosedScale = .8;
-        inline constexpr qreal MenuClosedScale = .98;
         inline constexpr qreal PanelOffsetRem = .25;
         // CSS cubic-bezier 的两个控制点，起点和终点分别为 (0,0)、(1,1)。
         inline constexpr std::array<QPointF, 2> Standard = {QPointF(.2, 0), QPointF(0, 1)};
@@ -739,7 +744,6 @@ namespace UiMetrics
         inline constexpr int CloseDelayMs = 160;
         inline constexpr int SettingsWidthRem = 20;
         inline constexpr int MenuRadius = 24;
-        inline constexpr int MenuMaxRem = 20;
         inline constexpr int MenuFocus = 2;
         inline constexpr int SearchDelayMs = 200;
         inline constexpr int SearchWidthRem = 12;

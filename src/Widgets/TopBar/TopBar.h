@@ -10,7 +10,6 @@ class DisplayPanel;
 class SearchPanel;
 class TopBarButton;
 class TopBarPanelEffect;
-class QVBoxLayout;
 
 class TopBar final : public QWidget
 {
@@ -40,9 +39,9 @@ private:
     void selectLink(const QUrl &url);
     void openPanel(TopBarButton *anchor);
     void closePanel();
-    int populateLinks(QVBoxLayout *layout, const QList<Home::NavLink> &links);
+    void layoutSubmenu(int y, const QList<Home::NavLink> &links);
+    void layoutTheme(int y);
     bool menuKey(int key);
-    int populateTheme(QVBoxLayout *layout);
 
     Home::TopBar _data;
     ResponsiveLayout::Metrics _metrics;

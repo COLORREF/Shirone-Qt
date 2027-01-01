@@ -55,8 +55,14 @@ TopBar::TopBar(const Home::TopBar &data, QWidget *viewport) :
             connect(button, &QAbstractButton::clicked, this, [this, url = link.url] { selectLink(url); });
         else
         {
+            button->setCheckable(true);
             button->installEventFilter(this);
-            connect(button, &QAbstractButton::clicked, this, [this, button] { openPanel(button); });
+            connect(button, &QAbstractButton::clicked, this, [this, button](bool open) {
+                if (open)
+                    openPanel(button);
+                else
+                    closePanel();
+            });
         }
     }
     refreshSelection();

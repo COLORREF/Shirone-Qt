@@ -7,16 +7,14 @@
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
 #include "Widgets/DisplayPanel/DisplayPanel.h"
-#include "Core/UiFont.h"
 #include "Widgets/ScrollArea/ScrollArea.h"
 #include <QApplication>
 #include <QGraphicsDropShadowEffect>
+#include <QGridLayout>
 #include <QKeyEvent>
 #include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QScroller>
-#include <QLabel>
-#include <QLineEdit>
 #include <QPainter>
 #include <cmath>
 #include <QVBoxLayout>
@@ -90,9 +88,8 @@ protected:
         if (_scale < 1)
         {
             const auto image = sourcePixmap(Qt::LogicalCoordinates, nullptr, NoPad);
-            const qreal dx = _motion == Motion::Theme ? _bounds.width() * (1 - _scale) / 2 : 0;
             painter->setRenderHint(QPainter::SmoothPixmapTransform);
-            painter->translate(dx, 0);
+            painter->translate(_bounds.width() * (1 - _scale) / 2, 0);
             painter->scale(_scale, _scale);
             painter->drawPixmap(0, 0, image);
         }
@@ -119,8 +116,9 @@ private:
         const bool drawer = _motion == Motion::Drawer;
         const bool settings = _motion == Motion::Display || _motion == Motion::Sheet;
         const bool longMotion = drawer || ((theme || settings) && !closing);
-        _movement = curve(longMotion ? M::Decelerate : (theme || settings) ? M::Accelerate : M::Ease);
-        _fade = settings ? _movement : curve(theme || drawer ? M::Standard : M::Ease);
+        const bool submenu = _motion == Motion::Submenu;
+        _movement = curve(longMotion || submenu ? M::Decelerate : (theme || settings) ? M::Accelerate : M::Ease);
+        _fade = settings ? _movement : curve(theme || drawer || submenu ? M::Standard : M::Ease);
         _animation.setDuration(settings && !closing                     ? UiMetrics::Display::LayoutDurationMs
                                : longMotion || _motion == Motion::Sheet ? M::TransitionMs
                                                                         : M::ShortMs);
@@ -153,11 +151,7 @@ private:
         else if (_motion == Motion::Theme)
             _scale = std::lerp(M::ThemeClosedScale, 1., _progress);
         else
-        {
             _panel->move(_bounds.topLeft() - QPoint(0, qRound(_rem * M::PanelOffsetRem * remaining)));
-            if (_motion == Motion::Submenu)
-                _scale = std::lerp(M::MenuClosedScale, 1., _progress);
-        }
         update();
     }
 
@@ -237,7 +231,8 @@ bool TopBar::eventFilter(QObject *watched, QEvent *event)
 
     if (_searchPanel && !_searchPanel->mobile() && watched == _panel && event->type() == QEvent::Leave)
         _closeTimer.start(M::SearchDelayMs);
-    if (event->type() == QEvent::Leave && (watched == _panel || watched == _anchor) && _links.contains(_anchor))
+    if (event->type() == QEvent::Leave && (watched == _panel || watched == _anchor) && _links.contains(_anchor) &&
+        !_anchor->isChecked())
         _closeTimer.start(M::CloseDelayMs);
     if (event->type() == QEvent::MouseButtonPress)
     {
@@ -265,6 +260,7 @@ void TopBar::closePanel()
     }
     if (Overlay::contains(_panel, QApplication::focusWidget()))
         _anchor->setFocus(Qt::OtherFocusReason);
+    _anchor->setChecked(false);
     _searchPanel = nullptr;
     _anchor = nullptr;
     _panelEffect->dismiss();
@@ -291,6 +287,7 @@ void TopBar::openPanel(TopBarButton *anchor)
     const bool drawer = anchor == _menu;
     const bool search = anchor == _search;
     const int index = _links.indexOf(anchor);
+    const bool submenu = index >= 0;
     using Motion = TopBarPanelEffect::Motion;
     auto motion = Motion::Floating;
 
@@ -353,34 +350,17 @@ void TopBar::openPanel(TopBarButton *anchor)
     }
     else
     {
-        motion = anchor == _theme ? Motion::Theme : Motion::Submenu;
+        motion = submenu ? Motion::Submenu : Motion::Theme;
         _panel = new QWidget(host);
         _panel->setObjectName("topBarPanel");
-        auto *outer = new QVBoxLayout(_panel);
-        outer->setContentsMargins(0, M::ThemePaddingY, 0, M::ThemePaddingY);
-        auto *scroll = new ScrollArea(_panel);
-        scroll->setFrameShape(QFrame::NoFrame);
-        scroll->setWidgetResizable(true);
-        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        outer->addWidget(scroll);
-        auto *body = new QWidget;
-        auto *layout = new QVBoxLayout(body);
-        layout->setContentsMargins(M::ThemePaddingX, 0, M::ThemePaddingX, 0);
-        layout->setSpacing(0);
-        layout->setAlignment(Qt::AlignTop);
-        scroll->setWidget(body);
-        body->setAutoFillBackground(false);
-        const int content =
-            anchor == _theme ? populateTheme(layout) : populateLinks(layout, _data.links[index].children);
-        const int w =
-            qBound(M::ThemeMinWidthRem * rem, content + 2 * M::ThemePaddingX, qRound(M::ThemeMaxWidthRem * rem));
-        const int x = anchor == _theme ? anchor->geometry().right() + 1 - w : anchor->x();
-        const int h =
-            qMin(qMin(M::MenuMaxRem * rem, host->height() - y), layout->sizeHint().height() + 2 * M::ThemePaddingY);
-        _panel->setGeometry(qBound(0, x, qMax(0, width() - w)), y, w, h);
-        const auto background = [panel = _panel] {
+        if (submenu)
+            layoutSubmenu(y, _data.links[index].children);
+        else
+            layoutTheme(y);
+        const auto background = [panel = _panel, submenu] {
+            const auto role = submenu ? ColorRole::SurfaceContainer : ColorRole::SurfaceContainerLow;
             panel->setStyleSheet(QStringLiteral("#topBarPanel {background:%1;border-radius:%2px}")
-                                     .arg(Palette::instance()[ColorRole::SurfaceContainerLow].name())
+                                     .arg(Palette::instance()[role].name())
                                      .arg(M::MenuRadius));
         };
         connect(&Palette::instance(), &Palette::appColorChange, _panel, background);
@@ -390,11 +370,11 @@ void TopBar::openPanel(TopBarButton *anchor)
     if (DisplaySettings::instance().options().reduceMotion)
         motion = Motion::None;
     _panelEffect = new TopBarPanelEffect(_panel, motion, rem);
-    _panelEffect->setOffset(0, search ? 0 : gap);
-    _panelEffect->setBlurRadius(search ? 0 : rem);
-    auto refresh = [effect = _panelEffect, search] {
+    _panelEffect->setOffset(0, search ? 0 : submenu ? M::MenuShadowOffset : gap);
+    _panelEffect->setBlurRadius(search ? 0 : submenu ? M::MenuShadowBlur : rem);
+    auto refresh = [effect = _panelEffect, search, submenu] {
         auto shade = Palette::instance()[ColorRole::Shadow];
-        shade.setAlphaF(search ? 0 : UiMetrics::Display::ShadowOpacity);
+        shade.setAlphaF(search ? 0 : submenu ? M::MenuShadowOpacity : UiMetrics::Display::ShadowOpacity);
         effect->setColor(shade);
     };
     connect(&Palette::instance(), &Palette::appColorChange, _panelEffect, refresh);
@@ -434,31 +414,55 @@ bool TopBar::menuKey(int key)
     return true;
 }
 
-int TopBar::populateLinks(QVBoxLayout *layout, const QList<Home::NavLink> &links)
+void TopBar::layoutSubmenu(int y, const QList<Home::NavLink> &links)
 {
-    int width = 0;
-    for (const auto &link: links)
+    const int rem = _metrics.rootFontSize();
+    const int rowHeight = Interaction::target(qRound(M::MenuRowRem * rem));
+    constexpr int pad = M::MenuPadding;
+    // 直接按内容展开。窗口过矮时续排到下一列，保持键盘顺序与菜单配置一致。
+    const int rows = qMax(1, (parentWidget()->height() - y - 2 * pad) / rowHeight);
+    auto *layout = new QGridLayout(_panel);
+    layout->setContentsMargins(pad, pad, pad, pad);
+    layout->setSpacing(0);
+    for (int i = 0; i < links.size(); ++i)
     {
-        auto *button = new TopBarButton(Role::Menu, link.label, link.icon, layout->parentWidget());
-        button->setRem(_metrics.rootFontSize());
+        const auto &link = links[i];
+        auto *button = new TopBarButton(Role::Menu, link.label, link.icon, _panel);
+        button->setRem(rem);
         button->setLink(link);
         button->setSelected(selected(link, _active));
-        button->setFixedHeight(Interaction::target(M::ThemeRowRem * _metrics.rootFontSize()));
-        width = qMax(width, button->preferredWidth());
-        layout->addWidget(button);
+        button->setFixedHeight(rowHeight);
+        layout->addWidget(button, i % rows, i / rows);
         connect(button, &QAbstractButton::clicked, this, [this, url = link.url] { selectLink(url); });
     }
-    return width;
+    const auto size = layout->sizeHint();
+    const int w = qMin(width() - 2 * rem, qMax(M::MenuMinWidthRem * rem * layout->columnCount(), size.width()));
+    _panel->setGeometry(qMin(_anchor->x(), width() - rem - w), y, w, size.height());
 }
 
-int TopBar::populateTheme(QVBoxLayout *layout)
+void TopBar::layoutTheme(int y)
 {
+    auto *outer = new QVBoxLayout(_panel);
+    outer->setContentsMargins(0, M::ThemePaddingY, 0, M::ThemePaddingY);
+    auto *scroll = new ScrollArea(_panel);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    outer->addWidget(scroll);
+    auto *body = new QWidget;
+    auto *layout = new QVBoxLayout(body);
+    layout->setContentsMargins(M::ThemePaddingX, 0, M::ThemePaddingX, 0);
+    layout->setSpacing(0);
+    layout->setAlignment(Qt::AlignTop);
+    scroll->setWidget(body);
+    body->setAutoFillBackground(false);
+    const int rem = _metrics.rootFontSize();
     int contentWidth = 0;
     const auto add = [&](Icon icon, const QString &label) {
-        auto *button = new TopBarButton(Role::ThemeItem, label, icon, layout->parentWidget());
-        button->setRem(_metrics.rootFontSize());
+        auto *button = new TopBarButton(Role::ThemeItem, label, icon, body);
+        button->setRem(rem);
         contentWidth = qMax(contentWidth, button->preferredWidth());
-        button->setFixedHeight(Interaction::target(M::ThemeRowRem * _metrics.rootFontSize()));
+        button->setFixedHeight(Interaction::target(M::ThemeRowRem * rem));
         button->setSelected(themeIcon() == icon);
         layout->addWidget(button);
         connect(button, &QAbstractButton::clicked, this, [this, icon] {
@@ -469,5 +473,8 @@ int TopBar::populateTheme(QVBoxLayout *layout)
     add(Icon::Sun, _data.lightLabel);
     add(Icon::Moon, _data.darkLabel);
     add(Icon::AutoTheme, _data.systemLabel);
-    return contentWidth;
+    const int w =
+        qBound(M::ThemeMinWidthRem * rem, contentWidth + 2 * M::ThemePaddingX, qRound(M::ThemeMaxWidthRem * rem));
+    const int h = qMin(parentWidget()->height() - y, layout->sizeHint().height() + 2 * M::ThemePaddingY);
+    _panel->setGeometry(qMax(0, _theme->geometry().right() + 1 - w), y, w, h);
 }
