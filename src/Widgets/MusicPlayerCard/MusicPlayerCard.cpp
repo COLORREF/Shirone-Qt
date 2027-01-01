@@ -1,7 +1,8 @@
 #include "Core/Defs.h"
 #include "MusicPlayerCard.h"
 #include "Widgets/ViewportImage.h"
-#include "Core/AppResources/AppResources.h"
+#include "Core/Music/MusicPlayer.h"
+#include "Playlist.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "ImageProcessing/ImageScaler.h"
@@ -15,7 +16,7 @@
 #include <QPainterPath>
 #include <QSlider>
 #include <QStyle>
-#include <QTimer>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 namespace Metrics = UiMetrics::Music;
@@ -133,7 +134,7 @@ private:
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        const qreal ratio = maximum() ? qreal(value()) / maximum() : 0;
+        const qreal ratio = maximum() ? qreal(sliderPosition()) / maximum() : 0;
         _wave.paint(p, rect(), ratio, _amplitude.currentValue().toReal(), Metrics::ProgressHandle);
         if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange))
         {
@@ -177,8 +178,9 @@ private:
     UiMotion _amplitude{this, 500, UiMetrics::Motion::Emphasized};
 };
 
-MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
+MusicPlayerCard::MusicPlayerCard(const Home::Music &music, QWidget *parent) :
     SidebarCard(QStringLiteral("音乐播放器"), parent),
+    _player(new MusicPlayer(music, this)),
     _cover(new QLabel(this))
 {
     contentLayout->setSpacing(Metrics::Gap);
@@ -202,14 +204,14 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     _timeLabel->setFont(UiFont::make(Metrics::TimeFont));
     submeta->addWidget(_timeLabel);
     submeta->addStretch();
-    _muteButton = new CardButton(SvgIcon::Kind::Volume, QStringLiteral("静音"), CardButton::Style::Plain,
-                                 Metrics::MuteSize, this);
-    _volume = new VolumeSlider(this);
-    _volume->setRange(0, Metrics::MaxVolume);
-    _volume->setValue(Metrics::InitialVolume);
-    _volume->setAccessibleName(QStringLiteral("音量"));
-    submeta->addWidget(_muteButton);
-    submeta->addWidget(_volume);
+    auto *mute = new CardButton(SvgIcon::Kind::Volume, QStringLiteral("静音"), CardButton::Style::Plain,
+                                Metrics::MuteSize, this);
+    auto *volume = new VolumeSlider(this);
+    volume->setRange(0, Metrics::MaxVolume);
+
+    volume->setAccessibleName(QStringLiteral("音量"));
+    submeta->addWidget(mute);
+    submeta->addWidget(volume);
     details->addLayout(submeta);
     trackRow->addLayout(details, 1);
     contentLayout->addLayout(trackRow);
@@ -236,43 +238,65 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
             controls->addStretch();
         controls->addWidget(buttons[index]);
     }
-    _controls = buttons;
     contentLayout->addLayout(controls);
+    const bool available = _player->index() >= 0;
+    for (auto *button: buttons)
+        button->setEnabled(available);
+    volume->setEnabled(available);
+    mute->setEnabled(available);
+
     _playButton->setCheckable(true);
-    mode->setCheckable(true);
-    // 仅用本地计时预览进度，不加载音频。拖动时由用户控制位置。
-    auto *preview = new QTimer(this);
-    preview->setInterval(1000);
-    connect(preview, &QTimer::timeout, this, [this] {
+    connect(_playButton, &QAbstractButton::clicked, _player, &MusicPlayer::toggle);
+    connect(previous, &QAbstractButton::clicked, _player, &MusicPlayer::previous);
+    connect(next, &QAbstractButton::clicked, _player, &MusicPlayer::next);
+    connect(mode, &QAbstractButton::clicked, _player, &MusicPlayer::cycleMode);
+    const auto updateMode = [this, mode] {
+        using Mode = MusicPlayer::Mode;
+        using Icon = SvgIcon::Kind;
+        const auto value = _player->mode();
+        mode->setIconKind(value == Mode::Sequence    ? Icon::Repeat
+                          : value == Mode::RepeatOne ? Icon::RepeatOne
+                                                     : Icon::Shuffle);
+        const QString label = value == Mode::Sequence    ? tr("顺序播放")
+                              : value == Mode::RepeatOne ? tr("单曲循环")
+                                                         : tr("随机播放");
+        mode->setAccessibleName(label);
+        mode->setToolTip(label);
+    };
+    connect(_player, &MusicPlayer::modeChanged, this, updateMode);
+    updateMode();
+
+    auto *list = new Playlist(_player, this);
+    list->hide();
+    contentLayout->addWidget(list);
+    playlist->setCheckable(true);
+    connect(playlist, &QAbstractButton::toggled, list, &QWidget::setVisible);
+
+    // 拖动只预览目标时间，松手才定位，播放回调不能反向触发 seek。
+    _progress->setTracking(false);
+    connect(_progress, &QSlider::sliderMoved, this, &MusicPlayerCard::updateTimeLabel);
+    connect(_progress, &QSlider::valueChanged, _player, &MusicPlayer::seek);
+    connect(_player, &MusicPlayer::positionChanged, this, [this](int value) {
         if (_progress->isSliderDown())
             return;
-        if (_progress->value() < _progress->maximum())
-            _progress->setValue(_progress->value() + 1);
-        if (_progress->value() == _progress->maximum())
-            _playButton->setChecked(false);
+        const QSignalBlocker block(_progress);
+        _progress->setValue(value);
+        updateTimeLabel(value);
     });
-    connect(_playButton, &QAbstractButton::toggled, this, [this, preview](bool checked) {
-        if (checked && _progress->maximum() > 0)
-        {
-            if (_progress->value() == _progress->maximum())
-                _progress->setValue(0);
-            preview->start();
-        }
-        else
-            preview->stop();
-        _progress->setPlaying(checked);
-        _playButton->setIconKind(checked ? SvgIcon::Kind::Pause : SvgIcon::Kind::Play);
-        _playButton->setAccessibleName(checked ? QStringLiteral("暂停") : QStringLiteral("播放"));
-        _playButton->setToolTip(_playButton->accessibleName());
-    });
-    connect(_progress, &QSlider::valueChanged, this, [this](int value) { updateTimeLabel(value); });
-    connect(_muteButton, &QAbstractButton::clicked, this,
-            [this] { _volume->setValue(_volume->value() ? 0 : Metrics::InitialVolume); });
-    connect(_volume, &QSlider::valueChanged, this, [this](int value) {
-        _muteButton->setIconKind(value ? SvgIcon::Kind::Volume : SvgIcon::Kind::Muted);
-        _muteButton->setAccessibleName(value ? QStringLiteral("静音") : QStringLiteral("取消静音"));
-        _muteButton->setToolTip(_muteButton->accessibleName());
-    });
+    connect(_player, &MusicPlayer::stateChanged, this, &MusicPlayerCard::updatePlayback);
+    connect(_player, &MusicPlayer::durationChanged, this, &MusicPlayerCard::updateDuration);
+    connect(_player, &MusicPlayer::trackChanged, this, &MusicPlayerCard::updateTrack);
+
+    connect(mute, &QAbstractButton::clicked, _player, &MusicPlayer::toggleMute);
+    connect(volume, &QSlider::valueChanged, _player, &MusicPlayer::setVolume);
+    const auto updateVolume = [mute, volume](int value) {
+        volume->setValue(value);
+        mute->setIconKind(value ? SvgIcon::Kind::Volume : SvgIcon::Kind::Muted);
+        mute->setAccessibleName(value ? tr("静音") : tr("取消静音"));
+        mute->setToolTip(mute->accessibleName());
+    };
+    connect(_player, &MusicPlayer::volumeChanged, this, updateVolume);
+    updateVolume(_player->volume());
     const auto recolor = [this] {
         QPalette palette = _timeLabel->palette();
         palette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
@@ -281,7 +305,6 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
     };
     connect(&Palette::instance(), &Palette::appColorChange, this, recolor);
     recolor();
-    const auto &resources = AppResources::instance();
     _coverRequest = new ViewportImage(
         _cover,
         [this](const QImage &image, const QByteArray &) {
@@ -292,48 +315,47 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent) :
             _coverSource = {};
             rebuildCover();
         });
-    const auto &music = resources.home().music;
-    const Home::MusicTrack *selected = nullptr;
-    if (music.enabled)
+    updateTrack();
+}
+
+void MusicPlayerCard::updateTrack()
+{
+    if (_player->index() < 0)
     {
-        for (const auto &track: music.tracks)
-            if (track.id == music.defaultTrackId)
-            {
-                selected = &track;
-                break;
-            }
-        if (!selected && !music.tracks.isEmpty())
-            selected = &music.tracks.first();
+        _titleLabel->setText(tr("暂无可播放曲目"));
+        _artistLabel->setText({});
     }
-    if (selected)
-        setTrack({selected->title, selected->artist, selected->durationSeconds, QUrl(selected->coverUrl)});
     else
-        setTrack(MusicTrack{});
-    setVolumePercent(qBound(0, qRound(music.defaultVolume * Metrics::MaxVolume), Metrics::MaxVolume));
-    if (!music.enabled)
-        hide();
+    {
+        const auto &track = _player->tracks().at(_player->index());
+        _titleLabel->setText(track.title);
+        _artistLabel->setText(track.artist);
+        _coverRequest->setSource(QUrl(track.coverUrl));
+    }
+    updateDuration();
+    updatePlayback();
 }
 
-void MusicPlayerCard::setTrack(const MusicTrack &track)
+void MusicPlayerCard::updatePlayback()
 {
-    _track = track;
-    const bool empty = track.title.trimmed().isEmpty();
-    _titleLabel->setText(empty ? QStringLiteral("暂无曲目") : track.title);
-    _artistLabel->setText(empty ? QString() : track.artist);
-    _progress->blockSignals(true);
-    _progress->setRange(0, qMax(0, track.durationSeconds));
-    _progress->setValue(0);
-    _progress->blockSignals(false);
-    updateTimeLabel(0);
-    // 换曲后回到未播放状态，避免上一首的播放外观残留
-    _playButton->setChecked(false);
-    updateEnabledState();
-    _coverRequest->setSource(empty ? QUrl() : track.coverUrl);
+    using State = MusicPlayer::State;
+    const auto state = _player->state();
+    const bool active = state == State::Playing || state == State::Loading;
+    _playButton->setChecked(active);
+    _playButton->setIconKind(active ? SvgIcon::Kind::Pause : SvgIcon::Kind::Play);
+    _playButton->setAccessibleName(active ? tr("暂停") : tr("播放"));
+    _playButton->setToolTip(state == State::Error ? tr("播放失败，点击重试") : _playButton->accessibleName());
+    _progress->setPlaying(state == State::Playing);
+    updateTimeLabel(_player->position());
 }
 
-void MusicPlayerCard::setVolumePercent(int percent)
+void MusicPlayerCard::updateDuration()
 {
-    _volume->setValue(qBound(0, percent, Metrics::MaxVolume));
+    const QSignalBlocker block(_progress);
+    _progress->setRange(0, qMax(0, _player->duration()));
+    _progress->setValue(_player->position());
+    _progress->setEnabled(_player->duration() > 0);
+    updateTimeLabel(_player->position());
 }
 
 bool MusicPlayerCard::event(QEvent *event)
@@ -346,20 +368,9 @@ bool MusicPlayerCard::event(QEvent *event)
 
 void MusicPlayerCard::updateTimeLabel(int position)
 {
-    const int duration = _track.durationSeconds;
-    const QString positionText = duration > 0 ? timeText(qBound(0, position, duration)) : QStringLiteral("0:00");
-    _timeLabel->setText(positionText + " / " + timeText(duration));
-}
-
-void MusicPlayerCard::updateEnabledState()
-{
-    const bool empty = _track.title.trimmed().isEmpty();
-    const bool canPreview = !empty && _track.durationSeconds > 0;
-    for (auto *button: _controls)
-        button->setEnabled(button == _playButton ? canPreview : !empty);
-    _progress->setEnabled(canPreview);
-    _muteButton->setEnabled(!empty);
-    _volume->setEnabled(!empty);
+    _timeLabel->setText(_player->state() == MusicPlayer::State::Error
+                            ? tr("播放失败")
+                            : timeText(position) + " / " + timeText(_player->duration()));
 }
 
 void MusicPlayerCard::rebuildCover()

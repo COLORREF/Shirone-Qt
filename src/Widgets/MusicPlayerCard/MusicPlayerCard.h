@@ -1,63 +1,38 @@
-#ifndef SHIRONE_QT_MUSICPLAYERCARD_H
-#define SHIRONE_QT_MUSICPLAYERCARD_H
+#pragma once
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include <QImage>
+
 class ViewportImage;
-#include <QUrl>
-class QLabel;
 class CardButton;
 class TrackLabel;
 class MusicProgress;
+class MusicPlayer;
 class QSlider;
 
-struct MusicTrack
-{
-    QString title;
-    QString artist;
-    int durationSeconds = -1; // -1 表示时长未知
-    QUrl coverUrl;
-};
-
-// 只展示曲目元数据与本地交互状态，不加载音频。
-class MusicPlayerCard : public SidebarCard
+class MusicPlayerCard final : public SidebarCard
 {
     Q_OBJECT
 
 public:
-    explicit MusicPlayerCard(QWidget *parent = nullptr);
-
-    // 整体替换当前曲目；空标题表示播放列表为空，控件进入不可用状态。
-    void setTrack(const MusicTrack &track);
-
-    [[nodiscard]] const MusicTrack &track() const
-    {
-        return _track;
-    }
-
-    void setVolumePercent(int percent);
+    explicit MusicPlayerCard(const Home::Music &music, QWidget *parent = nullptr);
 
 protected:
     bool event(QEvent *event) override;
 
 private:
+    void updateTrack();
+    void updatePlayback();
+    void updateDuration();
     void updateTimeLabel(int position);
-
-    void updateEnabledState();
-
     void rebuildCover();
 
+    MusicPlayer *_player;
     TrackLabel *_titleLabel;
     TrackLabel *_artistLabel;
     QLabel *_timeLabel;
     MusicProgress *_progress;
-    QSlider *_volume;
     CardButton *_playButton;
-    CardButton *_muteButton;
-    QList<CardButton *> _controls;
-    MusicTrack _track;
     ViewportImage *_coverRequest;
     QImage _coverSource;
     QLabel *_cover;
 };
-
-#endif // SHIRONE_QT_MUSICPLAYERCARD_H

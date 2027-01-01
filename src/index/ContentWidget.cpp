@@ -495,7 +495,7 @@ void ContentWidget::arrangeSidebar(const Home::HomeData &data)
             }
             if (id == "music" && data.music.enabled)
             {
-                card = new MusicPlayerCard(layout->parentWidget());
+                card = new MusicPlayerCard(data.music, layout->parentWidget());
                 card->setObjectName("musicCard");
             }
             if (card)

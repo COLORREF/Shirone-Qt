@@ -97,6 +97,8 @@
         <file>icons/MaterialSymbols/skip-previous-rounded.svg</file>
         <file>icons/MaterialSymbols/skip-next-rounded.svg</file>
         <file>icons/MaterialSymbols/repeat-rounded.svg</file>
+        <file>icons/MaterialSymbols/repeat-one-rounded.svg</file>
+        <file>icons/MaterialSymbols/shuffle-rounded.svg</file>
         <file>icons/MaterialSymbols/queue-music-rounded.svg</file>
         <file>icons/MaterialSymbols/volume-up-rounded.svg</file>
         <file>icons/MaterialSymbols/volume-off-rounded.svg</file>

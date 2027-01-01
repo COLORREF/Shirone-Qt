@@ -263,6 +263,8 @@ namespace UiMetrics
         Previous,       // 上一曲
         Next,           // 下一曲
         Repeat,         // 循环播放
+        RepeatOne,      // 单曲循环
+        Shuffle,        // 随机播放
         Playlist,       // 播放列表
         Volume,         // 音量
         Muted,          // 静音
@@ -467,6 +469,8 @@ namespace UiMetrics
         "MaterialSymbols/skip-previous-rounded",
         "MaterialSymbols/skip-next-rounded",
         "MaterialSymbols/repeat-rounded",
+        "MaterialSymbols/repeat-one-rounded",
+        "MaterialSymbols/shuffle-rounded",
         "MaterialSymbols/queue-music-rounded",
         "MaterialSymbols/volume-up-rounded",
         "MaterialSymbols/volume-off-rounded",
@@ -1339,6 +1343,8 @@ namespace UiMetrics
         inline constexpr int SecondaryButtonSize = 32;                 // 次要按钮尺寸
         inline constexpr int SkipSize = 40;                            // 切歌按钮尺寸
         inline constexpr int PlaySize = 56;                            // 播放按钮尺寸
+        inline constexpr int PlaylistRow = 44;
+        inline constexpr int PlaylistRows = 5;
         inline constexpr int CoverInset = 2;                           // 封面内缩
         inline constexpr int CoverBorder = 1;                          // 封面边框宽度
         inline constexpr qreal BorderInset = CoverBorder / 2.0;        // 边框内缩
