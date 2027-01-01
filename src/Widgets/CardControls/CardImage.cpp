@@ -2,12 +2,14 @@
 #include "PreviewImage.h"
 #include <QWidget>
 
-CardImage::CardImage(QWidget *owner, const QString &url, int maxSide) :
+CardImage::CardImage(QWidget *owner, const QString &url, int maxSide, std::function<void()> failed) :
     _request(
         owner,
-        [this, owner, maxSide](const QImage &image, const QByteArray &) {
+        [this, owner, maxSide, failed](const QImage &image, const QByteArray &) {
             _cache.setSource(scaledPreview(image, maxSide));
             owner->update();
+            if (image.isNull() && failed)
+                failed();
         },
         [this] { _cache.setSource({}); })
 {

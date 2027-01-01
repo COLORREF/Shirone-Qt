@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Widgets/UiMotion.h"
+#include "GridEntry.h"
+#include "GridReveal.h"
 #include <QAbstractButton>
 
 // 整张卡片作为按钮。友链使用静态样式，罗盘和相册在此基础上增加动效。
@@ -19,11 +20,14 @@ private:
     void paintEvent(QPaintEvent *) override;
 };
 
-class GridTile : public TileButton
+class GridTile : public TileButton, public GridEntry
 {
 public:
     GridTile(const QString &title, int rem, QWidget *parent);
-    void reveal(int index);
+    void reveal(int index) override
+    {
+        _reveal.play(index);
+    }
 
 protected:
     qreal hover() const
@@ -35,5 +39,5 @@ private:
     bool event(QEvent *event) override;
     void paintEvent(QPaintEvent *) override;
     UiMotion _hover{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
-    UiMotion _reveal{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
+    GridReveal _reveal{this};
 };

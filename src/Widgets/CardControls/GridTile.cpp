@@ -18,17 +18,7 @@ TileButton::TileButton(const QString &title, int rem, QWidget *parent) :
 GridTile::GridTile(const QString &title, int rem, QWidget *parent) :
     TileButton(title, rem, parent)
 {
-    _reveal.setEasingCurve(QEasingCurve::Linear);
-    connect(&_reveal, &UiMotion::valueChanged, this, qOverload<>(&QWidget::update));
     connect(&_hover, &UiMotion::valueChanged, this, qOverload<>(&QWidget::update));
-}
-
-void GridTile::reveal(int index)
-{
-    // 每组依次入场，延迟合并到同一个时间轴，连续输入时不会遗留延时回调。
-    const int delay = qMin(index, UiMetrics::Collection::MaxRevealSteps) * UiMetrics::Collection::RevealStepMs;
-    _reveal.setDuration(delay + UiMetrics::Motion::MediumMs);
-    _reveal.play(-qreal(delay) / UiMetrics::Motion::MediumMs, 1.);
 }
 
 bool GridTile::event(QEvent *event)
@@ -49,13 +39,8 @@ void TileButton::keyPressEvent(QKeyEvent *event)
 
 void GridTile::paintEvent(QPaintEvent *)
 {
-    const qreal t = qMax(0., _reveal.currentValue().toReal());
-    if (!t)
-        return;
     QPainter p(this);
-    const qreal progress = _hover.easingCurve().valueForProgress(t);
-    p.setOpacity(progress);
-    p.translate(0, (1 - progress) * _rem / 4);
+    _reveal.apply(p, _rem);
     paintTile(p, true);
 }
 

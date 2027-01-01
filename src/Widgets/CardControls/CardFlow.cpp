@@ -48,7 +48,7 @@ int CardFlow::arrange(int width, bool place) const
     int y = 0, used = 0, lineHeight = 0;
     QList<QPair<QAbstractButton *, QSize>> line;
     const auto flush = [&] {
-        int x = _alignment == Qt::AlignHCenter ? (width - used) / 2 : 0;
+        int x = _alignment == Qt::AlignRight ? width - used : _alignment == Qt::AlignHCenter ? (width - used) / 2 : 0;
         for (const auto &[item, size]: line)
         {
             item->setGeometry(QRect(QPoint(x, y), size));
