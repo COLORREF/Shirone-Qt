@@ -18,6 +18,12 @@ namespace Site
         Albums,
         Anime,
         Compass,
+        Timeline,
+        Projects,
+        Devices,
+        Games,
+        Skills,
+        About,
         External
     };
 
@@ -37,6 +43,7 @@ namespace Site
         const char *filterKey = "tag";
         bool paginated = false;
         const char *detailKey = nullptr;
+        bool searchable = true;
 
         bool usesTags() const;
         CollectionState read(const QUrl &url, const QStringList &tags) const;
@@ -48,7 +55,14 @@ namespace Site
     inline constexpr CollectionRoute Albums{Kind::Albums, "albums", "tag", false, "album"};
     inline constexpr CollectionRoute Anime{Kind::Anime, "anime", "status", true};
     inline constexpr CollectionRoute Compass{Kind::Compass, "compass", "group"};
-    inline constexpr CollectionRoute Collections[] = {Moments, Friends, Albums, Anime, Compass};
+    inline constexpr CollectionRoute Timeline{Kind::Timeline, "timeline", "category", false, nullptr, false};
+    inline constexpr CollectionRoute Projects{Kind::Projects, "projects", "category"};
+    inline constexpr CollectionRoute Devices{Kind::Devices, "devices", "category"};
+    inline constexpr CollectionRoute Games{Kind::Games, "games", "category"};
+    inline constexpr CollectionRoute Skills{Kind::Skills, "skills", "category", false, nullptr, false};
+    inline constexpr CollectionRoute About{Kind::About, "about", nullptr, false, nullptr, false};
+    inline constexpr CollectionRoute Collections[] = {Moments, Friends, Albums, Anime, Compass, Timeline,
+                                                       Projects, Devices, Games, Skills, About};
 
     bool validAlbumId(const QString &id);
     bool hasCollection(const QUrlQuery &query);

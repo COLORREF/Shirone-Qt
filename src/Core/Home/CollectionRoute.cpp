@@ -13,7 +13,11 @@ namespace Site
     {
         const QUrlQuery query(url);
         const auto value = [&](const char *name) { return query.queryItemValue(name, QUrl::FullyDecoded); };
-        CollectionState state{value("q"), value(filterKey)};
+        CollectionState state;
+        if (searchable)
+            state.query = value("q");
+        if (filterKey)
+            state.selection = value(filterKey);
         // 不存在的标签回退到全部。明确指定的状态和分组依旧按原值匹配。
         if (usesTags() && !tags.contains(state.selection))
             state.selection.clear();
@@ -32,7 +36,8 @@ namespace Site
             if (name && !value.isEmpty())
                 query.addQueryItem(name, QString::fromLatin1(QUrl::toPercentEncoding(value)));
         };
-        add("q", state.query);
+        if (searchable)
+            add("q", state.query);
         add(filterKey, state.selection);
         add(detailKey, state.detail);
         if (paginated && state.page > 1)
@@ -67,7 +72,8 @@ namespace Site
             changed = true;
             if (section == route.key)
                 collection = true;
-            query.removeAllQueryItems(route.filterKey);
+            if (route.filterKey)
+                query.removeAllQueryItems(route.filterKey);
             if (route.detailKey)
                 query.removeAllQueryItems(route.detailKey);
             query.removeAllQueryItems(route.key);

@@ -1,38 +1,21 @@
 #pragma once
 
-#include "Core/Home/CollectionRoute.h"
+#include "SectionPage.h"
 #include "Core/Home/HomeTypes.h"
-#include "Core/SizeManager/ResponsiveLayout.h"
-#include "Widgets/TransitionStackedWidget/TransitionStackedWidget.h"
 
 class QAbstractButton;
 class QLabel;
 class CollectionSearch;
 class QVBoxLayout;
 class CardFlow;
-class ShironeCard;
 
-class CollectionPage : public TransitionPage
+class CollectionPage : public SectionPage
 {
     Q_OBJECT
 public:
-    virtual void applyLayout(const ResponsiveLayout::Metrics &metrics);
-    void navigate(const QUrl &url);
-    QUrl location() const;
-    Site::Kind kind() const
-    {
-        return _section.route.kind;
-    }
-    ShironeCard *card() const
-    {
-        return _card;
-    }
-
-signals:
-    void linkRequested(const QUrl &url);
-    void locationChanged();
-    void scrollRequested();
-    void scrollToPositionRequested(int localY);
+    void applyLayout(const ResponsiveLayout::Metrics &metrics) override;
+    void navigate(const QUrl &url) override;
+    QUrl location() const override;
 
 protected:
     struct Section
@@ -43,6 +26,7 @@ protected:
         QString emptyLabel = tr("暂无数据");
         UiMetrics::IconKind emptyIcon = UiMetrics::IconKind::SearchOff;
         QString noResultsLabel;
+        QString searchPlaceholder;
     };
     CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer, QWidget *parent);
 
@@ -77,16 +61,18 @@ private:
         return _target != _current;
     }
     void commitContent() override;
-    QList<Item> transitionItems() const override;
+    bool animateCard() const override
+    {
+        return _current.detail.isEmpty();
+    }
     void buildPanel();
     void buildControls(QVBoxLayout *body);
+    void buildSearch(QVBoxLayout *body);
     void updateResults();
 
     const Section _section;
     const bool _noData;
     Filter _target;
-    QWidget *_footer;
-    ShironeCard *_card;
     QWidget *_panel = nullptr;
     QVBoxLayout *_controls = nullptr;
     QVBoxLayout *_results = nullptr;

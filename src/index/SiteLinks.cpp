@@ -26,6 +26,18 @@ SiteLinks::SiteLinks(const Home::HomeData &data) :
         _disabledCollections.insert(Kind::Anime);
     if (!data.compass.enabled)
         _disabledCollections.insert(Kind::Compass);
+    if (!data.timeline.enabled)
+        _disabledCollections.insert(Kind::Timeline);
+    if (!data.projects.enabled)
+        _disabledCollections.insert(Kind::Projects);
+    if (!data.devices.enabled)
+        _disabledCollections.insert(Kind::Devices);
+    if (!data.games.enabled)
+        _disabledCollections.insert(Kind::Games);
+    if (!data.skills.enabled)
+        _disabledCollections.insert(Kind::Skills);
+    if (!data.about.enabled)
+        _disabledCollections.insert(Kind::About);
     for (const auto &post: data.posts)
         _posts.insert(post.id);
 }

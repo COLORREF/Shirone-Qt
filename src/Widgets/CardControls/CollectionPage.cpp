@@ -63,23 +63,11 @@ namespace
 
 CollectionPage::CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer,
                                QWidget *parent) :
-    TransitionPage(parent),
+    SectionPage(section.route, footer, parent),
     _collection(data),
     _section(std::move(section)),
-    _noData(empty),
-    _footer(footer),
-    _card(new ShironeCard(this))
-{
-    _card->setBorderVisible(false);
-    auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-    outer->setSpacing(UiMetrics::Gap);
-    outer->addWidget(_card);
-    outer->addStretch();
-    auto *body = new QVBoxLayout(_card);
-    body->setContentsMargins(0, 0, 0, 0);
-    body->setSizeConstraints(QLayout::SetDefaultConstraint, QLayout::SetFixedSize);
-}
+    _noData(empty)
+{}
 
 void CollectionPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
@@ -106,13 +94,13 @@ void CollectionPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
 
 void CollectionPage::navigate(const QUrl &url)
 {
-    _target = _section.route.read(url, _collection.tags);
+    _target = _route.read(url, _collection.tags);
     emit contentRequested();
 }
 
 QUrl CollectionPage::location() const
 {
-    return _section.route.location(_current);
+    return _route.location(_current);
 }
 
 void CollectionPage::commitContent()
@@ -122,17 +110,6 @@ void CollectionPage::commitContent()
     if (rebuild)
         buildPanel();
     updateResults();
-}
-
-QList<TransitionPage::Item> CollectionPage::transitionItems() const
-{
-    // 详情可能包含很长的照片墙，避免转场按全部照片的总高度创建离屏贴图。
-    QList<Item> items;
-    if (_current.detail.isEmpty())
-        items.append({_card, 0});
-    if (_footer->parentWidget() == this)
-        items.append({_footer, UiMetrics::PageTransition::FooterDelayMs});
-    return items;
 }
 
 void CollectionPage::addFilter(CardFlow *flow, const QString &key, const QString &label, UiMetrics::IconKind icon)
@@ -145,6 +122,14 @@ void CollectionPage::addFilter(CardFlow *flow, const QString &key, const QString
 
 void CollectionPage::buildFilters(CardFlow *flow)
 {
+    if (!_collection.categories.isEmpty())
+    {
+        flow->setAccessibleName(tr("按分类筛选%1").arg(_collection.title));
+        if (_collection.categories.size() > 1)
+            for (const auto &category: _collection.categories)
+                addFilter(flow, category.key, category.label, category.icon);
+        return;
+    }
     flow->setAccessibleName(tr("按标签筛选%1").arg(_collection.title));
     for (const auto &tag: _collection.tags)
         addFilter(flow, tag, tag);
@@ -167,8 +152,8 @@ void CollectionPage::buildPanel()
         _search = nullptr;
         _count = _empty = nullptr;
         _controls = _results = nullptr;
-        _panel = new QWidget(_card);
-        _card->layout()->addWidget(_panel);
+        _panel = new QWidget(card());
+        card()->layout()->addWidget(_panel);
         auto *body = new QVBoxLayout(_panel);
         setPanelMargins(body, _metrics);
         body->setSpacing(0);
@@ -187,15 +172,15 @@ void CollectionPage::buildPanel()
     }
 }
 
-void CollectionPage::buildControls(QVBoxLayout *body)
+void CollectionPage::buildSearch(QVBoxLayout *body)
 {
     const int rem = _metrics.rootFontSize();
-    body->addWidget(new PageHeading(_panel, rem, _section.icon, _collection.title, _collection.description));
-    body->addSpacing(3 * rem / 2);
     if (!_search)
     {
         _search = new CollectionSearch(_panel);
-        _search->setObjectName(QString::fromLatin1(_section.route.key) + "Search");
+        if (!_section.searchPlaceholder.isEmpty())
+            _search->setPlaceholderText(_section.searchPlaceholder);
+        _search->setObjectName(QString::fromLatin1(_route.key) + "Search");
         _search->setAccessibleName(tr("搜索%1").arg(_collection.title));
         connect(_search, &QLineEdit::textEdited, this,
                 [this](const QString &text) { filter({text, _current.selection}); });
@@ -214,16 +199,25 @@ void CollectionPage::buildControls(QVBoxLayout *body)
         body->addWidget(_search);
 
     body->addSpacing(rem * 3 / 4);
+}
+
+void CollectionPage::buildControls(QVBoxLayout *body)
+{
+    const int rem = _metrics.rootFontSize();
+    body->addWidget(new PageHeading(_panel, rem, _section.icon, _collection.title, _collection.description));
+    body->addSpacing(3 * rem / 2);
+    if (_route.searchable)
+        buildSearch(body);
     auto *row = new QHBoxLayout;
     row->setSpacing(rem * 3 / 4);
     auto *flow = new CardFlow(_panel, rem / 2, rem / 2);
     buildFilters(flow);
     row->addWidget(flow, 1);
     _count = new QLabel(_panel);
-    _count->setObjectName(QString::fromLatin1(_section.route.key) + "Count");
+    _count->setObjectName(QString::fromLatin1(_route.key) + "Count");
     _count->setFont(UiFont::make(rem * 3 / 4));
     row->addWidget(_count);
-    if (!_section.route.usesTags() && _metrics.singleImageColumn && !_chips.isEmpty())
+    if (!_route.usesTags() && _metrics.singleImageColumn && !_chips.isEmpty())
     {
         row->setDirection(QBoxLayout::TopToBottom);
         _count->setAlignment(Qt::AlignRight);
@@ -238,7 +232,7 @@ void CollectionPage::buildControls(QVBoxLayout *body)
         _section.noResultsLabel.isEmpty() ? tr("没有符合条件的%1").arg(_collection.title) : _section.noResultsLabel;
     _empty = new EmptyState(_noData ? _section.emptyLabel : noResults, rem,
                             _noData ? _section.emptyIcon : SvgIcon::Kind::SearchOff, _panel);
-    _empty->setObjectName(QString::fromLatin1(_section.route.key) + "Empty");
+    _empty->setObjectName(QString::fromLatin1(_route.key) + "Empty");
     body->addWidget(_empty);
     auto refresh = [this, line] {
         const auto &colors = Palette::instance();
@@ -250,7 +244,8 @@ void CollectionPage::buildControls(QVBoxLayout *body)
     refresh();
     if (_noData)
         for (auto *widget: QList<QWidget *>{_search, flow, _count, line})
-            widget->hide();
+            if (widget)
+                widget->hide();
 }
 
 void CollectionPage::filter(Filter state)
@@ -264,7 +259,7 @@ void CollectionPage::updateResults()
 {
     if (!_current.detail.isEmpty())
         return;
-    if (_search->text() != _current.query)
+    if (_search && _search->text() != _current.query)
         _search->setText(_current.query);
     for (const auto &[key, button]: std::as_const(_chips).asKeyValueRange())
         button->setChecked(key == _current.selection);
