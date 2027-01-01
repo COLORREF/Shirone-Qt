@@ -57,6 +57,9 @@ int MomentsPage::showResults()
         {
             card = new MomentCard(item, _profile, _avatar, _host, _metrics.rootFontSize(), _list->parentWidget());
             connect(card, &MomentCard::linkRequested, this, &CollectionPage::linkRequested);
+            connect(card, &MomentCard::scrollToPositionRequested, this, [this, card](int y) {
+                emit scrollToPositionRequested(card->mapTo(this, QPoint(0, y)).y());
+            });
             _list->insertWidget(position, card);
         }
         if (card)

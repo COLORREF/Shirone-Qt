@@ -7,6 +7,8 @@
 #include "OptionBar.h"
 #include "Table.h"
 #include "View.h"
+#include "Widgets/MomentsPage/MomentCard.h"
+#include "Widgets/MomentsPage/MomentsPage.h"
 #include <QAbstractButton>
 #include <QBuffer>
 #include <QLineEdit>
@@ -53,6 +55,7 @@ class MediaTests : public QObject
     Q_OBJECT
 private slots:
     void markdownTabs();
+    void momentAnchors();
     void standaloneDetails();
     void spoilerAbbr();
     void formulaColors();
@@ -66,6 +69,62 @@ private slots:
     void diagramSessions();
     void photoGroups();
 };
+
+void MediaTests::momentAnchors()
+{
+    Home::Moment item;
+    item.blocks = QJsonDocument::fromJson(R"json([
+        {"type":"heading","level":2,"id":"title","spans":[{"text":"Title"}]},
+        {"type":"paragraph","spans":[{"text":"[1]","href":"#fn-1","id":"fnref-1-1"}]},
+        {"type":"paragraph","id":"fn-1","spans":[{"text":"Back","href":"#fnref-1-1"}]}
+    ])json").array();
+    Home::Moments data;
+    for (const auto &id: {"first", "second"})
+    {
+        item.id = id;
+        data.items.append(item);
+    }
+    QWidget footer;
+    TransitionStackedWidget stack;
+    stack.addWidget(new QWidget(&stack));
+    auto *page = new MomentsPage(data, {}, &footer, &stack);
+    stack.addWidget(page);
+    stack.resize(640, 900);
+    page->navigate(QUrl("/moments/"));
+    stack.show();
+    auto *card = page->findChild<MomentCard *>("moment-second");
+    QVERIFY(card);
+    auto *view = card->findChild<View *>();
+    QVERIFY(view);
+    QTRY_VERIFY(view->isVisible());
+    for (const auto *button: view->findChildren<QAbstractButton *>())
+        QVERIFY(button->accessibleName() != "复制章节链接");
+
+    QSignalSpy scrolled(page, &MomentsPage::scrollToPositionRequested);
+    QSignalSpy linked(page, &CollectionPage::linkRequested);
+    for (const auto &id: {"fn-1", "fnref-1-1", "title"})
+    {
+        const int top = view->anchorY(id);
+        QVERIFY(top >= 0);
+        emit view->linkActivated("#" + QString(id));
+        QTRY_COMPARE(scrolled.size(), 1);
+        QCOMPARE(scrolled.takeFirst().first().toInt(), view->mapTo(page, QPoint(0, top)).y());
+    }
+    emit view->linkActivated("#missing");
+    emit view->linkActivated("/posts/example/#title");
+    QTRY_COMPARE(linked.size(), 1);
+    QCOMPARE(linked.first().first().toUrl(), QUrl("/posts/example/#title"));
+    QVERIFY(scrolled.isEmpty());
+
+    View article;
+    article.setStyle(mediaStyle());
+    QSignalSpy copy(&article, &View::anchorCopyRequested);
+    article.setBlocks(item.blocks);
+    article.show();
+    click(&article, "复制章节链接");
+    QCOMPARE(copy.size(), 1);
+    QCOMPARE(copy.first().first().toString(), QString("title"));
+}
 
 void MediaTests::formulaColors()
 {

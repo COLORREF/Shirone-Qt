@@ -13,6 +13,7 @@
 #include "RepositoryCard.h"
 #include "VideoCard.h"
 #include "VideoLinkCard.h"
+#include <QMetaMethod>
 #include <QPainter>
 #include <QRegularExpression>
 #include <QLabel>
@@ -122,7 +123,9 @@ namespace Markdown
                 heading.clear();
                 for (const auto &span: node.data["spans"].toArray())
                     heading += span.toObject()["text"].toString();
-                if (const auto id = node.data["id"].toString(); !id.isEmpty())
+                // 仅提供可分享地址的宿主才有复制按钮，局部锚点仍可用于脚注和站内跳转。
+                if (const auto id = node.data["id"].toString();
+                    !id.isEmpty() && view->isSignalConnected(QMetaMethod::fromSignal(&View::anchorCopyRequested)))
                 {
                     const auto label = View::tr("复制章节链接");
                     auto *copy = new MediaButton(view, style, Icon::Link, label);

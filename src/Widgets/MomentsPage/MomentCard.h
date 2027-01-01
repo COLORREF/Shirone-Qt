@@ -14,6 +14,7 @@ public:
 
 signals:
     void linkRequested(const QUrl &url);
+    void scrollToPositionRequested(int localY);
 
 private:
     void arrange();

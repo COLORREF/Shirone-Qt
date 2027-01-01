@@ -52,7 +52,16 @@ MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, I
         connect(&Palette::instance(), &Palette::appColorChange, view, refresh);
         connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, view, refresh);
         connect(
-            view, &Markdown::View::linkActivated, this, [this](const QString &href) { emit linkRequested(QUrl(href)); },
+            view, &Markdown::View::linkActivated, view,
+            [this, view](const QString &href) {
+                const QUrl url(href);
+                if (!MarkdownHost::isLocalAnchor(url))
+                    return emit linkRequested(url);
+                // 每条动态独立生成脚注编号，片段只在当前正文中查找。
+                const int y = view->revealAnchor(url.fragment(QUrl::FullyDecoded));
+                if (y >= 0)
+                    emit scrollToPositionRequested(view->mapTo(this, QPoint(0, y)).y());
+            },
             Qt::QueuedConnection);
         host.bind(view);
         refresh();
