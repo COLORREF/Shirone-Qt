@@ -21,7 +21,7 @@ namespace Markdown
     private:
         void paintEvent(QPaintEvent *) override;
         void resizeEvent(QResizeEvent *) override;
-        QString _title;
+        QString _title, _duration;
         QAbstractButton *_source;
     };
 } // namespace Markdown

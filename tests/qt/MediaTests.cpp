@@ -69,6 +69,7 @@ private slots:
     void tablePreview();
     void retryImages();
     void videoPoster();
+    void videoDuration();
     void videoPosterFallback();
     void galleryViewport();
     void galleryOriginalFallback();
@@ -381,6 +382,40 @@ void MediaTests::videoPoster()
     QCOMPARE(played.size(), 2);
     view->hide();
     QVERIFY(!pending);
+}
+
+void MediaTests::videoDuration()
+{
+    auto style = mediaStyle();
+    style.high = style.highest = Qt::red;
+    QJsonObject data{{"provider", "artplayer"}, {"title", "Demo"}};
+    VideoCard original(data, style, nullptr);
+    QVERIFY(original.accessibleDescription().isEmpty());
+    data["duration_seconds"] = 6;
+    VideoCard shortClip(data, style, nullptr);
+    QCOMPARE(shortClip.accessibleDescription(), QStringLiteral("时长 00:06"));
+    data["duration_seconds"] = 3723;
+    VideoCard longClip(data, style, nullptr);
+    QCOMPARE(longClip.accessibleDescription(), QStringLiteral("时长 1:02:03"));
+    for (const int width: {360, 80})
+    {
+        original.resize(width, original.heightForWidth(width));
+        shortClip.resize(width, shortClip.heightForWidth(width));
+        QCOMPARE(shortClip.stageRect(), original.stageRect());
+        const auto stage = original.stageRect();
+        const auto corner = QRect(stage.center() + QPoint(32, 0), stage.bottomRight());
+        const auto before = original.grab(stage).toImage();
+        const auto after = shortClip.grab(stage).toImage();
+        if (width == 80)
+            QCOMPARE(after, before);
+        else
+        {
+            QVERIFY(after != before);
+            QCOMPARE(shortClip.grab(stage.adjusted(0, 0, 0, -corner.height())).toImage(),
+                     original.grab(stage.adjusted(0, 0, 0, -corner.height())).toImage());
+            QVERIFY(shortClip.grab(corner).toImage() != original.grab(corner).toImage());
+        }
+    }
 }
 
 void MediaTests::videoPosterFallback()
