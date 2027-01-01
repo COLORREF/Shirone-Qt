@@ -12,7 +12,6 @@ from copy import deepcopy
 from datetime import date, datetime, time
 from html import escape
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
@@ -25,6 +24,7 @@ from .article import Article
 from .article_links import article_url, valid_image_url
 from .contract import SCHEMA_VERSION, validate_article
 from .diagnostics import Report, Source, grouped_diagnostics
+from .file_plan import changed_files, write_files
 from .reading import add_reading_links, license_override
 from .code_blocks import highlight_code
 from .posts import EXTENSIONS, imported_image, is_encrypted, post_id as article_id, split_post
@@ -505,44 +505,6 @@ def publication(output, config, files):
     plan[output / "index.html"] = render_index(output, config["site"])
     plan[output / "player.html"] = (OUTPUT / "player.html").read_text(encoding="utf-8")
     return plan
-
-
-def changed_files(plan):
-    def changed(path, value):
-        if value is None:
-            return path.exists()
-        if not path.exists():
-            return True
-        current = path.read_bytes() if isinstance(value, bytes) else path.read_text(encoding="utf-8")
-        return current != value
-
-    return {path: value for path, value in plan.items() if changed(path, value)}
-
-
-def write_files(plan):
-    """同目录暂存后替换，避免读到半写入的 JSON。"""
-    staged = {}
-    try:
-        for path, text in plan.items():
-            if text is None:
-                continue
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with NamedTemporaryFile("wb", dir=path.parent, delete=False) as tmp:
-                staged[path] = Path(tmp.name)
-                tmp.write(text.encode() if isinstance(text, str) else text)
-        for path, text in plan.items():
-            if text is None:
-                path.unlink(missing_ok=True)
-                continue
-            tmp = staged[path]
-            if path.exists():
-                tmp.chmod(path.stat().st_mode)
-            else:
-                tmp.chmod(0o644)
-            tmp.replace(path)
-    finally:
-        for tmp in staged.values():
-            tmp.unlink(missing_ok=True)
 
 
 def generate(source: Path, output: Path, now=None):

@@ -13,8 +13,9 @@ from PySide6.QtWidgets import (
     QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
-from generator.build import timestamp, write_files
+from generator.build import timestamp
 from generator.config import load_config
+from generator.file_plan import write_files
 from generator.posts import EXTENSIONS, attachments, destination, is_encrypted, split_post, suggested_title
 
 

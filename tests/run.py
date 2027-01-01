@@ -32,10 +32,10 @@ def generator():
 
 def editor():
     from PIL import Image
-    from PySide6.QtWidgets import QApplication, QLabel
-    from config_editor import Editor, Form
+    from PySide6.QtWidgets import QApplication, QLabel, QListWidget, QPlainTextEdit
+    from config_editor import Editor, Form, Review
     from generator.config import SECTIONS, SOURCE, load_config
-    from generator.build import write_files
+    from generator.file_plan import write_files
     from generator.posts import split_post
     from post_editor import PostDialog, PostManager
 
@@ -44,6 +44,20 @@ def editor():
         source = Path(tmp) / "content"
         shutil.copytree(SOURCE / "config", source / "config")
         window = Editor(source, Path(tmp) / "www")
+        # 删除旧照片与相册详情的操作都用 None 表示，仅 JSON 需要生成文本差异。
+        image = window.output / "Images/albums/old-640.webp"
+        detail = window.output / "config/albums/old.json"
+        image.parent.mkdir(parents=True)
+        detail.parent.mkdir(parents=True)
+        Image.new("RGB", (10, 10)).save(image)
+        detail.write_text('{"id":"old"}', encoding="utf8")
+        review = Review(window, {image: None, detail: None}, "检查相册删除", "生成")
+        preview = review.findChild(QPlainTextEdit)
+        assert preview.toPlainText() == f"{image.name}  {image.stat().st_size} bytes"
+        review.findChild(QListWidget).setCurrentRow(1)
+        assert '-{"id":"old"}' in preview.toPlainText()
+        assert image.exists() and detail.exists()
+        review.close()
         draft = window.draft()
         assert draft == load_config(source), "配置在表单往返过程中发生变化"
         # 列表默认只保留字典，打开单项编辑器后才能检测评分精度和状态键的丢失。

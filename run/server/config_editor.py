@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import difflib
 import sys
 from pathlib import Path
 from zoneinfo import available_timezones
@@ -19,9 +18,10 @@ from PySide6.QtWidgets import (
 )
 
 from post_editor import PostManager
-from generator.build import changed_files, json_files, prepare, publication, write_files
+from generator.build import json_files, prepare, publication
 from generator.config import BOUNDS, DECIMALS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
 from generator.diagnostics import grouped_diagnostics
+from generator.file_plan import changed_files, preview_text, write_files
 
 
 def button(label, action):
@@ -258,15 +258,10 @@ class Review(QDialog):
 
         def show_file(index):
             path = ordered[index]
-            if isinstance(plan[path], bytes) or path.parent.name in ("Imported", "Diagrams"):
-                preview.setPlainText(f"{path.name}  {len(plan[path] or b'')} bytes")
-                return
-            text = plan[path] or ""
-            if path in changes and path.exists():
-                old = path.read_text(encoding="utf-8")
-                text = "".join(difflib.unified_diff(old.splitlines(True), text.splitlines(True),
-                                                    fromfile="原文件", tofile="更新后"))
-            preview.setPlainText(text)
+            try:
+                preview.setPlainText(preview_text(path, plan[path], path in changes))
+            except (OSError, UnicodeError) as exc:
+                preview.setPlainText(f"无法预览 {path.name}：{exc}")
 
         paths.currentRowChanged.connect(show_file)
         paths.setCurrentRow(0)
