@@ -60,7 +60,7 @@ Shirone-Qt 将文章转换为可离线排版的结构化正文，桌面与 WASM 
 
 正文支持标题、段落、强调、删除线、行内代码、链接、脚注、引用、分隔线、嵌套列表、任务列表、可横向滚动的表格、围栏和缩进代码。代码支持标题、行号、行及片段标记、diff、ANSI、折叠、复制和软换行。示例见 [expressive-code.md](../run/server/content/posts/expressive-code.md)。
 
-Markdown 与 MDX 共用[字体度量](../src/Widgets/Markdown/Typography.h)和[正文布局](../src/Widgets/Markdown/Layout.cpp)。二至四级标题与紧随的段落、列表或 MDX 组件之间保留 8 像素。行内代码在标题中随标题字号缩放。悬停标题或用 Tab 聚焦时，标题末尾会显示链接按钮，点击可复制章节链接。[ColorProfile.json](../resource/Profiles/Palette/ColorProfile.json) 分别配置明暗主题下的正文、标题与列表标记（`ProseBody`、`ProseHeading`、`ProseMarker`），以及 HTML 表格中预格式文本的前景与背景（`ProsePreText`、`ProsePreBackground`）。链接和组件的主题色继续跟随站点配色。
+Markdown 与 MDX 共用[字体度量](../src/Widgets/Markdown/Typography.h)和[正文布局](../src/Widgets/Markdown/Layout.cpp)。二至四级标题与紧随的段落、列表或 MDX 组件之间保留 8 像素。行内代码在标题中随标题字号缩放。在文章中悬停标题或用 Tab 聚焦时，标题末尾会显示链接按钮，点击可复制章节链接。[ColorProfile.json](../resource/Profiles/Palette/ColorProfile.json) 分别配置明暗主题下的正文、标题与列表标记（`ProseBody`、`ProseHeading`、`ProseMarker`），以及 HTML 表格中预格式文本的前景与背景（`ProsePreText`、`ProsePreBackground`）。链接和组件的主题色继续跟随站点配色。
 
 当表格宽于正文时，悬停或用 Tab 聚焦可在右上角看到“放大表格”，以触摸为主的设备直接显示按钮。点击后表格会在独立弹窗内按列宽折行，列数或行数较多时可继续横向和纵向滚动。按 Esc、点关闭按钮或点遮罩退出，正文保留原来的横向滚动位置。
 
@@ -296,8 +296,8 @@ WASM 使用 16∶9 的官方嵌入页，封面和播放控件由平台提供。�
 [Markdown](../src/Widgets/Markdown/) 依赖 Qt Core、Gui、Widgets、QuickWidgets 和 Svg，启用 CMake AUTOMOC，并一同编译共用的 [ImageViewport](../src/Widgets/ImageViewport.cpp)。宿主按以下顺序组装。
 
 1. 创建 `Markdown::View`，放进由外部滚动的纵向布局。`setStyle` 传入字体、颜色、绘制图标的回调和视口状态。主题或断点变化时重新传入样式。
-2. 连接 `imageRequested(url, request)`，将异步任务绑定到 `request` 的生命周期。它销毁时取消本次订阅并忽略后续结果。成功时用相同地址调用 `setImage(url, image)`，多帧图片用 `setImage(url, 首帧, 原始编码字节)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。标准滚动区自动回收远处图片。自定义视口仍可通过 `retainImagesAround` 主动释放。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`，通过 `anchorY` 取得相对正文顶部的锚点位置。
+2. 连接 `imageRequested(url, request)`，将异步任务绑定到 `request` 的生命周期。它销毁时取消本次订阅并忽略后续结果。成功时用相同地址调用 `setImage(url, image)`，多帧图片用 `setImage(url, 首帧, 原始编码字节)`，失败时传空图。连接 `diagramRequested`，读取对应 JSON 后用 `setDiagram(url, svg)` 传入 `svg` 字段的 UTF-8 字节。标准滚动区自动回收远处图片。自定义视口仍可通过 `retainImagesAround` 主动释放。连接 `repositoryRequested` 并通过 `setRepository(repo, details)` 回填公开仓库数据。宿主处理 `linkActivated`。对纯片段地址，在所属视图中调用 `revealAnchor` 展开目标并获取相对正文顶部的位置。支持分享章节的宿主需在 `setDocument` 或 `setBlocks` 之前连接 `anchorCopyRequested`，未连接时不创建标题复制按钮。
 3. 平台视频默认通过 `linkActivated` 打开。支持平台嵌入的宿主可在解析文章前调用 `setPlatformVideoEmbedding(true)`，在 `videoCardCreated(block, card)` 中绑定平台播放器。连接 `audioRequested` 和 `videoRequested(block, card)` 处理正文播放请求，通过 `setAudioState` 回填语音状态，收到 `playbackStopped` 时停止播放。
 4. 用完整的正文 JSON 对象构造 [Markdown::Document](../src/Widgets/Markdown/Document.cpp)，检查 `isValid()` 后调用 `setDocument`。只持有旧版块数组时仍可调用 `setBlocks`。`Document` 处理版本、封面和运行预算，正文结构与语义由[生成器](../run/server/generator/contract.py)校验。`isValid()` 为真时仍可能显示升级或超限提示。
 
-站点适配集中在 [ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp)，负责将 `Palette`、`UiFont`、`SvgIcon` 和 `AppResources` 接入正文。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。
+文章和动态共用 [MarkdownHost](../src/Widgets/MarkdownHost/MarkdownHost.cpp) 接入主题、图片、图表、仓库信息及音视频播放。[ArticlePage](../src/Widgets/ArticlePage/ArticlePage.cpp) 负责目录与章节分享。[MomentCard](../src/Widgets/MomentsPage/MomentCard.cpp) 把脚注和回链限制在当前动态内。单条动态没有独立的分享地址，因此不显示章节复制按钮。页面尺寸在 `UiMetrics::Article`，组件内部的排版及高亮参数在 `Style.h` 和 `CodeStyle.h`。

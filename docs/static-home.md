@@ -184,17 +184,22 @@ npm ci --ignore-scripts
 ## Qt 代码入口
 
 - `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，按发布目录 config/ 下的 JSON 文件名手动维护成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
-- `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
+- [HomeTypes.h](../src/Core/Home/HomeTypes.h) 只保存数据类型。动态配图和相册照片共用 `Photo`，相册详情以 `AlbumDetail` 表达。
+- [CollectionRoute](../src/Core/Home/CollectionRoute.h) 定义五个集合页的路径、筛选键、详情键和页码规则。`SiteLinks` 处理基址与栏目开关，`ContentWidget` 在导航提交后提供当前地址，WASM 用 `browserLocation` 更新入口查询参数。动态追加批次和番剧布局偏好只在本地保存。
+- [CollectionPage](../src/Widgets/CardControls/CollectionPage.cpp) 管理页眉、搜索框、筛选、计数、空态和详情切换。跨断点时保留搜索框，隐藏的列表在下次打开时应用新布局。动态页原位更新正文、内联图片和灯箱样式。`PagedCollectionPage` 只为友链和番剧增加分页和按需建卡。
+- [CollectionFilter](../src/Core/Home/CollectionFilter.h) 供友链、番剧和动态逐字段检索。相册和罗盘继续匹配拼接文本，允许搜索词跨相邻字段。标签、分组和状态仍由各栏目单独判断。
+- [CardControls](../src/Widgets/CardControls/) 中的 `SegmentedControl` 管理归档和番剧的互斥选择。`CardGrid` 只对新进入结果的卡片触发入场，并和相册的普通网格共用等高行布局。`TileButton` 负责卡片的键盘激活、焦点与绘制，`GridTile` 增加入场和悬停动画。
 - `src/index/ContentWidget`：一次读取完整的 posts.json 列表，每篇文章只创建一张卡片。首页分页复用卡片，隐藏的卡片在下次显示前同步最新布局断点。
 - `src/Widgets/CategoryBar` 只显示分类和篇数。分类筛选使用主色高亮，文章所属分类使用主色容器提示，首页和全部归档入口保留在顶栏。切换页面或调整视口后，分类栏会滚动到当前项。横向滚动到边界时，滚轮可以继续滚动页面。
 - `src/Widgets/ArchivePage`：归档、分类和标签总览共享一个独立页面。分类栏和侧栏按分类或标签进入筛选后的年份时间轴，面包屑返回对应总览。分组折叠状态在当前会话中按视图保留。折叠只改变可见区域的高度，文章行按完整高度排版。
 - 导航入口指定滚动策略。正文顶部的分类栏、归档分组和面包屑保留当前滚动位置，侧栏、站点顶部工具栏和首页分页在目标页就绪后请求回顶。页面容器只管理转场。
 - `archive.json` 由生成器从公开文章派生。year、category、tag 三个数组分别保存分组名称 name 和文章 ID 列表 posts。年按站点时区倒序，组内按发布时间倒序，不受首页置顶影响。标题、日期和标签从 posts.json 读取。部署时请同步生成和发布这两份文件及其余配置。
-- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 按 post_list.page_size 分页，BasicFramework 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸和默认页容量位于 UiMetrics::Pagination，字体随现有视口参数变化。
+- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 `pageRequested`，无障碍名称和分页数据由栏目提供。首页由 `ContentWidget` 按 `post_list.page_size` 分页，友链与番剧使用各自的 `page_size`。`BasicFramework` 在切页后平滑滚回整页顶部，显示完整横幅。分页尺寸和默认页容量位于 UiMetrics::Pagination，字体随现有视口参数变化。
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
 - `src/Core/NetworkManager` 通过 QNetworkAccessManager 异步下载字节。每次请求独立回调，失败返回空字节，详细原因仅记入调试日志。请求句柄可主动取消，上下文销毁时中止下载并跳过回调。
 - `src/Core/AppResources` 是控件访问资源的统一入口，负责解析站点相对地址、协调初始化和转发信号。加载期间或就绪后再次调用 `initialize()` 不会重复下载。
 - `AppResources/Internal` 中的三个单例各自处理请求结果。ConfigManager 解析并持有首页、轮播和字体配置，在配置加载完毕时按标签名为文章关联标签 ID。FontManager 注册并应用字体，ImageManager 统一调度图片下载和解码。控件无需包含这些内部头文件。
+- `AppResources::requestAlbum` 以详情控件作为请求上下文，按相册标识获取 JSON。[GalleryData](../src/Core/AppResources/Internal/GalleryData.cpp) 校验响应标识并解析照片和布局，页面分别处理请求失败、受保护、空相册和照片墙。
 - `AppResources::loadImage` 通过回调交付原图或动画首帧以及可选的动画字节。下载或解码失败时交付空图。相同地址和超时设置的在途请求共用一次下载和解码，完成后不保留结果。详细规则见[图片处理职责](../src/ImageProcessing/README.md)。
 - 头像、音乐封面、文章封面以及友链、番剧、动态、相册和罗盘使用同一套视口与释放规则。动态页的各张卡片共用一份作者头像。
 - `src/Widgets/PostCard` 按列表、窄屏和网格分别排版。列表封面占卡片宽度的 38%，窄屏和网格的封面位于顶部，宽高比分别为 2∶1、16∶9。点击标题、封面或右侧箭头打开文章，分类名和标签分别打开对应的归档。
@@ -246,4 +251,4 @@ WASM 以入口页面所在目录为资源基址，支持 GitHub Pages 的 `/仓�
 
 ## 验证
 
-在仓库根目录使用[统一测试入口](../tests/run.py)。[运行说明](../README.md#构建和测试)列出各组依赖和命令。生成器验证文章索引和静态正文，桌面端验证显示设置、分页、归档和文章控件，WASM 测试通过临时 Flask 服务检查页面启动、文章导航、主题与媒体请求。历史实测数据见 [WASM 实测记录](wasm.md)。
+在仓库根目录使用[统一测试入口](../tests/run.py)。[运行说明](../README.md#构建和测试)列出各组依赖和命令。生成器验证文章索引和静态正文，桌面端验证正文协议、媒体、显示设置、集合页导航和[公共控件](../tests/qt/ControlsTests.cpp)，WASM 测试通过临时 Flask 服务检查页面启动、文章导航、主题与媒体请求。历史实测数据见 [WASM 实测记录](wasm.md)。
