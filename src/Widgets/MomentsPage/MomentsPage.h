@@ -14,9 +14,6 @@ class MomentsPage final : public CollectionPage
 public:
     MomentsPage(const Home::Moments &data, const Home::Profile &profile, QWidget *footer, QWidget *parent = nullptr);
 
-signals:
-    void scrollToPositionRequested(int localY);
-
 private:
     void buildList(QVBoxLayout *body) override;
     int showResults() override;

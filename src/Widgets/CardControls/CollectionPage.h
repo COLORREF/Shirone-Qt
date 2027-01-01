@@ -27,6 +27,7 @@ signals:
     void linkRequested(const QUrl &url);
     void locationChanged();
     void scrollRequested();
+    void scrollToPositionRequested(int localY);
 
 protected:
     struct Section

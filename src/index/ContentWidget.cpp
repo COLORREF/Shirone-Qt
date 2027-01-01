@@ -167,26 +167,28 @@ void ContentWidget::setScrollArea(QScrollArea *area)
     connect(area->verticalScrollBar(), &QScrollBar::valueChanged, _texture, &PageTexture::refreshBackground);
 
     // 标题定位和目录高亮使用同一条阅读基线，避开固定的顶部导航栏。
-    const auto origin = [this, area] {
+    const auto origin = [this, area](QWidget *page) {
         const auto &metrics = SizeManager::manager()->metrics();
-        return _article->mapTo(area->widget(), QPoint()).y() - (reading() ? 0 : metrics.topBarHeight) -
+        return page->mapTo(area->widget(), QPoint()).y() - (reading() ? 0 : metrics.topBarHeight) -
                metrics.rootFontSize();
     };
-    connect(
-        _article, &ArticlePage::scrollRequested, this,
-        [this, area, origin](int y) {
-            if (!currentArticle())
+    const auto bindAnchor = [this, area, origin](auto *page, auto signal) {
+        connect(page, signal, this, [this, area, page, origin](int y) {
+            if (_pages->currentWidget() != page)
                 return;
-            // 正文异步加载后，先把新高度传给滚动区域，避免按加载前的滚动上限截断锚点。
-            for (QWidget *w = _article->card(); w && w != area->viewport(); w = w->parentWidget())
+            // 异步加载或展开正文后，先更新滚动范围，避免按旧高度截断锚点。
+            for (QWidget *w = page->card(); w && w != area->viewport(); w = w->parentWidget())
                 if (auto *layout = w->layout())
                     layout->activate();
-            emit scrollRequested(origin() + y);
-        },
-        Qt::QueuedConnection);
+            emit scrollRequested(origin(page) + y);
+        }, Qt::QueuedConnection);
+    };
+    bindAnchor(_article, &ArticlePage::scrollRequested);
+    for (auto *page: std::as_const(_collections))
+        bindAnchor(page, &CollectionPage::scrollToPositionRequested);
     const auto track = [this, area, origin] {
         if (currentArticle())
-            _article->updateScroll(area->verticalScrollBar()->value() - origin());
+            _article->updateScroll(area->verticalScrollBar()->value() - origin(_article));
     };
     connect(area->verticalScrollBar(), &QScrollBar::valueChanged, this, track);
     connect(area->verticalScrollBar(), &QScrollBar::rangeChanged, this, track);
