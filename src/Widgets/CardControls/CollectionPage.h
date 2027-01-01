@@ -65,6 +65,11 @@ private:
     }
     virtual void buildFilters(CardFlow *flow);
     virtual void buildList(QVBoxLayout *body) = 0;
+    // 能原位更新尺寸的列表保留正文、媒体和焦点，其余列表按新断点重新创建。
+    virtual bool refreshListLayout()
+    {
+        return false;
+    }
     virtual void buildDetail(QVBoxLayout *) {}
     virtual int showResults() = 0;
     bool hasPendingContent() const override
@@ -74,6 +79,7 @@ private:
     void commitContent() override;
     QList<Item> transitionItems() const override;
     void buildPanel();
+    void buildControls(QVBoxLayout *body);
     void updateResults();
 
     const Section _section;
@@ -82,6 +88,8 @@ private:
     QWidget *_footer;
     ShironeCard *_card;
     QWidget *_panel = nullptr;
+    QVBoxLayout *_controls = nullptr;
+    QVBoxLayout *_results = nullptr;
     bool _rebuildList = false;
     CollectionSearch *_search = nullptr;
     QHash<QString, QAbstractButton *> _chips;

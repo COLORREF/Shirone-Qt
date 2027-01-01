@@ -9,6 +9,7 @@
 #include "View.h"
 #include "Core/AppResources/AppResources.h"
 #include "Widgets/AlbumsPage/AlbumGallery.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/MarkdownHost/PhotoButton.h"
 #include "Widgets/MomentsPage/MomentCard.h"
 #include "Widgets/MomentsPage/MomentGallery.h"
@@ -365,7 +366,7 @@ void MediaTests::galleryOriginalFallback()
     const QVector<Home::Photo> photos{{url, url, "First", {}}, {url, {}, "Second", {}}};
     QWidget window;
     window.resize(640, 640);
-    MomentGallery moments(photos, 16, &window);
+    MomentGallery moments(photos, MarkdownHost::style(ResponsiveLayout::forWidth(1200)), &window);
     moments.resize(480, 1);
     window.show();
     const auto tiles = moments.findChildren<PhotoButton *>("momentTile");
@@ -416,7 +417,7 @@ void MediaTests::galleryOriginalReuse()
     }
     QWidget window;
     window.resize(640, 640);
-    MomentGallery moments(photos, 16, &window);
+    MomentGallery moments(photos, MarkdownHost::style(ResponsiveLayout::forWidth(1200)), &window);
     moments.resize(480, 1);
     window.show();
     const auto tiles = moments.findChildren<PhotoButton *>("momentTile");

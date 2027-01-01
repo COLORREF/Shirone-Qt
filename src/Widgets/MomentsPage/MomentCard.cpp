@@ -1,6 +1,5 @@
 #include "MomentCard.h"
 #include "MomentGallery.h"
-#include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/Markdown/View.h"
@@ -14,10 +13,8 @@
 using Icon = SvgIcon::Kind;
 
 MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar,
-                       MarkdownHost &host, int rem, QWidget *parent) :
+                       MarkdownHost &host, const Markdown::Style &style, QWidget *parent) :
     QWidget(parent),
-    _rem(rem),
-    _padding(rem == UiMetrics::Viewport::CompactRem ? 16 : 20),
     _name(profile.name),
     _time(item.publishedAt.toString("yyyy-MM-dd HH:mm")),
     _location(item.location),
@@ -32,43 +29,54 @@ MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, I
         tag.prepend('#');
     setAccessibleDescription((item.text + " " + _location + " " + _tags.join(' ')).trimmed());
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    setFont(UiFont::make(qRound(.75 * rem)));
-    connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
     auto *body = new QVBoxLayout(this);
     body->setSizeConstraints(QLayout::SetDefaultConstraint, QLayout::SetFixedSize);
     body->setSpacing(16);
     if (!item.blocks.isEmpty())
     {
-        auto *view = new Markdown::View(this);
-        body->addWidget(view);
-        const auto refresh = [view] {
-            auto style = MarkdownHost::style();
-            style.body.size = .875;
-            style.body.line *= style.body.size;
-            style.body.gap = qRound(Markdown::Metrics::ParagraphGap * style.body.size * style.rem);
-            style.prose = style.text;
-            view->setStyle(style);
-        };
-        connect(&Palette::instance(), &Palette::appColorChange, view, refresh);
-        connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, view, refresh);
+        _view = new Markdown::View(this);
+        body->addWidget(_view);
         connect(
-            view, &Markdown::View::linkActivated, view,
-            [this, view](const QString &href) {
+            _view, &Markdown::View::linkActivated, _view,
+            [this](const QString &href) {
                 const QUrl url(href);
                 if (!MarkdownHost::isLocalAnchor(url))
                     return emit linkRequested(url);
                 // 每条动态独立生成脚注编号，片段只在当前正文中查找。
-                const int y = view->revealAnchor(url.fragment(QUrl::FullyDecoded));
+                const int y = _view->revealAnchor(url.fragment(QUrl::FullyDecoded));
                 if (y >= 0)
-                    emit scrollToPositionRequested(view->mapTo(this, QPoint(0, y)).y());
+                    emit scrollToPositionRequested(_view->mapTo(this, QPoint(0, y)).y());
             },
             Qt::QueuedConnection);
-        host.bind(view);
-        refresh();
-        view->setBlocks(item.blocks);
+        host.bind(_view);
     }
     if (!item.images.isEmpty())
-        body->addWidget(new MomentGallery(item.images, rem, this));
+    {
+        _gallery = new MomentGallery(item.images, style, this);
+        body->addWidget(_gallery);
+    }
+    applyStyle(style);
+    if (_view)
+        _view->setBlocks(item.blocks);
+}
+
+void MomentCard::applyStyle(const Markdown::Style &base)
+{
+    _rem = base.rem;
+    _padding = base.compact ? 16 : 20;
+    setFont(UiFont::make(qRound(.75 * _rem)));
+    if (_view)
+    {
+        auto style = base;
+        style.body.size = .875;
+        style.body.line *= style.body.size;
+        style.body.gap = qRound(Markdown::Metrics::ParagraphGap * style.body.size * style.rem);
+        style.prose = style.text;
+        _view->setStyle(style);
+    }
+    if (_gallery)
+        _gallery->applyStyle(base);
+    update();
     arrange();
 }
 

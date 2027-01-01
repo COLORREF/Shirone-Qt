@@ -16,11 +16,13 @@ public:
 
 private:
     void buildList(QVBoxLayout *body) override;
+    bool refreshListLayout() override;
     int showResults() override;
 
     const Home::Moments _data;
     const Home::Profile _profile;
     MarkdownHost _host;
+    Markdown::Style _style;
     ImageRenderCache _avatar;
     ViewportImage _avatarRequest;
     QVBoxLayout *_list = nullptr;

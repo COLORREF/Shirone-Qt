@@ -13,6 +13,7 @@
 #include "Widgets/FriendsPage/FriendsPage.h"
 #include "Widgets/Markdown/Lightbox.h"
 #include "Widgets/Markdown/View.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/MomentsPage/MomentCard.h"
 #include "Widgets/MomentsPage/MomentGallery.h"
 #include "Widgets/MomentsPage/MomentsPage.h"
@@ -769,6 +770,46 @@ private slots:
         QTRY_VERIFY(pages.rect().contains(QRect(card->mapTo(&pages, QPoint()), card->size())));
     }
 
+    void momentPreviewLayout()
+    {
+        Home::Moments data;
+        data.title = "动态";
+        data.pageSize = 1;
+        Home::Moment item;
+        item.id = "demo";
+        const auto image = imageUrl({32, 32}, Qt::blue);
+        item.images = {{image, image, "A", {32, 32}}, {image, image, "B", {32, 32}}};
+        data.items.append(item);
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new MomentsPage(data, {}, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(800, 960);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/moments/"));
+        QTRY_COMPARE(page->findChildren<QAbstractButton *>("momentTile").size(), 2);
+        page->findChildren<QAbstractButton *>("momentTile").last()->click();
+        QPointer<QAbstractButton> stage = page->findChild<QAbstractButton *>("momentStage");
+        QVERIFY(stage && stage->isVisible());
+        QCOMPARE(stage->toolTip(), "B");
+        pages.resize(390, 960);
+        page->applyLayout(ResponsiveLayout::forWidth(390));
+        QTRY_VERIFY(stage && stage->isVisible() && stage->width() < 390);
+        QCOMPARE(stage->toolTip(), "B");
+        stage->click();
+        QPointer<Markdown::Lightbox> box = pages.findChild<Markdown::Lightbox *>();
+        QVERIFY(box && box->isVisible());
+        pages.resize(800, 960);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        QTRY_VERIFY(box && box->isVisible() && stage && stage->width() > 390);
+        QCOMPARE(box->accessibleName(), "B");
+        QTest::keyClick(box, Qt::Key_Escape);
+        QTRY_VERIFY(!box);
+        QVERIFY(stage->isVisible());
+    }
+
     void momentGrid()
     {
         const auto image = imageUrl({32, 32}, Qt::blue);
@@ -776,7 +817,8 @@ private slots:
         {
             QWidget window;
             window.resize(640, 640);
-            MomentGallery gallery(QVector<Home::Photo>(count, {image, image, "图", {32, 32}}), 16, &window);
+            MomentGallery gallery(QVector<Home::Photo>(count, {image, image, "图", {32, 32}}),
+                                  MarkdownHost::style(ResponsiveLayout::forWidth(1200)), &window);
             gallery.resize(480, 1);
             window.show();
             const auto tiles = gallery.findChildren<QAbstractButton *>("momentTile");
@@ -821,7 +863,7 @@ private slots:
         QSignalSpy ready(&AppResources::instance(), &AppResources::imageReady);
         QWidget window;
         window.resize(700, 640);
-        MomentGallery gallery(images, 16, &window);
+        MomentGallery gallery(images, MarkdownHost::style(ResponsiveLayout::forWidth(1200)), &window);
         gallery.resize(640, 1);
         window.show();
         const auto tiles = gallery.findChildren<QAbstractButton *>("momentTile");

@@ -4,13 +4,20 @@
 #include <QWidget>
 
 class MarkdownHost;
+class MomentGallery;
+namespace Markdown
+{
+    class View;
+    struct Style;
+}
 
 class MomentCard final : public QWidget
 {
     Q_OBJECT
 public:
     MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar, MarkdownHost &host,
-               int rem, QWidget *parent);
+               const Markdown::Style &style, QWidget *parent);
+    void applyStyle(const Markdown::Style &style);
 
 signals:
     void linkRequested(const QUrl &url);
@@ -21,7 +28,9 @@ private:
     void paintEvent(QPaintEvent *) override;
     void resizeEvent(QResizeEvent *event) override;
 
-    int _rem, _padding;
+    Markdown::View *_view = nullptr;
+    MomentGallery *_gallery = nullptr;
+    int _rem = 0, _padding = 0;
     QString _name, _time, _location;
     QStringList _tags;
     bool _pinned;

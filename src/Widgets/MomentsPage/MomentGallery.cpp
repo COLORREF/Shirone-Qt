@@ -1,9 +1,6 @@
 #include "MomentGallery.h"
-#include "Core/DisplaySettings/DisplaySettings.h"
-#include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/Markdown/Lightbox.h"
-#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/MarkdownHost/PhotoButton.h"
 #include <QKeyEvent>
 #include <QPainter>
@@ -33,7 +30,7 @@ private:
         const bool stage = _index < 0;
         const auto &style = _gallery->_style;
         const int count = _gallery->_images.size();
-        const int radius = stage || count == 1 ? _gallery->_rem : Gap;
+        const int radius = stage || count == 1 ? style.rem : Gap;
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         QPainterPath clip;
@@ -51,7 +48,7 @@ private:
         }
         else if (loaded() || stage)
         {
-            p.setFont(UiFont::make(qRound(.85 * _gallery->_rem)));
+            p.setFont(UiFont::make(qRound(.85 * style.rem)));
             p.setPen(style.muted);
             const auto text = !loaded() ? tr("加载中…") : toolTip().isEmpty() ? tr("图片加载失败") : toolTip();
             p.drawText(rect(), Qt::AlignCenter, p.fontMetrics().elidedText(text, Qt::ElideRight, width() - 8));
@@ -60,7 +57,7 @@ private:
         {
             p.fillRect(rect(), QColor(0, 0, 0, 150));
             p.setPen(Qt::white);
-            p.setFont(UiFont::make(qRound(1.5 * _gallery->_rem), QFont::DemiBold));
+            p.setFont(UiFont::make(qRound(1.5 * style.rem), QFont::DemiBold));
             p.drawText(rect(), Qt::AlignCenter, QStringLiteral("+%1").arg(count - GridLimit));
         }
         else if (underMouse())
@@ -76,11 +73,10 @@ private:
     int _index;
 };
 
-MomentGallery::MomentGallery(const QVector<Home::Photo> &images, int rem, QWidget *parent) :
+MomentGallery::MomentGallery(const QVector<Home::Photo> &images, const Markdown::Style &style, QWidget *parent) :
     QWidget(parent),
     _images(images),
-    _style(MarkdownHost::style()),
-    _rem(rem)
+    _style(style)
 {
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     setFocusPolicy(Qt::ClickFocus);
@@ -112,15 +108,16 @@ MomentGallery::MomentGallery(const QVector<Home::Photo> &images, int rem, QWidge
         });
         _tiles.append(tile);
     }
-    auto refresh = [this] {
-        _style = MarkdownHost::style();
-        if (_box)
-            _box->setStyle(_style);
-        update();
-    };
-    connect(&Palette::instance(), &Palette::appColorChange, this, refresh);
-    connect(&DisplaySettings::instance(), &DisplaySettings::motionChanged, this, refresh);
     arrange();
+}
+
+void MomentGallery::applyStyle(const Markdown::Style &style)
+{
+    _style = style;
+    if (_box)
+        _box->setStyle(style);
+    arrange();
+    update();
 }
 
 void MomentGallery::arrange()
@@ -132,7 +129,7 @@ void MomentGallery::arrange()
     _stage->setVisible(viewer);
     if (!viewer)
     {
-        const int w = qMin(width(), (count <= 4 ? 30 : 38) * _rem);
+        const int w = qMin(width(), (count <= 4 ? 30 : 38) * _style.rem);
         const int cols = count == 3 || count > 4 ? 3 : 2;
         const int side = qMax(0, (w + GridGap) / cols - GridGap);
         const int h = count == 1 ? w * 3 / 4 : count == 2 ? side : 2 * side + GridGap;
@@ -155,12 +152,12 @@ void MomentGallery::arrange()
 
     // 主图和说明都预留固定空间，图片加载、横竖切换不会推动下方动态。
     const int w = qMax(1, width() - 2 * Gap);
-    const int button = qMin(w / 4, qMax(_style.touchTarget, qRound(2.25 * _rem)));
+    const int button = qMin(w / 4, qMax(_style.touchTarget, qRound(2.25 * _style.rem)));
     _collapse->setGeometry(width() - Gap - button, Gap, button, button);
     _original->setGeometry(_collapse->x() - button - GridGap, Gap, button, button);
     const int y = button + 2 * Gap;
     const int stageWidth = qMax(1, w - 2 * (button + Gap));
-    const int stageHeight = qBound(button, stageWidth * 9 / 16, (_style.compact ? 18 : 26) * _rem);
+    const int stageHeight = qBound(button, stageWidth * 9 / 16, (_style.compact ? 18 : 26) * _style.rem);
     _stage->setGeometry(2 * Gap + button, y, stageWidth, stageHeight);
     const int top = y + (stageHeight - button) / 2;
     _previous->setGeometry(Gap, top, button, button);
@@ -168,11 +165,11 @@ void MomentGallery::arrange()
     _previous->setEnabled(_index > 0);
     _next->setEnabled(_index + 1 < count);
 
-    const int side = qMin(w, qMax(_style.touchTarget, qRound((_style.compact ? 2.75 : 3.5) * _rem)));
+    const int side = qMin(w, qMax(_style.touchTarget, qRound((_style.compact ? 2.75 : 3.5) * _style.rem)));
     const int visible = qMin(count, (w + Gap) / (side + Gap));
     const int first = qBound(0, _index - visible / 2, count - visible);
     const int left = (width() - visible * (side + Gap) + Gap) / 2;
-    const int bottom = y + stageHeight + 2 * _rem;
+    const int bottom = y + stageHeight + 2 * _style.rem;
     for (int i = 0; i < count; ++i)
     {
         auto *tile = _tiles[i];
@@ -271,18 +268,18 @@ void MomentGallery::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
     p.setBrush(_style.low);
-    p.drawRoundedRect(rect(), _rem, _rem);
+    p.drawRoundedRect(rect(), _style.rem, _style.rem);
     p.setBrush(_style.secondaryContainer);
     p.drawEllipse(_previous->geometry());
     p.drawEllipse(_next->geometry());
-    p.setFont(UiFont::make(qRound(.875 * _rem), QFont::Medium));
+    p.setFont(UiFont::make(qRound(.875 * _style.rem), QFont::Medium));
     const auto count = QStringLiteral("%1 / %2").arg(_index + 1).arg(_images.size());
-    const int h = qRound(1.75 * _rem);
+    const int h = qRound(1.75 * _style.rem);
     const QRect chip(Gap, Gap + (_collapse->height() - h) / 2, p.fontMetrics().horizontalAdvance(count) + 3 * Gap, h);
     p.drawRoundedRect(chip, h / 2., h / 2.);
     p.setPen(_style.onSecondaryContainer);
     p.drawText(chip, Qt::AlignCenter, count);
-    const QRect caption(Gap, _stage->geometry().bottom() + 1, width() - 2 * Gap, 2 * _rem);
+    const QRect caption(Gap, _stage->geometry().bottom() + 1, width() - 2 * Gap, 2 * _style.rem);
     p.setPen(_style.muted);
     p.drawText(caption, Qt::AlignCenter,
                p.fontMetrics().elidedText(_images[_index].alt, Qt::ElideRight, caption.width()));

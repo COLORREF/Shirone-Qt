@@ -21,6 +21,18 @@ namespace
         body->setContentsMargins(x, y, x, y);
     }
 
+    void clearLayout(QLayout *layout, QWidget *keep = nullptr)
+    {
+        while (auto *item = layout->takeAt(0))
+        {
+            if (auto *nested = item->layout())
+                clearLayout(nested, keep);
+            else if (auto *widget = item->widget(); widget != keep)
+                delete widget;
+            delete item;
+        }
+    }
+
     class EmptyState final : public QLabel
     {
     public:
@@ -142,30 +154,42 @@ void CollectionPage::buildPanel()
 {
     _rebuildList = false;
     _chips.clear();
-    if (_search && _current.detail.isEmpty())
+    const bool reuse = _search && _current.detail.isEmpty();
+    if (reuse)
     {
-        // 保留搜索框及其父控件，跨断点时保留焦点、选区和撤销记录。
-        delete _panel->layout();
-        for (auto *child: _panel->findChildren<QWidget *>(Qt::FindDirectChildrenOnly))
-            if (child != _search)
-                delete child;
+        // 搜索框和列表各自保留父控件，不打断输入和媒体预览。
+        setPanelMargins(_panel->layout(), _metrics);
+        clearLayout(_controls, _search);
     }
     else
     {
         delete _panel;
         _search = nullptr;
-        _count = nullptr;
-        _empty = nullptr;
+        _count = _empty = nullptr;
+        _controls = _results = nullptr;
         _panel = new QWidget(_card);
         _card->layout()->addWidget(_panel);
+        auto *body = new QVBoxLayout(_panel);
+        setPanelMargins(body, _metrics);
+        body->setSpacing(0);
+        if (!_current.detail.isEmpty())
+            return buildDetail(body);
+        _controls = new QVBoxLayout;
+        _results = new QVBoxLayout;
+        body->addLayout(_controls);
+        body->addLayout(_results);
     }
+    buildControls(_controls);
+    if (!reuse || !refreshListLayout())
+    {
+        clearLayout(_results);
+        buildList(_results);
+    }
+}
+
+void CollectionPage::buildControls(QVBoxLayout *body)
+{
     const int rem = _metrics.rootFontSize();
-    auto *body = new QVBoxLayout(_panel);
-    setPanelMargins(body, _metrics);
-    body->setSpacing(0);
-    // 详情和列表共用同一张页面卡片，返回时从地址恢复搜索和筛选。
-    if (!_current.detail.isEmpty())
-        return buildDetail(body);
     body->addWidget(new PageHeading(_panel, rem, _section.icon, _collection.title, _collection.description));
     body->addSpacing(3 * rem / 2);
     if (!_search)
@@ -224,7 +248,6 @@ void CollectionPage::buildPanel()
     };
     connect(&Palette::instance(), &Palette::appColorChange, line, refresh);
     refresh();
-    buildList(body);
     if (_noData)
         for (auto *widget: QList<QWidget *>{_search, flow, _count, line})
             widget->hide();
