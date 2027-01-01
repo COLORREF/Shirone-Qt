@@ -1,5 +1,7 @@
 # Shirone 资源映射
 
+- 音乐卡片的单曲循环和随机播放图标来自 @iconify-json/material-symbols 1.2.102（Apache-2.0）。试听曲《晨光 · Daybreak》和《月色 · Moonlit》由 Sound 生成，经过音量调整、尾音整理和 MP3 编码，封面为本站绘制的 SVG。
+
 - 时间线、项目、设备、游戏和技能新增 30 枚 Material Symbols（Apache-2.0）和 13 枚 Simple Icons（CC0 1.0），来自参考项目 `15242f73` 锁定的 `@iconify-json/material-symbols` 1.2.102 与 `@iconify-json/simple-icons` 1.2.106，已对照锁文件校验包摘要。图标沿用上游路径，品牌商标归各自权利人。
 
 - 友链示例取自参考项目 `15242f73` 的 `src/data/friends.ts`。站点名称、链接和说明保留原文。`run/server/www/Images/Friends/` 中的 [Mizuki](https://avatars.githubusercontent.com/u/225602409?v=4&s=192)、[Astro](https://avatars.githubusercontent.com/u/44914786?v=4&s=192) 和 [Material 3](https://avatars.githubusercontent.com/u/19478152?v=4&s=192) 头像取自该文件指定的 GitHub 头像地址，按 192 像素保存。
@@ -35,7 +37,7 @@ Banner、头像与资料文案从静态 JSON 读取，Qt 资源包仅保留配�
 
 - 文章封面来自内容集：`run/server/content/posts/guide/index.md` 的 `./cover.jpeg` 由导出脚本解析为 `Images/Posts/guide/cover.jpeg?v=...`（文件位于 `run/server/www/Images/Posts/guide/cover.jpeg`），写入 `www/config/posts.json` 的 `cover_url`；旧的原型兼容副本 `www/Images/Posts/guide-cover.jpeg` 与临时接口 `/api/demo/post-cover` 已删除。
 
-- 音乐封面与曲目元数据来自 `run/server/content/config/music.json`，发布为 `www/config/music.json`（`www/Images/Music/*.webp`），临时接口 `/api/demo/music-cover` 已删除；本轮未复制音频。
+- 音乐封面与曲目元数据来自 `run/server/content/config/music.json`，发布为 `www/config/music.json`（`www/Images/Music/*.webp`），临时接口 `/api/demo/music-cover` 已删除；仅保留参考项目的曲目资料，没有复制其音乐录音。
 
 - Qt 内置图标位于 `resource/icons/MaterialSymbols`，取自参考环境 `@iconify-json/material-symbols` 1.2.101。文章的字数、时间、更新、链接和目录图标沿用这套资源。代码复制图标保留参考项目 `src/plugins/expressive-code/custom-copy-button.ts` 的路径和 viewBox。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，映射见 `src/Core/Defs.h` 的 `IconPaths`。
 - 图表与图片查看器的更多、缩放、适配、全屏、旋转、镜像、原始尺寸和重置图标同样提取自 @iconify-json/material-symbols 1.2.101。垂直镜像图标将 flip-rounded 旋转 90°，播放、暂停、缩略图及翻页复用已有资源。

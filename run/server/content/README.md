@@ -13,7 +13,7 @@
 - `config/` 中的 `timeline.json`、`projects.json`、`devices.json`、`games.json` 和 `skills.json` 分别维护时间线、项目、设备、游戏和技能。项目与游戏的示例封面位于 `www/Images/Projects/` 和 `www/Images/Games/`，取自 Shirone 的开发测试素材。发布前请换成有权使用的图片。
 - `albums/` 按目录存放[相册](../../../docs/static-home.md#相册)的 `info.json` 与本地照片。示例沿用 Shirone 的开发测试素材，未获统一的再分发授权，公开部署前请替换为有权使用的图片。受保护的示例只保留公开说明。
 - `snippets/`：文章引用的片段，不是独立文章，不计入统计。
-- `config/` 由[站点编辑器](../../../docs/static-home.md)维护，含站点、横幅、字体、导航、侧栏、动态等配置。本阶段不含音频地址。
+- `config/` 由[站点编辑器](../../../docs/static-home.md)维护，含站点、横幅、字体、导航、侧栏、动态等配置。音乐曲目通过 [music.json](config/music.json) 的 `audio_url` 引用公开音频。
 - [迁移清单](../archive/manifest.json)：复制来源、目标路径、大小和校验值；目标路径相对于 `run/server`。增补资源使用条目内的 `source_commit` 标注来源版本，其余条目使用清单顶层版本。由参考配置派生的 `config/` 不属于逐字节复制文件。
 
 文章、动态和相册共用[密码判断规则](../../../docs/static-home.md#内容规则)。数字 `0` 也算已设置密码。加密文章只保留索引，加密动态不发布，受保护相册只发布公开元数据。切换保护状态后，重新生成并同步删除远端旧文件。
