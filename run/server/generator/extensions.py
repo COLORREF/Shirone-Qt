@@ -14,11 +14,13 @@ def _video(*attributes):
     return Extension("独行", "video", "安全链接或原文", (*attributes, "title", "preload"))
 
 
+POSTER_OPTIONS = ("poster_time", "poster_skip_solid")
+
 EXTENSIONS = {
     "abbreviation": Extension("定义行和正文", "abbr", "普通文本"),
     "acfun": _video("acid"),
     "admonition": Extension("容器或引用", "admonition", "标题和正文", ("title",)),
-    "artplayer": _video("src", "poster"),
+    "artplayer": _video("src", "poster", *POSTER_OPTIONS),
     "audio-reader": Extension("行内", "audio", "原文或静态链接", ("src",)),
     "bilibili": _video("bvid", "p"),
     "code-tree": Extension("代码围栏组或目录引用", "code-tree", "普通代码或占位", ("title", "height", "entry", "icon", "dir")),

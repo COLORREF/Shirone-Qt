@@ -11,6 +11,7 @@ from markdown_it.tree import SyntaxTreeNode
 from .article_links import link_style
 from .code_blocks import code_block
 from .directives import audio_span, html_video
+from .extensions import POSTER_OPTIONS
 from .html_tables import table_blocks
 from .mdx import _expression_end, extend_mdx_paragraph, fallback_label
 
@@ -29,10 +30,11 @@ _MEDIA = {"video", "audio", "iframe", "embed"}
 _SUPPORTED = _BLOCKS | _STYLE.keys() | _MEDIA | {"a", "abbr", "br", "img", "source", "span"}
 _BREAK_WRAPPERS = set("address aside dl dt dd footer header main nav form".split())
 _CELL = {"align", "rowspan", "colspan"}
+_POSTER_DATA = {"data-" + key.replace("_", "-"): key for key in POSTER_OPTIONS}
 _ATTRIBUTES = {
     "a": {"name", "href", "title"}, "abbr": {"title"},
     "img": {"src", "title", "alt", "width", "height", "data-no-enhance"},
-    "video": {"src", "title", "preload", "poster"}, "source": {"src"},
+    "video": {"src", "title", "preload", "poster", *POSTER_OPTIONS}, "source": {"src"},
     "audio": {"src", "title"}, "iframe": {"src", "title"}, "embed": {"src", "title"},
     "ol": {"start"}, "details": {"open"}, "tr": {"align"}, "td": _CELL, "th": _CELL,
 }
@@ -184,6 +186,8 @@ class HtmlContent(HTMLParser):
         attrs = {}
         for key, value in source:
             value = value or ""
+            if tag == "video":
+                key = _POSTER_DATA.get(key, key)
             if self.article.mdx and "{" in value:
                 self.article.warn("MD_MDX_DYNAMIC", "HTML 属性含动态表达式，已忽略该属性。", line)
             elif key == "style" and tag in ("td", "th") and (match := _ALIGN.fullmatch(value)):

@@ -132,12 +132,56 @@ class PublicationContract(unittest.TestCase):
         self.assertFalse(updated_poster.exists())
         self.assertTrue(clip.exists() and unrelated.exists())
 
+    def test_video_options_share_only_matching_posters_across_articles_and_moments(self):
+        self.output.mkdir()
+        clip = self.output / "clip.mp4"
+        clip.write_bytes((OUTPUT / "Images/Posts/markdown-gallery/countdown.mp4").read_bytes())
+        self.post("public", "", '::artplayer{src="/clip.mp4" title="默认"}\n\n'
+                  '::artplayer{src="/clip.mp4" title="定时" poster_time="3.5"}\n\n'
+                  '::artplayer{src="/clip.mp4" title="跳过" poster_time="3.50" poster_skip_solid="true"}')
+        self.moment("feed", "published: 2024-01-01",
+                    '<video data-poster-time="3.500" data-poster-skip-solid="true"><source src="/clip.mp4"></video>')
+        with patch("generator.video_posters.poster_frame", wraps=poster_frame) as extract:
+            files = generate(self.root, self.output, self.now)
+            self.assertEqual(extract.call_count, 3)
+            extract.assert_any_call(clip.resolve(), 3500, True, MAX_SIDE)
+        self.assertFalse(files.diagnostics)
+        article, = [v for k, v in files.items() if k.startswith("articles/")]
+        first, timed, skipped = article["blocks"]
+        moment, = files["moments"]["items"][0]["blocks"]
+        self.assertEqual(skipped["poster"], moment["poster"])
+        self.assertEqual(len({v["poster"] for v in article["blocks"]}), 3)
+        self.assertNotEqual(files.images[self.output / first["poster"]], files.images[self.output / timed["poster"]])
+        for video in (first, timed, skipped, moment):
+            self.assertEqual(video["duration_seconds"], 6)
+            self.assertNotIn("poster_options", video)
+        self.post("public", "", '<video src="/clip.mp4" poster_time="3.500"></video>')
+        with patch("generator.video_posters.poster_frame") as extract:
+            generate(self.root, self.output, self.now)
+            extract.assert_not_called()
+        self.assertFalse((self.output / first["poster"]).exists())
+        self.assertTrue((self.output / timed["poster"]).exists())
+        self.assertTrue((self.output / skipped["poster"]).exists())
+
+    def test_invalid_video_options_warn_and_reuse_default(self):
+        self.output.mkdir()
+        (self.output / "clip.mp4").write_bytes((OUTPUT / "Images/Posts/markdown-gallery/countdown.mp4").read_bytes())
+        self.post("public", "", '::artplayer{src="/clip.mp4" title="默认"}\n\n'
+                  '::artplayer{src="/clip.mp4" title="越界" poster_time="6"}\n\n'
+                  '<video src="/clip.mp4" data-poster-time="-1" data-poster-skip-solid="bad"></video>\n\n'
+                  '<video src="/clip.mp4" poster_time="nan"></video>')
+        files = self.preview()
+        self.assertEqual([(d.code, d.line) for d in files.diagnostics],
+                         [("MD_VIDEO_POSTER", line) for line in (7, 9, 9, 11)])
+        article, = [v for k, v in files.items() if k.startswith("articles/")]
+        self.assertEqual(len({v["poster"] for v in article["blocks"]}), 1)
+
     def test_video_poster_skips_remote_private_and_manually_covered_sources(self):
         self.output.mkdir()
         (self.output / "local.mp4").write_bytes((OUTPUT / "Images/Posts/markdown-gallery/countdown.mp4").read_bytes())
         Image.new("RGB", (10, 10)).save(self.output / "custom.webp")
-        self.post("public", "", '<video src="/local.mp4" poster="/custom.webp"></video>\n\n'
-                  '::artplayer{src="https://example.org/external.mp4" title="远程"}')
+        self.post("public", "", '<video src="/local.mp4" poster="/custom.webp" data-poster-time="99"></video>\n\n'
+                  '::artplayer{src="https://example.org/external.mp4" title="远程" poster_skip_solid="true"}')
         self.post("locked", "encrypted: true\n", '<video src="/local.mp4"></video>')
         with patch("generator.video_posters.poster_frame") as extract:
             files = self.preview()
@@ -147,6 +191,8 @@ class PublicationContract(unittest.TestCase):
         local, remote = article["blocks"]
         self.assertTrue(local["poster"].startswith("custom.webp?v="))
         self.assertEqual(local["duration_seconds"], 6)
+        self.assertNotIn("poster_options", local)
+        self.assertNotIn("poster_options", remote)
         self.assertNotIn("duration_seconds", remote)
         self.assertNotIn("poster", remote)
 

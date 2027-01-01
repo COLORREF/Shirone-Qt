@@ -3,7 +3,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from .article_links import article_url, link_style
-from .extensions import DIRECTIVES, EXTENSIONS, VIDEO_DIRECTIVES
+from .extensions import DIRECTIVES, EXTENSIONS, POSTER_OPTIONS, VIDEO_DIRECTIVES
 
 _DIRECTIVE = re.compile(
     r'::(?P<block>[\w-]+)\{(?P<args>[^{}\n]*)}'
@@ -72,8 +72,11 @@ def video_block(kind, attrs):
         return None
     block = {"type": "video", "title": title or label, "provider": kind, "label": label,
              "href": source, "src": player, "preload": preload}
-    if kind == "artplayer" and attrs.get("poster"):
-        block["poster"] = attrs["poster"]
+    if kind == "artplayer":
+        if attrs.get("poster"):
+            block["poster"] = attrs["poster"]
+        if options := {key: attrs[key] for key in POSTER_OPTIONS if key in attrs}:
+            block["poster_options"] = options
     if kind in _VIDEO_LOGOS:
         block["logo_url"] = _VIDEO_LOGOS[kind]
     return block
