@@ -123,6 +123,8 @@ InlineVideo::InlineVideo(VideoCard *card, const QUrl &source) :
     updatePlayback();
     fitStage();
     show();
+    // 从封面进入播放后，空格和 Esc 应由播放器处理。
+    setFocus();
     _player->play();
 }
 

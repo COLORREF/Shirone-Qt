@@ -75,7 +75,7 @@ async function home(page) {
     assert((await body.json()).blocks.length > 0);
 }
 
-// 在内存中缩小画面并逐行统计明亮像素，按实际渲染状态等待。
+// 在内存中缩小画面并逐行统计像素，按实际渲染状态等待。
 async function expectFrame(page, matches, message) {
     const deadline = Date.now() + 10000;
     do {
@@ -87,13 +87,17 @@ async function expectFrame(page, matches, message) {
             const ctx = document.createElement('canvas').getContext('2d');
             ctx.drawImage(image, 0, 0, 96, 144);
             const pixels = ctx.getImageData(0, 0, 96, 144).data;
-            const bright = Array(144).fill(0);
-            for (let i = 0; i < pixels.length; i += 4)
-                if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * 128) ++bright[Math.floor(i / (96 * 4))];
-            return bright;
+            const bright = Array(144).fill(0), red = Array(144).fill(0);
+            for (let i = 0; i < pixels.length; i += 4) {
+                const row = Math.floor(i / (96 * 4));
+                if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * 128) ++bright[row];
+                if (pixels[i] > Math.max(pixels[i + 1], pixels[i + 2]) + 32) ++red[row];
+            }
+            return {bright, red};
         }, frame.toString('base64'));
-        const light = (start = 0, end = 144) => rows.slice(start, end).reduce((a, b) => a + b, 0) / (96 * (end - start));
-        if (matches(light)) return;
+        const ratio = counts => (start = 0, end = 144) =>
+            counts.slice(start, end).reduce((a, b) => a + b, 0) / (96 * (end - start));
+        if (matches(ratio(rows.bright), ratio(rows.red))) return;
     } while (Date.now() < deadline);
     assert.fail(message);
 }
@@ -285,6 +289,33 @@ async function albums(page) {
     assert.deepEqual([...new URL(page.url()).searchParams].sort(), [...params].sort());
 }
 
+async function videoPoster(page) {
+    const clip = new URL('Images/Posts/markdown-gallery/countdown.mp4', site).href;
+    const videos = [];
+    page.on('request', request => {
+        if (request.url() === clip) videos.push(request);
+    });
+    await page.route('**/config/display.json', async route => {
+        const response = await route.fetch();
+        await route.fulfill({response, json: {...await response.json(), theme_mode: 'dark',
+                                               background: 'solid', texture_opacity: 0, reduce_motion: true}});
+    });
+    const [cover] = await Promise.all([
+        page.waitForResponse('**/Images/video-posters/*.webp'),
+        open(page, '?post=markdown-gallery#' + encodeURIComponent('本地短片--六秒倒计时'))
+    ]);
+    assert(cover.ok());
+    // 倒计时示例是红色片头。播放时下方画面会让出空间给深色控制条。
+    const preview = () => expectFrame(page, (_, red) => red(32, 50) > .5 && red(55, 59) > .5,
+                                     '视频封面未显示');
+    await preview();
+    assert.equal(videos.length, 0, '显示封面时不应请求原视频');
+    await Promise.all([responseFor(page, clip), page.mouse.click(195, 216)]);
+    await expectFrame(page, (_, red) => red(55, 59) < .1, '未显示播放控制条');
+    await page.keyboard.press('Escape');
+    await preview();
+}
+
 async function video(page) {
     // 使用示例文章的版式。第一张卡片改为手动打开，第二张模拟旧文章中带自动播放参数的地址。
     await page.route(new URL('config/articles/*.json*', site).href, async route => {
@@ -365,6 +396,7 @@ try {
     await scenario('番剧状态、搜索直达和本地封面', 1440, 1050, anime);
     await scenario('站点罗盘分组、域名搜索和分享链接', 390, 844, compass);
     await scenario('相册直达、缩略图、原图翻页和返回筛选结果', 390, 844, albums);
+    await scenario('本地视频封面、点击播放和关闭后恢复', 390, 720, videoPoster, 'dark');
     await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
 } finally {
     await browser.close();
