@@ -28,7 +28,7 @@ class CalendarCard;
 class CategoryBar;
 class PostCard;
 class ArticlePage;
-class CollectionPage;
+class SectionPage;
 class ReadingControls;
 class PostListWidget;
 class Pagination;
@@ -86,7 +86,7 @@ private:
     TransitionStackedWidget *_pages = nullptr;
     ArchivePage *_archive = nullptr;
     ArticlePage *_article = nullptr;
-    QMap<SiteLinks::Kind, CollectionPage *> _collections;
+    QMap<SiteLinks::Kind, SectionPage *> _collections;
     bool _stacked = false;
     void arrangeSidebar(const Home::HomeData &data);
 

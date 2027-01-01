@@ -27,6 +27,9 @@
 #include "Widgets/MomentsPage/MomentsPage.h"
 #include "Widgets/AlbumsPage/AlbumsPage.h"
 #include "Widgets/AnimePage/AnimePage.h"
+#include "Widgets/TimelinePage/TimelinePage.h"
+#include "Widgets/ShowcasePage/ShowcasePage.h"
+#include "Widgets/AboutPage/AboutPage.h"
 #include "Widgets/CompassPage/CompassPage.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
@@ -185,7 +188,7 @@ void ContentWidget::setScrollArea(QScrollArea *area)
     };
     bindAnchor(_article, &ArticlePage::scrollRequested);
     for (auto *page: std::as_const(_collections))
-        bindAnchor(page, &CollectionPage::scrollToPositionRequested);
+        bindAnchor(page, &SectionPage::scrollToPositionRequested);
     const auto track = [this, area, origin] {
         if (currentArticle())
             _article->updateScroll(area->verticalScrollBar()->value() - origin(_article));
@@ -219,7 +222,7 @@ void ContentWidget::paintEvent(QPaintEvent *event)
 void ContentWidget::updateCategoryBar()
 {
     const auto *page = _pages->currentWidget();
-    _categoryBar->setVisible(!reading() && !qobject_cast<const CollectionPage *>(page) &&
+    _categoryBar->setVisible(!reading() && !qobject_cast<const SectionPage *>(page) &&
                              (page != _archive || !_archive->isIndex()));
 }
 
@@ -316,7 +319,7 @@ void ContentWidget::buildUi(const Home::HomeData &data)
             _categoryBar->setSelectedCategory(post->category.id, CategoryBar::Highlight::Article);
             emit activeLinkChanged(QUrl("/posts/" + post->id + "/"));
         }
-        else if (auto *collection = qobject_cast<CollectionPage *>(_pages->currentWidget()))
+        else if (auto *collection = qobject_cast<SectionPage *>(_pages->currentWidget()))
             emit activeLinkChanged(collection->location());
         else
             emit activeLinkChanged(QUrl(_pages->currentWidget() == _archive ? "/archive/" : "/"));
@@ -339,7 +342,7 @@ void ContentWidget::buildUi(const Home::HomeData &data)
 
     _archive = new ArchivePage(data, _footer, _pages);
     _article = new ArticlePage(data, _footer, _pages);
-    auto add = [this](CollectionPage *page) { _collections.insert(page->kind(), page); };
+    auto add = [this](SectionPage *page) { _collections.insert(page->kind(), page); };
     add(new FriendsPage(data.friends, _footer, _pages));
     add(new MomentsPage(data.moments, data.profile, _footer, _pages));
     if (_links.enabled(Site::Kind::Albums))
@@ -348,6 +351,18 @@ void ContentWidget::buildUi(const Home::HomeData &data)
         add(new AnimePage(data.anime, _footer, _pages));
     if (_links.enabled(Site::Kind::Compass))
         add(new CompassPage(data.compass, _footer, _pages));
+    if (_links.enabled(Site::Kind::Timeline))
+        add(new TimelinePage(data.timeline, _footer, _pages));
+    if (_links.enabled(Site::Kind::Projects))
+        add(new ShowcasePage(data.projects, _footer, _pages));
+    if (_links.enabled(Site::Kind::Devices))
+        add(new ShowcasePage(data.devices, _footer, _pages));
+    if (_links.enabled(Site::Kind::Games))
+        add(new ShowcasePage(data.games, _footer, _pages));
+    if (_links.enabled(Site::Kind::Skills))
+        add(new ShowcasePage(data.skills, _footer, _pages));
+    if (_links.enabled(Site::Kind::About))
+        add(new AboutPage(data.about.blocks, _footer, _pages));
     _pages->addWidget(_postContainer);
     _pages->addWidget(_archive);
     _pages->addWidget(_article);
@@ -440,12 +455,12 @@ void ContentWidget::connectInteractions()
     connect(_archive, &ArchivePage::postRequested, this, [this](const QString &id) { showPost(id); });
     for (auto *page: std::as_const(_collections))
     {
-        connect(page, &CollectionPage::linkRequested, this, &ContentWidget::openLink);
-        connect(page, &CollectionPage::locationChanged, this, [this, page] {
+        connect(page, &SectionPage::linkRequested, this, &ContentWidget::openLink);
+        connect(page, &SectionPage::locationChanged, this, [this, page] {
             if (_pages->currentWidget() == page)
                 emit activeLinkChanged(page->location());
         });
-        connect(page, &CollectionPage::scrollRequested, this, [this] { emit scrollRequested(0); });
+        connect(page, &SectionPage::scrollRequested, this, [this] { emit scrollRequested(0); });
     }
     connect(_article, &ArticlePage::linkRequested, this, &ContentWidget::openLink);
     connect(_article, &ArticlePage::categoryRequested, this, &ContentWidget::selectCategory);

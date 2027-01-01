@@ -1,7 +1,9 @@
 #include "Core/AppResources/AppResources.h"
+#include "Core/AppResources/Internal/CollectionData.h"
 #include "Core/AppResources/Internal/GalleryData.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Widgets/AlbumsPage/AlbumGallery.h"
+#include "Widgets/AboutPage/AboutPage.h"
 #include "Widgets/AlbumsPage/AlbumsPage.h"
 #include "Widgets/AnimePage/AnimeCard.h"
 #include "Widgets/AnimePage/AnimePage.h"
@@ -20,6 +22,8 @@
 #include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
 #include "Widgets/PageTexture/PageTexture.h"
 #include "Widgets/Pagination/Pagination.h"
+#include "Widgets/ShowcasePage/ShowcasePage.h"
+#include "Widgets/TimelinePage/TimelinePage.h"
 #include "Widgets/TopBar/TopBar.h"
 #include "Widgets/ViewportImage.h"
 #include "index/SiteLinks.h"
@@ -31,6 +35,7 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QProgressBar>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSlider>
@@ -544,7 +549,8 @@ private slots:
         const QString query = "C++ & Qt + 50% / 中文#";
         for (const auto &route: Site::Collections)
         {
-            const Site::CollectionState state{query, "test", route.paginated ? 3 : 1,
+            const Site::CollectionState state{route.searchable ? query : QString(), route.filterKey ? "test" : "",
+                                              route.paginated ? 3 : 1,
                                               route.detailKey ? "Photo_1" : ""};
             const auto page = route.location(state);
             const auto shared = Site::browserLocation(entry, page);
@@ -565,6 +571,139 @@ private slots:
         QCOMPARE(Site::browserLocation(entry, QUrl("/archive/")), entry);
         QVERIFY(Site::Moments.read(QUrl("?tag=unknown&page=5"), {}).selection.isEmpty());
         QCOMPARE(Site::Moments.read(QUrl("?page=5"), {}).page, 1);
+    }
+
+    void moreRoutes()
+    {
+        const QUrl base("https://example.org/blog/");
+        Home::HomeData data;
+        const SiteLinks links(data);
+        data.timeline.enabled = data.projects.enabled = data.devices.enabled = false;
+        data.games.enabled = data.skills.enabled = data.about.enabled = false;
+        const SiteLinks disabled(data);
+        for (const auto &route: {Site::Timeline, Site::Projects, Site::Devices, Site::Games, Site::Skills, Site::About})
+        {
+            const auto url = route.location({});
+            QCOMPARE(links.resolve(url, base).kind, route.kind);
+            QCOMPARE(disabled.resolve(url, base).kind, Site::Kind::Ignore);
+            QCOMPARE(disabled.resolve(Site::browserLocation(base, url), base).kind, Site::Kind::Ignore);
+        }
+        const QUrl entry("https://example.org/blog/?projects=1&q=Qt&category=desktop&ref=menu");
+        QCOMPARE(Site::browserLocation(entry, Site::About.location({})), QUrl("https://example.org/blog/?ref=menu&about=1"));
+        QCOMPARE(Site::Skills.read(entry, {}).query, QString());
+        QCOMPARE(Site::Skills.read(entry, {}).selection, "desktop");
+    }
+
+    void showcaseFilters()
+    {
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        Home::Projects data;
+        data.title = "项目";
+        data.categories = {{"app", "应用"}, {"web", "网站"}};
+        Home::Project app;
+        app.title = "Desktop";
+        app.category = "app";
+        app.technologies = {"C++", "Qt"};
+        Home::Project web;
+        web.title = "Blog";
+        web.category = "web";
+        web.phase = "building";
+        data.items = {app, web};
+        auto *page = new ShowcasePage(data, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 980);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/projects/?category=app&q=c%2B%2B"));
+        QTRY_VERIFY(button(page, "应用"));
+        auto *count = page->findChild<QLabel *>("projectsCount");
+        auto *search = page->findChild<QLineEdit *>("projectsSearch");
+        QVERIFY(count && search);
+        QCOMPARE(count->text(), "1 个项目");
+        QCOMPARE(search->text(), "c++");
+        button(page, "网站")->click();
+        QCOMPARE(count->text(), "0 个项目");
+        QVERIFY(page->findChild<QLabel *>("projectsEmpty")->isVisible());
+        search->selectAll();
+        QTest::keyClicks(search, "BUILD");
+        QCOMPARE(count->text(), "1 个项目");
+        page->applyLayout(ResponsiveLayout::forWidth(390));
+        QCOMPARE(page->findChild<QLineEdit *>("projectsSearch"), search);
+        QCOMPARE(search->text(), "BUILD");
+        QTRY_VERIFY(button(page, "网站") && button(page, "网站")->isChecked());
+        QCOMPARE(QUrlQuery(page->location()).queryItemValue("category"), "web");
+        QCOMPARE(QUrlQuery(page->location()).queryItemValue("q"), "BUILD");
+    }
+
+    void categoryOnlyPages()
+    {
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto skills = CollectionData::skills(QJsonDocument::fromJson(R"({
+            "categories":[{"key":"app","label":"App"},{"key":"web","label":"Web"}],
+            "items":[{"name":"C++","category":"app","level":"expert","icon":"simple-icons:cplusplus"},
+                     {"name":"CSS","category":"web","level":"intermediate"}]
+        })").object());
+        QCOMPARE(skills.items.first().icon, UiMetrics::IconKind::Cpp);
+        auto *page = new ShowcasePage(skills, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(750, 950);
+        pages.show();
+        page->navigate(QUrl("/skills/?category=app"));
+        QTRY_VERIFY(button(page, "App"));
+        QVERIFY(!page->findChild<QLineEdit *>());
+        auto *count = page->findChild<QLabel *>("skillsCount");
+        QCOMPARE(count->text(), "1 项技能");
+        QCOMPARE(page->findChild<QProgressBar *>()->value(), 4);
+        button(page, "App")->click();
+        QCOMPARE(count->text(), "2 项技能");
+        auto timeline = CollectionData::timeline(QJsonDocument::fromJson(R"({
+            "categories":[{"key":"release","label":"Release"},{"key":"update","label":"Update"}],
+            "items":[{"title":"v2","category":"release","date":"2026","links":[{"label":"Docs","url":"/about/"}]},
+                     {"title":"v1","category":"update","date":"2025"}]
+        })").object());
+        auto *events = new TimelinePage(timeline, &footer, &pages);
+        pages.addWidget(events);
+        events->navigate(QUrl("/timeline/?category=release"));
+        QTRY_VERIFY(button(events, "Docs"));
+        QVERIFY(!events->findChild<QLineEdit *>());
+        QSignalSpy opened(events, &SectionPage::linkRequested);
+        button(events, "Docs")->click();
+        QCOMPARE(opened.size(), 1);
+        QCOMPARE(opened.first().first().toUrl(), QUrl("/about/"));
+        QCOMPARE(events->findChild<QLabel *>("timelineCount")->text(), "1 个节点");
+        button(events, "Release")->click();
+        QCOMPARE(events->findChild<QLabel *>("timelineCount")->text(), "2 个节点");
+    }
+
+    void aboutBody()
+    {
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new AboutPage(QJsonDocument::fromJson(R"([
+            {"type":"heading","id":"intro","level":1,"spans":[{"text":"Intro"}]}
+        ])").array(), &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(700, 900);
+        pages.show();
+        QVERIFY(!page->findChild<Markdown::View *>());
+        page->navigate(QUrl("/about/"));
+        QTRY_VERIFY(page->findChild<Markdown::View *>());
+        auto *body = page->findChild<Markdown::View *>();
+        QSignalSpy links(page, &SectionPage::linkRequested);
+        QSignalSpy anchors(page, &SectionPage::scrollToPositionRequested);
+        emit body->linkActivated("#intro");
+        QTRY_COMPARE(anchors.size(), 1);
+        QVERIFY(links.isEmpty());
+        emit body->linkActivated("/projects/");
+        QTRY_COMPARE(links.size(), 1);
+        QCOMPARE(links.first().first().toUrl(), QUrl("/projects/"));
+        page->applyLayout(ResponsiveLayout::forWidth(390));
+        QCOMPARE(page->findChild<Markdown::View *>(), body);
     }
 
     void collectionSearchLayout()
