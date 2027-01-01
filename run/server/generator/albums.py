@@ -8,7 +8,7 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 from .article_links import article_url
-from .posts import IMAGE_TYPES
+from .posts import IMAGE_TYPES, is_encrypted
 
 ALBUM_ID = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 THUMBNAIL_SIZE = 640
@@ -121,7 +121,7 @@ def _album(path, output, assets):
     if layout not in ("grid", "masonry") or type(columns) is not int or not 2 <= columns <= 4:
         raise ValueError("layout 应为 grid 或 masonry，columns 应为 2、3 或 4")
     # 与文章相同，受保护内容在扫描媒体之前截断，绝不复制密码、提示和照片地址。
-    locked = bool(info.get("protected") or info.get("encrypted") or info.get("password") not in (None, ""))
+    locked = info.get("protected", False) or is_encrypted(info)
     mode = info.get("mode", "local")
     if locked:
         cover, photos = "", []

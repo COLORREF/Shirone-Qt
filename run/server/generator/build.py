@@ -27,7 +27,7 @@ from .contract import SCHEMA_VERSION, validate_article
 from .diagnostics import Report, Source, grouped_diagnostics
 from .reading import add_reading_links, license_override
 from .code_blocks import highlight_code
-from .posts import EXTENSIONS, imported_image, post_id as article_id, split_post
+from .posts import EXTENSIONS, imported_image, is_encrypted, post_id as article_id, split_post
 from .processing import article_nodes
 from .figures import render_figures
 from .config import OUTPUT, SOURCE, load_config, validate
@@ -155,9 +155,8 @@ def moment_feed(source, output, options, now, report):
         if not path.is_file():
             continue
         meta, body, first_line = read_post(path, with_line=True)
-        # 先排除非公开动态，不解析正文、标签或资源。YAML 中的数字 0 也可能是密码。
-        if (meta.get("draft") or meta.get("hidden") or meta.get("encrypted")
-                or meta.get("password") not in (None, "")):
+        # 先排除非公开动态，不解析正文、标签或资源。
+        if meta.get("draft") or meta.get("hidden") or is_encrypted(meta):
             continue
         relative = path.relative_to(source).as_posix()
         try:
@@ -327,7 +326,7 @@ def prepare(source: Path, output: Path, config, now=None):
         category = str(meta.get("category") or definitions.get(series_id, {}).get("defaultCategory") or "未分类").strip()
         category = unicodedata.normalize("NFC", category)
         tags = sorted({unicodedata.normalize("NFC", str(tag).strip()) for tag in (meta.get("tags") or []) if str(tag).strip()})
-        encrypted = bool(meta.get("encrypted") or str(meta.get("password") or "").strip())
+        encrypted = is_encrypted(meta)
         hidden_body = encrypted and meta.get("hideHomeContent", False)
         description = "该文章内容已加密，请输入密码后查看。" if hidden_body else meta.get("description") or ""
         updated = meta.get("updatedAt", meta.get("updated"))

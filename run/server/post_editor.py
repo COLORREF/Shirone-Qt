@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 
 from generator.build import timestamp, write_files
 from generator.config import load_config
-from generator.posts import EXTENSIONS, attachments, destination, split_post, suggested_title
+from generator.posts import EXTENSIONS, attachments, destination, is_encrypted, split_post, suggested_title
 
 
 def action(text, callback):
@@ -100,7 +100,7 @@ class PostDialog(QDialog):
             self.flags[key] = check
             flags.addWidget(check)
         form.addRow("状态", flags)
-        if meta.get("password") or meta.get("encrypted"):
+        if is_encrypted(meta):
             form.addRow(QLabel("保留原稿加密设置，不发布正文。"))
         self.copy_images = QCheckBox("复制原稿同目录及子目录内引用的图片")
         self.copy_images.setChecked(True)

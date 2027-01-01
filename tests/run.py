@@ -32,7 +32,7 @@ def generator():
 
 def editor():
     from PIL import Image
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QLabel
     from config_editor import Editor, Form
     from generator.config import SECTIONS, SOURCE, load_config
     from generator.build import write_files
@@ -63,6 +63,11 @@ def editor():
             for entry in group["entries"]:
                 assert Form(fields["entries"].item, entry, WWW).read() == entry, "编辑站点时字段发生变化"
         manager = window.findChild(PostManager)
+        protected = Path(tmp) / "protected.md"
+        protected.write_text("---\npassword: 0\n---\nPrivate", encoding="utf8")
+        locked = PostDialog(manager, protected, importing=True)
+        assert any("不发布正文" in label.text() for label in locked.findChildren(QLabel))
+        assert locked.metadata()["password"] == 0
         original = Path(tmp) / "demo.md"
         body = "# 测试文章\n\n![图](cover.png)\n"
         original.write_text(body, encoding="utf8")

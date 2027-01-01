@@ -82,6 +82,28 @@ class PublicationContract(unittest.TestCase):
         for private in ("PRIVATE", "MD_GRID_MIXED", "snippets/no.md", "posts/public.md"):
             self.assertNotIn(private, public)
 
+    def test_numeric_password_withdraws_public_body_and_matches_other_collections(self):
+        first = generate(self.root, self.output, self.now)
+        old_body = next(p["body_url"] for p in first["posts"] if p["id"] == "public")
+        self.post("public", "password: 0\n", "PRIVATE")
+        self.post("string", "password: '0'\n", "PRIVATE")
+        self.post("empty", "password: ''\n", "Visible")
+        self.post("null", "password: null\n", "Visible")
+        self.moment("numeric", "password: 0\npublished: 2024-01-01", "PRIVATE")
+        self.album("numeric", password=0)
+        site = generate(self.root, self.output, self.now)
+        self.assertFalse((self.output / old_body.partition("?")[0]).exists())
+        posts = {p["id"]: p for p in site["posts"]}
+        for slug in ("public", "string"):
+            self.assertTrue(posts[slug]["encrypted"])
+            self.assertIsNone(posts[slug]["body_url"])
+        for slug in ("empty", "null"):
+            self.assertFalse(posts[slug]["encrypted"])
+            self.assertTrue(posts[slug]["body_url"])
+        self.assertEqual(site["moments"]["items"], [])
+        self.assertTrue(site["albums/numeric"]["protected"])
+        self.assertNotIn("PRIVATE", json.dumps(site))
+
     def test_archive_and_sidebar_only_count_public_posts(self):
         self.post("pinned", "published: 2023-01-01\npinned: true\ncategory: News\ntags: [Qt, Qt, Markdown]\n", "Headline")
         self.post("recent", "published: 2025-06-01\ncategory: News\ntags: [Qt]\n", "Recent post")

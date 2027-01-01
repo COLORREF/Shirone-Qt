@@ -16,6 +16,11 @@ EXTENSIONS = {".md", ".mdx"}
 IMAGE_TYPES = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp", "GIF": "gif", "AVIF": "avif"}
 
 
+def is_encrypted(meta):
+    """数字 0 等 YAML 标量也可能是密码。只有未设置、null 和空串表示无密码。"""
+    return bool(meta.get("encrypted") or meta.get("password") not in (None, ""))
+
+
 def split_post(text, required=False):
     match = HEADER.match(text)
     if match:
