@@ -1,12 +1,9 @@
 #include "ArchiveControls.h"
-#include "Core/SizeManager/Interaction.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/RoundedRect.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Widgets/UiMotion.h"
-#include <QButtonGroup>
-#include <QKeyEvent>
 #include <QPainter>
 #include <QTextLayout>
 
@@ -14,145 +11,6 @@ namespace ArchiveControls
 {
     namespace M = UiMetrics::Archive;
     using Icon = SvgIcon::Kind;
-
-    class Button : public QAbstractButton
-    {
-    public:
-        Button(QWidget *parent, Scale scale, const QString &label, int height = 0) :
-            QAbstractButton(parent),
-            s(scale)
-        {
-            setText(label);
-            setAccessibleName(label);
-            if (height)
-                setFixedHeight(Interaction::target(s.px(height)));
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::TabFocus);
-            setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-            setAttribute(Qt::WA_Hover);
-            connect(&colors, &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
-        }
-
-    protected:
-        const Scale s;
-        Palette &colors = Palette::instance();
-        bool active() const
-        {
-            return underMouse() || isDown() || hasFocus();
-        }
-        void keyPressEvent(QKeyEvent *event) override
-        {
-            if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
-                return click();
-            QAbstractButton::keyPressEvent(event);
-        }
-        virtual void draw(QPainter &p) = 0;
-        virtual QPainterPath shape() const
-        {
-            QPainterPath path;
-            path.addRoundedRect(rect(), s.px(M::ItemRadius), s.px(M::ItemRadius));
-            return path;
-        }
-        void paintEvent(QPaintEvent *) final
-        {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing);
-            p.setPen(Qt::NoPen);
-            p.save();
-            draw(p);
-            p.restore();
-            if (active())
-            {
-                auto state = colors[ColorRole::Primary];
-                state.setAlphaF(isDown() ? M::Pressed : M::Hover);
-                const auto path = shape();
-                p.fillPath(path, state);
-                if (hasFocus())
-                {
-                    p.setClipPath(path);
-                    p.setPen(QPen(colors[ColorRole::Primary], 2 * M::Focus));
-                    p.setBrush(Qt::NoBrush);
-                    p.drawPath(path);
-                }
-            }
-        }
-
-        void label(QPainter &p, QRect area, const QString &value, ColorRole role, int size,
-                   QFont::Weight weight = QFont::Normal, Qt::Alignment align = Qt::AlignLeft) const
-        {
-            p.setFont(UiFont::make(s.px(size), weight));
-            p.setPen(colors[role]);
-            p.drawText(area, align | Qt::AlignVCenter, p.fontMetrics().elidedText(value, Qt::ElideRight, area.width()));
-            p.setPen(Qt::NoPen);
-        }
-    };
-
-    class Segment final : public Button
-    {
-    public:
-        Segment(QWidget *parent, Scale scale, const QString &title, Icon icon) :
-            Button(parent, scale, title, M::SwitchHeight),
-            _icon(icon)
-        {
-            setCheckable(true);
-            if (icon != Icon::Count)
-            {
-                setToolTip(title);
-                setFixedSize(Interaction::target(s.px(52)), Interaction::target(s.px(40)));
-            }
-            connect(&_motion, &UiMotion::valueChanged, this, [this](const QVariant &v) {
-                _roundness = v.toReal();
-                update();
-            });
-            connect(this, &QAbstractButton::toggled, this, [this](bool checked) {
-                if (isVisible())
-                    _motion.play(_roundness, checked ? 1. : 0.);
-                else
-                    _roundness = checked ? 1 : 0;
-            });
-        }
-
-        QPainterPath shape() const override
-        {
-            const auto outer = height() / 2.;
-            const auto base = s.px(isDown() ? M::PressRadius : M::ItemRadius);
-            const auto inner = base + (outer - base) * _roundness;
-            const auto items = group()->buttons();
-            const auto l = items.first() == this ? outer : inner, r = items.last() == this ? outer : inner;
-            return UiShape::corners(rect(), l, r, r, l);
-        }
-
-        void draw(QPainter &p) override
-        {
-            p.fillPath(shape(),
-                       colors[isChecked() ? ColorRole::SecondaryContainer : ColorRole::SurfaceContainerHighest]);
-            const auto role = isChecked() ? ColorRole::OnSecondaryContainer : ColorRole::OnSurfaceVariant;
-            if (_icon != Icon::Count)
-            {
-                const int side = s.px(22);
-                SvgIcon::paint(p, _icon, QRect((width() - side) / 2, (height() - side) / 2, side, side), colors[role]);
-                return;
-            }
-            const int prefix = isChecked() ? s.rem + s.px(M::TextGap) : 0;
-            if (isChecked())
-            {
-                const int w = QFontMetrics(UiFont::make(s.px(M::Body), QFont::Medium), this).horizontalAdvance(text());
-                const int x = qMax(0, (width() - w - prefix) / 2);
-                SvgIcon::paint(p, Icon::Check, QRect(x, (height() - s.rem) / 2, s.rem, s.rem), colors[role]);
-            }
-            label(p, rect().adjusted(prefix, 0, 0, 0), text(), role, M::Body, QFont::Medium, Qt::AlignHCenter);
-        }
-
-    private:
-        Icon _icon;
-        UiMotion _motion{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Emphasized};
-        qreal _roundness = 0;
-    };
-
-    QAbstractButton *segment(QWidget *parent, Scale scale, const QString &title, Icon icon)
-    {
-        return new Segment(parent, scale, title, icon);
-    }
 
     // 排版与绘制共用行断点。仅宽度改变时重新测量，折叠和悬停复用结果。
     class WrappedTitle
@@ -206,11 +64,11 @@ namespace ArchiveControls
         mutable QStringList _lines;
     };
 
-    class Header final : public Button
+    class Header final : public PanelButton
     {
     public:
         Header(QWidget *parent, Scale scale, const QString &title, int count, bool open) :
-            Button(parent, scale, title),
+            PanelButton(parent, scale, title),
             _title(title, UiFont::make(s.px(M::Heading), QFont::DemiBold), s.px(M::HeadingHeight)),
             _count(QStringLiteral("%1 篇文章").arg(count)),
             _countWidth(qCeil(QFontMetricsF(UiFont::make(s.px(M::Label)), this).horizontalAdvance(_count))),
@@ -273,11 +131,11 @@ namespace ArchiveControls
         return new Header(parent, scale, title, count, open);
     }
 
-    class Post final : public Button
+    class Post final : public PanelButton
     {
     public:
         Post(QWidget *parent, Scale scale, const Home::PostSummary &data, Grouping by, const QString &group) :
-            Button(parent, scale, data.title),
+            PanelButton(parent, scale, data.title),
             _title(data.title, UiFont::make(s.px(M::Title), QFont::Medium), s.px(M::TitleHeight)),
             _date(data.publishedAt.date().toString(by == Grouping::Year ? "MM-dd" : "yyyy-MM-dd")),
             _category(by == Grouping::Category ? QString() : data.category.name)
@@ -338,11 +196,11 @@ namespace ArchiveControls
         return new Post(parent, scale, data, by, group);
     }
 
-    class IndexEntry final : public Button
+    class IndexEntry final : public PanelButton
     {
     public:
         IndexEntry(QWidget *parent, Scale scale, const Home::TaxonomyItem &item, Icon icon) :
-            Button(parent, scale, item.name, M::IndexHeight),
+            PanelButton(parent, scale, item.name, M::IndexHeight),
             _count(QString::number(item.count)),
             _icon(icon)
         {
@@ -388,11 +246,11 @@ namespace ArchiveControls
         return new IndexEntry(parent, scale, item, icon);
     }
 
-    class Crumb final : public Button
+    class Crumb final : public PanelButton
     {
     public:
         Crumb(QWidget *parent, Scale scale, const QString &title) :
-            Button(parent, scale, title, M::CrumbHeight)
+            PanelButton(parent, scale, title, M::CrumbHeight)
         {
             setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
             setFont(UiFont::make(s.px(M::Title)));

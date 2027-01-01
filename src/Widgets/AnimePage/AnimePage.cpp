@@ -1,10 +1,8 @@
 #include "AnimePage.h"
 #include "AnimeCard.h"
 #include "AnimeStatus.h"
-#include "Widgets/ArchivePage/ArchiveControls.h"
+#include "Widgets/CardControls/SegmentedControl.h"
 #include "Widgets/CardControls/CardFlow.h"
-#include <QButtonGroup>
-#include <QHBoxLayout>
 #include <algorithm>
 
 #ifdef Q_OS_WASM
@@ -35,24 +33,12 @@ AnimePage::AnimePage(const Home::Anime &data, QWidget *footer, QWidget *parent) 
 
 QWidget *AnimePage::tools(QWidget *parent)
 {
-    auto *mode = new QWidget(parent);
-    mode->setAccessibleName(tr("布局方式"));
-    auto *row = new QHBoxLayout(mode);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(2);
-    auto *group = new QButtonGroup(mode);
-    const ArchiveControls::Scale scale{_metrics.rootFontSize(), _metrics.stacked};
-    auto *grid = ArchiveControls::segment(mode, scale, tr("网格布局"), UiMetrics::IconKind::GridView);
-    auto *list = ArchiveControls::segment(mode, scale, tr("列表布局"), UiMetrics::IconKind::ViewList);
-    grid->setObjectName("animeGridMode");
-    list->setObjectName("animeListMode");
-    for (auto *button: {grid, list})
-    {
-        group->addButton(button);
-        row->addWidget(button);
-    }
-    (_list ? list : grid)->setChecked(true);
-    connect(list, &QAbstractButton::toggled, this, &AnimePage::setListMode);
+    using Icon = UiMetrics::IconKind;
+    auto *mode = new SegmentedControl(tr("布局方式"), _metrics.rootFontSize(),
+                                      {{tr("网格布局"), Icon::GridView, "animeGridMode"},
+                                       {tr("列表布局"), Icon::ViewList, "animeListMode"}},
+                                      _list ? 1 : 0, parent);
+    connect(mode, &SegmentedControl::currentChanged, this, [this](int index) { setListMode(index == 1); });
     return mode;
 }
 

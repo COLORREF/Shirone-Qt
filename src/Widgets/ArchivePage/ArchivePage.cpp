@@ -1,5 +1,4 @@
 #include "ArchivePage.h"
-#include "Core/SizeManager/Interaction.h"
 #include "ArchiveControls.h"
 #include "Widgets/UiMotion.h"
 #include "Widgets/CardControls/CardFlow.h"
@@ -8,7 +7,7 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/ShironeCard/ShironeCard.h"
-#include <QButtonGroup>
+#include "Widgets/CardControls/SegmentedControl.h"
 #include <QGridLayout>
 #include <QLabel>
 #include <QPainter>
@@ -245,32 +244,14 @@ void ArchivePage::rebuild()
 
 void ArchivePage::buildSwitch()
 {
-    auto *bar = new QWidget(_card);
-    bar->setAccessibleName(tr("归档分组"));
-    auto *buttons = new QButtonGroup(bar);
-    auto *row = new QHBoxLayout(bar);
-    constexpr int gap = M::SwitchGap;
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(gap);
-    const Controls::Scale s{_rem, _stacked};
-    bar->setFixedHeight(Interaction::target(s.px(M::SwitchHeight)));
-    int index = 0;
-    for (const auto &name: {tr("按年份"), tr("按分类"), tr("按标签")})
-    {
-        auto *button = Controls::segment(bar, s, name);
-        buttons->addButton(button, index);
-        button->setChecked(index++ == int(_grouping));
-        row->addWidget(button, 1);
-    }
-    connect(buttons, &QButtonGroup::idClicked, bar, [this, bar](int id) {
-        if (id == int(_grouping))
-            return;
+    auto *bar = new SegmentedControl(tr("归档分组"), _rem, {{tr("按年份")}, {tr("按分类")}, {tr("按标签")}},
+                                     int(_grouping), _card);
+    connect(bar, &SegmentedControl::currentChanged, bar, [this, bar](int id) {
         _grouping = Grouping(id);
         // 保留当前焦点按钮，避免滚动区在焦点转移时自动定位到其他控件。
         clearBodyAfter(bar);
         buildGroups({});
     });
-    connect(&Palette::instance(), &Palette::appColorChange, bar, QOverload<>::of(&QWidget::update));
     _body->addWidget(bar);
 }
 
