@@ -39,6 +39,65 @@ def text(label):
     return Field(label, required=True)
 
 
+PAGE = {"enabled": Field("启用", "bool"), "title": text("页面标题"), "description": Field("页面说明")}
+ITEM_ICON = Field("图标", hint="填写已打包的图标名，如 code-rounded 或 simple-icons:python")
+FEATURED = Field("重点推荐", "bool")
+TAGS = rows("标签", text("标签名"))
+
+
+def showcase(label, item, *, timeline=False):
+    fields = dict(PAGE)
+    if timeline:
+        fields["order"] = choice("日期排序", {"desc": "倒序", "asc": "正序"})
+    fields["categories"] = rows("分类", {
+        "key": Field("分类标识", "group_key", required=True), "label": text("显示名称"),
+        "icon": ITEM_ICON, "description": Field("分类说明"),
+    }, "按列表顺序显示筛选项，空分类自动隐藏。")
+    fields["items"] = rows(label, {
+        "enabled": Field("显示", "bool"), **item,
+        "category": Field("分类标识", required=not timeline, hint="填写上方分类的标识"),
+        "icon": ITEM_ICON,
+    })
+    return label, fields
+
+
+SHOWCASES = {
+    "timeline": showcase("时间线", {
+        "title": text("标题"), "date": text("日期或时间段"), "subtitle": Field("副标题"),
+        "location": Field("地点"), "description": Field("说明", "multiline"), "featured": FEATURED,
+        "highlights": rows("要点", text("内容")), "tags": TAGS,
+        "links": rows("相关链接", {"label": text("名称"), "url": Field("地址", "url", required=True), "icon": ITEM_ICON}),
+    }, timeline=True),
+    "projects": showcase("项目", {
+        "key": text("项目标识"), "title": text("项目名称"), "summary": Field("简介", "multiline"),
+        "phase": choice("阶段", dict(shipped="已发布", building="构建中", exploring="探索中")),
+        "technologies": rows("技术栈", text("技术名称")), "year": Field("年份"), "featured": FEATURED,
+        "cover_url": Field("封面", "cover"), "cover_alt": Field("封面说明"),
+        "website": Field("项目网站", "website"), "repository": Field("源码仓库", "website"),
+    }),
+    "devices": showcase("我的设备", {
+        "id": text("设备标识"), "name": text("设备名称"), "brand": Field("品牌"),
+        "status": choice("状态", dict(active="主力在役", backup="备用设备", archived="退役收藏", wishlist="心愿清单")),
+        "specs": Field("核心规格"), "spec_details": rows("详细规格", {
+            "key": text("标识"), "label": text("名称"), "value": text("内容"),
+        }),
+        "description": Field("使用感受", "multiline"), "image_url": Field("图片", "cover"),
+        "link": Field("详情链接", "website"), "year": Field("年份"), "featured": FEATURED,
+    }),
+    "games": showcase("游戏", {
+        "id": text("游戏标识"), "name": text("游戏名称"), "developer": Field("开发商"),
+        "status": choice("状态", dict(playing="正在游玩", completed="已通关", backlog="积压待玩", wishlist="愿望清单")),
+        "cover_url": Field("封面", "cover"), "rating": Field("评分（0–5）", "game_rating"),
+        "hours": Field("游玩时长（小时）", "hours"), "platform": Field("平台"), "year": Field("年份"),
+        "tags": TAGS, "description": Field("简评", "multiline"), "link": Field("商店链接", "website"), "featured": FEATURED,
+    }),
+    "skills": showcase("技能", {
+        "name": text("技能名称"), "description": Field("说明", "multiline"),
+        "level": choice("熟练度", dict(beginner="入门", intermediate="熟悉", advanced="熟练", expert="精通")),
+    }),
+}
+
+
 CARDS = dict(profile="个人资料", music="音乐", announcement="公告", categories="分类",
              series="系列", tags="标签", stats="站点统计", calendar="日历")
 STATS = dict(posts="文章", moments="瞬间", categories="分类", tags="标签", series="系列",
@@ -127,7 +186,7 @@ SECTIONS = {
         "page_size": Field("每次加载条数", "count"),
     }),
     "anime": ("番剧", {
-        "enabled": Field("启用", "bool"), "title": text("页面标题"), "description": Field("页面说明"),
+        **PAGE,
         "page_size": Field("每页条数", "count"),
         "items": rows("番剧", {
             "title": text("番剧名称"), "cover_url": Field("封面", "local_cover", hint="留空或无法读取时显示占位图"),
@@ -141,7 +200,7 @@ SECTIONS = {
         }, "按列表顺序展示。开看和结束年月按 YYYY-MM 填写，只保存在本地配置中。"),
     }),
     "compass": ("站点罗盘", {
-        "enabled": Field("启用", "bool"), "title": text("页面标题"), "description": Field("页面说明"),
+        **PAGE,
         "groups": rows("分组", {
             "key": Field("分组标识", "group_key", required=True, hint="用于分享链接，以字母或数字开头，可含 - 和 _"),
             "name": text("分组名称"), "icon": COMPASS_ICON, "blurb": Field("分组说明"),
@@ -153,9 +212,10 @@ SECTIONS = {
         }, "分组和站点按列表顺序展示，空分组不会发布。"),
     }),
     "albums": ("相册", {
-        "enabled": Field("启用", "bool"), "title": text("页面标题"),
-        "description": Field("页面说明", hint="在 content/albums 下为每个相册建立目录，放入 info.json 和照片。"),
+        **PAGE, "description": Field("页面说明", hint="在 content/albums 下为每个相册建立目录，放入 info.json 和照片。"),
     }),
+    **SHOWCASES,
+    "about": ("关于", {**PAGE, "description": Field("页面说明", hint="在 content/about.md 编写 Markdown 正文。")}),
     "sidebar": ("侧栏", {
         "left": rows("左栏", CARD, "每个组件只能放在一个区域，移除后隐藏"),
         "sticky": rows("左栏吸顶区", CARD, "小屏下取消吸顶"),
@@ -197,8 +257,10 @@ SECTIONS = {
 }
 
 BOUNDS = {"count": (1, 10000), "hue": (0, 360), "duration": (-1, 86400), "fraction": (0, 1), "scale": (0.5, 8),
+          "game_rating": (0, 5), "hours": (0, 2 ** 31 - 1),
           "recommendations": (0, 6), "age": (0, 36500), "rating": (0, 10), "episodes": (0, 2 ** 31 - 1)}
-DECIMALS = {"fraction": 4, "scale": 1, "rating": 1}
+DECIMALS = {"fraction": 4, "scale": 1, "rating": 1, "game_rating": 1}
+OPTIONAL_NUMBERS = {"game_rating": 0.5, "hours": 1}
 
 
 def load_config(source=SOURCE):
@@ -207,6 +269,13 @@ def load_config(source=SOURCE):
         path = source / "config" / f"{key}.json"
         if key in ("article", "moments") and not path.exists():
             path = SOURCE / "config" / f"{key}.json"
+        if (key in SHOWCASES or key == "about") and not path.exists():
+            page = result[key] = {"enabled": False, "title": SECTIONS[key][0], "description": ""}
+            if key in SHOWCASES:
+                page.update(categories=[], items=[])
+            if key == "timeline":
+                page["order"] = "desc"
+            continue
         if key in ("friends", "anime", "compass", "albums") and not path.exists():
             # 旧站点首次升级时保留空列表，避免把示例数据发布到用户站点。
             result[key] = {"title": SECTIONS[key][0], "description": ""}
@@ -236,7 +305,8 @@ def check_fields(data, fields, where, output):
         raise ValueError(f"{where} 未知配置项：{', '.join(sorted(unknown))}")
     for key, field in fields.items():
         if key not in data and not field.required and ("label" in fields or
-                                                        "entries" in fields and key in ("icon", "blurb")):
+                                                      "category" in fields and not field.choices or
+                                                      "entries" in fields and key in ("icon", "blurb")):
             continue
         check_field(data.get(key), field, f"{where} / {field.label}", output)
 
@@ -253,12 +323,16 @@ def check_field(value, field, where, output):
         if not isinstance(value, bool):
             raise ValueError(f"{where} 应为开关")
     elif kind in BOUNDS:
+        if value is None and kind in OPTIONAL_NUMBERS:
+            return
         lo, hi = BOUNDS[kind]
         types = (int, float) if kind in DECIMALS else (int,)
         if type(value) not in types or not lo <= value <= hi:
             raise ValueError(f"{where} 取值范围为 {lo} 至 {hi}")
         if kind == "rating" and round(value, DECIMALS[kind]) != value:
             raise ValueError(f"{where} 最多保留一位小数")
+        if kind == "game_rating" and value % OPTIONAL_NUMBERS[kind]:
+            raise ValueError(f"{where} 请按半分填写")
     elif not isinstance(value, str) or (field.required and not value.strip()):
         raise ValueError(f"{where} 需要填写文本")
     elif field.choices and value not in field.choices:
@@ -271,6 +345,8 @@ def check_field(value, field, where, output):
         url = article_url(value)
         if not url or url.scheme not in ("https", "http") or any(c.isspace() for c in value):
             raise ValueError(f"{where} 需要填写完整的 HTTP(S) 网站地址")
+    elif kind == "cover" and value and not valid_image_url(value):
+        raise ValueError(f"{where} 请填写公开目录内的路径或图片网址")
     elif kind in ("asset", "local_asset", "local_cover", "url") and value:
         if kind in ("local_asset", "local_cover") and not valid_image_url(value, local=True):
             raise ValueError(f"{where} 仅支持公开目录内的资源")
@@ -314,6 +390,14 @@ def validate(config, output):
     keys = [group["key"] for group in config["compass"]["groups"]]
     if len(keys) != len(set(keys)):
         raise ValueError("站点罗盘 / 分组标识不能重复")
+    for name, (label, _) in SHOWCASES.items():
+        page = config[name]
+        categories = {c["key"] for c in page["categories"]}
+        if len(categories) != len(page["categories"]):
+            raise ValueError(f"{label} / 分类标识不能重复")
+        for i, item in enumerate(page["items"], 1):
+            if item.get("category") and item["category"] not in categories:
+                raise ValueError(f"{label} 第 {i} 项 / 分类标识不存在")
     for i, item in enumerate(config["anime"]["items"], 1):
         if item["total"] and item["watched"] > item["total"]:
             raise ValueError(f"番剧 第 {i} 项 / 已看集数不能大于总集数")

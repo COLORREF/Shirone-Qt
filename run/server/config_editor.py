@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from post_editor import PostManager
 from generator.build import json_files, prepare, publication
-from generator.config import BOUNDS, DECIMALS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
+from generator.config import BOUNDS, DECIMALS, OPTIONAL_NUMBERS, OUTPUT, SECTIONS, SOURCE, check_field, load_config, validate
 from generator.diagnostics import grouped_diagnostics
 from generator.file_plan import changed_files, preview_text, write_files
 
@@ -79,7 +79,9 @@ class RowList(QWidget):
         for value in self.values:
             if isinstance(value, dict):
                 label = value.get("label") or value.get("title") or value.get("name", "")
-                detail = value.get("url") or value.get("artist", "")
+                detail = value.get("url") or value.get("artist") or value.get("key", "")
+                if value.get("enabled") is False:
+                    label = "[隐藏] " + label
                 if value.get("children"):
                     detail = f'{len(value["children"])} 个子项'
                 elif "entries" in value:
@@ -169,12 +171,12 @@ class Form(QWidget):
             if kind == "list":
                 widget = RowList(field, value or [], output)
                 read = lambda w=widget: w.values
-            elif kind in ("asset", "local_asset", "local_cover"):
-                widget = AssetInput(value or "", output, local=kind != "asset")
+            elif kind in ("asset", "cover", "local_asset", "local_cover"):
+                widget = AssetInput(value or "", output, local=kind.startswith("local_"))
                 read = widget.path.text
             elif kind == "bool":
                 widget = QCheckBox()
-                widget.setChecked(bool(value))
+                widget.setChecked(key == "enabled" if value is None else bool(value))
                 read = widget.isChecked
             elif kind in BOUNDS:
                 widget = QDoubleSpinBox() if kind in DECIMALS else QSpinBox()
@@ -182,8 +184,16 @@ class Form(QWidget):
                     widget.setDecimals(DECIMALS[kind])
                     widget.setSingleStep(0.01 if kind == "fraction" else 0.1)
                 widget.setRange(*BOUNDS[kind])
-                widget.setValue(value if value is not None else BOUNDS[kind][0])
-                read = widget.value
+                if kind in OPTIONAL_NUMBERS:
+                    # 未填写和 0 小时、0 分是不同的展示状态。
+                    step = OPTIONAL_NUMBERS[kind]
+                    widget.setMinimum(-step)
+                    widget.setSingleStep(step)
+                    widget.setSpecialValueText("不显示")
+                    read = lambda w=widget: None if w.value() == w.minimum() else w.value()
+                else:
+                    read = widget.value
+                widget.setValue(value if value is not None else widget.minimum())
             elif field.choices:
                 widget = QComboBox()
                 for code, label in field.choices.items():

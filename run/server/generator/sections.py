@@ -1,10 +1,12 @@
 """把经过校验的配置副本和本地原稿转换为各栏目的公开数据。"""
+import re
 import unicodedata
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .albums import scan_albums
 from .article import Article
+from .config import SHOWCASES
 from .contract import validate_article
 from .diagnostics import Source
 from .images import checked_image, public_image
@@ -51,7 +53,7 @@ def home_sections(data, output, now):
     footer = data["footer"]
     footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"], site=site["name"])
     top_bar = {"title": site["name"], "subtitle": site["description"], **data["top_bar"]}
-    disabled = {key for key in ("anime", "compass", "albums") if not data[key]["enabled"]}
+    disabled = {key for key in ("anime", "compass", "albums", *SHOWCASES, "about") if not data[key]["enabled"]}
     if disabled:
         top_bar["links"] = visible_links(top_bar["links"], disabled)
     for key in ("avatar_url", "drawer_illustration"):
@@ -103,6 +105,52 @@ def compass_groups(compass, output):
     return compass
 
 
+def _timeline_key(item):
+    # 日期保留作者的原文，只取起止日期排序。连字符既能分隔年月日，也能分隔区间。
+    dates = re.findall(r"\d{4}(?:[./-]\d{1,2}(?!\d)){0,2}|至今|present|now|current", item["date"], re.I)
+    keys = []
+    for value in dates[:2]:
+        parts = tuple(map(int, re.findall(r"\d+", value)))
+        keys.append(parts or (10000,))  # 进行中的经历排在同一起点的已结束经历之后。
+    return tuple(keys)
+
+
+def showcase_pages(data, output):
+    pages = {}
+    for name in SHOWCASES:
+        page = pages[name] = data[name]
+        items = [item for item in page["items"] if page["enabled"] and item.pop("enabled", True)]
+        page["items"] = items
+        active = {item.get("category") for item in items}
+        page["categories"] = [category for category in page["categories"] if category["key"] in active]
+        if name == "timeline":
+            items.sort(key=_timeline_key, reverse=page.pop("order") == "desc")
+        for item in items:
+            for field in ("cover_url", "image_url"):
+                if image := item.get(field):
+                    # 文件选择器返回原始文件名，远程图片保留其查询参数。
+                    item[field] = checked_image(image if urlsplit(image).scheme else quote(image), output)["url"]
+            if name == "games":
+                for field in ("rating", "hours"):
+                    if item.get(field) is None:
+                        item.pop(field, None)
+    return pages
+
+
+def _body(source, output, report, relative, body, first_line=1):
+    parser = Article(lambda value: checked_image(value, output), source / "snippets",
+                     tree_root=source / "code-trees", report=report, path=relative, first_line=first_line)
+    return parser.parse(body)["blocks"]
+
+
+def about_page(source, output, page, report):
+    path = source / "about.md"
+    page["blocks"] = []
+    if page["enabled"] and path.is_file():
+        page["blocks"] = _body(source, output, report, path.name, path.read_text(encoding="utf-8-sig"))
+    return page
+
+
 def moment_feed(source, output, options, now, report):
     root = source / "moments"
     items = []
@@ -131,9 +179,7 @@ def moment_feed(source, output, options, now, report):
             if not isinstance(meta.get(key, ""), str):
                 raise ValueError(f"{relative} 的 {key} 应为文字")
 
-        parser = Article(lambda value: checked_image(value, output), source / "snippets",
-                         tree_root=source / "code-trees", report=report, path=relative, first_line=first_line)
-        blocks = parser.parse(body)["blocks"]
+        blocks = _body(source, output, report, relative, body, first_line)
         photos = []
         for number, item in enumerate(images, 1):
             if not isinstance(item, dict) or not isinstance(item.get("alt", ""), str):

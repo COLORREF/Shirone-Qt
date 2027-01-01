@@ -35,7 +35,8 @@ from .posts import (
 from .processing import article_nodes
 from .reading import add_reading_links, license_override
 from .sections import (
-    album_index, anime_list, compass_groups, friend_list, home_sections, index_moments, moment_feed, normalized_tags,
+    about_page, album_index, anime_list, compass_groups, friend_list, home_sections,
+    index_moments, moment_feed, normalized_tags, showcase_pages,
 )
 from .video_posters import POSTER_DIR, POSTER_PATTERN, render_video_posters
 
@@ -183,13 +184,14 @@ def scan_posts(source, output, options, now, report):
     return PostBatch(posts, articles, article_paths, imported, series_order, definitions)
 
 
-def typeset_documents(batch, moments, output, report):
-    """动态和文章共用同一批图表、公式与代码排版，复用上次发布的公式缓存。"""
-    documents = {**batch.articles, "moments": moments}
+def typeset_documents(batch, moments, about, output, report):
+    """文章、动态和关于页共用正文排版与媒体缓存。"""
+    documents = {**batch.articles, "moments": moments, "about": about}
     assets = render_figures(documents, output, report)
     assets.update(render_video_posters(documents, output, report))
     highlight_code(documents, report)
     index_moments(moments)
+    validate_article(about)
     if batch.imported:
         referenced = set(image_urls(batch.articles))
         assets.update({path: content for path, content in batch.imported.items()
@@ -260,11 +262,13 @@ def prepare(source: Path, output: Path, config, now=None):
     friends = friend_list(data["friends"], output)
     anime = anime_list(data["anime"], output)
     compass = compass_groups(data["compass"], output)
+    files.update(showcase_pages(data, output))
 
     report = Report()
     batch = scan_posts(source, output, data["article"], now, report)
     moments = moment_feed(source, output, data["moments"], now, report)
-    assets = typeset_documents(batch, moments, output, report)
+    files["about"] = about_page(source, output, data["about"], report)
+    assets = typeset_documents(batch, moments, files["about"], output, report)
     albums, details = album_index(source, output, data["albums"], assets)
     bodies = article_bodies(batch)
     files.update(friends=friends, moments=moments, anime=anime, compass=compass, albums=albums)

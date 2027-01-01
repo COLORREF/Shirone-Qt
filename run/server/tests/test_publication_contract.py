@@ -305,6 +305,110 @@ class PublicationContract(unittest.TestCase):
                 prepare(self.root, self.output, config, self.now)
         self.assertFalse(self.output.exists())
 
+    def more_config(self):
+        config = load_config(self.root)
+        for name, item in {
+            "projects": dict(key="qt", title="Qt", phase="building"),
+            "devices": dict(id="phone", name="Phone", status="active"),
+            "games": dict(id="demo", name="Demo", status="playing"),
+            "skills": dict(name="Python", level="expert"),
+            "timeline": dict(title="Launch", date="2024-11"),
+        }.items():
+            config[name].update(enabled=True, items=[dict(item, category="first")],
+                                categories=[dict(key="first", label="First"), dict(key="second", label="Second")])
+        config["about"]["enabled"] = True
+        return config
+
+    def test_missing_and_disabled_more_pages_hide_only_local_links(self):
+        names = ("timeline", "projects", "devices", "games", "skills", "about")
+        config = self.more_config()
+        external = dict(label="外部", url="https://example.org/about/")
+        local = [dict(label=name, url=f"/{name}/") for name in names]
+        config["top_bar"]["links"] = [dict(label="更多", children=local),
+                                      dict(label="其他", children=[dict(label="项目", url="?projects=1"), external])]
+        (self.root / "about.md").write_text("PRIVATE\n\n<video src='/bad.mp4'></video>", encoding="utf8")
+        for name in names:
+            config[name]["enabled"] = False
+            (self.root / f"config/{name}.json").unlink()
+        legacy = load_config(self.root)
+        legacy["top_bar"] = config["top_bar"]
+        for options in (legacy, config):
+            site = prepare(self.root, self.output, options, self.now)
+            self.assertEqual(site["top_bar"]["links"], [dict(label="其他", children=[external])])
+            self.assertFalse(any(d.path == "about.md" for d in site.diagnostics))
+            for name in names:
+                self.assertFalse(site[name]["enabled"])
+                if name == "about":
+                    self.assertEqual(site[name]["blocks"], [])
+                else:
+                    self.assertEqual((site[name]["items"], site[name]["categories"]), ([], []))
+
+    def test_showcase_publishes_only_visible_items_and_used_categories(self):
+        self.output.mkdir()
+        Image.new("RGB", (8, 8)).save(self.output / "封面#1.png")
+        config = self.more_config()
+        projects = config["projects"]
+        projects["categories"].reverse()
+        projects["items"][0]["cover_url"] = "/封面#1.png"
+        projects["items"].extend([dict(projects["items"][0], key="hidden", enabled=False),
+                                  dict(key="demo", title="Demo", category="second", phase="shipped")])
+        config["devices"]["items"][0]["image_url"] = "https://example.org/img?v=1"
+        games = config["games"]["items"]
+        games[0].update(hours=0, rating=0)
+        games.append(dict(games[0], id="other", hours=None, rating=None))
+        site = prepare(self.root, self.output, config, self.now)
+        self.assertEqual([c["key"] for c in site["projects"]["categories"]], ["second", "first"])
+        items = site["projects"]["items"]
+        self.assertEqual([i["key"] for i in items], ["qt", "demo"])
+        self.assertTrue(items[0]["cover_url"].startswith("%E5%B0%81%E9%9D%A2%231.png?v="))
+        self.assertNotIn("enabled", items[0])
+        self.assertEqual(site["devices"]["items"][0]["image_url"], "https://example.org/img?v=1")
+        self.assertEqual([c["key"] for c in site["skills"]["categories"]], ["first"])
+        self.assertEqual([c["key"] for c in site["games"]["categories"]], ["first"])
+        first, second = site["games"]["items"]
+        self.assertEqual((first["hours"], first["rating"]), (0, 0))
+        self.assertNotIn("hours", second)
+        self.assertNotIn("rating", second)
+        self.assertEqual(projects["items"][0]["cover_url"], "/封面#1.png")
+        self.assertFalse(self.output.joinpath("config").exists())
+
+    def test_timeline_order_uses_start_then_end_and_preserves_equal_dates(self):
+        config = self.more_config()
+        dates = ["2024-11", "2024.11 – Present", "2024.11 – 2025.06", "2024/01/05", "2024.01.05"]
+        config["timeline"]["items"] = [dict(title=str(i), date=date) for i, date in enumerate(dates)]
+        for order, indices in [("desc", [1, 2, 0, 3, 4]), ("asc", [3, 4, 0, 2, 1])]:
+            config["timeline"]["order"] = order
+            timeline = prepare(self.root, self.output, config, self.now)["timeline"]
+            self.assertNotIn("order", timeline)
+            self.assertEqual([item["title"] for item in timeline["items"]], list(map(str, indices)))
+
+    def test_showcase_fields_validate_categories_states_and_links(self):
+        for name, changes in [
+            ("projects", dict(category="unknown")), ("projects", dict(repository="javascript:bad")),
+            ("devices", dict(status="old")), ("devices", dict(image_url="../private.jpg")),
+            ("games", dict(rating=4.4)), ("games", dict(rating=6)), ("games", dict(hours=-1)),
+            ("skills", dict(level="5")), ("timeline", dict(links=[dict(label="link", url="file:///x")])),
+        ]:
+            with self.subTest(name=name, changes=changes), self.assertRaises(ValueError):
+                config = self.more_config()
+                config[name]["items"][0].update(changes)
+                prepare(self.root, self.output, config, self.now)
+
+    def test_about_uses_shared_markdown_pipeline_outside_post_indexes(self):
+        self.output.mkdir()
+        (self.output / "clip.mp4").write_bytes((OUTPUT / "Images/Posts/markdown-gallery/countdown.mp4").read_bytes())
+        config = self.more_config()
+        before = prepare(self.root, self.output, config, self.now)
+        (self.root / "about.md").write_text("# 关于\n\n::github{repo=\"a/b\"}\n\n<video src='/clip.mp4'></video>",
+                                            encoding="utf8")
+        site = prepare(self.root, self.output, config, self.now)
+        heading, repository, video = site["about"]["blocks"]
+        self.assertEqual(heading["id"], "关于")
+        self.assertEqual(repository["repo"], "a/b")
+        self.assertIn(self.output / video["poster"], site.images)
+        self.assertEqual(site["stats"], before["stats"])
+        self.assertEqual(site["posts"], before["posts"])
+
     def anime_item(self, **changes):
         item = dict(title="Demo", url="", cover_url="", description="", status="watching", rating=9.5,
                     watched=2, total=12, year="2024", genres=[], studio="", period_start="2024-08", period_end="")
