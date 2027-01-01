@@ -14,7 +14,7 @@ void PagedCollectionPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
     const int before = _grid ? columns(_grid->width()) : 0;
     CollectionPage::applyLayout(metrics);
-    if (_grid && before != columns(_grid->width()))
+    if (_grid && !listNeedsRebuild() && before != columns(_grid->width()))
         arrangeCards();
 }
 

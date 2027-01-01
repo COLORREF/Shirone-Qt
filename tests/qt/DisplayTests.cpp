@@ -566,6 +566,50 @@ private slots:
         QCOMPARE(Site::Moments.read(QUrl("?page=5"), {}).page, 1);
     }
 
+    void collectionSearchLayout()
+    {
+        Home::Friends data;
+        data.title = "友链";
+        data.pageSize = 2;
+        data.items = {{"Example", "Theme", "one.test", {}, QUrl("https://one.test/"), {"Blog"}}};
+        QWidget footer;
+        TransitionStackedWidget pages;
+        pages.addWidget(new QWidget(&pages));
+        auto *page = new FriendsPage(data, &footer, &pages);
+        pages.addWidget(page);
+        pages.resize(760, 900);
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        pages.show();
+        page->navigate(QUrl("/friends/"));
+        QTRY_VERIFY(button(page, "Example"));
+        QPointer<QLineEdit> search = page->findChild<QLineEdit *>("friendsSearch");
+        QVERIFY(search);
+        search->setFocus();
+        QTRY_VERIFY(search->hasFocus());
+        QTest::keyClicks(search, "Example");
+        search->setSelection(1, 2);
+        const auto url = page->location();
+        QSignalSpy changed(page, &CollectionPage::locationChanged);
+        page->applyLayout(ResponsiveLayout::forWidth(450));
+        QVERIFY(search && search->hasFocus());
+        QCOMPARE(search->selectedText(), "xa");
+        QVERIFY(search->isUndoAvailable());
+        QCOMPARE(page->location(), url);
+        QCOMPARE(changed.size(), 0);
+
+        pages.setCurrentIndex(0);
+        QTRY_VERIFY(page->isHidden());
+        QPointer<QLabel> count = page->findChild<QLabel *>("friendsCount");
+        page->applyLayout(ResponsiveLayout::forWidth(1200));
+        QVERIFY(count);
+        page->navigate(url);
+        QTRY_VERIFY(!count && button(page, "Example"));
+        QVERIFY(search);
+        QCOMPARE(search->text(), "Example");
+        QCOMPARE(search->font().pixelSize(), ResponsiveLayout::forWidth(1200).rootFontSize());
+        QCOMPARE(changed.size(), 0);
+    }
+
     void friends()
     {
         Home::Friends data;

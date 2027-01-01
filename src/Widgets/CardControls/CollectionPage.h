@@ -7,7 +7,7 @@
 
 class QAbstractButton;
 class QLabel;
-class QLineEdit;
+class CollectionSearch;
 class QVBoxLayout;
 class CardFlow;
 class ShironeCard;
@@ -47,6 +47,10 @@ protected:
     CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer, QWidget *parent);
 
     using Filter = Site::CollectionState;
+    bool listNeedsRebuild() const
+    {
+        return _rebuildList;
+    }
     void filter(Filter state);
     void addFilter(CardFlow *flow, const QString &key, const QString &label,
                    UiMetrics::IconKind icon = UiMetrics::IconKind::Count);
@@ -78,7 +82,8 @@ private:
     QWidget *_footer;
     ShironeCard *_card;
     QWidget *_panel = nullptr;
-    QLineEdit *_search = nullptr;
+    bool _rebuildList = false;
+    CollectionSearch *_search = nullptr;
     QHash<QString, QAbstractButton *> _chips;
     QLabel *_count = nullptr;
     QLabel *_empty = nullptr;

@@ -100,7 +100,7 @@ void AlbumsPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
     CollectionPage::applyLayout(metrics);
     if (resizeHeader && _detail)
         _detail->updateHeader();
-    if (changed && _grid)
+    if (changed && _grid && !listNeedsRebuild())
         _grid->arrange();
 }
 

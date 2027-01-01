@@ -1,4 +1,5 @@
 #include "CollectionPage.h"
+#include "CollectionSearch.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardFlow.h"
@@ -6,7 +7,6 @@
 #include "Widgets/ShironeCard/ShironeCard.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QLabel>
-#include <QLineEdit>
 #include <QPainter>
 #include <QVBoxLayout>
 #include <utility>
@@ -20,45 +20,6 @@ namespace
         const int y = metrics.narrowArchive ? rem : rem * 3 / 2;
         body->setContentsMargins(x, y, x, y);
     }
-
-    class SearchField final : public QLineEdit
-    {
-    public:
-        SearchField(int rem, QWidget *parent) :
-            QLineEdit(parent),
-            _rem(rem)
-        {
-            setPlaceholderText(tr("搜索"));
-            setClearButtonEnabled(true);
-            setFont(UiFont::make(rem));
-            setMaximumWidth(32 * rem);
-            setFixedHeight(3 * rem);
-            setTextMargins(3 * rem, 0, rem / 2, 0);
-            auto refresh = [this] {
-                const auto &colors = Palette::instance();
-                setStyleSheet(QStringLiteral("QLineEdit {color:%1;background:transparent;border:1px solid %2;"
-                                             "border-radius:%3px;} QLineEdit:focus {border:2px solid %4;}")
-                                  .arg(colors[ColorRole::OnSurface].name(), colors[ColorRole::Outline].name())
-                                  .arg(_rem / 2)
-                                  .arg(colors[ColorRole::Primary].name()));
-            };
-            connect(&Palette::instance(), &Palette::appColorChange, this, refresh);
-            refresh();
-        }
-
-    protected:
-        void paintEvent(QPaintEvent *event) override
-        {
-            QLineEdit::paintEvent(event);
-            QPainter painter(this);
-            const int side = 3 * _rem / 2, inset = (height() - side) / 2;
-            SvgIcon::paint(painter, SvgIcon::Kind::SearchRounded, QRect(inset, inset, side, side),
-                           Palette::instance()[hasFocus() ? ColorRole::Primary : ColorRole::OnSurfaceVariant]);
-        }
-
-    private:
-        int _rem;
-    };
 
     class EmptyState final : public QLabel
     {
@@ -118,6 +79,12 @@ void CollectionPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
     {
         if (!_current.detail.isEmpty())
             return setPanelMargins(_panel->layout(), metrics);
+        // 隐藏列表在下次提交导航时按最新断点重排。
+        if (isHidden())
+        {
+            _rebuildList = true;
+            return;
+        }
         const auto pending = _target;
         buildPanel();
         updateResults();
@@ -138,7 +105,7 @@ QUrl CollectionPage::location() const
 
 void CollectionPage::commitContent()
 {
-    const bool rebuild = !_panel || _current.detail != _target.detail;
+    const bool rebuild = !_panel || _rebuildList || _current.detail != _target.detail;
     _current = _target;
     if (rebuild)
         buildPanel();
@@ -173,10 +140,25 @@ void CollectionPage::buildFilters(CardFlow *flow)
 
 void CollectionPage::buildPanel()
 {
-    delete _panel;
+    _rebuildList = false;
     _chips.clear();
-    _panel = new QWidget(_card);
-    _card->layout()->addWidget(_panel);
+    if (_search && _current.detail.isEmpty())
+    {
+        // 保留搜索框及其父控件，跨断点时保留焦点、选区和撤销记录。
+        delete _panel->layout();
+        for (auto *child: _panel->findChildren<QWidget *>(Qt::FindDirectChildrenOnly))
+            if (child != _search)
+                delete child;
+    }
+    else
+    {
+        delete _panel;
+        _search = nullptr;
+        _count = nullptr;
+        _empty = nullptr;
+        _panel = new QWidget(_card);
+        _card->layout()->addWidget(_panel);
+    }
     const int rem = _metrics.rootFontSize();
     auto *body = new QVBoxLayout(_panel);
     setPanelMargins(body, _metrics);
@@ -186,9 +168,15 @@ void CollectionPage::buildPanel()
         return buildDetail(body);
     body->addWidget(new PageHeading(_panel, rem, _section.icon, _collection.title, _collection.description));
     body->addSpacing(3 * rem / 2);
-    _search = new SearchField(rem, _panel);
-    _search->setObjectName(QString::fromLatin1(_section.route.key) + "Search");
-    _search->setAccessibleName(tr("搜索%1").arg(_collection.title));
+    if (!_search)
+    {
+        _search = new CollectionSearch(_panel);
+        _search->setObjectName(QString::fromLatin1(_section.route.key) + "Search");
+        _search->setAccessibleName(tr("搜索%1").arg(_collection.title));
+        connect(_search, &QLineEdit::textEdited, this,
+                [this](const QString &text) { filter({text, _current.selection}); });
+    }
+    _search->applyScale(rem);
     if (auto *extra = _noData ? nullptr : tools(_panel))
     {
         auto *top = new QHBoxLayout;
@@ -200,7 +188,6 @@ void CollectionPage::buildPanel()
     }
     else
         body->addWidget(_search);
-    connect(_search, &QLineEdit::textEdited, this, [this](const QString &text) { filter({text, _current.selection}); });
 
     body->addSpacing(rem * 3 / 4);
     auto *row = new QHBoxLayout;
@@ -235,7 +222,7 @@ void CollectionPage::buildPanel()
         _count->setStyleSheet("color:" + colors[ColorRole::OnSurfaceVariant].name());
         _empty->setStyleSheet(_count->styleSheet());
     };
-    connect(&Palette::instance(), &Palette::appColorChange, _panel, refresh);
+    connect(&Palette::instance(), &Palette::appColorChange, line, refresh);
     refresh();
     buildList(body);
     if (_noData)
