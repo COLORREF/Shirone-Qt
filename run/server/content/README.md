@@ -9,6 +9,8 @@
 - `posts/` 中有 22 篇迁移原稿和 1 篇本地编写的[中文渲染全览](posts/markdown-gallery/index.mdx)，包含草稿和加密演示。不能通过静态文件服务公开此目录。
 - `series/`：2 个系列定义，用于标题、默认分类与统计。
 - `moments/` 中的 6 条 Markdown 原稿用于[动态页](../../../docs/static-home.md#动态)和站点统计。
+- `about.md` 是关于页的 Markdown 正文，与文章、动态共用排版流程，不进入文章索引和站点统计。
+- `config/` 中的 `timeline.json`、`projects.json`、`devices.json`、`games.json` 和 `skills.json` 分别维护时间线、项目、设备、游戏和技能。项目与游戏的示例封面位于 `www/Images/Projects/` 和 `www/Images/Games/`，取自 Shirone 的开发测试素材。发布前请换成有权使用的图片。
 - `albums/` 按目录存放[相册](../../../docs/static-home.md#相册)的 `info.json` 与本地照片。示例沿用 Shirone 的开发测试素材，未获统一的再分发授权，公开部署前请替换为有权使用的图片。受保护的示例只保留公开说明。
 - `snippets/`：文章引用的片段，不是独立文章，不计入统计。
 - `config/` 由[站点编辑器](../../../docs/static-home.md)维护，含站点、横幅、字体、导航、侧栏、动态等配置。本阶段不含音频地址。
@@ -20,7 +22,7 @@
 
 文章原稿中的 `./cover.jpeg` 等相对路径未重写。导出脚本以文章所在目录为基准映射到公开图片路径，不把私有磁盘路径直接返回客户端。正文中的外链按需加载。MDX 支持 [Shirone 示例](posts/mdx-showcase.mdx)中的静态表达式和 14 种原生组件，其他组件保留可见文字或静态占位。正文发布规则和支持范围见[文章阅读页](../../../docs/markdown.md#mdx-原生组件)。
 
-复制范围覆盖已实现页面的数据来源、文章随附图片与 Audio Reader 示例引用的五段语音（公开路径为 `assets/audio/`）。未复制 Live2D、项目页等未实现页面的专用资源。已有字体和 Qt SVG 继续沿用原路径。
+复制范围覆盖已实现页面的数据来源、文章随附图片与 Audio Reader 示例引用的五段语音（公开路径为 `assets/audio/`）。未复制 Live2D 等未实现功能的专用资源。已有字体和 Qt SVG 继续沿用原路径。
 
 ## 中文渲染全览
 

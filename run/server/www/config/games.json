@@ -1,0 +1,63 @@
+{
+  "enabled": true,
+  "title": "游戏",
+  "description": "我在玩的游戏——封面、评分、游玩时长与简评。",
+  "categories": [
+    {
+      "key": "open-world",
+      "label": "Open World",
+      "icon": "explore-outline-rounded",
+      "description": "Open-world adventures"
+    },
+    {
+      "key": "sandbox",
+      "label": "Sandbox",
+      "icon": "widgets-rounded",
+      "description": "Building, crafting & creative worlds"
+    }
+  ],
+  "items": [
+    {
+      "id": "nte-neverness-to-everness",
+      "name": "NTE: Neverness to Everness",
+      "developer": "Hotta Studio",
+      "status": "playing",
+      "cover_url": "Images/Games/yihuan-hero.jpg?v=b6d7a915d86c",
+      "rating": 4.5,
+      "hours": 86,
+      "platform": "PC",
+      "year": "2026",
+      "tags": [
+        "Open World",
+        "Urban",
+        "Supernatural"
+      ],
+      "description": "A supernatural urban open-world RPG. As an anomaly-user who senses the “waves” of people and anomalies, you join E.T.D Squad Six and investigate the city's paranormal events.",
+      "link": "https://yh.wanmei.com/main.html",
+      "featured": true,
+      "category": "open-world",
+      "icon": "explore-outline-rounded"
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft",
+      "developer": "Mojang Studios",
+      "status": "playing",
+      "cover_url": "Images/Games/minecraft-hero.jpg?v=f82ac7d1823d",
+      "rating": 5,
+      "hours": 420,
+      "platform": "PC",
+      "year": "2011",
+      "tags": [
+        "Sandbox",
+        "Survival",
+        "Building"
+      ],
+      "description": "A blocky sandbox where you mine, craft and build across procedurally generated worlds. Survive the night, or just keep building — alone or with friends.",
+      "link": "https://www.minecraft.net/",
+      "featured": false,
+      "category": "sandbox",
+      "icon": "widgets-rounded"
+    }
+  ]
+}

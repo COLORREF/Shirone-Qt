@@ -1,0 +1,82 @@
+{
+  "enabled": true,
+  "title": "项目",
+  "description": "持续打磨的作品、实验与系统。",
+  "categories": [
+    {
+      "key": "theme",
+      "label": "Theme",
+      "icon": "palette-outline-rounded",
+      "description": ""
+    },
+    {
+      "key": "android",
+      "label": "Android",
+      "icon": "android-rounded",
+      "description": ""
+    }
+  ],
+  "items": [
+    {
+      "enabled": true,
+      "key": "shirone",
+      "title": "Shirone",
+      "summary": "An Astro blog theme shaped around an M3E component system, expressive content, and resilient client navigation.",
+      "phase": "building",
+      "technologies": [
+        "Astro",
+        "Svelte",
+        "TypeScript",
+        "Tailwind CSS"
+      ],
+      "year": "2026",
+      "featured": true,
+      "cover_url": "/Images/Projects/shirone.webp",
+      "cover_alt": "Shirone theme homepage preview",
+      "website": "",
+      "repository": "https://github.com/LyraVoid/Shirone",
+      "category": "theme",
+      "icon": "deployed-code-outline-rounded"
+    },
+    {
+      "enabled": true,
+      "key": "folkpatch",
+      "title": "FolkPatch",
+      "summary": "A kernel-level root solution for Android, built on APatch.",
+      "phase": "building",
+      "technologies": [
+        "Kotlin",
+        "APatch",
+        "Android"
+      ],
+      "year": "",
+      "featured": false,
+      "cover_url": "",
+      "cover_alt": "",
+      "website": "",
+      "repository": "https://github.com/LyraVoid/FolkPatch",
+      "category": "android",
+      "icon": "terminal-rounded"
+    },
+    {
+      "enabled": true,
+      "key": "kernelpatch",
+      "title": "KernelPatch",
+      "summary": "A kernel patch framework that powers APatch-style root on Android by loading code into the running kernel.",
+      "phase": "shipped",
+      "technologies": [
+        "C",
+        "Linux Kernel",
+        "Android"
+      ],
+      "year": "",
+      "featured": false,
+      "cover_url": "",
+      "cover_alt": "",
+      "website": "",
+      "repository": "https://github.com/lyravoid/KernelPatch",
+      "category": "android",
+      "icon": "extension-outline-rounded"
+    }
+  ]
+}

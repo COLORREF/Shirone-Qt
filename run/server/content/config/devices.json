@@ -1,0 +1,113 @@
+{
+  "enabled": true,
+  "title": "我的设备",
+  "description": "日常使用的数码装备、工作台与生产力工具。",
+  "categories": [
+    {
+      "key": "desk",
+      "label": "Desk Setup",
+      "icon": "desktop-windows-outline-rounded",
+      "description": "Workstation & home office hardware"
+    },
+    {
+      "key": "mobile",
+      "label": "Mobile & EDC",
+      "icon": "phone-iphone",
+      "description": "Daily portable devices & smart gadgets"
+    },
+    {
+      "key": "audio",
+      "label": "Audio & Visual",
+      "icon": "headphones-rounded",
+      "description": "Headphones, speakers & monitoring gears"
+    },
+    {
+      "key": "peripheral",
+      "label": "Peripherals",
+      "icon": "keyboard-outline-rounded",
+      "description": "Keyboards, mice & desk accessories"
+    }
+  ],
+  "items": [
+    {
+      "enabled": true,
+      "id": "macbook-pro-16",
+      "name": "MacBook Pro 16\"",
+      "brand": "Apple",
+      "status": "active",
+      "specs": "M3 Max / 64GB / 2TB",
+      "spec_details": [],
+      "description": "Primary workstation for development, design, and heavy rendering workloads.",
+      "image_url": "",
+      "link": "https://www.apple.com/macbook-pro/",
+      "year": "2024",
+      "featured": true,
+      "category": "desk",
+      "icon": "laptop-mac-rounded"
+    },
+    {
+      "enabled": true,
+      "id": "iphone-16-pro",
+      "name": "iPhone 16 Pro",
+      "brand": "Apple",
+      "status": "active",
+      "specs": "Natural Titanium / 256GB",
+      "spec_details": [],
+      "description": "Daily driver smartphone with outstanding cameras and a smooth 120Hz ProMotion display.",
+      "image_url": "",
+      "link": "",
+      "year": "2024",
+      "featured": true,
+      "category": "mobile",
+      "icon": "phone-iphone"
+    },
+    {
+      "enabled": true,
+      "id": "sony-wh1000xm5",
+      "name": "Sony WH-1000XM5",
+      "brand": "Sony",
+      "status": "active",
+      "specs": "Silver / ANC / LDAC",
+      "spec_details": [],
+      "description": "Industry-leading noise-canceling headphones for immersive coding sessions and travels.",
+      "image_url": "",
+      "link": "",
+      "year": "2023",
+      "featured": false,
+      "category": "audio",
+      "icon": "headphones-rounded"
+    },
+    {
+      "enabled": true,
+      "id": "custom-keyboard-75",
+      "name": "Custom 75% Mechanical Keyboard",
+      "brand": "Custom",
+      "status": "active",
+      "specs": "Anodized Aluminum / Linear Switches",
+      "spec_details": [],
+      "description": "Custom gasket-mounted keyboard tuned for deep, quiet typing acoustics.",
+      "image_url": "",
+      "link": "",
+      "year": "2025",
+      "featured": false,
+      "category": "peripheral",
+      "icon": "keyboard-outline-rounded"
+    },
+    {
+      "enabled": true,
+      "id": "ipad-pro-11",
+      "name": "iPad Pro 11\"",
+      "brand": "Apple",
+      "status": "backup",
+      "specs": "Space Gray / 128GB",
+      "spec_details": [],
+      "description": "Secondary mobile screen and digital notepad for sketching ideas and reading papers.",
+      "image_url": "",
+      "link": "",
+      "year": "2021",
+      "featured": false,
+      "category": "mobile",
+      "icon": "tablet-mac-rounded"
+    }
+  ]
+}

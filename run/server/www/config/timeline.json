@@ -1,0 +1,146 @@
+{
+  "enabled": true,
+  "title": "时间线",
+  "description": "成长轨迹、重要经历与里程碑记录。",
+  "categories": [
+    {
+      "key": "milestone",
+      "label": "Milestones",
+      "icon": "flag-rounded",
+      "description": ""
+    },
+    {
+      "key": "project",
+      "label": "Projects",
+      "icon": "code-rounded",
+      "description": ""
+    },
+    {
+      "key": "career",
+      "label": "Career",
+      "icon": "work-rounded",
+      "description": ""
+    },
+    {
+      "key": "education",
+      "label": "Education",
+      "icon": "school-rounded",
+      "description": ""
+    },
+    {
+      "key": "life",
+      "label": "Life",
+      "icon": "favorite-rounded",
+      "description": ""
+    }
+  ],
+  "items": [
+    {
+      "title": "Shirone Theme M3E Major Architecture Upgrade",
+      "date": "2026.08",
+      "subtitle": "Open Source Project",
+      "location": "",
+      "description": "Refactored the entire blog theme into a Material 3 Expressive atomic component system with token-driven styling, complete keyboard navigation, and full accessibility compliance.",
+      "featured": true,
+      "highlights": [
+        "Implemented dynamic HCT palette calculation and state layer tokens",
+        "Added multi-page capabilities: Timeline, Skills, Projects, and Protected Albums",
+        "Zero-error strict type-checking and automated visual regression locks"
+      ],
+      "tags": [
+        "Astro",
+        "Svelte 5",
+        "M3E",
+        "Tailwind 4"
+      ],
+      "links": [
+        {
+          "label": "GitHub Repository",
+          "url": "https://github.com/LyraVoid/Shirone",
+          "icon": "github"
+        }
+      ],
+      "category": "milestone",
+      "icon": "rocket-launch-rounded"
+    },
+    {
+      "title": "Senior Frontend Engineer",
+      "date": "2025.03 – Present",
+      "subtitle": "Technology Lab",
+      "location": "Tokyo, Japan",
+      "description": "Leading frontend architecture, web performance optimization, and interactive design system development for modern web platforms.",
+      "featured": true,
+      "highlights": [
+        "Spearheaded design system unification across web products",
+        "Reduced core bundle load times by 40% using modern SSR and asset pipelines"
+      ],
+      "tags": [
+        "TypeScript",
+        "Architecture",
+        "Performance",
+        "Design System"
+      ],
+      "links": [],
+      "category": "career",
+      "icon": "work-rounded"
+    },
+    {
+      "title": "Full-Stack Web Application Launch",
+      "date": "2024.11",
+      "subtitle": "Independent Creation",
+      "location": "",
+      "description": "Designed and built an end-to-end creative workflow application with real-time collaboration and cloud synchronization.",
+      "featured": false,
+      "highlights": [
+        "Designed intuitive fluid canvas interface with low-latency interaction",
+        "Built serverless backend APIs with edge caching and relational persistence"
+      ],
+      "tags": [
+        "Svelte",
+        "Node.js",
+        "PostgreSQL",
+        "Cloudflare"
+      ],
+      "links": [],
+      "category": "project",
+      "icon": "deployed-code-outline-rounded"
+    },
+    {
+      "title": "Started Personal Blog & Tech Notes",
+      "date": "2022.04",
+      "subtitle": "First Step into Tech Writing",
+      "location": "",
+      "description": "Published my first article online and began documenting frontend exploration, creative coding, and personal reflections.",
+      "featured": false,
+      "highlights": [],
+      "tags": [
+        "Blogging",
+        "Writing",
+        "Open Web"
+      ],
+      "links": [],
+      "category": "life",
+      "icon": "edit-note-rounded"
+    },
+    {
+      "title": "Computer Science & Engineering Degree",
+      "date": "2020.09 – 2024.06",
+      "subtitle": "University of Technology",
+      "location": "Hangzhou, China",
+      "description": "Focused on computer systems, software engineering, human-computer interaction, and distributed architectures.",
+      "featured": false,
+      "highlights": [
+        "Graduated with honors and outstanding graduate thesis award",
+        "Led university open source student community and hackathons"
+      ],
+      "tags": [
+        "Computer Science",
+        "Algorithms",
+        "Software Engineering"
+      ],
+      "links": [],
+      "category": "education",
+      "icon": "school-rounded"
+    }
+  ]
+}

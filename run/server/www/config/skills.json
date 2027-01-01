@@ -1,0 +1,174 @@
+{
+  "enabled": true,
+  "title": "技能",
+  "description": "用来把想法落地为可维护产品的技术与工具。",
+  "categories": [
+    {
+      "key": "frontend",
+      "label": "Frontend",
+      "icon": "web-rounded",
+      "description": ""
+    },
+    {
+      "key": "backend",
+      "label": "Backend",
+      "icon": "dns-rounded",
+      "description": ""
+    },
+    {
+      "key": "tooling",
+      "label": "Tooling",
+      "icon": "construction-rounded",
+      "description": ""
+    }
+  ],
+  "items": [
+    {
+      "name": "JavaScript",
+      "description": "ES2020+ syntax, async plumbing, and event-driven browser code.",
+      "level": "advanced",
+      "category": "frontend",
+      "icon": "simple-icons:javascript"
+    },
+    {
+      "name": "TypeScript",
+      "description": "Typed application code and maintainable contracts.",
+      "level": "expert",
+      "category": "frontend",
+      "icon": "simple-icons:typescript"
+    },
+    {
+      "name": "Astro",
+      "description": "Content-focused sites with fast server-rendered output.",
+      "level": "advanced",
+      "category": "frontend",
+      "icon": "simple-icons:astro"
+    },
+    {
+      "name": "Svelte",
+      "description": "Focused interactive islands and component systems.",
+      "level": "advanced",
+      "category": "frontend",
+      "icon": "simple-icons:svelte"
+    },
+    {
+      "name": "React",
+      "description": "Composable component trees with hooks and client state.",
+      "level": "intermediate",
+      "category": "frontend",
+      "icon": "simple-icons:react"
+    },
+    {
+      "name": "Vue",
+      "description": "Progressive component authoring for rapid single-page apps.",
+      "level": "intermediate",
+      "category": "frontend",
+      "icon": "simple-icons:vuedotjs"
+    },
+    {
+      "name": "Tailwind CSS",
+      "description": "Utility-first styling for rapidly composed interfaces.",
+      "level": "advanced",
+      "category": "frontend",
+      "icon": "simple-icons:tailwindcss"
+    },
+    {
+      "name": "Sass",
+      "description": "Nesting, variables, and mixins for maintainable stylesheets.",
+      "level": "intermediate",
+      "category": "frontend",
+      "icon": "simple-icons:sass"
+    },
+    {
+      "name": "Node.js",
+      "description": "Build tooling, services, and content pipelines.",
+      "level": "advanced",
+      "category": "backend",
+      "icon": "simple-icons:nodedotjs"
+    },
+    {
+      "name": "Python",
+      "description": "Scripting, data wrangling, and service automation.",
+      "level": "intermediate",
+      "category": "backend",
+      "icon": "simple-icons:python"
+    },
+    {
+      "name": "Java",
+      "description": "Typed OO code for larger service and tooling layers.",
+      "level": "intermediate",
+      "category": "backend",
+      "icon": "simple-icons:openjdk"
+    },
+    {
+      "name": "Go",
+      "description": "Concurrent services and small high-performance tools.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:go"
+    },
+    {
+      "name": "Rust",
+      "description": "Memory-safe systems code and performance-critical paths.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:rust"
+    },
+    {
+      "name": "C++",
+      "description": "Native modules and performance-sensitive components.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:cplusplus"
+    },
+    {
+      "name": "C",
+      "description": "Low-level systems work close to the runtime.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:c"
+    },
+    {
+      "name": "Kotlin",
+      "description": "Concise JVM/Android code with modern null safety.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:kotlin"
+    },
+    {
+      "name": "Swift",
+      "description": "Native Apple-platform code and small CLIs.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:swift"
+    },
+    {
+      "name": "Ruby",
+      "description": "Readable scripting and quick automation.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:ruby"
+    },
+    {
+      "name": "PHP",
+      "description": "Server-rendered web code and content platforms.",
+      "level": "beginner",
+      "category": "backend",
+      "icon": "simple-icons:php"
+    },
+    {
+      "name": "PostgreSQL",
+      "description": "Relational data modeling and application queries.",
+      "level": "intermediate",
+      "category": "backend",
+      "icon": "simple-icons:postgresql"
+    },
+    {
+      "name": "Playwright",
+      "description": "User-facing regression and accessibility testing.",
+      "level": "advanced",
+      "category": "tooling",
+      "icon": "simple-icons:playwright"
+    }
+  ]
+}

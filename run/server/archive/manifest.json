@@ -717,6 +717,34 @@
       "destination": "content/albums/HiddenExample/info.json",
       "bytes": 266,
       "sha256": "ec3191380f85deaa6c60c5bbb7d2d5d8c02a0c8988d3a70c4fabdfc823bcb3d6"
+    },
+    {
+      "source": "src/content/spec/about.md",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "content/about.md",
+      "bytes": 1607,
+      "sha256": "18936e45214a51ac27f868c534bf8142d37ea80f247cad8d42d117e8d28b1a2d"
+    },
+    {
+      "source": "public/assets/projects/shirone.webp",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/Images/Projects/shirone.webp",
+      "bytes": 111558,
+      "sha256": "4e2967b6a545c75596af72c140c3f8fdcc2247df322c846b1b28270ddba2fedf"
+    },
+    {
+      "source": "src/assets/games/yihuan-hero.jpg",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/Images/Games/yihuan-hero.jpg",
+      "bytes": 207765,
+      "sha256": "b6d7a915d86c9fc4331aad85df09f3c3146d22faa4b378aef6d8f798df68303a"
+    },
+    {
+      "source": "src/assets/games/minecraft-hero.jpg",
+      "source_commit": "15242f730242d5e8e14fcaac87aac4f415652057",
+      "destination": "www/Images/Games/minecraft-hero.jpg",
+      "bytes": 272344,
+      "sha256": "f82ac7d1823d4fa6796a14da02dcaebfc615cbba83cbd6f8d382beb113c67c4e"
     }
   ]
 }

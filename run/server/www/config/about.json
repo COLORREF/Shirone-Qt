@@ -1,0 +1,309 @@
+{
+  "enabled": true,
+  "title": "关于",
+  "description": "关于作者与本网站",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 1,
+      "id": "about-shirone",
+      "spans": [
+        {
+          "text": "About Shirone"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "spans": [
+        {
+          "text": "Welcome to the demo site of "
+        },
+        {
+          "bold": true,
+          "text": "Shirone"
+        },
+        {
+          "text": " (白音) — an expressive, anime-inspired blog theme built on the "
+        },
+        {
+          "bold": true,
+          "text": "Material 3 Expressive (M3E)"
+        },
+        {
+          "text": " design system."
+        }
+      ]
+    },
+    {
+      "type": "github",
+      "repo": "LyraVoid/Shirone"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "id": "-design--philosophy",
+      "spans": [
+        {
+          "text": "✦ Design & Philosophy"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "spans": [
+        {
+          "text": "Shirone aims to combine the warmth of expressive anime aesthetics with the rigor of modern web engineering:"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "items": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Dynamic Chromatic Spell"
+                },
+                {
+                  "text": ": Full dynamic HCT palette generation responding seamlessly to light/dark modes and user preferences with zero layout shifts."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Seamless Shell Navigation"
+                },
+                {
+                  "text": ": Persistent application shell driven by Swup for continuous music playback, smooth page transitions, and preserved state."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Rich Story Grimoire"
+                },
+                {
+                  "text": ": Markdown and MDX authoring with KaTeX math, Mermaid diagrams, interactive admonitions, expressive code blocks, and adaptive image galleries."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Zero Extra Burden"
+                },
+                {
+                  "text": ": Optional integrations (comments, analytics, music widgets) load dynamically on demand — zero DOM footprint and zero bundle overhead when disabled."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ordered": false,
+      "start": 1
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "id": "-tech-stack",
+      "spans": [
+        {
+          "text": "✦ Tech Stack"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "items": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Framework"
+                },
+                {
+                  "text": ": "
+                },
+                {
+                  "href": "https://astro.build/",
+                  "text": "Astro 7"
+                },
+                {
+                  "text": " & "
+                },
+                {
+                  "href": "https://svelte.dev/",
+                  "text": "Svelte 5"
+                },
+                {
+                  "text": " (Runes-driven islands)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Styling"
+                },
+                {
+                  "text": ": "
+                },
+                {
+                  "href": "https://tailwindcss.com/",
+                  "text": "Tailwind CSS 4"
+                },
+                {
+                  "text": " & "
+                },
+                {
+                  "href": "https://stylus-lang.com/",
+                  "text": "Stylus"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Design Standard"
+                },
+                {
+                  "text": ": "
+                },
+                {
+                  "href": "https://m3.material.io/",
+                  "text": "Material 3 Expressive"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Typography"
+                },
+                {
+                  "text": ": Outfit & Yozai (悠哉圆体) with automated build-time subsetting"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Search Engine"
+                },
+                {
+                  "text": ": "
+                },
+                {
+                  "href": "https://pagefind.app/",
+                  "text": "Pagefind"
+                },
+                {
+                  "text": " offline full-text search"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ordered": false,
+      "start": 1
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "id": "-credits",
+      "spans": [
+        {
+          "text": "✦ Credits"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "items": [
+        {
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "bold": true,
+                  "text": "Font"
+                },
+                {
+                  "text": ": "
+                },
+                {
+                  "href": "https://github.com/lxgw/yozai-font",
+                  "text": "Yozai Font (悠哉字体)"
+                },
+                {
+                  "text": " by "
+                },
+                {
+                  "href": "https://github.com/lxgw",
+                  "text": "lxgw"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ordered": false,
+      "start": 1
+    }
+  ]
+}
