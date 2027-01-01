@@ -1,7 +1,39 @@
-"""配置编辑器和命令行共用文件计划。每个目标路径对应文本、二进制内容或删除操作（None）。"""
+"""配置编辑器和命令行共用文件计划。每个目标路径对应文本、二进制内容、原件复制或删除（None）。"""
 import difflib
+import hashlib
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+
+
+@dataclass(frozen=True)
+class FileCopy:
+    """只保留预览时的路径和摘要。暂存时复核实际复制的内容，再替换站点文件。"""
+    source: Path
+    size: int
+    digest: str
+
+    @classmethod
+    def scan(cls, stream, destination=None):
+        digest = hashlib.sha256()
+        size = 0
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+            size += len(chunk)
+            if destination is not None:
+                destination.write(chunk)
+        return cls(Path(stream.name), size, digest.hexdigest())
+
+    def matches(self, path):
+        if path.stat().st_size != self.size:
+            return False
+        with path.open("rb") as stream:
+            return self.scan(stream).digest == self.digest
+
+    def stage(self, destination):
+        with self.source.open("rb") as stream:
+            if self.scan(stream, destination) != self:
+                raise ValueError(f"原文件已变更，请重新预览：{self.source}")
 
 
 def changed_files(plan):
@@ -10,6 +42,8 @@ def changed_files(plan):
             return path.exists()
         if not path.exists():
             return True
+        if isinstance(value, FileCopy):
+            return not value.matches(path)
         current = path.read_bytes() if isinstance(value, bytes) else path.read_text(encoding="utf-8")
         return current != value
 
@@ -18,6 +52,8 @@ def changed_files(plan):
 
 def preview_text(path, value, changed):
     """文本显示差异，图片只显示大小。删除项没有新内容，按可预览的文本格式识别。"""
+    if isinstance(value, FileCopy):
+        return f"{path.name}  {value.size} bytes"
     if isinstance(value, bytes):
         return f"{path.name}  {len(value)} bytes"
     text = value or ""
@@ -40,7 +76,10 @@ def write_files(plan):
             path.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile("wb", dir=path.parent, delete=False) as tmp:
                 staged[path] = Path(tmp.name)
-                tmp.write(value.encode() if isinstance(value, str) else value)
+                if isinstance(value, FileCopy):
+                    value.stage(tmp)
+                else:
+                    tmp.write(value.encode() if isinstance(value, str) else value)
         for path, value in plan.items():
             if value is None:
                 path.unlink(missing_ok=True)

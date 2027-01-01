@@ -1,5 +1,4 @@
 """按相册生成独立清单。只把允许公开的图片加入站点发布计划。"""
-import hashlib
 import json
 import re
 from datetime import date
@@ -8,6 +7,7 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 from .article_links import article_url
+from .file_plan import FileCopy
 from .posts import IMAGE_TYPES, is_encrypted
 
 ALBUM_ID = r"[A-Za-z0-9][A-Za-z0-9_-]*"
@@ -37,23 +37,25 @@ def _thumbnail(image, path):
 
 
 def _local_photo(path, output, assets, *, cover=False):
-    data = path.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()[:24]
-    thumb = f"Images/albums/{digest}-{THUMBNAIL_SIZE}.webp"
     try:
-        with Image.open(BytesIO(data)) as image:
-            if max(image.size) > 32768:
-                raise ValueError("图片尺寸超限")
-            suffix = IMAGE_TYPES.get(image.format)
-            # Qt 读取原图时不自动旋转。对有方向标记或缺少通用解码器的图片预先转换。
-            if image.getexif().get(274, 1) != 1 or suffix in (None, "avif"):
-                image = ImageOps.exif_transpose(image)
-                if not cover:
-                    data, suffix = _webp(image, 95), "webp"
-            width, height = image.size
-            target = output / thumb
-            if target not in assets:
-                assets[target] = _thumbnail(image, target)
+        with path.open("rb") as stream:
+            data = FileCopy.scan(stream)
+            digest = data.digest[:24]
+            thumb = f"Images/albums/{digest}-{THUMBNAIL_SIZE}.webp"
+            stream.seek(0)
+            with Image.open(stream) as image:
+                if max(image.size) > 32768:
+                    raise ValueError("图片尺寸超限")
+                suffix = IMAGE_TYPES.get(image.format)
+                # Qt 读取原图时不自动旋转。对有方向标记或缺少通用解码器的图片预先转换。
+                if image.getexif().get(274, 1) != 1 or suffix in (None, "avif"):
+                    image = ImageOps.exif_transpose(image)
+                    if not cover:
+                        data, suffix = _webp(image, 95), "webp"
+                width, height = image.size
+                target = output / thumb
+                if target not in assets:
+                    assets[target] = _thumbnail(image, target)
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
         raise ValueError(f"无法处理图片 {path.name}：{exc}") from exc
     if cover:

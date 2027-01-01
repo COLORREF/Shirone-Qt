@@ -12,6 +12,7 @@ from PIL import Image
 
 from generator.build import article_json, changed_files, generate, prepare, publication
 from generator.config import SOURCE, load_config
+from generator.file_plan import FileCopy, preview_text, write_files
 from generator.includes import expand_includes
 
 
@@ -334,10 +335,48 @@ class PublicationContract(unittest.TestCase):
         self.assertEqual((first["alt"], second["alt"], second["tags"]), ("2", "10", ["海边", "天空"]))
         self.assertEqual((second["width"], second["height"]), (840, 420))
         self.assertTrue(first["url"].startswith("Images/albums/"))
-        self.assertEqual(files.images[self.output / first["url"]], (local / "2.webp").read_bytes())
+        original = files.images[self.output / first["url"]]
+        self.assertIsInstance(original, FileCopy)
+        self.assertEqual(original.source, local / "2.webp")
+        self.assertTrue(original.matches(local / "2.webp"))
         self.assertNotEqual(item["cover_url"], first["thumbnail"])
         hidden = json.loads(publication(self.output, load_config(self.root), files)[self.output / "config/albums/Secret.json"])
         self.assertEqual((hidden["layout"], hidden["columns"], hidden["photos"]), ("grid", 2, []))
+
+    def test_album_originals_stream_to_staging_and_reject_changes_after_preview(self):
+        album = self.album("Demo")
+        photo = album / "photo.png"
+        Image.new("RGB", (800, 700), "blue").save(photo, compress_level=0)
+        data = photo.read_bytes()
+        self.assertGreater(len(data), 1024 * 1024)
+        site = self.preview()
+        plan = changed_files(publication(self.output, load_config(self.root), site))
+        target = self.output / site["albums/Demo"]["photos"][0]["url"]
+        self.assertIsInstance(plan[target], FileCopy)
+        self.assertIn(f"{len(data)} bytes", preview_text(target, plan[target], True))
+        self.assertIn(hashlib.sha256(data).hexdigest()[:24], target.name)
+        self.assertFalse(self.output.exists())
+        # 文件长度不变，确保暂存、已发布文件校验都比较完整内容。
+        altered = data[:-1] + bytes([data[-1] ^ 1])
+        photo.write_bytes(altered)
+        with self.assertRaisesRegex(ValueError, "原文件已变更"):
+            write_files(plan)
+        self.assertFalse(self.snapshot())
+        photo.write_bytes(data)
+        write_files(plan)
+        self.assertEqual(target.read_bytes(), data)
+        self.assertFalse(changed_files(plan))
+        target.write_bytes(altered)
+        self.assertEqual(set(changed_files(plan)), {target})
+
+    def test_album_transcoded_original_is_still_published_as_webp(self):
+        album = self.album("Demo")
+        Image.new("RGB", (20, 10), "red").save(album / "original.bmp")
+        site = generate(self.root, self.output, self.now)
+        target = self.output / site["albums/Demo"]["photos"][0]["url"]
+        self.assertIsInstance(site.images[target], bytes)
+        with Image.open(target) as image:
+            self.assertEqual((image.size, image.format), ((20, 10), "WEBP"))
 
     def test_album_thumbnail_rebuild_and_cleanup_preserve_unrelated_files(self):
         album = self.album("Demo")
