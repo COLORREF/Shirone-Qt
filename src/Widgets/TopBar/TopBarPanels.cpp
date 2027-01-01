@@ -336,7 +336,6 @@ void TopBar::openPanel(TopBarButton *anchor)
     {
         motion = Motion::Drawer;
         auto *nav = new NavigationDrawer(_data, _active, rem, host);
-        nav->setGeometry(0, 0, qMin(M::DrawerWidth, host->width() - M::DrawerEdge), host->height());
         connect(nav, &NavigationDrawer::linkRequested, this, &TopBar::selectLink);
         connect(nav, &NavigationDrawer::closeRequested, this, &TopBar::closePanel);
         _panel = nav;

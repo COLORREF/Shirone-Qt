@@ -13,12 +13,23 @@ ScrollBarStyle::ScrollBarStyle(QScrollBar *parent) :
     connect(&Palette::instance(), &Palette::appColorChange, parent, qOverload<>(&QWidget::update));
 }
 
+int ScrollBarStyle::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget,
+                              QStyleHintReturn *data) const
+{
+    // 祖先设置样式表时，Qt 只为临时滚动条保留 PM_ScrollView_ScrollBarOverlap。
+    if (hint == SH_ScrollBar_Transient)
+        return 1;
+    return QProxyStyle::styleHint(hint, option, widget, data);
+}
+
 int ScrollBarStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
 {
     switch (metric)
     {
         case PM_ScrollBarExtent:
         case PM_ScrollView_ScrollBarOverlap:
+            if (const auto *bar = qobject_cast<const QScrollBar *>(widget))
+                return qMin(M::Extent, bar->orientation() == Qt::Vertical ? bar->maximumWidth() : bar->maximumHeight());
             return M::Extent;
         case PM_ScrollBarSliderMin:
             return M::MinLength;

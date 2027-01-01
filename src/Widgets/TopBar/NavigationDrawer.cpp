@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QScrollBar>
 #include <QVBoxLayout>
 #include <algorithm>
 
@@ -121,11 +122,14 @@ namespace
 NavigationDrawer::NavigationDrawer(const Home::TopBar &data, const QUrl &active, int rem, QWidget *parent) :
     QWidget(parent)
 {
+    resize(qMin(M::DrawerWidth, parent->width() - M::DrawerEdge), parent->height());
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     auto *scroll = new ScrollArea(this);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // 右边缘的拖动热区不遮挡关闭按钮。
+    scroll->verticalScrollBar()->setMaximumWidth(M::DrawerGap);
     scroll->setWidgetResizable(true);
     outer->addWidget(scroll);
     auto *body = new QWidget;
@@ -164,7 +168,7 @@ NavigationDrawer::NavigationDrawer(const Home::TopBar &data, const QUrl &active,
     }
     auto *close = new TopBarButton(Role::Action, tr("关闭导航"), Icon::Close, header);
     close->setFixedSize(M::MobileAction, M::MobileAction);
-    close->move(qMin(M::DrawerWidth, parent->width() - M::DrawerEdge) - M::MobileAction - M::DrawerGap, M::DrawerGap);
+    close->move(width() - close->width() - M::DrawerGap, M::DrawerGap);
     connect(close, &QAbstractButton::clicked, this, &NavigationDrawer::closeRequested);
     setFocusProxy(close);
     layout->addWidget(header);
