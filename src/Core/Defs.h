@@ -126,6 +126,7 @@ namespace ResourcePath::Server
 
     enum class ConfigId
     {
+        about,        // 关于页正文
         albums,       // 相册索引和筛选标签
         announcement, // 公告内容
         anime,        // 番剧收藏和筛选状态
@@ -134,20 +135,25 @@ namespace ResourcePath::Server
         calendar,     // 日历数据
         categories,   // 分类列表
         compass,      // 站点罗盘分组和外链
+        devices,      // 我的设备
         display,      // 本次浏览的显示默认值
         fonts,        // 字体配置
         footer,       // 页脚信息
         friends,      // 友链名片和筛选标签
+        games,        // 游戏
         home_text,    // 首页文案
         moments,      // 动态流与筛选标签
         music,        // 音乐配置
         post_list,    // 文章展示选项
         posts,        // 文章列表
         profile,      // 个人资料
+        projects,     // 项目
         series,       // 系列列表
         sidebar,      // 侧栏布局
+        skills,       // 技能
         stats,        // 站点统计
         tags,         // 标签列表
+        timeline,     // 时间线
         top_bar,      // 顶部导航
     };
 

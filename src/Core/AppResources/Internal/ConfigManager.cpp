@@ -1,4 +1,5 @@
 #include "ConfigManager.h"
+#include "CollectionData.h"
 #include "GalleryData.h"
 #include <QJsonArray>
 #include <QJsonObject>
@@ -22,13 +23,8 @@ namespace
                 tag.id = ids.value(tag.name);
     }
 
-    UiMetrics::IconKind iconKind(const QString &name)
-    {
-        for (int i = 0; i < int(UiMetrics::IconPaths.size()); ++i)
-            if (QLatin1StringView(UiMetrics::IconPaths[i]).endsWith("/" + name))
-                return static_cast<UiMetrics::IconKind>(i);
-        return UiMetrics::IconKind::Count;
-    }
+    using CollectionData::iconKind;
+    using CollectionData::readCollection;
 
     Home::NavLink parseLink(const QJsonObject &item)
     {
@@ -37,14 +33,6 @@ namespace
         link.url = QUrl(item["url"].toString());
         link.icon = iconKind(item["icon"].toString());
         return link;
-    }
-
-    void readCollection(Home::Collection &collection, const QJsonObject &o, const QString &filters = "tags")
-    {
-        collection.title = o["title"].toString();
-        collection.description = o["description"].toString();
-        collection.pageSize = qMax(1, o["page_size"].toInt(collection.pageSize));
-        collection.tags = o[filters].toVariant().toStringList();
     }
 
     void parseHomeSection(ConfigId id, const QJsonDocument &json, Home::HomeData *data)
@@ -133,7 +121,7 @@ namespace
                     entry.pinned = item["pinned"].toBool();
                     entry.location = item["location"].toString();
                     const auto mood = item["mood"].toString();
-                    entry.mood = iconKind(mood.section(':', -1));
+                    entry.mood = iconKind(mood);
                     if (!mood.isEmpty() && entry.mood == UiMetrics::IconKind::Count)
                         entry.mood = UiMetrics::IconKind::Moments;
                     entry.tags = item["tags"].toVariant().toStringList();
@@ -202,6 +190,25 @@ namespace
                 }
                 break;
             }
+            case ConfigId::timeline:
+                data->timeline = CollectionData::timeline(o);
+                break;
+            case ConfigId::projects:
+                data->projects = CollectionData::projects(o);
+                break;
+            case ConfigId::devices:
+                data->devices = CollectionData::devices(o);
+                break;
+            case ConfigId::games:
+                data->games = CollectionData::games(o);
+                break;
+            case ConfigId::skills:
+                data->skills = CollectionData::skills(o);
+                break;
+            case ConfigId::about:
+                data->about = {o["enabled"].toBool(true), o["title"].toString(), o["description"].toString(),
+                               o["blocks"].toArray()};
+                break;
             case ConfigId::top_bar: {
                 auto &bar = data->topBar;
                 bar.title = o["title"].toString();

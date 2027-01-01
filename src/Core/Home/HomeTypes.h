@@ -151,11 +151,97 @@ namespace Home
         QStringList tags;
     };
 
+    struct Category
+    {
+        QString key, label;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+    };
+
     struct Collection
     {
         QString title, description;
         int pageSize = 12;
         QStringList tags;
+        QVector<Category> categories;
+    };
+
+    struct TimelineLink
+    {
+        QString label;
+        QUrl url;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+    };
+
+    struct TimelineItem
+    {
+        QString title, date, category, subtitle, location, description;
+        QStringList highlights, tags;
+        QVector<TimelineLink> links;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+        bool featured = false;
+    };
+
+    struct Project
+    {
+        QString key, title, summary, category, phase;
+        QStringList technologies;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+        QString coverUrl, coverAlt;
+        bool featured = false;
+        QUrl website, repository;
+        QString year;
+    };
+
+    struct DeviceSpec
+    {
+        QString key, label, value;
+    };
+
+    struct Device
+    {
+        QString id, name, brand, category, status, specs;
+        QVector<DeviceSpec> specDetails;
+        QString description, imageUrl;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+        QUrl link;
+        bool featured = false;
+        QString year;
+    };
+
+    struct Game
+    {
+        QString id, name, developer, category, status, coverUrl;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+        double rating = -1, hours = -1;
+        QString platform, year;
+        QStringList tags;
+        QString description;
+        QUrl link;
+        bool featured = false;
+    };
+
+    struct Skill
+    {
+        QString name, description, category, level;
+        UiMetrics::IconKind icon = UiMetrics::IconKind::Count;
+    };
+
+    template <typename Item> struct Catalog : Collection
+    {
+        bool enabled = true;
+        QVector<Item> items;
+    };
+    using Timeline = Catalog<TimelineItem>;
+    using Projects = Catalog<Project>;
+    using Devices = Catalog<Device>;
+    using Games = Catalog<Game>;
+    using Skills = Catalog<Skill>;
+
+    struct About
+    {
+        bool enabled = true;
+        QString title, description;
+        QJsonArray blocks;
     };
 
     struct Friends : Collection
@@ -327,6 +413,12 @@ namespace Home
         Albums albums;
         Anime anime;
         Compass compass;
+        Timeline timeline;
+        Projects projects;
+        Devices devices;
+        Games games;
+        Skills skills;
+        About about;
         DisplayOptions display;
         QString themeMode = "system";
         PostList postList;
