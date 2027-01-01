@@ -1,9 +1,9 @@
 #pragma once
 #include "Core/Home/HomeTypes.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/TransitionStackedWidget/TransitionStackedWidget.h"
 #include <QHash>
-#include <QJsonObject>
 
 class ArticleHeader;
 class ArticleToc;
@@ -64,7 +64,7 @@ private:
     QHash<QString, Home::PostSummary> _posts;
     Home::PostSummary _current;
     QString _target, _anchor;
-    QHash<QString, QJsonObject> _repositories;
+    MarkdownHost _host;
     ResponsiveLayout::Metrics _metrics;
     ShironeCard *_card;
     ArticleHeader *_header;

@@ -3,7 +3,7 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
 #include "ImageProcessing/ImageRenderCache.h"
-#include "Widgets/ArticlePage/ArticleMedia.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/Markdown/Lightbox.h"
 #include "Widgets/ViewportImage.h"
 #include <QKeyEvent>
@@ -50,7 +50,7 @@ public:
     void setSource(const QString &url, const QString &alt)
     {
         setToolTip(alt);
-        _request.setSource(url.isEmpty() ? QUrl() : articleMediaUrl(url));
+        _request.setSource(url.isEmpty() ? QUrl() : MarkdownHost::mediaUrl(url));
         update();
     }
 
@@ -113,7 +113,7 @@ private:
 MomentGallery::MomentGallery(const QVector<Home::MomentImage> &images, int rem, QWidget *parent) :
     QWidget(parent),
     _images(images),
-    _style(markdownStyle()),
+    _style(MarkdownHost::style()),
     _rem(rem)
 {
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -148,7 +148,7 @@ MomentGallery::MomentGallery(const QVector<Home::MomentImage> &images, int rem, 
         _tiles.append(tile);
     }
     auto refresh = [this] {
-        _style = markdownStyle();
+        _style = MarkdownHost::style();
         if (_box)
             _box->setStyle(_style);
         update();
@@ -250,7 +250,7 @@ void MomentGallery::openOriginal()
     const int index = qMax(0, _index);
     QList<Markdown::Photo> photos;
     for (const auto &item: std::as_const(_images))
-        photos.append({articleMediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}});
+        photos.append({MarkdownHost::mediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}});
     const auto *origin = _index < 0 ? _tiles.first() : _stage;
     const auto &item = _images[index];
     if (_index >= 0 || item.thumbnail.isEmpty() || item.thumbnail == item.url)
@@ -261,15 +261,15 @@ void MomentGallery::openOriginal()
     auto *box = new Markdown::Lightbox(this, _style, std::move(photos), index, 0);
     _box = box;
     // 灯箱底栏沿用网格已解码的缩略图，避免为同一排缩略图再下载整组原图。
-    bindLightboxMedia(box, [gallery = QPointer<MomentGallery>(this), box](int i) -> QUrl {
+    MarkdownHost::bindLightbox(box, [gallery = QPointer<MomentGallery>(this), box](int i) -> QUrl {
         if (!gallery)
             return {};
         const auto &photo = gallery->_images.at(i);
         const auto &thumb = gallery->_tiles[i]->image;
         if (!thumb.isNull())
-            box->setThumbnail(articleMediaUrl(photo.url).toString(QUrl::FullyEncoded), thumb);
+            box->setThumbnail(MarkdownHost::mediaUrl(photo.url).toString(QUrl::FullyEncoded), thumb);
         else if (!photo.thumbnail.isEmpty() && photo.thumbnail != photo.url)
-            return articleMediaUrl(photo.thumbnail);
+            return MarkdownHost::mediaUrl(photo.thumbnail);
         return {};
     });
     box->open(QRectF(origin->mapTo(window(), QPoint{}), origin->size()));

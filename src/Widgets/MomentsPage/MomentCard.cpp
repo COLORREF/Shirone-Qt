@@ -3,10 +3,8 @@
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
-#include "Widgets/ArticlePage/ArticleAudio.h"
-#include "Widgets/ArticlePage/ArticleMedia.h"
-#include "Widgets/ArticlePage/ArticleVideo.h"
 #include "Widgets/Markdown/View.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -15,8 +13,8 @@
 
 using Icon = SvgIcon::Kind;
 
-MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar, int rem,
-                       QWidget *parent) :
+MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar,
+                       MarkdownHost &host, int rem, QWidget *parent) :
     QWidget(parent),
     _rem(rem),
     _padding(rem == UiMetrics::Viewport::CompactRem ? 16 : 20),
@@ -44,7 +42,7 @@ MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, I
         auto *view = new Markdown::View(this);
         body->addWidget(view);
         const auto refresh = [view] {
-            auto style = markdownStyle();
+            auto style = MarkdownHost::style();
             style.body.size = .875;
             style.body.line *= style.body.size;
             style.body.gap = qRound(Markdown::Metrics::ParagraphGap * style.body.size * style.rem);
@@ -56,9 +54,7 @@ MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, I
         connect(
             view, &Markdown::View::linkActivated, this, [this](const QString &href) { emit linkRequested(QUrl(href)); },
             Qt::QueuedConnection);
-        bindMarkdownMedia(view);
-        bindArticleAudio(view);
-        bindArticleVideo(view);
+        host.bind(view);
         refresh();
         view->setBlocks(item.blocks);
     }

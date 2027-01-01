@@ -1,5 +1,4 @@
-#include "ArticleAudio.h"
-#include "ArticleMedia.h"
+#include "MarkdownHost.h"
 #include "Widgets/Markdown/View.h"
 #include <QAudioOutput>
 #include <QMediaPlayer>
@@ -10,14 +9,14 @@ namespace
     using State = View::AudioState;
 
     // 同一篇正文只保留一个语音播放器，状态随实际播放事件更新。
-    class ArticleAudio final : public QObject
+    class AudioPlayer final : public QObject
     {
     public:
-        explicit ArticleAudio(View *view) :
+        explicit AudioPlayer(View *view) :
             QObject(view),
             _view(view)
         {
-            connect(view, &View::audioRequested, this, &ArticleAudio::toggle);
+            connect(view, &View::audioRequested, this, &AudioPlayer::toggle);
             connect(view, &View::playbackStopped, this, [this] { reset(); });
         }
 
@@ -53,7 +52,7 @@ namespace
                 if (status == QMediaPlayer::EndOfMedia)
                     reset();
             });
-            _player->setSource(articleMediaUrl(url));
+            _player->setSource(MarkdownHost::mediaUrl(url));
             if (_player)
                 _player->play();
         }
@@ -64,7 +63,7 @@ namespace
     };
 } // namespace
 
-void bindArticleAudio(Markdown::View *view)
+void MarkdownHost::bindAudio(Markdown::View *view)
 {
-    new ArticleAudio(view);
+    new AudioPlayer(view);
 }

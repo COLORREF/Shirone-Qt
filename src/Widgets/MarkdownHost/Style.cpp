@@ -1,18 +1,13 @@
-#include "ArticleMedia.h"
+#include "MarkdownHost.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/Interaction.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "Core/UiFont.h"
-#include "Widgets/Markdown/View.h"
-#include "Widgets/Markdown/Lightbox.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include <QFontDatabase>
-#include <QJsonObject>
-#include <QPointer>
-#include <utility>
 
-Markdown::Style markdownStyle(const ResponsiveLayout::Metrics &metrics)
+Markdown::Style MarkdownHost::style(const ResponsiveLayout::Metrics &metrics)
 {
     const auto &p = Palette::instance();
     Markdown::Style s;
@@ -127,46 +122,7 @@ Markdown::Style markdownStyle(const ResponsiveLayout::Metrics &metrics)
     return s;
 }
 
-Markdown::Style markdownStyle()
+Markdown::Style MarkdownHost::style()
 {
-    return markdownStyle(SizeManager::manager()->metrics());
-}
-
-namespace
-{
-    template <typename Target> void bindImages(Target *target)
-    {
-        // 灯箱和注解弹窗挂在窗口下，关闭后可能比所属正文晚一个事件循环销毁。
-        QObject::connect(target, &Target::imageRequested, target,
-                         [target = QPointer<Target>(target)](const QString &url, QObject *request) {
-                             AppResources::instance().loadImage(
-                                 QUrl(url), request, [target, url](const QImage &image, const QByteArray &animation) {
-                                     if (target)
-                                         target->setImage(url, image, animation);
-                                 });
-                         });
-    }
-} // namespace
-
-void bindLightboxMedia(Markdown::Lightbox *box, std::function<QUrl(int)> thumbnail)
-{
-    bindImages(box);
-    QObject::connect(box, &Markdown::Lightbox::thumbnailRequested, box,
-                     [box, thumbnail = std::move(thumbnail)](int index, const QString &url, QObject *request) {
-                         if (const auto source = thumbnail(index); !source.isEmpty())
-                             AppResources::instance().loadImage(source, request,
-                                                                [box, url](const QImage &image, const QByteArray &) {
-                                                                    box->setThumbnail(url, image);
-                                                                });
-                     });
-}
-
-void bindMarkdownMedia(Markdown::View *view)
-{
-    bindImages(view);
-    QObject::connect(view, &Markdown::View::diagramRequested, view, [view](const QString &url) {
-        AppResources::instance().requestJson(QUrl(url), view, [view, url](const QJsonObject &doc) {
-            view->setDiagram(url, doc["svg"].toString().toUtf8());
-        });
-    });
+    return style(SizeManager::manager()->metrics());
 }

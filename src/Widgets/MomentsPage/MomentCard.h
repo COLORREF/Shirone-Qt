@@ -3,12 +3,14 @@
 #include "ImageProcessing/ImageRenderCache.h"
 #include <QWidget>
 
+class MarkdownHost;
+
 class MomentCard final : public QWidget
 {
     Q_OBJECT
 public:
-    MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar, int rem,
-               QWidget *parent);
+    MomentCard(const Home::Moment &item, const Home::Profile &profile, ImageRenderCache &avatar, MarkdownHost &host,
+               int rem, QWidget *parent);
 
 signals:
     void linkRequested(const QUrl &url);

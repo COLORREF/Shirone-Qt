@@ -2,7 +2,7 @@
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "ImageProcessing/ImageRenderCache.h"
-#include "Widgets/ArticlePage/ArticleMedia.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/Markdown/Lightbox.h"
 #include "Widgets/UiMotion.h"
 #include "Widgets/ViewportImage.h"
@@ -58,9 +58,9 @@ class AlbumGallery::Tile final : public QAbstractButton
 public:
     Tile(AlbumGallery *gallery, const Home::MomentImage &item, int index) :
         QAbstractButton(gallery),
-        photo{articleMediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}},
+        photo{MarkdownHost::mediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}},
         _gallery(gallery),
-        _thumbnail(item.thumbnail.isEmpty() ? QUrl(photo.url) : articleMediaUrl(item.thumbnail)),
+        _thumbnail(item.thumbnail.isEmpty() ? QUrl(photo.url) : MarkdownHost::mediaUrl(item.thumbnail)),
         _size(item.size),
         _request(
             this, [this](const QImage &image, const QByteArray &animation) { setImage(image, animation); },
@@ -187,7 +187,7 @@ AlbumGallery::AlbumGallery(const QVector<Home::MomentImage> &photos, bool masonr
     QWidget(parent),
     _masonry(masonry),
     _columns(qBound(2, columns, 4)),
-    _style(markdownStyle(metrics))
+    _style(MarkdownHost::style(metrics))
 {
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     setAccessibleName(tr("图片浏览"));
@@ -199,7 +199,7 @@ AlbumGallery::AlbumGallery(const QVector<Home::MomentImage> &photos, bool masonr
         _tiles.append(new Tile(this, item, _tiles.size()));
 
     const auto refresh = [this] {
-        _style = markdownStyle();
+        _style = MarkdownHost::style();
         if (_box)
             _box->setStyle(_style);
         update();
@@ -267,7 +267,7 @@ void AlbumGallery::openPhoto(int index)
         photos.append(tile->photo);
     auto *box = new Markdown::Lightbox(this, _style, std::move(photos), index, 0);
     _box = box;
-    bindLightboxMedia(box, [gallery = QPointer<AlbumGallery>(this), box](int i) {
+    MarkdownHost::bindLightbox(box, [gallery = QPointer<AlbumGallery>(this), box](int i) {
         return gallery ? gallery->_tiles[i]->provideThumbnail(box) : QUrl();
     });
     const auto *origin = _tiles[index];

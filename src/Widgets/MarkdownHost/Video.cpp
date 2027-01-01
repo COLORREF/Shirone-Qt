@@ -1,5 +1,5 @@
-#include "ArticleVideo.h"
-#include "ArticleMedia.h"
+#include "MarkdownHost.h"
+#include "Core/AppResources/AppResources.h"
 #include "InlineVideo.h"
 #include "Widgets/Markdown/VideoCard.h"
 #include "Widgets/Markdown/View.h"
@@ -142,7 +142,7 @@ namespace
 } // namespace
 #endif
 
-void bindArticleVideo(Markdown::View *view)
+void MarkdownHost::bindVideo(Markdown::View *view)
 {
 #ifdef Q_OS_WASM
     if (EmbeddedPlayer::supported())
@@ -158,7 +158,7 @@ void bindArticleVideo(Markdown::View *view)
                      [view](const QJsonObject &block, Markdown::VideoCard *card) {
                          if (block["provider"] != "artplayer")
                              return;
-                         auto *video = new InlineVideo(card, articleMediaUrl(block["src"].toString()));
+                         auto *video = new InlineVideo(card, MarkdownHost::mediaUrl(block["src"].toString()));
                          QObject::connect(view, &Markdown::View::playbackStopped, video, &QWidget::close);
                          QObject::connect(view, &Markdown::View::audioRequested, video, &QWidget::close);
                      });

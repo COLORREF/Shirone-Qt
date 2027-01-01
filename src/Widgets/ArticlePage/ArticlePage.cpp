@@ -1,9 +1,6 @@
 #include "ArticlePage.h"
-#include "ArticleMedia.h"
 #include "ArticleHeader.h"
 #include "ArticleEnd.h"
-#include "ArticleAudio.h"
-#include "ArticleVideo.h"
 #include "ArticleToc.h"
 #include "Core/AppResources/AppResources.h"
 #include "Core/Paltette/Palette.h"
@@ -70,7 +67,7 @@ void ArticlePage::refreshStyle()
         _navigation->applyLayout(_metrics);
     }
     if (_view)
-        _view->setStyle(markdownStyle(_metrics));
+        _view->setStyle(MarkdownHost::style(_metrics));
 }
 
 void ArticlePage::navigate(const QString &id, const QString &anchor)
@@ -138,9 +135,8 @@ void ArticlePage::loadBody()
     delete _view;
     _view = new Markdown::View(_card);
     _body->insertWidget(1, _view);
-    bindArticleAudio(_view);
-    bindArticleVideo(_view);
-    _view->setStyle(markdownStyle(_metrics));
+    _host.bind(_view);
+    _view->setStyle(MarkdownHost::style(_metrics));
     _toc->setBlocks({});
     connect(_view, &Markdown::View::anchorCopyRequested, this, &ArticlePage::copyLink);
     connect(_view, &Markdown::View::linkActivated, this, &ArticlePage::openLink);
@@ -150,23 +146,6 @@ void ArticlePage::loadBody()
         return showMessage(tr("暂无正文。"));
     showMessage(tr("正在加载正文…"));
     auto &resources = AppResources::instance();
-    bindMarkdownMedia(_view);
-    connect(_view, &Markdown::View::repositoryRequested, _view,
-            [this, requested = QSet<QString>()](const QString &repo) mutable {
-                if (requested.contains(repo))
-                    return;
-                requested.insert(repo);
-                if (_repositories.contains(repo))
-                    return _view->setRepository(repo, _repositories.value(repo));
-                const QUrl url("https://api.github.com/repos/" + repo);
-                AppResources::instance().requestJson(url, _view, [this, repo](const QJsonObject &data) {
-                    if (data.contains("stargazers_count"))
-                    {
-                        _repositories.insert(repo, data);
-                        _view->setRepository(repo, data);
-                    }
-                });
-            });
     resources.requestJson(QUrl(_current.bodyUrl), _view, [this](const QJsonObject &doc) {
         const Markdown::Document document(doc);
         if (!document.isValid())
@@ -220,7 +199,7 @@ void ArticlePage::copyLink(const QString &anchor) const
 void ArticlePage::openLink(const QString &href)
 {
     const QUrl url(href);
-    if (url.isRelative() && url.authority().isEmpty() && url.path().isEmpty() && !url.hasQuery() && url.hasFragment())
+    if (MarkdownHost::isLocalAnchor(url))
         return scrollToAnchor(url.fragment(QUrl::FullyDecoded));
     // 切换文章会销毁当前视图，等本次链接点击事件分发完毕再导航。
     QTimer::singleShot(0, _view, [this, url] { emit linkRequested(url); });

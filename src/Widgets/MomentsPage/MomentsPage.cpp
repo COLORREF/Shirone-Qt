@@ -55,7 +55,7 @@ int MomentsPage::showResults()
         const bool visible = match && count <= limit;
         if (visible && !card)
         {
-            card = new MomentCard(item, _profile, _avatar, _metrics.rootFontSize(), _list->parentWidget());
+            card = new MomentCard(item, _profile, _avatar, _host, _metrics.rootFontSize(), _list->parentWidget());
             connect(card, &MomentCard::linkRequested, this, &CollectionPage::linkRequested);
             _list->insertWidget(position, card);
         }

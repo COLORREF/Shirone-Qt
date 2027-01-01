@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Widgets/CardControls/CollectionPage.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/ViewportImage.h"
 #include "ImageProcessing/ImageRenderCache.h"
 
@@ -19,6 +20,7 @@ private:
 
     const Home::Moments _data;
     const Home::Profile _profile;
+    MarkdownHost _host;
     ImageRenderCache _avatar;
     ViewportImage _avatarRequest;
     QVBoxLayout *_list = nullptr;
