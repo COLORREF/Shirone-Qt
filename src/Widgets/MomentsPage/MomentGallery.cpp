@@ -2,60 +2,30 @@
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
-#include "ImageProcessing/ImageRenderCache.h"
-#include "Widgets/MarkdownHost/MarkdownHost.h"
 #include "Widgets/Markdown/Lightbox.h"
-#include "Widgets/ViewportImage.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
+#include "Widgets/MarkdownHost/PhotoButton.h"
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
-#include <utility>
 
 namespace
 {
     constexpr int GridLimit = 6, GridGap = 4, Gap = 8;
 }
 
-class MomentGallery::Picture final : public QAbstractButton
+class MomentGallery::Picture final : public PhotoButton
 {
 public:
     Picture(MomentGallery *gallery, int index) :
-        QAbstractButton(gallery),
+        PhotoButton(gallery, index < 0 ? Mode::Original : Mode::Preview),
         _gallery(gallery),
-        _index(index),
-        _request(
-            this,
-            [this](const QImage &result, const QByteArray &bytes) {
-                image = result;
-                _cache.setSource(image);
-                if (_index < 0 || _gallery->_images.size() == 1)
-                    animation = bytes;
-                _loaded = true;
-                update();
-            },
-            [this] {
-                image = {};
-                _cache.setSource({});
-                animation.clear();
-                _loaded = false;
-            })
+        _index(index)
     {
         setFocusPolicy(Qt::StrongFocus);
-        setCursor(Qt::PointingHandCursor);
-        setAttribute(Qt::WA_Hover);
         installEventFilter(gallery);
     }
-
-    void setSource(const QString &url, const QString &alt)
-    {
-        setToolTip(alt);
-        _request.setSource(url.isEmpty() ? QUrl() : MarkdownHost::mediaUrl(url));
-        update();
-    }
-
-    QImage image;
-    QByteArray animation;
 
 private:
     void paintEvent(QPaintEvent *) override
@@ -70,21 +40,20 @@ private:
         clip.addRoundedRect(rect(), radius, radius);
         p.setClipPath(clip);
         p.fillRect(rect(), style.high);
-        if (!image.isNull())
+        if (!image().isNull())
         {
-            _cache.rebuild(size(), devicePixelRatioF(), stage ? ImageScaler::Fit::Contain : ImageScaler::Fit::Cover);
-            const auto &pixmap = _cache.pixmap();
+            const auto &preview = pixmap(stage ? ImageScaler::Fit::Contain : ImageScaler::Fit::Cover);
             if (!stage && _gallery->_index >= 0 && _gallery->_index != _index && !underMouse())
                 p.setOpacity(.7);
-            const auto offset = (QSizeF(size()) - pixmap.deviceIndependentSize()) / 2;
-            p.drawPixmap(QPointF(offset.width(), offset.height()), pixmap);
+            const auto offset = (QSizeF(size()) - preview.deviceIndependentSize()) / 2;
+            p.drawPixmap(QPointF(offset.width(), offset.height()), preview);
             p.setOpacity(1);
         }
-        else if (_loaded || stage)
+        else if (loaded() || stage)
         {
             p.setFont(UiFont::make(qRound(.85 * _gallery->_rem)));
             p.setPen(style.muted);
-            const auto text = !_loaded ? tr("加载中…") : toolTip().isEmpty() ? tr("图片加载失败") : toolTip();
+            const auto text = !loaded() ? tr("加载中…") : toolTip().isEmpty() ? tr("图片加载失败") : toolTip();
             p.drawText(rect(), Qt::AlignCenter, p.fontMetrics().elidedText(text, Qt::ElideRight, width() - 8));
         }
         if (_gallery->_index < 0 && _index == GridLimit - 1 && count > GridLimit)
@@ -104,10 +73,7 @@ private:
     }
 
     MomentGallery *_gallery;
-    ImageRenderCache _cache;
     int _index;
-    ViewportImage _request;
-    bool _loaded = false;
 };
 
 MomentGallery::MomentGallery(const QVector<Home::MomentImage> &images, int rem, QWidget *parent) :
@@ -137,8 +103,7 @@ MomentGallery::MomentGallery(const QVector<Home::MomentImage> &images, int rem, 
     {
         const auto &item = images[i];
         auto *tile = new Picture(this, i);
-        tile->setSource(item.thumbnail.isEmpty() ? item.url : item.thumbnail, item.alt);
-        tile->setAccessibleName(tr("打开图片 %1").arg(i + 1) + (item.alt.isEmpty() ? QString() : "：" + item.alt));
+        tile->setPhoto(item, i);
         connect(tile, &QAbstractButton::clicked, this, [this, i] {
             if (_images.size() == 1)
                 openOriginal();
@@ -229,8 +194,7 @@ void MomentGallery::select(int index)
     const auto &item = _images[index];
     setAccessibleName(tr("图片预览 %1 / %2").arg(index + 1).arg(_images.size()));
     setFocus();
-    _stage->setSource(item.url, item.alt);
-    _stage->setAccessibleName(tr("查看原图 %1").arg(item.alt));
+    _stage->setPhoto(item);
     arrange();
     update();
 }
@@ -239,7 +203,7 @@ void MomentGallery::collapse()
 {
     _index = -1;
     setAccessibleName({});
-    _stage->setSource({}, {});
+    _stage->setPhoto({});
     arrange();
     _tiles[_openedFrom]->setFocus();
     update();
@@ -247,32 +211,8 @@ void MomentGallery::collapse()
 
 void MomentGallery::openOriginal()
 {
-    const int index = qMax(0, _index);
-    QList<Markdown::Photo> photos;
-    for (const auto &item: std::as_const(_images))
-        photos.append({MarkdownHost::mediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}});
     const auto *origin = _index < 0 ? _tiles.first() : _stage;
-    const auto &item = _images[index];
-    if (_index >= 0 || item.thumbnail.isEmpty() || item.thumbnail == item.url)
-    {
-        photos[index].image = origin->image;
-        photos[index].animation = origin->animation;
-    }
-    auto *box = new Markdown::Lightbox(this, _style, std::move(photos), index, 0);
-    _box = box;
-    // 灯箱底栏沿用网格已解码的缩略图，避免为同一排缩略图再下载整组原图。
-    MarkdownHost::bindLightbox(box, [gallery = QPointer<MomentGallery>(this), box](int i) -> QUrl {
-        if (!gallery)
-            return {};
-        const auto &photo = gallery->_images.at(i);
-        const auto &thumb = gallery->_tiles[i]->image;
-        if (!thumb.isNull())
-            box->setThumbnail(MarkdownHost::mediaUrl(photo.url).toString(QUrl::FullyEncoded), thumb);
-        else if (!photo.thumbnail.isEmpty() && photo.thumbnail != photo.url)
-            return MarkdownHost::mediaUrl(photo.thumbnail);
-        return {};
-    });
-    box->open(QRectF(origin->mapTo(window(), QPoint{}), origin->size()));
+    _box = origin->openLightbox(_style, _tiles, qMax(0, _index));
 }
 
 bool MomentGallery::eventFilter(QObject *watched, QEvent *event)

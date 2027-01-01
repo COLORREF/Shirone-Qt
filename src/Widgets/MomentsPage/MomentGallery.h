@@ -5,6 +5,8 @@
 #include <QPointer>
 #include <QWidget>
 
+class PhotoButton;
+
 namespace Markdown
 {
     class Lightbox;
@@ -31,7 +33,7 @@ private:
     QVector<Home::MomentImage> _images;
     Markdown::Style _style;
     int _rem, _index = -1, _openedFrom = 0;
-    QList<Picture *> _tiles;
+    QList<PhotoButton *> _tiles;
     Picture *_stage;
     Markdown::MediaButton *_previous, *_next, *_original, *_collapse;
     QPointer<Markdown::Lightbox> _box;

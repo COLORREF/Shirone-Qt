@@ -1,12 +1,11 @@
 #include "AlbumGallery.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/SizeManager.h"
-#include "ImageProcessing/ImageRenderCache.h"
-#include "Widgets/MarkdownHost/MarkdownHost.h"
+#include "Widgets/CardControls/GridLayout.h"
 #include "Widgets/Markdown/Lightbox.h"
+#include "Widgets/MarkdownHost/MarkdownHost.h"
+#include "Widgets/MarkdownHost/PhotoButton.h"
 #include "Widgets/UiMotion.h"
-#include "Widgets/ViewportImage.h"
-#include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
@@ -16,7 +15,7 @@
 
 namespace
 {
-    constexpr int Gap = 12, Radius = 12, ThumbnailLimit = 640;
+    constexpr int Gap = 12, Radius = 12;
 
     int orientation(const Home::MomentImage &photo)
     {
@@ -53,33 +52,27 @@ namespace
     }
 } // namespace
 
-class AlbumGallery::Tile final : public QAbstractButton
+class AlbumGallery::Tile final : public PhotoButton
 {
 public:
     Tile(AlbumGallery *gallery, const Home::MomentImage &item, int index) :
-        QAbstractButton(gallery),
-        photo{MarkdownHost::mediaUrl(item.url).toString(QUrl::FullyEncoded), item.alt, {}, {}},
+        PhotoButton(gallery),
         _gallery(gallery),
-        _thumbnail(item.thumbnail.isEmpty() ? QUrl(photo.url) : MarkdownHost::mediaUrl(item.thumbnail)),
-        _size(item.size),
-        _request(
-            this, [this](const QImage &image, const QByteArray &animation) { setImage(image, animation); },
-            [this] {
-                _image = {};
-                _cache.setSource({});
-                photo.image = {};
-                photo.animation.clear();
-                _failed = false;
-            })
+        _size(item.size)
     {
-        _request.setSource(_thumbnail);
+        setPhoto(item, index);
         setObjectName("albumPhoto");
-        setAccessibleName(tr("打开图片 %1").arg(index + 1) + (item.alt.isEmpty() ? QString() : "：" + item.alt));
-        setToolTip(item.alt);
         setFocusPolicy(Qt::TabFocus);
-        setCursor(Qt::PointingHandCursor);
-        setAttribute(Qt::WA_Hover);
-        connect(this, &QAbstractButton::clicked, gallery, [gallery, index] { gallery->openPhoto(index); });
+        connect(this, &QAbstractButton::clicked, gallery,
+                [this, gallery, index] { gallery->_box = openLightbox(gallery->_style, gallery->_tiles, index); });
+        if (_size.isEmpty())
+            connect(
+                this, &PhotoButton::imageLoaded, this,
+                [this](QSize size) {
+                    _size = size;
+                    _gallery->arrange();
+                },
+                Qt::SingleShotConnection);
         connect(&_hover, &UiMotion::valueChanged, this, qOverload<>(&QWidget::update));
     }
 
@@ -89,40 +82,7 @@ public:
         return qRound(qBound(1., qreal(width) * size.height() / size.width(), 32768.));
     }
 
-    QUrl provideThumbnail(Markdown::Lightbox *box) const
-    {
-        if (!_image.isNull())
-            box->setThumbnail(photo.url, _image);
-        else if (_thumbnail != QUrl(photo.url))
-            return _thumbnail;
-        return {};
-    }
-
-    Markdown::Photo photo;
-
 private:
-    void setImage(const QImage &image, const QByteArray &animation)
-    {
-        _failed = image.isNull();
-        // 外链可能未提供缩略图，照片墙不常驻整套大图。
-        if (qMax(image.width(), image.height()) > ThumbnailLimit)
-            _image = image.scaled(ThumbnailLimit, ThumbnailLimit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        else
-            _image = image;
-        _cache.setSource(_image);
-        if (_thumbnail == QUrl(photo.url) && _image.size() == image.size())
-        {
-            photo.image = image;
-            photo.animation = animation;
-        }
-        if (_size.isEmpty() && !image.isNull())
-        {
-            _size = image.size();
-            _gallery->arrange();
-        }
-        update();
-    }
-
     bool event(QEvent *event) override
     {
         const bool handled = QAbstractButton::event(event);
@@ -130,13 +90,6 @@ private:
         if (type == QEvent::Enter || type == QEvent::Leave || type == QEvent::FocusIn || type == QEvent::FocusOut)
             _hover.play(_hover.currentValue().toReal(), underMouse() || hasFocus() ? 1. : 0.);
         return handled;
-    }
-
-    void keyPressEvent(QKeyEvent *event) override
-    {
-        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
-            return click();
-        QAbstractButton::keyPressEvent(event);
     }
 
     void paintEvent(QPaintEvent *) override
@@ -149,20 +102,20 @@ private:
         clip.addRoundedRect(bounds, Radius, Radius);
         p.setClipPath(clip);
         p.fillRect(bounds, style.high);
-        if (_cache.hasSource())
+        if (!image().isNull())
         {
-            _cache.rebuild(size(), devicePixelRatioF());
+            const auto &preview = pixmap();
             const qreal t = _hover.currentValue().toReal();
             QRectF target(QPointF(), bounds.size() * (style.reduceMotion ? 1. : 1. + .025 * t));
             target.moveCenter(bounds.center());
-            p.drawPixmap(target, _cache.pixmap(), QRectF(_cache.pixmap().rect()));
+            p.drawPixmap(target, preview, QRectF(preview.rect()));
             p.fillRect(bounds, QColor(0, 0, 0, isDown() ? 40 : qRound(20 * t)));
         }
-        else if (_failed)
+        else if (loaded())
         {
             p.setFont(style.font);
             p.setPen(style.muted);
-            const auto text = photo.caption.isEmpty() ? tr("图片加载失败") : photo.caption;
+            const auto text = toolTip().isEmpty() ? tr("图片加载失败") : toolTip();
             p.drawText(bounds, Qt::AlignCenter, p.fontMetrics().elidedText(text, Qt::ElideRight, width() - 8));
         }
         if (hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange))
@@ -173,13 +126,8 @@ private:
     }
 
     AlbumGallery *_gallery;
-    QUrl _thumbnail;
     QSize _size;
-    QImage _image;
-    ImageRenderCache _cache;
     UiMotion _hover{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
-    bool _failed = false;
-    ViewportImage _request;
 };
 
 AlbumGallery::AlbumGallery(const QVector<Home::MomentImage> &photos, bool masonry, int columns,
@@ -246,32 +194,7 @@ void AlbumGallery::arrange()
         return;
     }
 
-    int y = 0;
-    for (int i = 0; i < _tiles.size(); i += cols)
-    {
-        const int end = qMin(i + cols, int(_tiles.size()));
-        int h = 0;
-        for (int j = i; j < end; ++j)
-            h = qMax(h, _tiles[j]->heightForWidth(w));
-        for (int j = i; j < end; ++j)
-            _tiles[j]->setGeometry((j - i) * (w + Gap), y, w, h);
-        y += h + Gap;
-    }
-    setFixedHeight(y - Gap);
-}
-
-void AlbumGallery::openPhoto(int index)
-{
-    QList<Markdown::Photo> photos;
-    for (const auto *tile: std::as_const(_tiles))
-        photos.append(tile->photo);
-    auto *box = new Markdown::Lightbox(this, _style, std::move(photos), index, 0);
-    _box = box;
-    MarkdownHost::bindLightbox(box, [gallery = QPointer<AlbumGallery>(this), box](int i) {
-        return gallery ? gallery->_tiles[i]->provideThumbnail(box) : QUrl();
-    });
-    const auto *origin = _tiles[index];
-    box->open(QRectF(origin->mapTo(window(), QPoint{}), origin->size()));
+    setFixedHeight(arrangeGridRows(_tiles, cols, w, Gap));
 }
 
 void AlbumGallery::resizeEvent(QResizeEvent *event)

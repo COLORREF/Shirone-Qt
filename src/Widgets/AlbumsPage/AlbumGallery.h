@@ -6,6 +6,8 @@
 #include <QPointer>
 #include <QWidget>
 
+class PhotoButton;
+
 namespace Markdown
 {
     class Lightbox;
@@ -21,11 +23,10 @@ public:
 private:
     class Tile;
     void arrange();
-    void openPhoto(int index);
     void resizeEvent(QResizeEvent *event) override;
     void hideEvent(QHideEvent *) override;
 
-    QList<Tile *> _tiles;
+    QList<PhotoButton *> _tiles;
     const bool _masonry;
     const int _columns;
     Markdown::Style _style;

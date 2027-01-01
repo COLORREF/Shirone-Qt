@@ -7,7 +7,11 @@
 #include "OptionBar.h"
 #include "Table.h"
 #include "View.h"
+#include "Core/AppResources/AppResources.h"
+#include "Widgets/AlbumsPage/AlbumGallery.h"
+#include "Widgets/MarkdownHost/PhotoButton.h"
 #include "Widgets/MomentsPage/MomentCard.h"
+#include "Widgets/MomentsPage/MomentGallery.h"
 #include "Widgets/MomentsPage/MomentsPage.h"
 #include <QAbstractButton>
 #include <QBuffer>
@@ -63,6 +67,7 @@ private slots:
     void tablePreview();
     void retryImages();
     void galleryViewport();
+    void galleryOriginalFallback();
     void lightboxRequests();
     void animatedImages_data();
     void animatedImages();
@@ -346,6 +351,53 @@ void MediaTests::galleryViewport()
     view->hide();
     QVERIFY(!first);
     QVERIFY(gallery->photos().first().image.isNull());
+}
+
+void MediaTests::galleryOriginalFallback()
+{
+    QImage source(1280, 640, QImage::Format_RGB32);
+    source.fill(Qt::blue);
+    QBuffer buffer;
+    QVERIFY(buffer.open(QIODevice::WriteOnly));
+    QVERIFY(source.save(&buffer, "PNG"));
+    const auto url = "data:image/png;base64," + QString::fromLatin1(buffer.data().toBase64());
+    const QVector<Home::MomentImage> photos{{url, url, "First", {}}, {url, {}, "Second", {}}};
+    QWidget window;
+    window.resize(640, 640);
+    MomentGallery moments(photos, 16, &window);
+    moments.resize(480, 1);
+    window.show();
+    const auto tiles = moments.findChildren<PhotoButton *>("momentTile");
+    QCOMPARE(tiles.size(), 2);
+    for (auto *tile: tiles)
+        QTRY_COMPARE(tile->image().size(), QSize(640, 320));
+    tiles.first()->click();
+    auto *stage = moments.findChild<PhotoButton *>("momentStage");
+    QVERIFY(stage);
+    QTRY_COMPARE(stage->image().size(), source.size());
+    QTest::keyClick(stage, Qt::Key_Escape);
+    QVERIFY(stage->image().isNull());
+    moments.hide();
+    QVERIFY(tiles.first()->image().isNull());
+
+    AlbumGallery album(photos, false, 2, ResponsiveLayout::forWidth(640), &window);
+    album.resize(480, 1);
+    album.show();
+    const auto entries = album.findChildren<PhotoButton *>("albumPhoto");
+    QCOMPARE(entries.size(), 2);
+    for (auto *tile: entries)
+        QTRY_COMPARE(tile->image().size(), QSize(640, 320));
+    QCOMPARE(entries.first()->height(), entries.first()->width() / 2);
+    // 缩小后的网格图不能直接充当灯箱原图。
+    QSignalSpy ready(&AppResources::instance(), &AppResources::imageReady);
+    QTest::keyClick(entries.first(), Qt::Key_Return);
+    QPointer<Lightbox> box = window.findChild<Lightbox *>();
+    QVERIFY(box && box->isVisible());
+    QTRY_COMPARE(ready.size(), 1);
+    QCOMPARE(ready.first().at(2).value<QImage>().size(), source.size());
+    album.hide();
+    QTRY_VERIFY(!box);
+    QVERIFY(entries.first()->image().isNull());
 }
 
 void MediaTests::lightboxRequests()
