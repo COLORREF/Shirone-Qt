@@ -1,9 +1,25 @@
 {
   "enabled": true,
-  "default_track_id": "dazbee",
+  "default_track_id": "daybreak",
   "default_volume": 0.7,
   "default_mode": "sequence",
   "tracks": [
+    {
+      "id": "daybreak",
+      "title": "晨光 · Daybreak",
+      "artist": "Shirone · 试听",
+      "duration_seconds": 36,
+      "cover_url": "/Images/Music/daybreak.svg",
+      "audio_url": "/assets/music/daybreak.mp3"
+    },
+    {
+      "id": "moonlit",
+      "title": "月色 · Moonlit",
+      "artist": "Shirone · 试听",
+      "duration_seconds": 31,
+      "cover_url": "/Images/Music/moonlit.svg",
+      "audio_url": "/assets/music/moonlit.mp3"
+    },
     {
       "id": "dazbee",
       "title": "口笛で愛は歌えない",

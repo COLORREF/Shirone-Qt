@@ -1,36 +1,56 @@
 {
   "enabled": true,
-  "default_track_id": "dazbee",
+  "default_track_id": "daybreak",
   "default_volume": 0.7,
   "default_mode": "sequence",
   "tracks": [
+    {
+      "id": "daybreak",
+      "title": "晨光 · Daybreak",
+      "artist": "Shirone · 试听",
+      "duration_seconds": 36,
+      "cover_url": "Images/Music/daybreak.svg?v=0d4f12858969",
+      "audio_url": "assets/music/daybreak.mp3?v=d9a8077b77a5"
+    },
+    {
+      "id": "moonlit",
+      "title": "月色 · Moonlit",
+      "artist": "Shirone · 试听",
+      "duration_seconds": 31,
+      "cover_url": "Images/Music/moonlit.svg?v=bcb19ad0bc70",
+      "audio_url": "assets/music/moonlit.mp3?v=258f24d8af5d"
+    },
     {
       "id": "dazbee",
       "title": "口笛で愛は歌えない",
       "artist": "Dazbee",
       "duration_seconds": 241,
-      "cover_url": "Images/Music/dazbee.webp?v=04a4387ca97a"
+      "cover_url": "Images/Music/dazbee.webp?v=04a4387ca97a",
+      "audio_url": ""
     },
     {
       "id": "hitori",
       "title": "ひとり上手",
       "artist": "Kaya",
       "duration_seconds": 253,
-      "cover_url": "Images/Music/hitori.webp?v=50b8cf049a8e"
+      "cover_url": "Images/Music/hitori.webp?v=50b8cf049a8e",
+      "audio_url": ""
     },
     {
       "id": "xryx",
       "title": "眩耀夜行",
       "artist": "スリーズブーケ",
       "duration_seconds": 245,
-      "cover_url": "Images/Music/xryx.webp?v=96ca569a3061"
+      "cover_url": "Images/Music/xryx.webp?v=96ca569a3061",
+      "audio_url": ""
     },
     {
       "id": "cl",
       "title": "春雷の頃",
       "artist": "22/7",
       "duration_seconds": 242,
-      "cover_url": "Images/Music/cl.webp?v=47fb7a76ef4e"
+      "cover_url": "Images/Music/cl.webp?v=47fb7a76ef4e",
+      "audio_url": ""
     }
   ]
 }
