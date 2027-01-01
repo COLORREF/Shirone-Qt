@@ -285,18 +285,30 @@ WASM 使用 16∶9 的官方嵌入页，封面和播放控件由平台提供。�
 
 ### 直链视频
 
-文章和动态中的本地视频会在生成站点时自动截取首帧。片头接近全黑时，生成器会尝试改用第 0.5 秒的画面。已有的 `artplayer` 指令和 HTML `<video>` 无需修改。要手动选择封面，可以使用正文图片地址设置 `poster`，也可以为 HTTPS 直链指定封面。
+生成站点时，文章和动态中的本地视频默认使用首帧作为封面，即使首帧是纯黑也保留。可在每个视频上分别设置截帧时间和是否跳过纯色画面。
 
 ```markdown
-::artplayer{src="/videos/example.mp4" title="站内视频" poster="/Images/example.webp"}
+::artplayer{src="/videos/example.mp4" title="默认首帧"}
 
-<video title="站内视频" poster="/Images/example.webp"><source src="/videos/example.mp4"></video>
+::artplayer{src="/videos/example.mp4" title="从 3.5 秒起跳过纯色" poster_time="3.5" poster_skip_solid="true"}
+
+::artplayer{src="/videos/example.mp4" title="手动封面" poster="/Images/example.webp"}
+
+<video title="跳过片头纯色" data-poster-skip-solid="true"><source src="/videos/example.mp4"></video>
 ```
 
-- [截帧模块](../run/server/generator/video_posters.py) 只读取公开目录中的本地视频。手动封面优先，远程视频、播放列表和第三方平台不会触发自动截帧。旧版生成环境需在 `run/server/` 执行 `python -m pip install -r requirements-generator.txt` 安装 `imageio-ffmpeg`。静态托管和阅读端无需安装截帧工具。
-- 自动封面按原比例保存为长边不超过 1280 像素的 WebP。同一视频在文章和动态中共用封面，原视频变化后生成新地址。发布时同步 `www/Images/video-posters/`、对应正文、文章索引和动态配置。生成器会清理不再引用的自动封面，手动封面请放在其他目录。
-- 视频卡片进入视口才请求封面，点击播放才加载视频，关闭后恢复封面。旧正文没有封面、截帧失败或图片加载失败时仍显示播放按钮。生成器用 `MD_VIDEO_POSTER` 提示作者检查视频、截帧工具或手动封面，严格检查会阻止带诊断的发布。
+| 指令属性 | HTML 属性 | 作用 |
+| --- | --- | --- |
+| `poster` | `poster` | 使用正文图片地址，优先于自动截帧。HTTPS 直链也可指定封面 |
+| `poster_time` | `data-poster-time` | 以秒为单位，最多三位小数。默认 `0`，截取该时刻正在显示的帧。时间无效或超出已知时长时提示并从首帧开始 |
+| `poster_skip_solid` | `data-poster-skip-solid` | 默认 `false`。设为 `true` 后，从选定帧开始逐帧查找第一张非纯色画面。若直到片尾仍全是纯色，保留选定帧 |
 
+生成器比较画面中红、绿、蓝各通道的最大和最小值。三个通道的差值都不超过 4（范围 0 到 255）时视为纯色，以容忍轻微的压缩误差。第一次处理长段纯色视频可能较慢。
+
+- [截帧模块](../run/server/generator/video_frames.py) 只读取公开目录中的本地视频。远程视频、播放列表和第三方平台不会触发自动截帧。旧版生成环境在 `run/server/` 执行 `python -m pip install -r requirements-generator.txt` 安装 PyAV。官方二进制包随附 FFmpeg 库，生成器无需单独的 `ffmpeg` 命令或 Qt 多媒体模块。专用虚拟环境中的旧依赖可用 `python -m pip uninstall imageio-ffmpeg` 移除。静态托管和阅读端无需安装截帧工具。
+- [发布器](../run/server/generator/video_posters.py) 按原比例生成长边不超过 1280 像素的 WebP。同一视频使用相同选项时跨文章和动态复用封面。原视频、截帧时间或跳过纯色设置变化后生成新地址。发布时同步 `www/Images/video-posters/`、对应正文、文章索引和动态配置。生成器会清理不再引用的自动封面，手动封面请放在其他目录。
+- 本地视频即使使用手动封面也会读取时长，正文中的 `duration_seconds` 为正整数秒，不足一秒显示为一秒。卡片右下角显示 `00:06` 或 `1:02:03`。时长未知或旧正文没有该字段时不显示标识。
+- 视频卡片进入视口才请求封面，点击播放才加载视频，关闭后恢复封面。旧正文没有封面、截帧失败或图片加载失败时仍显示播放按钮。生成器用 `MD_VIDEO_POSTER` 提示作者检查视频、截帧选项或手动封面，严格检查会阻止带诊断的发布。
 - 直链视频采用 16∶9 卡片，右下方可单独打开来源。关闭视频、启动其他内嵌播放器、播放语音或离开文章会停止当前直链视频。
 - 原生视频接受 HTTPS 地址和从站点根目录开始的路径。示例中的 `/videos/example.mp4` 需自行放入 `www/videos/`。导入文章不会自动复制音视频。资源会公开发布。
 - `artplayer` 是兼容已有文章的指令名。正文直链和 HTML 视频都由 Qt Multimedia 加载，`QVideoSink` 将视频帧交给正文卡片绘制。已有 `preload` 字段可以保留，客户端在用户点击时才创建播放器。
