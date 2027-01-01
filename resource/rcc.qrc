@@ -41,6 +41,49 @@
         <file>icons/MaterialSymbols/tv-off-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/menu-book-rounded.svg</file>
         <file>icons/MaterialSymbols/build-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/android-rounded.svg</file>
+        <file>icons/MaterialSymbols/check-circle-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/construction-rounded.svg</file>
+        <file>icons/MaterialSymbols/dns-rounded.svg</file>
+        <file>icons/MaterialSymbols/domain-rounded.svg</file>
+        <file>icons/MaterialSymbols/edit-note-rounded.svg</file>
+        <file>icons/MaterialSymbols/event-busy-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/extension-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/favorite-rounded.svg</file>
+        <file>icons/MaterialSymbols/flag-rounded.svg</file>
+        <file>icons/MaterialSymbols/headphones-rounded.svg</file>
+        <file>icons/MaterialSymbols/hourglass-empty-rounded.svg</file>
+        <file>icons/MaterialSymbols/inventory-2-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/keyboard-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/laptop-mac-rounded.svg</file>
+        <file>icons/MaterialSymbols/open-in-new-rounded.svg</file>
+        <file>icons/MaterialSymbols/palette-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/phone-iphone.svg</file>
+        <file>icons/MaterialSymbols/play-circle-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/rocket-launch-rounded.svg</file>
+        <file>icons/MaterialSymbols/school-rounded.svg</file>
+        <file>icons/MaterialSymbols/shield-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/swords-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/tablet-mac-rounded.svg</file>
+        <file>icons/MaterialSymbols/terminal-rounded.svg</file>
+        <file>icons/MaterialSymbols/timer-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/trophy-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/web-rounded.svg</file>
+        <file>icons/MaterialSymbols/widgets-rounded.svg</file>
+        <file>icons/MaterialSymbols/work-rounded.svg</file>
+        <file>icons/SimpleIcons/c.svg</file>
+        <file>icons/SimpleIcons/cplusplus.svg</file>
+        <file>icons/SimpleIcons/kotlin.svg</file>
+        <file>icons/SimpleIcons/nodedotjs.svg</file>
+        <file>icons/SimpleIcons/openjdk.svg</file>
+        <file>icons/SimpleIcons/php.svg</file>
+        <file>icons/SimpleIcons/playwright.svg</file>
+        <file>icons/SimpleIcons/postgresql.svg</file>
+        <file>icons/SimpleIcons/react.svg</file>
+        <file>icons/SimpleIcons/ruby.svg</file>
+        <file>icons/SimpleIcons/sass.svg</file>
+        <file>icons/SimpleIcons/swift.svg</file>
+        <file>icons/SimpleIcons/tailwindcss.svg</file>
         <file>icons/MaterialSymbols/edit-note-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/calendar-today-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/calendar-month-outline-rounded.svg</file>
