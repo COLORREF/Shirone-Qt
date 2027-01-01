@@ -17,7 +17,7 @@ namespace
     class PageEffect final : public QGraphicsEffect
     {
     public:
-        explicit PageEffect(bool cache) : _cache(cache)
+        PageEffect(QWidget *widget, bool cache) : _widget(widget), _cache(cache)
         {
             if (_cache)
                 connect(&Palette::instance(), &Palette::appColorChange, this, &PageEffect::invalidate);
@@ -39,8 +39,7 @@ namespace
 
         QRectF boundingRectFor(const QRectF &source) const override
         {
-            constexpr int distance = UiMetrics::Viewport::NormalRem * (Transition::FadeRem + 2 * Transition::RiseRem);
-            return source.adjusted(0, 0, 0, distance);
+            return source.adjusted(0, 0, 0, Travel);
         }
 
     protected:
@@ -48,23 +47,53 @@ namespace
         {
             if (_opacity <= 0)
                 return;
-            // QWidget 的 sourcePixmap 会重绘控件。只为实际绘制到的静态项保留本轮快照。
+            // 长列表只截取窗口内可能出现的部分。随滚动更新取样位置，保留原来的整组透明度和位移。
+            const auto region = snapshotRegion();
+            if (region.isEmpty())
+                return;
             const auto dpr = painter->device()->devicePixelRatioF();
-            if (_snapshot.isNull() || _snapshot.devicePixelRatioF() != dpr ||
-                _snapshot.size() != (sourceBoundingRect().size() * dpr).toSize())
-                _snapshot = sourcePixmap(Qt::LogicalCoordinates, &_origin, NoPad);
+            if (_snapshot.isNull() || _snapshot.devicePixelRatioF() != dpr || region != _region)
+            {
+                _region = region;
+                if (region == _widget->rect())
+                    _snapshot = sourcePixmap(Qt::LogicalCoordinates, nullptr, NoPad);
+                else
+                {
+                    _snapshot = QPixmap(region.size() * dpr);
+                    _snapshot.setDevicePixelRatio(dpr);
+                    _snapshot.fill(Qt::transparent);
+                    _widget->render(&_snapshot, {}, region, QWidget::DrawChildren);
+                }
+            }
             painter->save();
             painter->setOpacity(_opacity);
-            painter->drawPixmap(QPointF(_origin) + QPointF(0, _offset), _snapshot);
+            painter->drawPixmap(QPointF(region.topLeft()) + QPointF(0, _offset), _snapshot);
             painter->restore();
             if (!_cache)
                 invalidate();
         }
 
     private:
+        static constexpr int Travel = UiMetrics::Viewport::NormalRem * (Transition::FadeRem + 2 * Transition::RiseRem);
+
+        QRect snapshotRegion() const
+        {
+            auto area = _widget->rect();
+            const auto *window = _widget->window();
+            if (area.height() > window->height())
+            {
+                const int top = _widget->mapFrom(window, QPoint()).y();
+                // 对齐到 4 个逻辑像素，让常见的 125%、150%、175% 缩放沿用整图的物理像素边界。
+                area.setTop(qMax(0, top - Travel) / 4 * 4);
+                area.setBottom(qMin(area.bottom(), top + window->height() - 1));
+            }
+            return area;
+        }
+
+        QWidget *const _widget;
         const bool _cache;
         QPixmap _snapshot;
-        QPoint _origin;
+        QRect _region;
         qreal _opacity = 1;
         qreal _offset = 0;
     };
@@ -227,7 +256,7 @@ void TransitionStackedWidget::updateFrame(int elapsed)
         {
             if (item.widget->graphicsEffect())
                 continue;
-            item.widget->setGraphicsEffect(new PageEffect(item.cacheDuringTransition));
+            item.widget->setGraphicsEffect(new PageEffect(item.widget, item.cacheDuringTransition));
             _layers.append({item.widget, item.delayMs});
         }
     }

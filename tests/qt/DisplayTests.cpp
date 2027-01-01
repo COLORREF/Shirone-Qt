@@ -28,6 +28,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
+#include <QPaintEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSlider>
@@ -136,6 +137,50 @@ private slots:
     void init()
     {
         DisplaySettings::instance().reset();
+    }
+
+    void longPageTransition()
+    {
+        struct StripePage final : QWidget
+        {
+            QRect painted;
+            void paintEvent(QPaintEvent *event) override
+            {
+                painted = event->rect();
+                QPainter painter(this);
+                painter.fillRect(rect(), Qt::blue);
+                painter.fillRect(0, 4000, width(), 500, Qt::red);
+            }
+        };
+        auto options = DisplaySettings::instance().options();
+        options.reduceMotion = false;
+        DisplaySettings::instance().apply(options);
+        QScrollArea area;
+        area.resize(400, 300);
+        auto *pages = new TransitionStackedWidget;
+        auto *source = new StripePage;
+        source->setFixedSize(360, 8000);
+        pages->addWidget(source);
+        pages->addWidget(new QWidget);
+        area.setWidget(pages);
+        area.show();
+        QTRY_VERIFY(area.verticalScrollBar()->maximum() > 4500);
+        area.verticalScrollBar()->setValue(4096);
+        pages->setCurrentIndex(1);
+        const auto center = [&] {
+            source->painted = {};
+            const auto image = area.viewport()->grab().toImage();
+            return image.pixelColor(image.rect().center());
+        };
+        QCOMPARE(center(), QColor(Qt::red));
+        QVERIFY(source->painted.contains(100, 4100));
+        QVERIFY(source->painted.height() <= 2 * area.height());
+        area.verticalScrollBar()->setValue(100);
+        QCOMPARE(center(), QColor(Qt::blue));
+        QVERIFY(source->painted.contains(100, 200));
+        pages->setCurrentIndex(0);
+        QCOMPARE(pages->currentWidget(), source);
+        QVERIFY(!source->graphicsEffect());
     }
 
     void imageRequests()
