@@ -157,6 +157,38 @@ async function moments(page) {
     }
 }
 
+async function momentBatch(page) {
+    // 在本机固定首批条数和正文，以下一批的配图请求作为加载成功的标志。
+    const preview = 'moment-batch.svg';
+    const body = i => ({
+        id: 'moment-' + i, published_at: '2026-01-01T00:00:00Z', text: 'Batch ' + i,
+        tags: [], blocks: [{type: 'paragraph', spans: [{text: 'Batch ' + i}]}],
+        images: i === 1 ? [] : [{url: preview, thumbnail: preview, alt: 'Second', width: 32, height: 32}]
+    });
+    await page.route('**/config/moments.json', route => route.fulfill({
+        json: {title: '动态', description: 'Moments', page_size: 1, tags: [], items: [body(1), body(2)]}
+    }));
+    await page.route('**/config/display.json', async route => {
+        const response = await route.fetch();
+        await route.fulfill({response, json: {...await response.json(), theme_mode: 'light',
+                                               background: 'banner', reduce_motion: false}});
+    });
+    await page.route('**/' + preview, route => route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="red"/></svg>'
+    }));
+    await open(page, '?moments=1&page=7');
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    await expectFrame(page, light => light(112, 136) > .88, '动态首批内容未显示');
+    const loaded = await page.evaluate(url => performance.getEntriesByName(url).length,
+                                       new URL(preview, site).href);
+    assert.equal(loaded, 0, '第二批配图不应提前加载');
+    await Promise.all([responseFor(page, preview), page.mouse.click(640, 1311)]);
+    assert.equal(new URL(page.url()).searchParams.has('page'), false);
+    await page.mouse.click(75, 32);
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('moments'));
+}
+
 async function anime(page) {
     const response = await page.request.get(new URL('config/anime.json', site).href);
     const {enabled, items} = await response.json();
@@ -329,6 +361,7 @@ try {
     await scenario('移动端 MDX 和系统主题切换', 390, 844, gallery, 'dark');
     await scenario('友链筛选直达、头像和分享链接', 1280, 900, friends);
     await scenario('动态筛选直达、配图和分享链接', 1280, 960, moments);
+    await scenario('动态加载更多、配图和返回首页', 1280, 1440, momentBatch);
     await scenario('番剧状态、搜索直达和本地封面', 1440, 1050, anime);
     await scenario('站点罗盘分组、域名搜索和分享链接', 390, 844, compass);
     await scenario('相册直达、缩略图、原图翻页和返回筛选结果', 390, 844, albums);
