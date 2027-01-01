@@ -285,6 +285,18 @@ WASM 使用 16∶9 的官方嵌入页，封面和播放控件由平台提供。�
 
 ### 直链视频
 
+文章和动态中的本地视频会在生成站点时自动截取首帧。片头接近全黑时，生成器会尝试改用第 0.5 秒的画面。已有的 `artplayer` 指令和 HTML `<video>` 无需修改。要手动选择封面，可以使用正文图片地址设置 `poster`，也可以为 HTTPS 直链指定封面。
+
+```markdown
+::artplayer{src="/videos/example.mp4" title="站内视频" poster="/Images/example.webp"}
+
+<video title="站内视频" poster="/Images/example.webp"><source src="/videos/example.mp4"></video>
+```
+
+- [截帧模块](../run/server/generator/video_posters.py) 只读取公开目录中的本地视频。手动封面优先，远程视频、播放列表和第三方平台不会触发自动截帧。旧版生成环境需在 `run/server/` 执行 `python -m pip install -r requirements-generator.txt` 安装 `imageio-ffmpeg`。静态托管和阅读端无需安装截帧工具。
+- 自动封面按原比例保存为长边不超过 1280 像素的 WebP。同一视频在文章和动态中共用封面，原视频变化后生成新地址。发布时同步 `www/Images/video-posters/`、对应正文、文章索引和动态配置。生成器会清理不再引用的自动封面，手动封面请放在其他目录。
+- 视频卡片进入视口才请求封面，点击播放才加载视频，关闭后恢复封面。旧正文没有封面、截帧失败或图片加载失败时仍显示播放按钮。生成器用 `MD_VIDEO_POSTER` 提示作者检查视频、截帧工具或手动封面，严格检查会阻止带诊断的发布。
+
 - 直链视频采用 16∶9 卡片，右下方可单独打开来源。关闭视频、启动其他内嵌播放器、播放语音或离开文章会停止当前直链视频。
 - 原生视频接受 HTTPS 地址和从站点根目录开始的路径。示例中的 `/videos/example.mp4` 需自行放入 `www/videos/`。导入文章不会自动复制音视频。资源会公开发布。
 - `artplayer` 是兼容已有文章的指令名。正文直链和 HTML 视频都由 Qt Multimedia 加载，`QVideoSink` 将视频帧交给正文卡片绘制。已有 `preload` 字段可以保留，客户端在用户点击时才创建播放器。
