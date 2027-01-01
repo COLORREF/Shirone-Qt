@@ -1,5 +1,6 @@
 """生成站点图片地址和版本，并按引用场景读取尺寸或校验图片。"""
 import hashlib
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 from xml.etree import ElementTree
@@ -7,6 +8,25 @@ from xml.etree import ElementTree
 from PIL import Image, UnidentifiedImageError
 
 from .article_links import valid_image_url
+
+
+def webp_bytes(image, quality):
+    buffer = BytesIO()
+    image.save(buffer, format="WEBP", quality=quality)
+    return buffer.getvalue()
+
+
+def cached_webp(path, *, max_side, min_side=1):
+    """只复用生成目录内能正常解码、长边符合要求的单帧预览图。"""
+    if path.is_file() and not path.is_symlink():
+        try:
+            cached = path.read_bytes()
+            with Image.open(BytesIO(cached), formats=["WEBP"]) as image:
+                if min_side <= max(image.size) <= max_side and not image.is_animated:
+                    image.load()
+                    return cached
+        except (OSError, ValueError, Image.DecompressionBombError):
+            pass
 
 
 def public_image(value, output, relative_dir=None):

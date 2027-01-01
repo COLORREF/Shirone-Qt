@@ -2,12 +2,12 @@
 import json
 import re
 from datetime import date
-from io import BytesIO
 
 from PIL import Image, ImageOps
 
 from .article_links import article_url
 from .file_plan import FileCopy
+from .images import cached_webp, webp_bytes
 from .posts import IMAGE_TYPES, is_encrypted
 
 ALBUM_ID = r"[A-Za-z0-9][A-Za-z0-9_-]*"
@@ -15,25 +15,13 @@ THUMBNAIL_SIZE = 640
 EXTENSIONS = {".jpg", ".jpeg", ".webp", ".png", ".gif", ".bmp", ".tif", ".tiff", ".avif"}
 
 
-def _webp(image, quality):
-    buffer = BytesIO()
-    image.save(buffer, format="WEBP", quality=quality)
-    return buffer.getvalue()
-
-
 def _thumbnail(image, path):
     # 缓存以原文件的摘要和预览尺寸命名，缓存损坏时从原件重建。
-    if path.is_file() and not path.is_symlink():
-        try:
-            cached = path.read_bytes()
-            with Image.open(BytesIO(cached), formats=["WEBP"]) as thumb:
-                if max(thumb.size) == min(max(image.size), THUMBNAIL_SIZE):
-                    thumb.load()
-                    return cached
-        except (OSError, ValueError, Image.DecompressionBombError):
-            pass
+    side = min(max(image.size), THUMBNAIL_SIZE)
+    if cached := cached_webp(path, max_side=side, min_side=side):
+        return cached
     image.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE), Image.Resampling.LANCZOS)
-    return _webp(image, 82)
+    return webp_bytes(image, 82)
 
 
 def _local_photo(path, output, assets, *, cover=False):
@@ -51,7 +39,7 @@ def _local_photo(path, output, assets, *, cover=False):
                 if image.getexif().get(274, 1) != 1 or suffix in (None, "avif"):
                     image = ImageOps.exif_transpose(image)
                     if not cover:
-                        data, suffix = _webp(image, 95), "webp"
+                        data, suffix = webp_bytes(image, 95), "webp"
                 width, height = image.size
                 target = output / thumb
                 if target not in assets:
