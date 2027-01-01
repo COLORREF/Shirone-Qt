@@ -150,9 +150,15 @@ CLion 中两个 WASM 运行配置的构建目标应选择 `deploy_wasm`，并绑
 另外在开启动效时检查打字、波浪、卡片错峰和封面异步加载。滚轮或拖动滚动条应立即
 接管位置，连续换页应清除旧效果。窄屏切换、文章锚点和中途开启减少动态效果也应单独验证。
 
+## 动态和相册图片
+
+发布大图时，建议为[动态配图](static-home.md#动态)准备独立缩略图，并填写[外链相册](static-home.md#相册)的 `thumbnail`。本地相册由生成器创建缩略图。动态网格和相册照片墙在解码后将预览图长边限制为 640 像素。若缺少缩略图，浏览器仍需取得完整原图，Qt 首次解码也需要原尺寸的内存。单线程版在下载回调中解码，大图可能延长界面等待时间。
+
+打开原图、关闭后再打开时，浏览器可能命中 HTTP 缓存，Qt 仍可能重新解码。判断图片是否已释放时，请区分浏览器缓存、Qt 持有的图片和 WASM 线性内存容量。详见[图片请求与显示](../src/ImageProcessing/README.md)。
+
 ## 正文音视频
 
-单线程和多线程都使用 Qt Multimedia 播放正文语音和直链视频。桌面端使用套件自带的 Qt Multimedia，WASM 使用本项目的 [Qt 6.12.1 补丁](../patches/qt/6.12.1/README.md)。文章语法见 [Markdown 阅读](markdown.md#视频)。
+文章和动态共用 [MarkdownHost](../src/Widgets/MarkdownHost/MarkdownHost.cpp) 接入[语音](../src/Widgets/MarkdownHost/Audio.cpp)和[视频](../src/Widgets/MarkdownHost/Video.cpp)。单线程和多线程都使用 Qt Multimedia 播放正文语音和直链视频。桌面端使用套件自带的 Qt Multimedia，WASM 使用本项目的 [Qt 6.12.1 补丁](../patches/qt/6.12.1/README.md)。文章语法见 [Markdown 阅读](markdown.md#视频)。
 
 ### 平台视频
 
