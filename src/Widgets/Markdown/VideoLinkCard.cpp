@@ -1,9 +1,7 @@
 #include "VideoLinkCard.h"
-#include "Document.h"
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QPainter>
-#include <QTimer>
 #include <QUrl>
 
 namespace Markdown
@@ -11,25 +9,13 @@ namespace Markdown
     using namespace Metrics;
 
     VideoLinkCard::VideoLinkCard(const QJsonObject &data, const Style &style, QWidget *parent) :
-        QAbstractButton(parent),
-        _style(style),
-        _host(QUrl(data["href"].toString()).host()),
-        _logoUrl(safeUrl(data["logo_url"].toString(), Resource::Image)),
-        _viewport(this, [this](const QRect &area) {
-            if (area.isEmpty())
-            {
-                _viewport.stop();
-                _logo = {};
-            }
-        })
+        VideoButton(data["logo_url"].toString(), style, parent),
+        _host(QUrl(data["href"].toString()).host())
     {
         setText(data["title"].toString());
         setToolTip(data["href"].toString());
         setAccessibleName(tr("在浏览器中打开视频 %1").arg(text()));
         setAccessibleDescription(_host);
-        setCursor(Qt::PointingHandCursor);
-        setFocusPolicy(Qt::StrongFocus);
-        setAttribute(Qt::WA_Hover);
     }
 
     int VideoLinkCard::heightForWidth(int) const
@@ -37,32 +23,20 @@ namespace Markdown
         return 2 * Gap + 3 * _style.rem;
     }
 
-    void VideoLinkCard::setLogo(const QString &url, const QImage &image)
-    {
-        if (!_viewport.active() || url != _logoUrl)
-            return;
-        _logo = image;
-        update();
-    }
-
     void VideoLinkCard::paintLogo(QPainter &p, const QRect &tile)
     {
-        if (!_viewport.active() && !_logoUrl.isEmpty() && !_viewport.visibleRect().isEmpty())
-        {
-            auto *request = _viewport.watch();
-            QTimer::singleShot(0, request, [this, request] { emit imageRequested(_logoUrl, request); });
-        }
+        const auto &logo = preview(tile);
         p.setPen(Qt::NoPen);
-        p.setBrush(_logo.isNull() ? _style.primaryContainer : _style.lowest);
+        p.setBrush(logo.isNull() ? _style.primaryContainer : _style.lowest);
         p.drawRoundedRect(tile, Radius, Radius);
-        if (_logo.isNull())
+        if (logo.isNull())
         {
             const int inset = tile.width() / 4;
             _style.icon(p, Icon::Video, tile.adjusted(inset, inset, -inset, -inset), _style.onPrimaryContainer);
             return;
         }
         p.setRenderHint(QPainter::SmoothPixmapTransform);
-        p.drawImage(tile.adjusted(Small, Small, -Small, -Small), _logo);
+        p.drawImage(tile.adjusted(Small, Small, -Small, -Small), logo);
     }
 
     void VideoLinkCard::keyPressEvent(QKeyEvent *event)

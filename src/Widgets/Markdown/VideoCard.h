@@ -1,10 +1,9 @@
 #pragma once
-#include "Style.h"
-#include <QAbstractButton>
+#include "VideoButton.h"
 
 namespace Markdown
 {
-    class VideoCard final : public QAbstractButton
+    class VideoCard final : public VideoButton
     {
         Q_OBJECT
     public:
@@ -22,7 +21,6 @@ namespace Markdown
     private:
         void paintEvent(QPaintEvent *) override;
         void resizeEvent(QResizeEvent *) override;
-        const Style &_style;
         QString _title;
         QAbstractButton *_source;
     };

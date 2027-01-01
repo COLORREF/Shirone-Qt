@@ -196,6 +196,7 @@ namespace Markdown
             else if (type == "video")
             {
                 auto *card = new VideoCard(node.data, style, view);
+                QObject::connect(card, &VideoButton::imageRequested, view, &View::imageRequested);
                 emit view->videoCardCreated(node.data, card);
                 QObject::connect(card, &VideoCard::sourceRequested, view,
                                  [this, url = node.data["href"].toString()] { emit view->linkActivated(url); });

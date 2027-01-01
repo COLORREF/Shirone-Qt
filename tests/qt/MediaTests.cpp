@@ -6,6 +6,7 @@
 #include "NotePopup.h"
 #include "OptionBar.h"
 #include "Table.h"
+#include "VideoCard.h"
 #include "View.h"
 #include "Core/AppResources/AppResources.h"
 #include "Widgets/AlbumsPage/AlbumGallery.h"
@@ -67,6 +68,8 @@ private slots:
     void mdxState();
     void tablePreview();
     void retryImages();
+    void videoPoster();
+    void videoPosterFallback();
     void galleryViewport();
     void galleryOriginalFallback();
     void galleryOriginalReuse();
@@ -310,6 +313,105 @@ void MediaTests::markdownTabs()
     QVERIFY(tabs.first()->isChecked());
     view.resize(1200, 100);
     QTRY_COMPARE(bar->horizontalScrollBar()->maximum(), 0);
+}
+
+void MediaTests::videoPoster()
+{
+    QScrollArea scroller;
+    scroller.resize(420, 300);
+    auto *view = new View;
+    view->resize(360, 100);
+    auto style = mediaStyle();
+    style.highest = Qt::black;
+    style.primary = Qt::yellow;
+    view->setStyle(style);
+    const auto url = QStringLiteral("Images/video-posters/demo.webp");
+    QJsonObject video{{"type", "video"},     {"provider", "artplayer"}, {"src", "/demo.mp4"},
+                      {"href", "/demo.mp4"}, {"title", "Demo"},         {"poster", url}};
+    auto other = video;
+    other.remove("poster");
+    view->setBlocks({video, other, other, other, other});
+    auto *card = view->findChild<VideoCard *>();
+    QVERIFY(card);
+    QSignalSpy played(view, &View::videoRequested);
+    QStringList requests;
+    QPointer<QObject> pending;
+    connect(view, &View::imageRequested, view, [&](const QString &source, QObject *request) {
+        requests.append(source);
+        pending = request;
+    });
+    scroller.setWidget(view);
+    scroller.show();
+    QTRY_COMPARE(requests, QStringList{url});
+    QVERIFY(pending);
+    QVERIFY(played.isEmpty());
+    const auto stage = card->stageRect();
+    const auto pixel = [card](QPoint point) {
+        const auto image = card->grab().toImage();
+        return image.pixelColor(point * image.devicePixelRatio());
+    };
+    const QPoint inside(stage.center().x(), stage.height() / 4);
+    QImage poster(80, 120, QImage::Format_RGB32);
+    poster.fill(Qt::red);
+    view->setImage("other.webp", poster);
+    QCOMPARE(pixel(inside), QColor(Qt::black));
+    view->setImage(url, poster);
+    QCOMPARE(card->stageRect(), stage);
+    QVERIFY(pixel(inside).red() > 180);
+    // 竖屏封面不拉伸，正中仍是播放按钮。
+    QCOMPARE(pixel({24, stage.center().y()}), QColor(Qt::black));
+    QCOMPARE(pixel(stage.center()), QColor(Qt::yellow));
+    card->click();
+    QCOMPARE(played.size(), 1);
+    QCOMPARE(played.first().first().toJsonObject(), video);
+    auto *bar = scroller.verticalScrollBar();
+    bar->setValue(bar->maximum());
+    QTRY_VERIFY(!pending);
+    card->grab();
+    QCoreApplication::processEvents();
+    QCOMPARE(requests.size(), 1);
+    bar->setValue(0);
+    QTRY_COMPARE(requests, QStringList({url, url}));
+    QVERIFY(pending);
+    view->setImage(url, {});
+    QCOMPARE(pixel(inside), QColor(Qt::black));
+    QCoreApplication::processEvents();
+    QCOMPARE(requests.size(), 2);
+    card->click();
+    QCOMPARE(played.size(), 2);
+    view->hide();
+    QVERIFY(!pending);
+}
+
+void MediaTests::videoPosterFallback()
+{
+    View view;
+    view.resize(480, 100);
+    view.setStyle(mediaStyle());
+    const QJsonObject direct{{"type", "video"},
+                             {"provider", "artplayer"},
+                             {"src", "/demo.mp4"},
+                             {"href", "/demo.mp4"},
+                             {"poster", "../private.png"}};
+    const QJsonObject platform{{"type", "video"},
+                               {"provider", "youtube"},
+                               {"src", "https://www.youtube-nocookie.com/embed/example"},
+                               {"href", "https://www.youtube.com/watch?v=example"},
+                               {"poster", "ignored.webp"},
+                               {"logo_url", "logo.png"}};
+    QSignalSpy requests(&view, &View::imageRequested);
+    view.setPlatformVideoEmbedding(true);
+    view.setBlocks({direct, platform});
+    view.show();
+    QTRY_VERIFY(view.isVisible());
+    QCOMPARE(view.findChildren<VideoCard *>().size(), 2);
+    view.grab();
+    QCoreApplication::processEvents();
+    QVERIFY(requests.isEmpty());
+    view.setPlatformVideoEmbedding(false);
+    view.setBlocks({platform});
+    QTRY_COMPARE(requests.size(), 1);
+    QCOMPARE(requests.first().first().toString(), "logo.png");
 }
 
 void MediaTests::galleryViewport()

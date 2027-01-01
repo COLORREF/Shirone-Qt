@@ -1,6 +1,7 @@
 #include "VideoCard.h"
 #include <QJsonObject>
 #include <QPainter>
+#include <QPainterPath>
 
 namespace Markdown
 {
@@ -46,14 +47,10 @@ namespace Markdown
     } // namespace
 
     VideoCard::VideoCard(const QJsonObject &data, const Style &style, QWidget *parent) :
-        QAbstractButton(parent),
-        _style(style),
+        VideoButton(data["provider"] == "artplayer" ? data["poster"].toString() : QString(), style, parent),
         _title(data["title"].toString()),
         _source(new SourceButton(style, this))
     {
-        setAttribute(Qt::WA_Hover);
-        setFocusPolicy(Qt::StrongFocus);
-        setCursor(Qt::PointingHandCursor);
         setAccessibleName(tr("播放视频 %1").arg(_title));
         setToolTip(_title);
         _source->setText(data["label"].toString());
@@ -84,9 +81,30 @@ namespace Markdown
         p.setRenderHint(QPainter::Antialiasing);
         const auto stage = stageRect().adjusted(1, 1, -1, -1);
         const bool focused = hasFocus() && testAttribute(Qt::WA_KeyboardFocusChange);
-        p.setPen(focused ? QPen(_style.primary, 2) : QPen(Qt::NoPen));
+        p.setPen(Qt::NoPen);
         p.setBrush(underMouse() ? _style.highest : _style.high);
         p.drawRoundedRect(stage, Gap, Gap);
+        if (const auto &poster = preview(stage); !poster.isNull())
+        {
+            // 与播放器相同，保留竖屏和非宽屏视频的完整画面。
+            QRect target({}, poster.size().scaled(stage.size(), Qt::KeepAspectRatio));
+            target.moveCenter(stage.center());
+            QPainterPath clip;
+            clip.addRoundedRect(stage, Gap, Gap);
+            p.save();
+            p.setClipPath(clip);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.drawImage(target, poster);
+            if (underMouse())
+                p.fillRect(target, QColor(0, 0, 0, isDown() ? 40 : 16));
+            p.restore();
+        }
+        if (focused)
+        {
+            p.setPen(QPen(_style.primary, 2));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(stage, Gap, Gap);
+        }
         p.setPen(Qt::NoPen);
         p.setBrush(isDown() ? _style.secondary : _style.primary);
         const int radius = qMin(stage.height() / 2, qRound(_style.rem * 1.5));

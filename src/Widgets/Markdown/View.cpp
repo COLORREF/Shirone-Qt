@@ -9,7 +9,7 @@
 #include "Diagram.h"
 #include "Table.h"
 #include "RepositoryCard.h"
-#include "VideoLinkCard.h"
+#include "VideoButton.h"
 #include <algorithm>
 #include <QApplication>
 #include <QClipboard>
@@ -121,8 +121,8 @@ namespace Markdown
             _layout->lightbox->setImage(url, image, animation);
         for (auto *card: findChildren<RepositoryCard *>())
             card->setAvatar(url, image);
-        for (auto *card: findChildren<VideoLinkCard *>())
-            card->setLogo(url, image);
+        for (auto *card: findChildren<VideoButton *>())
+            card->setPreview(url, image);
         for (auto *table: findChildren<Table *>(Qt::FindDirectChildrenOnly))
             table->setPreviewImage(url, image, animation);
         for (auto *gallery: findChildren<Gallery *>())
@@ -191,6 +191,8 @@ namespace Markdown
         const QRect region(0, top - viewportHeight, width(), viewportHeight * 3);
         for (auto *gallery: findChildren<Gallery *>())
             gallery->releaseOutside(region.translated(-gallery->mapTo(this, QPoint())));
+        for (auto *video: findChildren<VideoButton *>())
+            video->releaseOutside(region.translated(-video->mapTo(this, QPoint())));
     }
 
     void View::resizeEvent(QResizeEvent *event)
