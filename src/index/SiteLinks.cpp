@@ -65,23 +65,23 @@ SiteLinks::Target SiteLinks::resolve(const QUrl &link, const QUrl &base) const
     const bool entry = path.isEmpty() || path == "index.html";
     if (entry && query.hasQueryItem("post"))
         return post(value("post"));
-    for (const auto &route: collections)
+    for (const auto &route: Site::Collections)
     {
-        const bool albumPath = route.kind == Kind::Albums && path.startsWith("albums/");
+        const bool albumPath = route.detailKey && path.startsWith(QString::fromLatin1(route.key) + "/");
         if (path != route.key && !albumPath && !(entry && query.hasQueryItem(route.key)))
             continue;
-        if (_disabledCollections.contains(route.kind))
+        if (!enabled(route.kind))
             return {};
-        if (route.kind == Kind::Albums && (albumPath || query.hasQueryItem("album")))
+        if (route.detailKey && (albumPath || query.hasQueryItem(route.detailKey)))
         {
             // 隐藏相册不在索引中。只允许单段 ID 用作静态详情文件名。
-            const auto id = albumPath ? path.section('/', 1) : value("album");
+            const auto id = albumPath ? path.section('/', 1) : value(route.detailKey);
             static const QRegularExpression validId(QStringLiteral(R"(\A[A-Za-z0-9][A-Za-z0-9_-]*\z)"));
             if (!validId.match(id).hasMatch())
                 return {};
             auto params = query;
-            params.removeAllQueryItems("album");
-            params.addQueryItem("album", id);
+            params.removeAllQueryItems(route.detailKey);
+            params.addQueryItem(route.detailKey, id);
             url.setQuery(params);
         }
         // 浏览器的表单查询用 + 表示空格，QUrlQuery 则把 + 当作字面量。保留已编码的 %2B。

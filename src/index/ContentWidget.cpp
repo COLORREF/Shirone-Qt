@@ -339,14 +339,15 @@ void ContentWidget::buildUi(const Home::HomeData &data)
 
     _archive = new ArchivePage(data, _footer, _pages);
     _article = new ArticlePage(data, _footer, _pages);
-    _collections.insert(SiteLinks::Kind::Friends, new FriendsPage(data.friends, _footer, _pages));
-    _collections.insert(SiteLinks::Kind::Moments, new MomentsPage(data.moments, data.profile, _footer, _pages));
-    if (data.albums.enabled)
-        _collections.insert(SiteLinks::Kind::Albums, new AlbumsPage(data.albums, _footer, _pages));
-    if (data.anime.enabled)
-        _collections.insert(SiteLinks::Kind::Anime, new AnimePage(data.anime, _footer, _pages));
-    if (data.compass.enabled)
-        _collections.insert(SiteLinks::Kind::Compass, new CompassPage(data.compass, _footer, _pages));
+    auto add = [this](CollectionPage *page) { _collections.insert(page->kind(), page); };
+    add(new FriendsPage(data.friends, _footer, _pages));
+    add(new MomentsPage(data.moments, data.profile, _footer, _pages));
+    if (_links.enabled(Site::Kind::Albums))
+        add(new AlbumsPage(data.albums, _footer, _pages));
+    if (_links.enabled(Site::Kind::Anime))
+        add(new AnimePage(data.anime, _footer, _pages));
+    if (_links.enabled(Site::Kind::Compass))
+        add(new CompassPage(data.compass, _footer, _pages));
     _pages->addWidget(_postContainer);
     _pages->addWidget(_archive);
     _pages->addWidget(_article);
@@ -711,20 +712,20 @@ void ContentWidget::openLink(const QUrl &url)
             return showHome();
         case SiteLinks::Kind::Archive:
             return navigateArchive(target.view, target.id);
-        case SiteLinks::Kind::Friends:
-        case SiteLinks::Kind::Moments:
-        case SiteLinks::Kind::Albums:
-        case SiteLinks::Kind::Anime:
-        case SiteLinks::Kind::Compass:
-            _pendingScroll = ScrollPolicy::Top;
-            _categoryBar->setSelectedCategory({});
-            return _collections.value(target.kind)->navigate(target.url);
         case SiteLinks::Kind::Post:
             return showPost(target.id, url.fragment(QUrl::FullyDecoded));
         case SiteLinks::Kind::External:
             QDesktopServices::openUrl(target.url);
             return;
         case SiteLinks::Kind::Ignore:
+            return;
+        default:
+            if (auto *page = _collections.value(target.kind))
+            {
+                _pendingScroll = ScrollPolicy::Top;
+                _categoryBar->setSelectedCategory({});
+                page->navigate(target.url);
+            }
             return;
     }
 }

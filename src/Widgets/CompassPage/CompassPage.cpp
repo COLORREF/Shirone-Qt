@@ -7,7 +7,7 @@
 #include <utility>
 
 CompassPage::CompassPage(const Home::Compass &data, QWidget *footer, QWidget *parent) :
-    CollectionPage({"compass", UiMetrics::IconKind::Compass, tr("%1 个站点"), false, "group", tr("暂无数据"),
+    CollectionPage({Site::Compass, UiMetrics::IconKind::Compass, tr("%1 个站点"), tr("暂无数据"),
                     UiMetrics::IconKind::SearchOff, tr("没有符合条件的站点")},
                    data, data.groups.isEmpty(), footer, parent),
     _groups(data.groups)
@@ -63,7 +63,7 @@ int CompassPage::showResults()
         const auto &shelf = _shelves.at(i);
         const auto &group = _groups[i];
         QList<QWidget *> matches;
-        if (_current.tag.isEmpty() || group.key == _current.tag)
+        if (_current.selection.isEmpty() || group.key == _current.selection)
         {
             for (int j = 0; j < group.entries.size(); ++j)
             {

@@ -21,7 +21,7 @@ EM_JS(void, saveAnimeLayout, (int list), {
 #endif
 
 AnimePage::AnimePage(const Home::Anime &data, QWidget *footer, QWidget *parent) :
-    PagedCollectionPage({"anime", UiMetrics::IconKind::Anime, tr("%1 部番剧"), true, "status",
+    PagedCollectionPage({Site::Anime, UiMetrics::IconKind::Anime, tr("%1 部番剧"),
                          tr("当前数据源中暂无番剧条目"), UiMetrics::IconKind::TvOff},
                         data, data.items.size(), footer, parent),
     _items(data.items)
@@ -75,7 +75,7 @@ int AnimePage::columns(int) const
 bool AnimePage::matches(int index, const QString &term) const
 {
     const auto &item = _items[index];
-    if (!_current.tag.isEmpty() && item.status != _current.tag)
+    if (!_current.selection.isEmpty() && item.status != _current.selection)
         return false;
     const auto found = [&](const QString &value) { return value.contains(term, Qt::CaseInsensitive); };
     return term.isEmpty() || found(item.title) || found(item.description) || found(item.studio) || found(item.year) ||

@@ -8,7 +8,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
-#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <utility>
 
@@ -128,32 +127,13 @@ void CollectionPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
 
 void CollectionPage::navigate(const QUrl &url)
 {
-    const QUrlQuery query(url);
-    auto read = [&](const QString &key) { return query.queryItemValue(key, QUrl::FullyDecoded); };
-    auto tag = read(_section.filterKey);
-    if (_section.filterKey == "tag" && !_collection.tags.contains(tag))
-        tag.clear();
-    _target = {read("q"), tag, _section.paginated ? qMax(1, read("page").toInt()) : 1};
-    if (!_section.detailKey.isEmpty())
-        _target.detail = read(_section.detailKey);
+    _target = _section.route.read(url, _collection.tags);
     emit contentRequested();
 }
 
 QUrl CollectionPage::location() const
 {
-    QUrl url("/" + _section.key + "/");
-    QUrlQuery query;
-    auto add = [&](const QString &key, const QString &value) {
-        if (!value.isEmpty())
-            query.addQueryItem(key, QString::fromLatin1(QUrl::toPercentEncoding(value)));
-    };
-    add("q", _current.query);
-    add(_section.filterKey, _current.tag);
-    add(_section.detailKey, _current.detail);
-    if (_section.paginated && _current.page > 1)
-        add("page", QString::number(_current.page));
-    url.setQuery(query);
-    return url;
+    return _section.route.location(_current);
 }
 
 void CollectionPage::commitContent()
@@ -207,7 +187,7 @@ void CollectionPage::buildPanel()
     body->addWidget(new PageHeading(_panel, rem, _section.icon, _collection.title, _collection.description));
     body->addSpacing(3 * rem / 2);
     _search = new SearchField(rem, _panel);
-    _search->setObjectName(_section.key + "Search");
+    _search->setObjectName(QString::fromLatin1(_section.route.key) + "Search");
     _search->setAccessibleName(tr("搜索%1").arg(_collection.title));
     if (auto *extra = _noData ? nullptr : tools(_panel))
     {
@@ -220,7 +200,7 @@ void CollectionPage::buildPanel()
     }
     else
         body->addWidget(_search);
-    connect(_search, &QLineEdit::textEdited, this, [this](const QString &text) { filter({text, _current.tag}); });
+    connect(_search, &QLineEdit::textEdited, this, [this](const QString &text) { filter({text, _current.selection}); });
 
     body->addSpacing(rem * 3 / 4);
     auto *row = new QHBoxLayout;
@@ -229,10 +209,10 @@ void CollectionPage::buildPanel()
     buildFilters(flow);
     row->addWidget(flow, 1);
     _count = new QLabel(_panel);
-    _count->setObjectName(_section.key + "Count");
+    _count->setObjectName(QString::fromLatin1(_section.route.key) + "Count");
     _count->setFont(UiFont::make(rem * 3 / 4));
     row->addWidget(_count);
-    if (_section.filterKey != "tag" && _metrics.singleImageColumn && !_chips.isEmpty())
+    if (!_section.route.usesTags() && _metrics.singleImageColumn && !_chips.isEmpty())
     {
         row->setDirection(QBoxLayout::TopToBottom);
         _count->setAlignment(Qt::AlignRight);
@@ -247,7 +227,7 @@ void CollectionPage::buildPanel()
         _section.noResultsLabel.isEmpty() ? tr("没有符合条件的%1").arg(_collection.title) : _section.noResultsLabel;
     _empty = new EmptyState(_noData ? _section.emptyLabel : noResults, rem,
                             _noData ? _section.emptyIcon : SvgIcon::Kind::SearchOff, _panel);
-    _empty->setObjectName(_section.key + "Empty");
+    _empty->setObjectName(QString::fromLatin1(_section.route.key) + "Empty");
     body->addWidget(_empty);
     auto refresh = [this, line] {
         const auto &colors = Palette::instance();
@@ -277,7 +257,7 @@ void CollectionPage::updateResults()
     if (_search->text() != _current.query)
         _search->setText(_current.query);
     for (const auto &[key, button]: std::as_const(_chips).asKeyValueRange())
-        button->setChecked(key == _current.tag);
+        button->setChecked(key == _current.selection);
     const int count = showResults();
     _target = _current;
     _count->setText(_section.countLabel.arg(count));

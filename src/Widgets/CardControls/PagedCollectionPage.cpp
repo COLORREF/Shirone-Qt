@@ -33,7 +33,7 @@ void PagedCollectionPage::buildList(QVBoxLayout *body)
     _pagination->applyLayout(_metrics);
     body->addWidget(_pagination);
     connect(_pagination, &Pagination::pageRequested, this, [this](int page) {
-        filter({_current.query, _current.tag, page});
+        filter({_current.query, _current.selection, page});
         emit scrollRequested();
     });
 }

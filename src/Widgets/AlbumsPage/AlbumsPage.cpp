@@ -9,7 +9,6 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
-#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <utility>
 
@@ -95,8 +94,8 @@ private:
 };
 
 AlbumsPage::AlbumsPage(const Home::Albums &data, QWidget *footer, QWidget *parent) :
-    CollectionPage({"albums", Icon::Albums, tr("%1 个相册"), false, "tag", tr("暂无相册"), Icon::Albums,
-                    tr("没有符合条件的相册"), "album"},
+    CollectionPage({Site::Albums, Icon::Albums, tr("%1 个相册"), tr("暂无相册"), Icon::Albums,
+                    tr("没有符合条件的相册")},
                    data, data.items.isEmpty(), footer, parent),
     _albums(data.items)
 {}
@@ -114,13 +113,9 @@ void AlbumsPage::applyLayout(const ResponsiveLayout::Metrics &metrics)
 
 void AlbumsPage::openAlbum(const QString &id)
 {
-    auto url = location();
-    QUrlQuery query(url);
-    query.removeAllQueryItems("album");
-    if (!id.isEmpty())
-        query.addQueryItem("album", id);
-    url.setQuery(query);
-    emit linkRequested(url);
+    auto state = _current;
+    state.detail = id;
+    emit linkRequested(Site::Albums.location(state));
 }
 
 void AlbumsPage::buildList(QVBoxLayout *body)
@@ -147,7 +142,7 @@ int AlbumsPage::showResults()
     for (int i = 0; i < _albums.size(); ++i)
     {
         const auto &album = _albums[i];
-        if (!_current.tag.isEmpty() && !album.tags.contains(_current.tag))
+        if (!_current.selection.isEmpty() && !album.tags.contains(_current.selection))
             continue;
         if (!term.isEmpty() &&
             !QStringList{album.title, album.description, album.location, album.tags.join(' ')}.join(' ').contains(

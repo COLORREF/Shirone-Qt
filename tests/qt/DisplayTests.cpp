@@ -534,6 +534,37 @@ private slots:
         QCOMPARE(links.resolve(QUrl("https://example.org/friends/"), base).kind, SiteLinks::Kind::External);
     }
 
+    void collectionAddresses()
+    {
+        const QUrl base("https://example.org/blog/");
+        const QUrl entry("https://example.org/blog/index.html?source=test&post=old#heading");
+        const SiteLinks links(Home::HomeData{});
+        const QString query = "C++ & Qt + 50% / 中文#";
+        for (const auto &route: Site::Collections)
+        {
+            const Site::CollectionState state{query, "test", route.paginated ? 3 : 1,
+                                              route.detailKey ? "Photo_1" : ""};
+            const auto page = route.location(state);
+            const auto shared = Site::browserLocation(entry, page);
+            QCOMPARE(shared.path(), entry.path());
+            QVERIFY(!shared.hasFragment());
+            QCOMPARE(QUrlQuery(shared).queryItemValue("source"), "test");
+            QVERIFY(!QUrlQuery(shared).hasQueryItem("post"));
+            QVERIFY(Site::hasCollection(QUrlQuery(shared)));
+            const auto resolved = links.resolve(shared, base);
+            QCOMPARE(resolved.kind, route.kind);
+            QVERIFY(route.read(resolved.url, {"test"}) == state);
+            QCOMPARE(Site::browserLocation(shared, page), shared);
+            QCOMPARE(Site::browserLocation(shared, QUrl("/")), QUrl("https://example.org/blog/index.html?source=test"));
+        }
+        const auto switched = Site::browserLocation(QUrl("https://example.org/blog/?anime=1&status=watching&page=2"),
+                                                    Site::Compass.location({{}, "tools"}));
+        QCOMPARE(switched, QUrl("https://example.org/blog/?compass=1&group=tools"));
+        QCOMPARE(Site::browserLocation(entry, QUrl("/archive/")), entry);
+        QVERIFY(Site::Moments.read(QUrl("?tag=unknown&page=5"), {}).selection.isEmpty());
+        QCOMPARE(Site::Moments.read(QUrl("?page=5"), {}).page, 1);
+    }
+
     void friends()
     {
         Home::Friends data;
@@ -566,6 +597,7 @@ private slots:
         auto *search = page->findChild<QLineEdit *>("friendsSearch");
         auto *empty = page->findChild<QLabel *>("friendsEmpty");
         QVERIFY(pager && pager->isVisible() && search && empty);
+        QCOMPARE(pager->accessibleName(), QStringLiteral("友链分页"));
         auto *next = pager->findChild<QAbstractButton *>("nextPage");
         QVERIFY(next && next->isEnabled());
         next->click();

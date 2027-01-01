@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/Home/CollectionRoute.h"
 #include "Widgets/ArchivePage/ArchivePage.h"
 
 // 仅解析目标。页面切换和系统浏览器调用由 ContentWidget 负责。
@@ -6,32 +7,7 @@ class SiteLinks
 {
 public:
     using View = ArchivePage::View;
-    enum class Kind
-    {
-        Ignore,
-        Home,
-        Post,
-        Archive,
-        Friends,
-        Moments,
-        Albums,
-        Anime,
-        Compass,
-        External
-    };
-    struct CollectionRoute
-    {
-        const char *key;
-        Kind kind;
-        const char *filter;
-    };
-    static constexpr CollectionRoute collections[] = {
-        {"moments", Kind::Moments, nullptr},
-        {"friends", Kind::Friends, nullptr},
-        {"albums", Kind::Albums, "album"},
-        {"anime", Kind::Anime, "status"},
-        {"compass", Kind::Compass, "group"},
-    };
+    using Kind = Site::Kind;
     struct Target
     {
         Kind kind = Kind::Ignore;
@@ -41,6 +17,10 @@ public:
     };
 
     explicit SiteLinks(const Home::HomeData &data);
+    bool enabled(Kind kind) const
+    {
+        return !_disabledCollections.contains(kind);
+    }
     Target resolve(const QUrl &link, const QUrl &base) const;
 
 private:

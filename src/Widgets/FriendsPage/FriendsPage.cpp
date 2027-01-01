@@ -3,7 +3,7 @@
 #include <algorithm>
 
 FriendsPage::FriendsPage(const Home::Friends &data, QWidget *footer, QWidget *parent) :
-    PagedCollectionPage({"friends", UiMetrics::IconKind::Friends, tr("%1 个友链"), true}, data, data.items.size(),
+    PagedCollectionPage({Site::Friends, UiMetrics::IconKind::Friends, tr("%1 个友链")}, data, data.items.size(),
                         footer, parent),
     _items(data.items)
 {}
@@ -19,7 +19,7 @@ bool FriendsPage::matches(int index, const QString &term) const
 {
     const auto &item = _items[index];
     const auto found = [&](const QString &value) { return value.contains(term, Qt::CaseInsensitive); };
-    return (_current.tag.isEmpty() || item.tags.contains(_current.tag)) &&
+    return (_current.selection.isEmpty() || item.tags.contains(_current.selection)) &&
            (term.isEmpty() || found(item.title) || found(item.description) || found(item.host) ||
             std::any_of(item.tags.cbegin(), item.tags.cend(), found));
 }

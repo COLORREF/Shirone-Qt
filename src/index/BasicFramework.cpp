@@ -41,45 +41,12 @@ namespace Metrics = UiMetrics::Page;
 namespace
 {
 #ifdef Q_OS_WASM
-    bool hasCollection(const QUrlQuery &query)
-    {
-        for (const auto &route: SiteLinks::collections)
-            if (query.hasQueryItem(route.key))
-                return true;
-        return false;
-    }
-
     // 保留静态站点入口路径和其他参数，只替换集合页的路由和筛选条件。
     void syncCollectionLocation(const QUrl &active)
     {
-        const auto section = active.path().section('/', 1, 1);
         const auto browser = emscripten::val::global("window");
         const auto href = browser["location"]["href"].as<std::string>();
-        QUrl url(QString::fromStdString(href));
-        QUrlQuery query(url);
-        bool collection = false;
-        for (const auto &route: SiteLinks::collections)
-            if (section == route.key)
-                collection = true;
-        if (!collection && !hasCollection(query))
-            return;
-        for (const auto &route: SiteLinks::collections)
-        {
-            if (route.filter && (section == route.key || query.hasQueryItem(route.key)))
-                query.removeAllQueryItems(route.filter);
-            query.removeAllQueryItems(route.key);
-        }
-        for (const auto *key: {"q", "tag", "page"})
-            query.removeAllQueryItems(key);
-        if (collection)
-        {
-            url.setFragment({});
-            query.removeAllQueryItems("post");
-            query.addQueryItem(section, "1");
-            for (const auto &item: QUrlQuery(active).queryItems(QUrl::FullyEncoded))
-                query.addQueryItem(item.first, item.second);
-        }
-        url.setQuery(query);
+        const auto url = Site::browserLocation(QUrl(QString::fromStdString(href)), active);
         const auto target = url.toEncoded().toStdString();
         if (target != href)
         {
@@ -407,7 +374,7 @@ void BasicFramework::initMainUI()
     const auto uri = emscripten::val::global("document")["baseURI"].as<std::string>();
     const QUrl url(QString::fromStdString(uri));
     const QUrlQuery query(url);
-    if (query.hasQueryItem("post") || hasCollection(query))
+    if (query.hasQueryItem("post") || Site::hasCollection(query))
         _content->openLink(url);
 #endif
 }

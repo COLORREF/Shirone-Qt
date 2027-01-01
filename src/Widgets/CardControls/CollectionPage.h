@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Home/CollectionRoute.h"
 #include "Core/Home/HomeTypes.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include "Widgets/TransitionStackedWidget/TransitionStackedWidget.h"
@@ -18,6 +19,10 @@ public:
     virtual void applyLayout(const ResponsiveLayout::Metrics &metrics);
     void navigate(const QUrl &url);
     QUrl location() const;
+    Site::Kind kind() const
+    {
+        return _section.route.kind;
+    }
     ShironeCard *card() const
     {
         return _card;
@@ -32,25 +37,16 @@ signals:
 protected:
     struct Section
     {
-        QString key;
+        Site::CollectionRoute route;
         UiMetrics::IconKind icon;
         QString countLabel;
-        bool paginated;
-        QString filterKey = "tag";
         QString emptyLabel = tr("暂无数据");
         UiMetrics::IconKind emptyIcon = UiMetrics::IconKind::SearchOff;
         QString noResultsLabel;
-        QString detailKey;
     };
     CollectionPage(Section section, const Home::Collection &data, bool empty, QWidget *footer, QWidget *parent);
 
-    struct Filter
-    {
-        QString query, tag;
-        int page = 1;
-        QString detail;
-        bool operator==(const Filter &) const = default;
-    };
+    using Filter = Site::CollectionState;
     void filter(Filter state);
     void addFilter(CardFlow *flow, const QString &key, const QString &label,
                    UiMetrics::IconKind icon = UiMetrics::IconKind::Count);

@@ -6,7 +6,7 @@
 #include <algorithm>
 
 MomentsPage::MomentsPage(const Home::Moments &data, const Home::Profile &profile, QWidget *footer, QWidget *parent) :
-    CollectionPage({"moments", UiMetrics::IconKind::Moments, tr("%1 条动态"), false}, data, data.items.isEmpty(),
+    CollectionPage({Site::Moments, UiMetrics::IconKind::Moments, tr("%1 条动态")}, data, data.items.isEmpty(),
                    footer, parent),
     _data(data),
     _profile(profile),
@@ -32,7 +32,7 @@ void MomentsPage::buildList(QVBoxLayout *body)
     _more->setFixedSize(9 * rem, 3 * rem);
     _list->addWidget(_more, 0, Qt::AlignHCenter);
     connect(_more, &QAbstractButton::clicked, this,
-            [this] { filter({_current.query, _current.tag, _current.page + 1}); });
+            [this] { filter({_current.query, _current.selection, _current.page + 1}); });
     _cards.fill(nullptr, _data.items.size());
 }
 
@@ -47,7 +47,7 @@ int MomentsPage::showResults()
     {
         const auto &item = _data.items[i];
         auto *&card = _cards[i];
-        const bool match = (_current.tag.isEmpty() || item.tags.contains(_current.tag)) &&
+        const bool match = (_current.selection.isEmpty() || item.tags.contains(_current.selection)) &&
                            (term.isEmpty() || found(item.text) || found(item.location) ||
                             std::any_of(item.tags.cbegin(), item.tags.cend(), found));
         if (match)
