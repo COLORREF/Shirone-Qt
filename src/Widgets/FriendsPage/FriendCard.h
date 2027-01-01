@@ -2,9 +2,9 @@
 
 #include "Core/Home/HomeTypes.h"
 #include "Widgets/CardControls/CardImage.h"
-#include <QAbstractButton>
+#include "Widgets/CardControls/GridTile.h"
 
-class FriendCard final : public QAbstractButton
+class FriendCard final : public TileButton
 {
     Q_OBJECT
 public:
@@ -12,13 +12,9 @@ public:
     QSize sizeHint() const override;
     int heightForWidth(int width) const override;
 
-protected:
-    void keyPressEvent(QKeyEvent *event) override;
-    void paintEvent(QPaintEvent *event) override;
-
 private:
+    void paintContent(QPainter &painter) override;
     int layoutContent(int width, QPainter *painter) const;
-    int _rem;
     const Home::Friend _item;
     CardImage _avatar;
 };

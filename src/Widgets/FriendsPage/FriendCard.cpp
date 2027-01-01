@@ -3,35 +3,20 @@
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardText.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
-#include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTextBoundaryFinder>
 
 FriendCard::FriendCard(const Home::Friend &item, int rem, QWidget *parent) :
-    QAbstractButton(parent),
-    _rem(rem),
+    TileButton(item.title, rem, parent),
     _item(item),
     _avatar(this, item.avatarUrl)
 {
-    setText(item.title);
-    setAccessibleName(item.title);
     setAccessibleDescription(item.host + " " + item.description + " " + item.tags.join(' '));
     setToolTip(item.url.toDisplayString());
-    setCursor(Qt::PointingHandCursor);
-    setFocusPolicy(Qt::TabFocus);
-    setAttribute(Qt::WA_Hover);
     QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     policy.setHeightForWidth(true);
     setSizePolicy(policy);
-    connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
-}
-
-void FriendCard::keyPressEvent(QKeyEvent *event)
-{
-    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
-        return click();
-    QAbstractButton::keyPressEvent(event);
 }
 
 QSize FriendCard::sizeHint() const
@@ -93,24 +78,7 @@ int FriendCard::layoutContent(int width, QPainter *painter) const
     return total;
 }
 
-void FriendCard::paintEvent(QPaintEvent *)
+void FriendCard::paintContent(QPainter &p)
 {
-    const auto &colors = Palette::instance();
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    const int stroke = hasFocus() ? UiMetrics::Button::FocusWidth : 1;
-    const qreal inset = stroke / 2.;
-    const auto bounds = QRectF(rect()).adjusted(inset, inset, -inset, -inset);
-    p.setPen(QPen(colors[hasFocus() ? ColorRole::Primary : ColorRole::OutlineVariant], stroke));
-    p.setBrush(colors[ColorRole::CardBg]);
-    p.drawRoundedRect(bounds, _rem, _rem);
-    if (isDown() || underMouse() || hasFocus())
-    {
-        auto layer = colors[ColorRole::Primary];
-        layer.setAlphaF(isDown() ? UiMetrics::Button::PressedOpacity : UiMetrics::Button::HoverOpacity);
-        p.setBrush(layer);
-        p.setPen(Qt::NoPen);
-        p.drawRoundedRect(bounds, _rem, _rem);
-    }
     layoutContent(width(), &p);
 }
