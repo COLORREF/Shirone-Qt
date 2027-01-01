@@ -37,6 +37,7 @@ from .reading import add_reading_links, license_override
 from .sections import (
     album_index, anime_list, compass_groups, friend_list, home_sections, index_moments, moment_feed, normalized_tags,
 )
+from .video_posters import POSTER_DIR, POSTER_PATTERN, render_video_posters
 
 
 def identifier(prefix, name):
@@ -186,6 +187,7 @@ def typeset_documents(batch, moments, output, report):
     """动态和文章共用同一批图表、公式与代码排版，复用上次发布的公式缓存。"""
     documents = {**batch.articles, "moments": moments}
     assets = render_figures(documents, output, report)
+    assets.update(render_video_posters(documents, output, report))
     highlight_code(documents, report)
     index_moments(moments)
     if batch.imported:
@@ -317,6 +319,7 @@ def publication(output, config, files):
 
     collect(output / "Images/Imported", r"[a-f0-9]{24}\.(png|jpg|webp|gif|avif)", "导入图片发布路径越界")
     collect(output / "Images/Diagrams", r"[a-f0-9]{24}\.(png|json)", "图表发布路径越界")
+    collect(output / POSTER_DIR, POSTER_PATTERN, "视频封面发布路径越界")
     collect(output / "Images/albums", r"[a-f0-9]{24}(\.(png|jpg|webp|gif)|-\d+\.webp)", "相册图片发布路径越界")
     collect(output / "config/albums", ALBUM_ID + r"\.json", "相册详情发布路径越界", generated_album)
     directory = output / "config/articles"

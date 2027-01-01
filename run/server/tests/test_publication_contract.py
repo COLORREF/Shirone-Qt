@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
@@ -11,9 +12,10 @@ from unittest.mock import patch
 from PIL import Image
 
 from generator.build import article_json, changed_files, generate, prepare, publication
-from generator.config import SOURCE, load_config
+from generator.config import OUTPUT, SOURCE, load_config
 from generator.file_plan import FileCopy, preview_text, write_files
 from generator.includes import expand_includes
+from generator.video_posters import _extract, POSTER_DIR
 
 
 class PublicationContract(unittest.TestCase):
@@ -80,6 +82,87 @@ class PublicationContract(unittest.TestCase):
         self.post("public", "encrypted: true\n", "PRIVATE")
         generate(self.root, self.output, self.now)
         self.assertFalse((self.output / poster).exists())
+
+    def test_local_video_poster_is_shared_cached_and_unpublished(self):
+        clip = self.output / "短片 1.mp4"
+        clip.parent.mkdir()
+        clip.write_bytes((OUTPUT / "Images/Posts/markdown-gallery/countdown.mp4").read_bytes())
+        self.post("public", "", '> ::artplayer{src="/短片%201.mp4?v=2" title="倒计时"}')
+        self.moment("feed", "published: 2024-01-01", '<video><source src="/短片%201.mp4#t=1"></video>')
+        before = self.snapshot()
+        with patch("generator.video_posters._extract", wraps=_extract) as extract:
+            files = self.preview()
+            extract.assert_called_once_with(clip.resolve())
+        self.assertFalse(files.diagnostics)
+        self.assertEqual(before, self.snapshot())
+        article, = [v for k, v in files.items() if k.startswith("articles/")]
+        video = article["blocks"][0]["blocks"][0]
+        poster = self.output / video["poster"]
+        self.assertEqual(poster.parent, self.output / POSTER_DIR)
+        self.assertEqual(video["poster"], files["moments"]["items"][0]["blocks"][0]["poster"])
+        with Image.open(BytesIO(files.images[poster])) as image:
+            self.assertEqual((image.format, image.size), ("WEBP", (960, 540)))
+            self.assertGreater(image.convert("L").getextrema()[1], 100)
+        write_files(publication(self.output, load_config(self.root), files))
+        with patch("generator.video_posters._extract") as extract:
+            cached = self.preview()
+            extract.assert_not_called()
+        self.assertFalse(changed_files(publication(self.output, load_config(self.root), cached)))
+
+        poster.write_bytes(b"broken")
+        repaired = generate(self.root, self.output, self.now)
+        self.assertEqual(repaired.images[poster], files.images[poster])
+        clip.write_bytes(b"another clip")
+        with patch("generator.video_posters._extract", return_value=files.images[poster]) as extract:
+            updated = generate(self.root, self.output, self.now)
+            extract.assert_called_once()
+        self.assertFalse(poster.exists())
+        updated_poster = self.output / updated["moments"]["items"][0]["blocks"][0]["poster"]
+        self.assertNotEqual(updated_poster, poster)
+        self.post("public", "encrypted: true\n", "PRIVATE")
+        self.assertIn(updated_poster, self.preview().images)
+        self.moment("feed", "draft: true")
+        unrelated = poster.with_name("manual.webp")
+        unrelated.write_bytes(b"keep")
+        generate(self.root, self.output, self.now)
+        self.assertFalse(updated_poster.exists())
+        self.assertTrue(clip.exists() and unrelated.exists())
+
+    def test_video_poster_skips_remote_private_and_manually_covered_sources(self):
+        self.output.mkdir()
+        (self.output / "local.mp4").write_bytes(b"video")
+        Image.new("RGB", (10, 10)).save(self.output / "custom.webp")
+        self.post("public", "", '<video src="/local.mp4" poster="/custom.webp"></video>\n\n'
+                  '::artplayer{src="https://example.org/external.mp4" title="远程"}')
+        self.post("locked", "encrypted: true\n", '<video src="/local.mp4"></video>')
+        with patch("generator.video_posters._extract") as extract:
+            files = self.preview()
+            extract.assert_not_called()
+        self.assertFalse(files.diagnostics)
+        article, = [v for k, v in files.items() if k.startswith("articles/")]
+        local, remote = article["blocks"]
+        self.assertTrue(local["poster"].startswith("custom.webp?v="))
+        self.assertNotIn("poster", remote)
+
+    def test_video_poster_failure_retains_player_and_reports_source(self):
+        self.output.mkdir()
+        (self.output / "bad.mp4").write_bytes(b"bad")
+        self.post("public", "", '::artplayer{src="/bad.mp4" title="损坏"}\n\n<video src="/missing.mp4"></video>')
+        with patch("generator.video_posters._extract", side_effect=subprocess.TimeoutExpired("ffmpeg", 15)):
+            files = self.preview()
+        self.assertEqual([(d.code, d.path, d.line) for d in files.diagnostics],
+                         [("MD_VIDEO_POSTER", "posts/public.md", line) for line in (5, 7)])
+        article, = [v for k, v in files.items() if k.startswith("articles/")]
+        self.assertEqual([v["src"] for v in article["blocks"]], ["/bad.mp4", "/missing.mp4"])
+        self.assertTrue(all("poster" not in v for v in article["blocks"]))
+
+    def test_black_first_frame_tries_later_and_accepts_short_clips(self):
+        black = Image.new("RGB", (32, 18))
+        for second, expected in [(Image.new("RGB", (32, 18), "white"), 255), (OSError(), 0)]:
+            with patch("generator.video_posters._frame", side_effect=[black, second]) as frame:
+                with Image.open(BytesIO(_extract(self.output / "demo.mp4"))) as image:
+                    self.assertEqual(image.convert("L").getpixel((2, 2)), expected)
+                self.assertEqual(frame.call_args.kwargs, {"seek": 0.5})
 
     def test_visibility_first(self):
         files = self.preview()
