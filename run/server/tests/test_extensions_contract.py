@@ -210,3 +210,22 @@ class ExtensionContract(unittest.TestCase):
                 self.assertEqual((video["provider"], video["title"], video["href"]), (provider, title, href))
                 self.assertTrue(video["src"].startswith(source))
                 self.assertEqual(video["preload"], "none")
+                self.assertNotIn("poster", video)
+
+    def test_artplayer_poster(self):
+        video, = self.parse('::artplayer{src="/clip.mp4" title="短片" poster="./封面.webp" preload="auto"}')
+        self.assertEqual((video["poster"], video["src"], video["preload"]), ("./封面.webp", "/clip.mp4", "auto"))
+        article = Article(None, None)
+        video, = article.parse('::artplayer{src="/clip.mp4" title="短片" poster="javascript:bad"}')["blocks"]
+        self.assertNotIn("poster", video)
+        self.assertEqual(video["src"], "/clip.mp4")
+        self.assertEqual([d.code for d in article.diagnostics], ["MD_VIDEO_POSTER"])
+        video, = article.parse('::artplayer{src="/clip.mp4?v=1" title="短片" poster="/clip.mp4"}')["blocks"]
+        self.assertNotIn("poster", video)
+
+    def test_platform_video_ignores_poster(self):
+        article = Article(None, None)
+        video, = article.parse('::youtube{id="5gIf0_xpFPI" title="短片" poster="/image.png"}')["blocks"]
+        self.assertEqual(video["provider"], "youtube")
+        self.assertNotIn("poster", video)
+        self.assertEqual([d.code for d in article.diagnostics], ["MD_DIRECTIVE_ATTRIBUTE"])

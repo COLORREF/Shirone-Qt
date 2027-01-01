@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager
+from urllib.parse import unquote, urlsplit
 
 from markdown_it.tree import SyntaxTreeNode
 
@@ -119,6 +120,28 @@ class Article:
         if not spans:
             self.warn("MD_HEADING_EMPTY", "标题为空，已保留章节锚点。")
         return slug
+
+    def video(self, block, line=None):
+        if block.get("provider") != "artplayer":
+            return block
+        location = self.locate(line) if line else self.location
+        if poster := block.pop("poster", None):
+            url = ""
+            if valid_image_url(poster):
+                # 不能把视频本身交给图片加载器，否则阅读时就会下载整段视频。
+                source, preview = urlsplit(block["src"]), urlsplit(poster)
+                same = source.netloc == preview.netloc and (
+                    unquote(source.path).lstrip("/") == unquote(preview.path).lstrip("/"))
+                try:
+                    if not same:
+                        url = self.image(poster).get("url") if self.image else poster
+                except (OSError, ValueError, KeyError):
+                    pass
+            if valid_image_url(url):
+                block["poster"] = url
+            else:
+                self.report.warn(location, "MD_VIDEO_POSTER", "指定的视频封面不存在或地址无效，已忽略。")
+        return self.report.track(block, location)
 
     def picture(self, attrs, alt):
         width = attrs.get("width") or ""
@@ -301,6 +324,8 @@ class Article:
         elif kind == "embed":
             if node.meta["type"] == "code-tree":
                 yield from self.code_tree(node.meta["attrs"], [])
+            elif node.meta["type"] == "video":
+                yield self.video(node.meta)
             else:
                 yield node.meta
         elif kind == "heading":

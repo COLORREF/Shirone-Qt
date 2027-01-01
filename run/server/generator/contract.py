@@ -232,6 +232,8 @@ def _media(block, path):
     if "logo_url" in block:
         _require(valid_image_url(block["logo_url"]), f"{path}.logo_url", "图标地址无效")
     tag = "video" if block.get("provider") == "artplayer" else "iframe"
+    if "poster" in block:
+        _require(tag == "video" and valid_image_url(block["poster"]), f"{path}.poster", "原生视频封面地址无效")
     src = block.get("src")
     expected = isinstance(src, str) and html_video(tag, src, {})
     for key in ("src", "provider", "href"):

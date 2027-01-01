@@ -68,11 +68,15 @@ class ArticleContract(unittest.TestCase):
     def test_media_addresses_and_grid(self):
         grid = {"type": "grid", "columns": 2, "images": [{"url": "a.jpg"}]}
         video = video_block("youtube", {"id": "abcdefghijk"})
-        validate_article({"blocks": [grid, video]})
+        clip = video_block("artplayer", {"src": "/film.mp4"})
+        validate_article({"blocks": [grid, video, clip, {**clip, "poster": "Images/video-posters/frame.webp"}]})
         for node, path in [
             ({"type": "github", "repo": "../x"}, ".repo"),
             ({**video, "src": "https://example.org/embed/abcdefghijk"}, ".src"),
             ({**video, "href": "https://www.youtube.com/watch?v=changed"}, ".href"),
+            ({**video, "poster": "/cover.webp"}, ".poster"),
+            ({**clip, "poster": {"url": "/cover.webp"}}, ".poster"),
+            ({**clip, "poster": "Images/%2e%2e/a.jpg"}, ".poster"),
             ({"type": "paragraph", "spans": [{"text": "a", "audio": True, "href": "http://x"}]}, ".spans[0].href"),
             ({**grid, "aspect": 0}, ".aspect"),
             ({**grid, "columns": 7}, ".columns"),

@@ -72,6 +72,8 @@ def video_block(kind, attrs):
         return None
     block = {"type": "video", "title": title or label, "provider": kind, "label": label,
              "href": source, "src": player, "preload": preload}
+    if kind == "artplayer" and attrs.get("poster"):
+        block["poster"] = attrs["poster"]
     if kind in _VIDEO_LOGOS:
         block["logo_url"] = _VIDEO_LOGOS[kind]
     return block

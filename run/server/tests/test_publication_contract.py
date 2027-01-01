@@ -66,6 +66,21 @@ class PublicationContract(unittest.TestCase):
     def snapshot(self):
         return {p.relative_to(self.output): p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
 
+    def test_imported_video_poster_follows_the_public_article(self):
+        picture = self.root / "post-assets/封面.png"
+        picture.parent.mkdir()
+        Image.new("RGB", (10, 8), "green").save(picture)
+        self.post("public", "", '::artplayer{src="/clip.mp4" title="预告" poster="./封面.png"}')
+        site = generate(self.root, self.output, self.now)
+        document, = [v for k, v in site.items() if k.startswith("articles/")]
+        poster = document["blocks"][0]["poster"]
+        self.assertTrue(poster.startswith("Images/Imported/"))
+        self.assertEqual((self.output / poster).read_bytes(), picture.read_bytes())
+        self.assertFalse(site.diagnostics)
+        self.post("public", "encrypted: true\n", "PRIVATE")
+        generate(self.root, self.output, self.now)
+        self.assertFalse((self.output / poster).exists())
+
     def test_visibility_first(self):
         files = self.preview()
         self.assertFalse(self.output.exists())

@@ -227,11 +227,24 @@ class HtmlContract(unittest.TestCase):
         self.assertNotIn("private", self.output)
 
     def test_block_media_keeps_source_anchor_and_fallback(self):
-        video, anchor, body = self.render('<div><video><source id="clip" src="/film.mp4">'
+        video, anchor, body = self.render('<div><video poster="/film.webp"><source id="clip" src="/film.mp4">'
                                           '<p>备用说明</p></video></div>')
+        self.assertFalse(self.codes)
+        self.assertEqual(video["poster"], "/film.webp")
         self.assertEqual(video["src"], "/film.mp4")
         self.assertEqual(anchor, {"type": "anchor", "id": "clip"})
         self.assertEqual(body["spans"], [{"text": "备用说明"}])
+
+    def test_video_poster(self):
+        video, = self.render('<video src="/film.mp4" poster="https://example.org/cover.jpg"></video>', mdx=True)
+        self.assertFalse(self.codes)
+        self.assertEqual(video["poster"], "https://example.org/cover.jpg")
+        self.assertEqual(self.images, [video["poster"]])
+        video, = self.render('<div>\n<video src="/film.mp4" poster="../private.png"></video></div>')
+        self.assertEqual(self.locations, {("MD_VIDEO_POSTER", "posts/example.md", 11)})
+        self.assertFalse(self.images)
+        self.assertNotIn("poster", video)
+        self.assertEqual(video["src"], "/film.mp4")
 
     def test_media_is_static_in_table_and_unknown_iframe(self):
         table, link = self.render('<table><tr><td><video title="Film" src="/video.mp4"></video>'

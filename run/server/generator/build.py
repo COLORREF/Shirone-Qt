@@ -60,6 +60,8 @@ def image_urls(value):
     for node in article_nodes(value):
         if isinstance(node.get("url"), str):
             yield node["url"]
+        if node.get("type") == "video" and "poster" in node:
+            yield node["poster"]
 
 
 def archive_index(posts):

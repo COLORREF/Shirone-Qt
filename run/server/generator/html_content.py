@@ -32,7 +32,7 @@ _CELL = {"align", "rowspan", "colspan"}
 _ATTRIBUTES = {
     "a": {"name", "href", "title"}, "abbr": {"title"},
     "img": {"src", "title", "alt", "width", "height", "data-no-enhance"},
-    "video": {"src", "title", "preload"}, "source": {"src"},
+    "video": {"src", "title", "preload", "poster"}, "source": {"src"},
     "audio": {"src", "title"}, "iframe": {"src", "title"}, "embed": {"src", "title"},
     "ol": {"start"}, "details": {"open"}, "tr": {"align"}, "td": _CELL, "th": _CELL,
 }
@@ -278,7 +278,7 @@ class HtmlContent(HTMLParser):
         if tag == "audio" and src and (audio := audio_span(title or src, src)).get("audio"):
             yield {**style, **audio}
         elif tag in ("video", "iframe") and src and (video := html_video(tag, src, attrs)):
-            yield video
+            yield self.article.video(video, node.line)
         else:
             self.article.warn("MD_HTML_MEDIA", "无法嵌入此媒体，已保留安全链接或替代文字。", node.line)
             link = link_style({"href": src})
