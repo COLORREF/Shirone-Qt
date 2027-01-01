@@ -329,6 +329,7 @@ void ContentWidget::buildUi(const Home::HomeData &data)
     _postLayout->setContentsMargins(0, 0, 0, 0);
     _postLayout->setSpacing(UiMetrics::Gap);
     _pagination = new Pagination(_postContainer);
+    _pagination->setAccessibleName(tr("文章分页"));
     _postLayout->addWidget(_pagination);
     _postLayout->addWidget(_footer);
     _postLayout->addStretch();

@@ -29,6 +29,7 @@ void PagedCollectionPage::buildList(QVBoxLayout *body)
     _grid = new CardGrid(body->parentWidget(), gridGap(), [this](int width) { return columns(width); });
     body->addWidget(_grid);
     _pagination = new Pagination(body->parentWidget());
+    _pagination->setAccessibleName(tr("%1分页").arg(_collection.title));
     _pagination->applyLayout(_metrics);
     body->addWidget(_pagination);
     connect(_pagination, &Pagination::pageRequested, this, [this](int page) {
