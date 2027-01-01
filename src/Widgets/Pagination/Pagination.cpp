@@ -44,6 +44,9 @@ namespace
         }
 
     protected:
+        // 等宿主确认切页再更新选中态，重复点击当前页时保留按钮及焦点。
+        void nextCheckState() override {}
+
         void enterEvent(QEnterEvent *event) override
         {
             QAbstractButton::enterEvent(event);
@@ -144,7 +147,7 @@ Pagination::Pagination(QWidget *parent) :
     QWidget(parent)
 {
     setObjectName(QStringLiteral("pagination"));
-    setAccessibleName(QStringLiteral("文章分页"));
+    setAccessibleName(tr("分页"));
     setFixedHeight(Tokens::TargetSize);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto *row = new QHBoxLayout(this);
@@ -202,10 +205,15 @@ Pagination::Pagination(QWidget *parent) :
 
 void Pagination::setPage(int current, int total)
 {
-    _total = qMax(0, total);
-    _current = qBound(1, current, qMax(1, _total));
-    cancelEdit();
-    updateControls();
+    total = qMax(0, total);
+    current = qBound(1, current, qMax(1, total));
+    if (_current != current || _total != total)
+    {
+        _current = current;
+        _total = total;
+        cancelEdit();
+        updateControls();
+    }
     setVisible(_total > 1);
 }
 
@@ -290,8 +298,6 @@ void Pagination::updateControls()
         connect(button, &QAbstractButton::clicked, this, [this, page] {
             if (page != _current)
                 emit pageRequested(page);
-            else
-                updateControls();
         });
         _numberLayout->addWidget(button);
         // 已显示的容器中新建控件会延迟显示；先显示再取 sizeHint，避免把页码区域算成 0 宽。

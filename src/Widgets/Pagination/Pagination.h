@@ -10,7 +10,7 @@ class QLineEdit;
 class QIntValidator;
 class QStackedWidget;
 
-// 只展示页码并发出切页意图，文章筛选和分页由 ContentWidget 处理。
+// 只展示页码并发出切页意图，由宿主确认当前页和总页数。
 class Pagination : public QWidget
 {
     Q_OBJECT
