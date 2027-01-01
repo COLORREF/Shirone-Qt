@@ -8,7 +8,7 @@
 
 namespace
 {
-    namespace M = UiMetrics::Archive;
+    namespace M = UiMetrics::PanelButton;
     using Icon = UiMetrics::IconKind;
 
     class Segment final : public PanelButton
@@ -22,7 +22,7 @@ namespace
             if (icon != Icon::Count)
             {
                 setToolTip(title);
-                setFixedSize(Interaction::target(s.px(52)), Interaction::target(s.px(40)));
+                setFixedSize(Interaction::target(s.px(M::IconWidth)), Interaction::target(s.px(M::IconHeight)));
             }
             connect(&_motion, &UiMotion::valueChanged, this, [this](const QVariant &v) {
                 _roundness = v.toReal();
@@ -53,7 +53,7 @@ namespace
             const auto role = isChecked() ? ColorRole::OnSecondaryContainer : ColorRole::OnSurfaceVariant;
             if (_icon != Icon::Count)
             {
-                const int side = s.px(22);
+                const int side = s.px(M::IconSize);
                 SvgIcon::paint(p, _icon, QRect((width() - side) / 2, (height() - side) / 2, side, side), colors[role]);
                 return;
             }
@@ -83,7 +83,7 @@ SegmentedControl::SegmentedControl(const QString &name, int rem, const QList<Opt
     auto *group = new QButtonGroup(this);
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(UiMetrics::Archive::SwitchGap);
+    row->setSpacing(UiMetrics::PanelButton::SwitchGap);
     for (int i = 0; i < options.size(); ++i)
     {
         const auto &option = options[i];

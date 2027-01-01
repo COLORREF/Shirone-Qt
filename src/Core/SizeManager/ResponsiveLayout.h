@@ -46,7 +46,7 @@ namespace ResponsiveLayout
         Metrics result{};
         result.singleImageColumn = width < Viewport::Small;
         result.wideAnimeList = width >= Viewport::AnimeListColumns;
-        result.wideAlbums = width >= 1200; // 相册在 75rem 起显示三列。
+        result.wideAlbums = width >= Viewport::AlbumColumns;
         result.narrowArchive = width < UiMetrics::Archive::Small;
         result.stackedArchiveRows = width <= UiMetrics::Archive::StackedWidth;
         result.compact = width < Viewport::Medium;

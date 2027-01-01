@@ -544,6 +544,7 @@ namespace UiMetrics
         inline constexpr int Medium = 768;        // 中屏断点
         inline constexpr int Large = 1024;        // 大屏断点
         inline constexpr int ExtraLarge = 1280;   // 超大屏断点
+        inline constexpr int AlbumColumns = 1200; // 相册切为三列
         inline constexpr int AnimeListColumns = 1408; // 番剧横排卡片切为双列
         inline constexpr int CompactRem = 14;     // 紧凑布局每rem像素数
         inline constexpr int NormalRem = 16;      // 常规布局每rem像素数
@@ -825,6 +826,39 @@ namespace UiMetrics
                                                            0xa890d4, 0xc287bc, 0xd2849c};
     } // namespace Display
 
+    namespace PanelButton
+    {
+        inline constexpr int SwitchGap = 2;
+        inline constexpr int SwitchHeight = 48;
+        inline constexpr int IconWidth = 52;
+        inline constexpr int IconHeight = 40;
+        inline constexpr int IconSize = 22;
+        inline constexpr int TextGap = 4;
+        inline constexpr int Body = 14;
+        inline constexpr int ItemRadius = 8;
+        inline constexpr int PressRadius = 4;
+        inline constexpr int Focus = 2;
+        inline constexpr qreal Hover = .08;
+        inline constexpr qreal Pressed = .12;
+    }
+
+    namespace Collection
+    {
+        inline constexpr int RevealStepMs = 45;
+        inline constexpr int MaxRevealSteps = 7;
+        inline constexpr int CompassGroupGap = 24;
+        inline constexpr int CompassGap = 12;
+        inline constexpr int CompassNarrowGap = 8;
+    }
+
+    namespace WavyProgress
+    {
+        inline constexpr int PeriodMs = 1000;
+        inline constexpr qreal HalfWavelength = 20;
+        inline constexpr qreal ControlHeight = 6;
+        inline constexpr int TrackWidth = 4;
+    }
+
     namespace Archive
     {
         inline constexpr int Small = 640; // 参考样式 bp-sm，与横幅 480px 断点独立
@@ -850,21 +884,15 @@ namespace UiMetrics
         inline constexpr int Outline = 1;
         inline constexpr int ChevronSize = 20;
         inline constexpr int ChevronBox = 32;
-        inline constexpr int SwitchGap = 2;
-        inline constexpr int SwitchHeight = 48;
         inline constexpr int SectionGap = 16;
         inline constexpr int Radius = 16;
         inline constexpr int ItemRadius = 8;
-        inline constexpr int PressRadius = 4;
-        inline constexpr int Focus = 2;
         inline constexpr int CollapseMs = 240;
         inline constexpr qreal ChevronOpenAngle = 180.;
         inline constexpr int Heading = 22;
         inline constexpr int HeadingHeight = 28;
         inline constexpr int Body = 14;
         inline constexpr int Label = 12;
-        inline constexpr qreal Hover = .08;
-        inline constexpr qreal Pressed = .12;
         inline constexpr int CrumbHeight = 44;
         inline constexpr int IndexHeight = 56;
         inline constexpr int IndexIcon = 20;

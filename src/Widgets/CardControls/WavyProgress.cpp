@@ -6,14 +6,16 @@
 #include <QPainterPath>
 #include <QWidget>
 
+namespace Track = UiMetrics::WavyProgress;
+
 namespace
 {
     // 每秒向左移动一个波长。首尾只取半波中落在进度范围内的那段曲线，保留圆头。
     QPainterPath wavePath(qreal left, qreal end, qreal y, qreal phase, qreal amplitude)
     {
-        constexpr qreal half = 20;
+        constexpr qreal half = Track::HalfWavelength;
         QPainterPath path;
-        qreal h = 6 * amplitude;
+        qreal h = Track::ControlHeight * amplitude;
         for (qreal x = left - phase * 2 * half; x < end; x += half, h = -h)
         {
             const qreal a = qMax(left, x), b = qMin(end, x + half);
@@ -27,6 +29,11 @@ namespace
         return path;
     }
 } // namespace
+
+int WavyProgress::duration() const
+{
+    return Track::PeriodMs;
+}
 
 WavyProgress::WavyProgress(QWidget *owner) :
     QAbstractAnimation(owner),
@@ -71,8 +78,9 @@ void WavyProgress::updateCurrentTime(int)
 void WavyProgress::paint(QPainter &p, QRect area, qreal ratio, qreal amplitude, int thumb)
 {
     _area = area;
-    const int y = area.center().y(), left = area.left() + 2, right = area.right() - 2;
-    const int inset = qMax(0, thumb / 2 - 2);
+    constexpr int cap = Track::TrackWidth / 2;
+    const int y = area.center().y(), left = area.left() + cap, right = area.right() - cap;
+    const int inset = qMax(0, thumb / 2 - cap);
     if (right - left <= 2 * inset)
         return suspend();
 
@@ -81,11 +89,11 @@ void WavyProgress::paint(QPainter &p, QRect area, qreal ratio, qreal amplitude, 
     const qreal end = left + inset + (right - left - 2 * inset) * qBound(0., ratio, 1.);
     const qreal track = ratio > 0 ? end + (thumb ? 10 : 8) : left;
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(colors[ColorRole::SecondaryContainer], 4, Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(colors[ColorRole::SecondaryContainer], Track::TrackWidth, Qt::SolidLine, Qt::RoundCap));
     if (track < right)
         p.drawLine(QPointF(track, y), QPointF(right, y));
 
-    p.setPen(QPen(colors[ColorRole::Primary], 4, Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(colors[ColorRole::Primary], Track::TrackWidth, Qt::SolidLine, Qt::RoundCap));
     if (ratio > 0 && amplitude > 0)
     {
         if (state() != Running && !DisplaySettings::instance().options().reduceMotion && exposed())

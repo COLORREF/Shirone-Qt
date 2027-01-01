@@ -18,10 +18,7 @@ public:
     }
 
 private:
-    int duration() const override
-    {
-        return 1000;
-    }
+    int duration() const override;
     bool eventFilter(QObject *watched, QEvent *event) override;
     void updateCurrentTime(int) override;
     bool exposed() const;

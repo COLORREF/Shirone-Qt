@@ -26,7 +26,7 @@ GridTile::GridTile(const QString &title, int rem, QWidget *parent) :
 void GridTile::reveal(int index)
 {
     // 每组依次入场，延迟合并到同一个时间轴，连续输入时不会遗留延时回调。
-    const int delay = qMin(index, 7) * 45;
+    const int delay = qMin(index, UiMetrics::Collection::MaxRevealSteps) * UiMetrics::Collection::RevealStepMs;
     _reveal.setDuration(delay + UiMetrics::Motion::MediumMs);
     _reveal.play(-qreal(delay) / UiMetrics::Motion::MediumMs, 1.);
 }

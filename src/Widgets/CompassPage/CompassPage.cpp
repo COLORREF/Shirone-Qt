@@ -25,11 +25,11 @@ void CompassPage::buildList(QVBoxLayout *body)
 {
     _shelves.clear();
     auto *list = new QVBoxLayout;
-    list->setSpacing(24);
+    list->setSpacing(UiMetrics::Collection::CompassGroupGap);
     body->addLayout(list);
     const int rem = _metrics.rootFontSize();
     const bool narrow = _metrics.narrowArchive;
-    const int gap = narrow ? 8 : 12;
+    const int gap = narrow ? UiMetrics::Collection::CompassNarrowGap : UiMetrics::Collection::CompassGap;
     for (const auto &group: _groups)
     {
         auto *panel = new QWidget(body->parentWidget());

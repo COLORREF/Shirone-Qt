@@ -54,7 +54,7 @@ protected:
     virtual QPainterPath shape() const
     {
         QPainterPath path;
-        path.addRoundedRect(rect(), s.px(UiMetrics::Archive::ItemRadius), s.px(UiMetrics::Archive::ItemRadius));
+        path.addRoundedRect(rect(), s.px(UiMetrics::PanelButton::ItemRadius), s.px(UiMetrics::PanelButton::ItemRadius));
         return path;
     }
     void paintEvent(QPaintEvent *) final
@@ -68,13 +68,13 @@ protected:
         if (active())
         {
             auto state = colors[ColorRole::Primary];
-            state.setAlphaF(isDown() ? UiMetrics::Archive::Pressed : UiMetrics::Archive::Hover);
+            state.setAlphaF(isDown() ? UiMetrics::PanelButton::Pressed : UiMetrics::PanelButton::Hover);
             const auto path = shape();
             p.fillPath(path, state);
             if (hasFocus())
             {
                 p.setClipPath(path);
-                p.setPen(QPen(colors[ColorRole::Primary], 2 * UiMetrics::Archive::Focus));
+                p.setPen(QPen(colors[ColorRole::Primary], 2 * UiMetrics::PanelButton::Focus));
                 p.setBrush(Qt::NoBrush);
                 p.drawPath(path);
             }
