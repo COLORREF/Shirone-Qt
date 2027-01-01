@@ -240,15 +240,81 @@ async function compass(page) {
     assert.deepEqual([...new URL(page.url()).searchParams].sort(), [...params].sort());
 }
 
+async function solidBackground(page) {
+    await page.route('**/config/display.json', async route => {
+        const response = await route.fetch();
+        await route.fulfill({response, json: {...await response.json(), background: 'solid', reduce_motion: true}});
+    });
+}
+
+async function music(page) {
+    const config = await (await page.request.get(new URL('config/music.json', site).href)).json();
+    // 仅播放站内实有的音频。固定卡片在左栏首位，避免个人资料高度影响点击位置。
+    const tracks = config.tracks.filter(t =>
+        t.audio_url && new URL(t.audio_url, site).origin === site.origin).slice(0, 2);
+    if (!config.enabled || tracks.length < 2) return open(page);
+    const [first, second] = tracks.map(t => new URL(t.audio_url, site).href);
+    await solidBackground(page);
+    await page.route('**/config/sidebar.json', route => route.fulfill({
+        json: {left: ['music'], sticky: ['tags'], right: ['stats']}
+    }));
+    await page.route('**/config/music.json', route => route.fulfill({
+        json: {...config, tracks, default_track_id: tracks[0].id, default_mode: 'sequence', default_volume: .6}
+    }));
+    const requests = [];
+    page.on('request', request => {
+        if ([first, second].includes(request.url())) requests.push(request.url());
+    });
+    await open(page, '?projects=1&page=2');
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    assert.equal(requests.length, 0, '点击播放前不应请求音频');
+
+    const toggle = () => page.mouse.click(157, 271);
+    await toggle();
+    const player = await page.waitForSelector('audio#sidebarMusic', {state: 'attached'});
+    const playing = url => page.waitForFunction(([audio, src]) =>
+        audio.currentSrc === src && !audio.paused && audio.currentTime > .1 && Number.isFinite(audio.duration),
+        [player, url]);
+    await playing(first);
+    await toggle();
+    await page.waitForFunction(audio => audio.paused, player);
+    await page.mouse.click(157, 220);
+    await page.waitForFunction(audio =>
+        !audio.seeking && Math.abs(audio.currentTime / audio.duration - .5) < .1, player);
+    assert(await player.evaluate(audio => audio.paused), '暂停拖动后不应自动播放');
+    const volume = await player.evaluate(audio => audio.volume);
+    assert(volume > 0);
+    await page.mouse.click(215, 189);
+    await page.waitForFunction(audio => audio.muted || audio.volume === 0, player);
+    await page.mouse.click(215, 189);
+    await page.waitForFunction(([audio, volume]) => !audio.muted && audio.volume === volume, [player, volume]);
+    await toggle();
+    await playing(first);
+    await page.mouse.click(215, 271);
+    await playing(second);
+    // 让浏览器实际播放到结尾，验证三种模式。随机模式下仅有另一首可选。
+    const finish = () => player.evaluate(audio => { audio.currentTime = Math.max(0, audio.duration - .25); });
+    await finish();
+    await playing(first);
+    await page.mouse.click(261, 271);
+    await page.mouse.click(126, 382);
+    await playing(second);
+    await page.mouse.click(54, 271);
+    await finish();
+    await page.waitForFunction(audio => !audio.paused && audio.currentTime > .1 && audio.currentTime < 2, player);
+    assert.equal(await player.evaluate(audio => audio.currentSrc), second);
+    await page.mouse.click(54, 271);
+    await finish();
+    await playing(first);
+    assert.equal(await page.locator('audio').count(), 1, '切歌后应只保留一个播放器');
+}
+
 async function morePages(page) {
     const menu = await (await page.request.get(new URL('config/top_bar.json', site).href)).json();
     const keys = ['timeline', 'projects', 'devices', 'games', 'skills', 'about'];
     // 以下点击坐标对应示例的桌面导航。自定义站点可自由增删栏目。
     if (!keys.every((key, i) => menu.links[7]?.children?.[i]?.url === '/' + key + '/')) return open(page);
-    await page.route('**/config/display.json', async route => {
-        const response = await route.fetch();
-        await route.fulfill({response, json: {...await response.json(), background: 'solid', reduce_motion: true}});
-    });
+    await solidBackground(page);
     await open(page, '?projects=1&category=theme&q=Shirone&from=menu&page=2');
     await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams),
@@ -419,6 +485,7 @@ try {
     await scenario('动态加载更多、配图和返回首页', 1280, 1440, momentBatch);
     await scenario('番剧状态、搜索直达和本地封面', 1440, 1050, anime);
     await scenario('站点罗盘分组、域名搜索和分享链接', 390, 844, compass);
+    await scenario('音乐卡片播放、暂停、跳转、静音、点歌及三种播放模式', 1320, 1040, music);
     await scenario('更多菜单六页切换与分类分享地址', 1320, 1040, morePages);
     await scenario('相册直达、缩略图、原图翻页和返回筛选结果', 390, 844, albums);
     await scenario('本地视频封面、点击播放和关闭后恢复', 390, 720, videoPoster, 'dark');

@@ -2,6 +2,7 @@
 #include "Core/AppResources/Internal/CollectionData.h"
 #include "Core/AppResources/Internal/GalleryData.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
+#include "Core/Music/MusicPlayer.h"
 #include "Widgets/AlbumsPage/AlbumGallery.h"
 #include "Widgets/AboutPage/AboutPage.h"
 #include "Widgets/AlbumsPage/AlbumsPage.h"
@@ -31,9 +32,12 @@
 
 #include <QAbstractAnimation>
 #include <QAbstractButton>
+#include <QAudioDevice>
 #include <QBuffer>
+#include <QDir>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMediaDevices>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QProgressBar>
@@ -51,7 +55,7 @@ namespace
     QAbstractButton *button(QWidget *parent, const QString &label)
     {
         for (auto *item: parent->findChildren<QAbstractButton *>())
-            if (item->text() == label && item->isVisible())
+            if (item->isVisible() && (item->text() == label || item->accessibleName() == label))
                 return item;
         return nullptr;
     }
@@ -428,24 +432,45 @@ private slots:
 
     void musicProgress()
     {
-        MusicPlayerCard card;
-        card.setTrack({"Preview", "Artist", 240, {}});
+        const QDir audio("run/server/www/assets/music");
+        const auto source = [&](const QString &file) {
+            return QUrl::fromLocalFile(audio.absoluteFilePath(file)).toString();
+        };
+        Home::Music music;
+        music.enabled = true;
+        music.defaultVolume = 0;
+        music.tracks = {{"daybreak", "Daybreak", {}, {}, 36, source("daybreak.mp3")},
+                        {"moonlit", "Moonlit", {}, {}, -1, source("moonlit.mp3")}};
+        MusicPlayerCard card(music);
         card.resize(300, card.sizeHint().height());
         card.show();
+        auto *player = card.findChild<MusicPlayer *>();
         auto *progress = slider(&card, "播放进度");
-        QAbstractButton *play = nullptr;
-        for (auto *action: card.findChildren<QAbstractButton *>())
-            if (action->accessibleName() == "播放")
-                play = action;
-        QVERIFY(progress && play);
-        QCOMPARE(progress->maximum(), 240);
-        QTest::mousePress(progress, Qt::LeftButton, {}, QPoint(8, progress->height() / 2));
-        QVERIFY(progress->isSliderDown() && progress->value() < 10);
+        auto *volume = slider(&card, "音量");
+        auto *play = button(&card, "播放");
+        auto *next = button(&card, "下一首");
+        auto *previous = button(&card, "上一首");
+        auto *list = button(&card, "播放列表");
+        QVERIFY(player && progress && volume && play && next && previous && list);
+        QCOMPARE(volume->value(), 0);
+        QCOMPARE(progress->maximum(), 36);
+        list->click();
+        auto *current = button(&card, "Daybreak");
+        QVERIFY(current && current->isChecked() && button(&card, "Moonlit"));
+        list->click();
+        QVERIFY(!current->isVisible());
+        QTest::mousePress(progress, Qt::LeftButton, {}, QPoint(progress->width() / 4, progress->height() / 2));
+        QVERIFY(progress->isSliderDown() && qAbs(progress->sliderPosition() - 9) <= 1);
+        QCOMPARE(player->position(), 0); // 拖动时只预览，松开才向播放器提交位置。
         QTest::mouseRelease(progress, Qt::LeftButton, {}, progress->rect().center());
-        QVERIFY(!progress->isSliderDown() && qAbs(progress->value() - 120) <= 1);
+        QVERIFY(!progress->isSliderDown() && qAbs(progress->value() - 18) <= 1);
         const int middle = progress->value();
         QTest::keyClick(progress, Qt::Key_Right);
         QCOMPARE(progress->value(), middle + 1);
+        QCOMPARE(player->position(), middle + 1);
+        if (QMediaDevices::defaultAudioOutput().isNull())
+            QSKIP("没有默认音频输出设备，跳过实际播放");
+
         // 只比较已播放区间的中段，避免把滑块前移当作波浪动画。
         const QRect segment(progress->width() / 8, 0, progress->width() / 4, progress->height());
         const auto frame = [&] { return progress->grab(segment).toImage(); };
@@ -455,12 +480,16 @@ private slots:
         options.reduceMotion = false;
         settings.apply(options);
         play->click();
-        QCOMPARE(play->accessibleName(), "暂停");
+        QTRY_COMPARE(player->state(), MusicPlayer::State::Playing);
+        QTRY_COMPARE(play->accessibleName(), "暂停");
+        QTRY_VERIFY(progress->value() > middle + 1);
         QTest::qWait(550); // 等振幅展开，单独验证波形持续流动。
         const auto wave = frame();
         QVERIFY(wave != flat);
         QTRY_VERIFY(frame() != wave);
         play->click();
+        QTRY_COMPARE(player->state(), MusicPlayer::State::Paused);
+        QTRY_COMPARE(play->accessibleName(), "播放");
         const int paused = progress->value();
         QTRY_COMPARE(frame(), flat);
         QTest::qWait(80);
@@ -473,17 +502,18 @@ private slots:
         const auto reduced = frame();
         QTest::qWait(80);
         QCOMPARE(frame(), reduced);
-        card.setTrack({"Next", "Artist", 90, {}});
-        QCOMPARE(progress->value(), 0);
-        QCOMPARE(progress->maximum(), 90);
-        QCOMPARE(play->accessibleName(), "播放");
-        QVERIFY(!play->isChecked());
-        progress->setValue(89);
+        next->click();
+        QTRY_COMPARE(player->index(), 1);
+        QTRY_COMPARE(progress->maximum(), 31); // 第二首没有预设时长，等待解码器回报。
+        QTRY_COMPARE(player->state(), MusicPlayer::State::Playing);
+        previous->click();
+        QTRY_COMPARE(player->index(), 0);
+        QTRY_COMPARE(player->state(), MusicPlayer::State::Playing);
+        player->seek(35);
+        QTRY_COMPARE(player->index(), 1);
+        QTRY_COMPARE(player->state(), MusicPlayer::State::Playing);
+        QCOMPARE(volume->value(), 0);
         play->click();
-        QTRY_VERIFY(!play->isChecked());
-        QCOMPARE(progress->value(), 90);
-        play->click();
-        QCOMPARE(progress->value(), 0);
     }
 
     void tagWrapping()

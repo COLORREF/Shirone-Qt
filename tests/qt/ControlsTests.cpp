@@ -1,4 +1,5 @@
 #include "Core/DisplaySettings/DisplaySettings.h"
+#include "Core/Music/MusicPlayer.h"
 #include "Widgets/CardControls/CardGrid.h"
 #include "Widgets/CardControls/GridTile.h"
 #include "Widgets/CardControls/SegmentedControl.h"
@@ -194,30 +195,48 @@ private slots:
         QCOMPARE(links.first().first().toUrl(), game.link);
     }
 
-    void previewDuration()
+    void musicControls()
     {
-        MusicPlayerCard card;
-        QAbstractButton *play = nullptr;
+        Home::Music music;
+        music.enabled = true;
+        music.defaultVolume = 0;
+        music.defaultTrackId = "unknown";
+        music.tracks = {{"legacy", "Legacy", {}, {}, 90},
+                        {"known", "Known", {}, {}, 36, "assets/music/daybreak.mp3"},
+                        {"unknown", "Unknown", {}, {}, -1, "assets/music/moonlit.mp3"}};
+        MusicPlayerCard card(music);
+        auto *player = card.findChild<MusicPlayer *>();
+        const auto action = [&](const QString &name) -> QAbstractButton * {
+            for (auto *item: card.findChildren<QAbstractButton *>())
+                if (item->accessibleName() == name)
+                    return item;
+            return nullptr;
+        };
+        auto *play = action("播放");
+        auto *mode = action("顺序播放");
+        auto *mute = action("取消静音");
         QSlider *progress = nullptr;
-        for (auto *button: card.findChildren<QAbstractButton *>())
-            if (button->accessibleName() == "播放")
-                play = button;
         for (auto *slider: card.findChildren<QSlider *>())
             if (slider->accessibleName() == "播放进度")
                 progress = slider;
-        QVERIFY(play && progress);
-        for (const int duration: {-1, 0})
-        {
-            card.setTrack({"Preview", "Artist", 60, {}});
-            QVERIFY(play->isEnabled() && progress->isEnabled());
-            play->click();
-            QVERIFY(play->isChecked());
-            card.setTrack({"Unknown", "Artist", duration, {}});
-            QVERIFY(!play->isEnabled() && !progress->isEnabled());
-            play->click();
-            QVERIFY(!play->isChecked());
-            QCOMPARE(play->accessibleName(), "播放");
-        }
+        QVERIFY(player && play && mode && mute && progress);
+        // 没有音源的旧条目不进歌单。时长未知的曲目可以播放，暂不能定位。
+        QCOMPARE(player->tracks().size(), 2);
+        QCOMPARE(player->index(), 1);
+        QVERIFY(play->isEnabled() && !progress->isEnabled());
+        QCOMPARE(player->mode(), MusicPlayer::Mode::Sequence);
+        mode->click();
+        QCOMPARE(player->mode(), MusicPlayer::Mode::RepeatOne);
+        mode->click();
+        QCOMPARE(player->mode(), MusicPlayer::Mode::Shuffle);
+        mode->click();
+        QCOMPARE(player->mode(), MusicPlayer::Mode::Sequence);
+        player->setVolume(37);
+        mute->click();
+        QCOMPARE(player->volume(), 0);
+        mute->click();
+        QCOMPARE(player->volume(), 37);
+        QCOMPARE(player->state(), MusicPlayer::State::Paused);
     }
 };
 
