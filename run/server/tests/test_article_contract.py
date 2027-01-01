@@ -69,12 +69,17 @@ class ArticleContract(unittest.TestCase):
         grid = {"type": "grid", "columns": 2, "images": [{"url": "a.jpg"}]}
         video = video_block("youtube", {"id": "abcdefghijk"})
         clip = video_block("artplayer", {"src": "/film.mp4"})
-        validate_article({"blocks": [grid, video, clip, {**clip, "poster": "Images/video-posters/frame.webp"}]})
+        validate_article({"blocks": [grid, video, clip, {**clip, "poster": "Images/video-posters/frame.webp",
+                                                        "duration_seconds": 6}]})
         for node, path in [
             ({"type": "github", "repo": "../x"}, ".repo"),
             ({**video, "src": "https://example.org/embed/abcdefghijk"}, ".src"),
             ({**video, "href": "https://www.youtube.com/watch?v=changed"}, ".href"),
             ({**video, "poster": "/cover.webp"}, ".poster"),
+            ({**video, "duration_seconds": 6}, ".duration_seconds"),
+            ({**clip, "duration_seconds": True}, ".duration_seconds"),
+            ({**clip, "duration_seconds": 0}, ".duration_seconds"),
+            ({**clip, "duration_seconds": 2 ** 31}, ".duration_seconds"),
             ({**clip, "poster": {"url": "/cover.webp"}}, ".poster"),
             ({**clip, "poster": "Images/%2e%2e/a.jpg"}, ".poster"),
             ({"type": "paragraph", "spans": [{"text": "a", "audio": True, "href": "http://x"}]}, ".spans[0].href"),

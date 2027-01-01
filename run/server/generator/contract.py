@@ -234,6 +234,9 @@ def _media(block, path):
     tag = "video" if block.get("provider") == "artplayer" else "iframe"
     if "poster" in block:
         _require(tag == "video" and valid_image_url(block["poster"]), f"{path}.poster", "原生视频封面地址无效")
+    if "duration_seconds" in block:
+        _require(tag == "video", f"{path}.duration_seconds", "只有直链视频可以标注时长")
+        _integer(block["duration_seconds"], f"{path}.duration_seconds", 1, 2_147_483_647)
     src = block.get("src")
     expected = isinstance(src, str) and html_video(tag, src, {})
     for key in ("src", "provider", "href"):
