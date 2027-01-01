@@ -76,7 +76,7 @@ private:
     int _index;
 };
 
-MomentGallery::MomentGallery(const QVector<Home::MomentImage> &images, int rem, QWidget *parent) :
+MomentGallery::MomentGallery(const QVector<Home::Photo> &images, int rem, QWidget *parent) :
     QWidget(parent),
     _images(images),
     _style(MarkdownHost::style()),

@@ -13,7 +13,6 @@
 #include <QDate>
 #include <QDateTime>
 #include <QJsonArray>
-#include <QJsonObject>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -164,12 +163,10 @@ namespace Home
         QVector<Friend> items;
     };
 
-    struct MomentImage
+    struct Photo
     {
         QString url, thumbnail, alt;
         QSize size;
-
-        static MomentImage fromJson(const QJsonObject &photo);
     };
 
     struct Moment
@@ -182,7 +179,7 @@ namespace Home
         QStringList tags;
         QString text;
         QJsonArray blocks;
-        QVector<MomentImage> images;
+        QVector<Photo> images;
     };
 
     struct Moments : Collection
@@ -196,8 +193,14 @@ namespace Home
         QStringList tags;
         int photoCount = 0;
         bool isProtected = false;
+    };
 
-        static Album fromJson(const QJsonObject &item);
+    struct AlbumDetail
+    {
+        Album album;
+        QVector<Photo> photos;
+        bool masonry = false;
+        int columns = 3;
     };
 
     struct Albums : Collection

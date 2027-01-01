@@ -17,7 +17,7 @@ class AlbumGallery final : public QWidget
 {
     Q_OBJECT
 public:
-    AlbumGallery(const QVector<Home::MomentImage> &photos, bool masonry, int columns,
+    AlbumGallery(const QVector<Home::Photo> &photos, bool masonry, int columns,
                  const ResponsiveLayout::Metrics &metrics, QWidget *parent);
 
 private:

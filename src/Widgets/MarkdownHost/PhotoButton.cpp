@@ -17,7 +17,7 @@ PhotoButton::PhotoButton(QWidget *parent, Mode mode) :
     setAttribute(Qt::WA_Hover);
 }
 
-void PhotoButton::setPhoto(const Home::MomentImage &item, int index)
+void PhotoButton::setPhoto(const Home::Photo &item, int index)
 {
     setToolTip(item.alt);
     const auto original = MarkdownHost::mediaUrl(item.url);

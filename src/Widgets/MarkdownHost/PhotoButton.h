@@ -23,7 +23,7 @@ public:
     };
 
     explicit PhotoButton(QWidget *parent, Mode mode = Mode::Preview);
-    void setPhoto(const Home::MomentImage &item, int index = 0);
+    void setPhoto(const Home::Photo &item, int index = 0);
     Markdown::Lightbox *openLightbox(const Markdown::Style &style, const QList<PhotoButton *> &tiles, int index) const;
     const QImage &image() const
     {

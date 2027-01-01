@@ -1,4 +1,5 @@
 #include "CollectionRoute.h"
+#include <QRegularExpression>
 #include <QUrlQuery>
 
 namespace Site
@@ -38,6 +39,12 @@ namespace Site
             add("page", QString::number(state.page));
         url.setQuery(query);
         return url;
+    }
+
+    bool validAlbumId(const QString &id)
+    {
+        static const QRegularExpression validId(QStringLiteral(R"(\A[A-Za-z0-9][A-Za-z0-9_-]*\z)"));
+        return validId.match(id).hasMatch();
     }
 
     bool hasCollection(const QUrlQuery &query)

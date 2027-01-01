@@ -1,4 +1,5 @@
 #include "Core/AppResources/AppResources.h"
+#include "Core/AppResources/Internal/GalleryData.h"
 #include "Core/DisplaySettings/DisplaySettings.h"
 #include "Widgets/AlbumsPage/AlbumGallery.h"
 #include "Widgets/AlbumsPage/AlbumsPage.h"
@@ -731,7 +732,7 @@ private slots:
         {
             QWidget window;
             window.resize(640, 640);
-            MomentGallery gallery(QVector<Home::MomentImage>(count, {image, image, "图", {32, 32}}), 16, &window);
+            MomentGallery gallery(QVector<Home::Photo>(count, {image, image, "图", {32, 32}}), 16, &window);
             gallery.resize(480, 1);
             window.show();
             const auto tiles = gallery.findChildren<QAbstractButton *>("momentTile");
@@ -767,7 +768,7 @@ private slots:
     void momentViewer()
     {
         const auto thumb = imageUrl({24, 24}, Qt::gray);
-        QVector<Home::MomentImage> images;
+        QVector<Home::Photo> images;
         for (int i = 0; i < 7; ++i)
         {
             const QSize size = i % 2 ? QSize(80, 40) : QSize(40, 80);
@@ -835,6 +836,28 @@ private slots:
         QTest::keyClick(&gallery, Qt::Key_Escape);
         QVERIFY(stage->isHidden());
         QCOMPARE(window.focusWidget(), tiles[1]);
+    }
+
+    void albumDetails()
+    {
+        const QJsonObject photo{{"url", "photo.jpg"}, {"thumbnail", "thumb.webp"}, {"width", 90}, {"height", 60}};
+        QJsonObject data{{"id", "trip"}, {"layout", "masonry"}, {"columns", 4}, {"photos", QJsonArray{photo}}};
+        QVERIFY(!GalleryData::detail("other", data));
+        const auto parsed = GalleryData::detail("trip", data);
+        QVERIFY(parsed && parsed->masonry);
+        QCOMPARE(parsed->columns, 4);
+        QCOMPARE(parsed->photos.size(), 1);
+        QCOMPARE(parsed->photos.first().thumbnail, "thumb.webp");
+        QCOMPARE(parsed->photos.first().size, QSize(90, 60));
+        data["protected"] = true;
+        const auto locked = GalleryData::detail("trip", data);
+        QVERIFY(locked && locked->album.isProtected && locked->photos.isEmpty());
+        data["protected"] = false;
+        data.remove("photos");
+        QVERIFY(!GalleryData::detail("trip", data));
+        data["photos"] = QJsonArray{};
+        const auto empty = GalleryData::detail("trip", data);
+        QVERIFY(empty && empty->photos.isEmpty());
     }
 
     void albumLinks()
@@ -962,7 +985,7 @@ private slots:
     void albumGallery()
     {
         const auto thumb = imageUrl({18, 18}, Qt::gray);
-        const QVector<Home::MomentImage> photos{{imageUrl({80, 40}, Qt::red), thumb, "横图", {80, 40}},
+        const QVector<Home::Photo> photos{{imageUrl({80, 40}, Qt::red), thumb, "横图", {80, 40}},
                                                 {imageUrl({40, 80}, Qt::green), thumb, "竖图", {40, 80}},
                                                 {imageUrl({40, 40}, Qt::blue), thumb, "方图", {40, 40}}};
         QWidget window;

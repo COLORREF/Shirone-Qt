@@ -1,5 +1,4 @@
 #include "SiteLinks.h"
-#include <QRegularExpression>
 #include <QUrlQuery>
 
 namespace
@@ -76,8 +75,7 @@ SiteLinks::Target SiteLinks::resolve(const QUrl &link, const QUrl &base) const
         {
             // 隐藏相册不在索引中。只允许单段 ID 用作静态详情文件名。
             const auto id = albumPath ? path.section('/', 1) : value(route.detailKey);
-            static const QRegularExpression validId(QStringLiteral(R"(\A[A-Za-z0-9][A-Za-z0-9_-]*\z)"));
-            if (!validId.match(id).hasMatch())
+            if (!Site::validAlbumId(id))
                 return {};
             auto params = query;
             params.removeAllQueryItems(route.detailKey);

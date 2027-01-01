@@ -17,7 +17,7 @@ class MomentGallery final : public QWidget
 {
     Q_OBJECT
 public:
-    MomentGallery(const QVector<Home::MomentImage> &images, int rem, QWidget *parent);
+    MomentGallery(const QVector<Home::Photo> &images, int rem, QWidget *parent);
 
 private:
     class Picture;
@@ -30,7 +30,7 @@ private:
     void paintEvent(QPaintEvent *) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-    QVector<Home::MomentImage> _images;
+    QVector<Home::Photo> _images;
     Markdown::Style _style;
     int _rem, _index = -1, _openedFrom = 0;
     QList<PhotoButton *> _tiles;

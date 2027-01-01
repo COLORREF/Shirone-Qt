@@ -46,6 +46,9 @@ public:
 
     void requestJson(const QUrl &url, QObject *requester, std::function<void(const QJsonObject &)> ready);
 
+    void requestAlbum(const QString &id, QObject *requester,
+                      std::function<void(const std::optional<Home::AlbumDetail> &)> ready);
+
 signals:
     void ready();
 

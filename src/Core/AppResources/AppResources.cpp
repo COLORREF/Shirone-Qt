@@ -1,7 +1,9 @@
 #include "AppResources.h"
 #include "Internal/ConfigManager.h"
 #include "Internal/FontManager.h"
+#include "Internal/GalleryData.h"
 #include "Internal/ImageManager.h"
+#include "Core/Home/CollectionRoute.h"
 #include "Core/NetworkManager/NetworkManager.h"
 #include <QJsonDocument>
 #include <QCoreApplication>
@@ -60,6 +62,15 @@ void AppResources::requestJson(const QUrl &url, QObject *requester, std::functio
     NetworkManager::instance().get(resourceUrl(url), requester, [ready = std::move(ready)](const QByteArray &bytes) {
         ready(QJsonDocument::fromJson(bytes).object());
     });
+}
+
+void AppResources::requestAlbum(const QString &id, QObject *requester,
+                                std::function<void(const std::optional<Home::AlbumDetail> &)> ready)
+{
+    if (!Site::validAlbumId(id))
+        return ready(std::nullopt);
+    requestJson(QUrl("config/albums/" + id + ".json"), requester,
+                [id, ready = std::move(ready)](const QJsonObject &data) { ready(GalleryData::detail(id, data)); });
 }
 
 AppResources::AppResources() :

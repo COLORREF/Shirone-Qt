@@ -361,7 +361,7 @@ void MediaTests::galleryOriginalFallback()
     QVERIFY(buffer.open(QIODevice::WriteOnly));
     QVERIFY(source.save(&buffer, "PNG"));
     const auto url = "data:image/png;base64," + QString::fromLatin1(buffer.data().toBase64());
-    const QVector<Home::MomentImage> photos{{url, url, "First", {}}, {url, {}, "Second", {}}};
+    const QVector<Home::Photo> photos{{url, url, "First", {}}, {url, {}, "Second", {}}};
     QWidget window;
     window.resize(640, 640);
     MomentGallery moments(photos, 16, &window);

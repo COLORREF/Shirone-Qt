@@ -50,6 +50,7 @@ namespace Site
     inline constexpr CollectionRoute Compass{Kind::Compass, "compass", "group"};
     inline constexpr CollectionRoute Collections[] = {Moments, Friends, Albums, Anime, Compass};
 
+    bool validAlbumId(const QString &id);
     bool hasCollection(const QUrlQuery &query);
     QUrl browserLocation(QUrl entry, const QUrl &active);
 } // namespace Site

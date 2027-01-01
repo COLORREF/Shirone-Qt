@@ -17,7 +17,7 @@ namespace
 {
     constexpr int Gap = 12, Radius = 12;
 
-    int orientation(const Home::MomentImage &photo)
+    int orientation(const Home::Photo &photo)
     {
         const auto size = photo.size;
         if (size.isEmpty() || size.width() == size.height())
@@ -55,7 +55,7 @@ namespace
 class AlbumGallery::Tile final : public PhotoButton
 {
 public:
-    Tile(AlbumGallery *gallery, const Home::MomentImage &item, int index) :
+    Tile(AlbumGallery *gallery, const Home::Photo &item, int index) :
         PhotoButton(gallery),
         _gallery(gallery),
         _size(item.size)
@@ -130,7 +130,7 @@ private:
     UiMotion _hover{this, UiMetrics::Motion::MediumMs, UiMetrics::Motion::Decelerate};
 };
 
-AlbumGallery::AlbumGallery(const QVector<Home::MomentImage> &photos, bool masonry, int columns,
+AlbumGallery::AlbumGallery(const QVector<Home::Photo> &photos, bool masonry, int columns,
                            const ResponsiveLayout::Metrics &metrics, QWidget *parent) :
     QWidget(parent),
     _masonry(masonry),

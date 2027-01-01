@@ -6,8 +6,6 @@
 #include "Core/UiFont.h"
 #include "Widgets/CardControls/CardFlow.h"
 #include "Widgets/CardControls/CardGrid.h"
-#include <QJsonArray>
-#include <QJsonObject>
 #include <QLabel>
 #include <QVBoxLayout>
 #include <utility>
@@ -60,27 +58,22 @@ private:
     {
         _status->setText(tr("正在加载相册…"));
         _actions->hide();
-        const auto id = _page->_current.detail;
-        AppResources::instance().requestJson(
-            QUrl("config/albums/" + id + ".json"), this, [this, id](const QJsonObject &data) {
-                if (data["id"] != id)
+        AppResources::instance().requestAlbum(
+            _page->_current.detail, this, [this](const std::optional<Home::AlbumDetail> &detail) {
+                if (!detail)
                 {
                     _status->setText(tr("无法加载相册，请检查链接或稍后重试。"));
                     _actions->show();
                     return;
                 }
-                _album = Home::Album::fromJson(data);
+                _album = detail->album;
                 updateHeader();
                 if (_album.isProtected)
                     return _status->setText(tr("这是一个受保护相册，照片未公开。"));
-                QVector<Home::MomentImage> photos;
-                const auto list = data["photos"].toArray();
-                for (const auto &entry: list)
-                    photos.append(Home::MomentImage::fromJson(entry.toObject()));
-                if (photos.isEmpty())
+                if (detail->photos.isEmpty())
                     return _status->setText(tr("相册中还没有照片"));
                 _status->hide();
-                _body->addWidget(new AlbumGallery(photos, data["layout"] == "masonry", data["columns"].toInt(3),
+                _body->addWidget(new AlbumGallery(detail->photos, detail->masonry, detail->columns,
                                                   _page->_metrics, this));
             });
     }
