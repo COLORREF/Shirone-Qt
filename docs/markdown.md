@@ -49,10 +49,11 @@ Shirone-Qt 将文章转换为可离线排版的结构化正文，桌面与 WASM 
 
 在 `run/server/` 安装 `requirements-generator.txt`，运行 `python -m generator.build --check` 核对改动，再运行 `python -m generator.build`。配置编辑器的“预览并生成站点”走相同流程。预览服务仍只读取 `www/`，无需运行 Markdown 解析器。编辑原稿后需要重新生成。
 
-- 每篇公开、未加密的文章对应 `config/articles/post-<标识>.json`。`posts.json` 的 `body_url` 带内容版本，首页只加载摘要。首次升级请同时发布程序、JSON、字体与图片。
+- 每篇公开、未加密的文章对应 `www/config/articles/post-<文章标识的哈希前缀>.json`。具体地址以 `www/config/posts.json` 的 `body_url` 为准，其中包含正文版本号。首页只加载摘要。首次升级请同时发布程序、JSON、字体与图片。
 - 公开且未加密的正文只展开一次共享片段。未填写 `description` 时，从正文树的标题、段落、列表、表格和静态组件标签等提取最多 160 个字符。剧透用省略号替代，注解弹窗、收起的正文和未选中的选项不进入自动摘要。
 - 字数取同一份正文树，计入折叠正文、其他选项的正文和剧透。代码块、预格式文本、公式、网址、弹窗注解和系统占位不计入，行内代码按文字计算。中日韩文字逐字计数，连续的其他字母和数字算一个词。允许显示字数的加密文章沿用原稿清洗计数，不展开片段。
-- 草稿、隐藏和未来文章不建立索引。设置 `encrypted: true` 或非空 `password` 的文章仅保留摘要信息，正文地址为 null。生成器会删除已下架的同格式正文文件。发布到远端时也要同步删除旧文件，`www/` 中手工放入的图片和其他资源始终公开。
+- 草稿、隐藏和未来文章不建立索引。设置 `encrypted: true` 或[配置密码](static-home.md#内容规则)后，文章保留索引，`body_url` 为 `null`。例如 `password: 0` 也会阻止发布正文。设置 `hideHomeContent: true` 可同时隐藏加密文章的摘要、封面和字数。
+- 文章下架或改为加密后，重新生成会删除旧正文。部署时请同步删除远端旧文件。`www/` 中手工放入的图片和其他资源始终公开。
 - WASM 可用 `?post=markdown#an-h2-header` 直接定位。站内正文可链接到 `/posts/guide/` 或同篇的 `#标题锚点`。导航沿用 `ContentWidget` 和 `TransitionStackedWidget`。
 
 ## 排版与交互

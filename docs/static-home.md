@@ -2,7 +2,7 @@
 
 ## 日常更新
 
-人工设置只维护 [content/config/](../run/server/content/config/)。公开文件位于 `run/server/www/`，仅部署这个目录。文章、系列、瞬间原稿及其余私有文件不要放入公开目录。
+站点设置在 [content/config/](../run/server/content/config/) 中维护。仅部署 `run/server/www/`。文章、系列、动态原稿和相册源文件都放在私有的 [content/](../run/server/content/) 目录。
 
 首次使用在仓库根目录执行以下命令。已有虚拟环境可跳过第一行。
 
@@ -14,7 +14,7 @@ python -m venv run/server/.venv
 
 以后在 Windows 双击 [edit_config.bat](../run/edit_config.bat) 即可。其他系统在安装依赖的环境中运行 `python run/server/config_editor.py`。编辑器可独立于预览服务运行。
 
-1. 将图片和字体放入 `www/Images/`、`www/font/`。本地文件选择器只引用公开目录中的文件。远程资源可直接输入 HTTP(S) 地址，需确保浏览器允许跨域加载。
+1. 将配置直接引用的公开图片和字体放入 `www/Images/`、`www/font/`。本地文件选择器只引用公开目录中的文件。[导入文章](markdown.md#导入普通-markdown)的配图和[相册](#相册)原图由生成器按发布规则复制。支持外链的字段可填 HTTP(S) 地址，需确保浏览器允许跨域加载。
 2. 在左侧选择栏目。列表可增删、编辑和上下移动，双击导航项可编辑子菜单。重载或退出时会提示放弃未保存的修改。
 3. **检查并保存配置** 只写入配置源。**预览并生成站点** 会同时保存配置并生成发布数据。先核对[文章诊断](markdown.md#检查文章)、按首页顺序排列的公开文章、各文件差异和目标路径，返回编辑不会落盘。
 4. 生成后刷新本地页面检查效果，再上传 `www/`。编辑器不上传文件，也不编译 Qt。原稿更新后即使没有修改设置，也要重新生成。
@@ -132,7 +132,7 @@ images:
 - **本地照片**直接放在该目录中。生成器按文件名自然排序，同名时优先 WebP。可用 `cover.webp` 等名为 `cover` 的图片单独指定封面，否则取首张照片。封面不参与照片计数。本地缩略图最长边为 640 像素。
 - **外链相册**参照 [ExternalExample](../run/server/content/albums/ExternalExample/info.json)，设 `mode` 为 `external`，用 `photos` 列出每张照片的 `src`、`thumbnail`、`alt`、`width` 和 `height`。只有 `src` 必填，省略缩略图会使用原图。封面可用 `cover` 指定。构建时不下载外链，WASM 端需要图片服务允许跨域访问。
 - **排版**默认使用 `masonry` 瀑布流，按竖图、方图、横图分栏。`grid` 网格支持 2 至 4 列，视口宽度小于 480 像素时固定两列。
-- **可见性**设 `hidden` 为 `true` 仅从列表中隐藏相册。照片仍公开，知道地址即可访问。设 `protected` 为 `true` 或配置了密码时只展示公开元数据和锁定提示，不发布该相册的封面、照片或密码。当前版本不支持输入密码解锁。请勿将私密信息写入标题、说明、地点或标签。
+- **可见性**设 `hidden` 为 `true` 仅从列表中隐藏相册。照片仍公开，知道地址即可访问。设 `protected` 或 `encrypted` 为 `true`，或[配置密码](#内容规则)时，只展示公开元数据和锁定提示，不发布该相册的封面、照片或密码。当前版本不支持输入密码解锁。请勿将私密信息写入标题、说明、地点或标签。
 
 重新生成后同步部署 `www/config/albums.json`、`www/config/albums/` 和 `www/Images/albums/`。删除相册、改为受保护或关闭页面时，部署端也需要同步移除旧文件。开关变化还需部署 `config/top_bar.json`。参考项目的示例图片仅供开发测试，发布前请换成有权使用的图片。
 
@@ -146,7 +146,7 @@ images:
 
 在 `run/server/` 下运行模块命令。旧版私有内容目录已上移一级，自定义脚本请将源路径改为 `content/`。资源清单移入 `archive/`，不会参与生成。
 
-[config.py](../run/server/generator/config.py) 统一定义字段与校验规则。[config_editor.py](../run/server/config_editor.py) 和 [build.py](../run/server/generator/build.py) 共用生成流程。命令行生成和编辑器均需安装正文解析、高亮、图片尺寸读取等依赖。
+[配置编辑器](../run/server/config_editor.py)和命令行共用 [build.py](../run/server/generator/build.py) 的生成流程。[config.py](../run/server/generator/config.py) 定义字段和校验规则，[sections.py](../run/server/generator/sections.py) 生成各栏目的公开数据，[images.py](../run/server/generator/images.py) 处理图片地址、尺寸与版本。文章和动态共用一批公式、图表排版及代码高亮任务。
 
 ```powershell
 cd run/server
@@ -156,23 +156,26 @@ npm ci --ignore-scripts
 .\.venv\Scripts\python -m generator.build
 ```
 
-两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 不写文件。生成时先校验并准备全部内容，再逐文件替换有变化的文件，未参与生成的文件保持原样。
+两种入口均支持 `--source content --output www`。源目录与公开目录必须分离。自定义输出目录需预先放入引用的资源。命令行的 `--check` 和编辑器预览均不写入站点。[file_plan.py](../run/server/generator/file_plan.py) 比较待发布文件，预览时显示文本差异和图片大小，生成时先暂存全部更新，再逐文件替换并清理下架的生成文件。
+
+[相册生成器](../run/server/generator/albums.py)对无需转码的原图只记录源路径、大小和内容摘要。暂存时分块复制并复核摘要。若待复制的原图在预览后发生变化，本批文件不会替换，请重新预览再生成。缩略图和转码结果保留在内存中。
 
 - 旧的配置源 `home_text.json` 已拆入 `site.json` 和 `banner.json`。顶部栏不再重复填写站名和描述。原来直接维护在公开目录的字体及轮播清单已迁回配置源。
 - `www/config/` 下有 23 份启动配置，按需加载的[文章正文](markdown.md)与[相册详情](#相册)分别存放在 `articles/` 和 `albums/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
-- `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 完全由公开内容推导。编辑器只预览这些结果。文章和瞬间由 Markdown/MDX 原稿维护。
+- `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 由公开内容和站点设置推导。编辑器只预览这些结果。文章支持 Markdown 和 MDX，动态使用 Markdown。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
 - 新增启动配置时需要同步部署 Qt 程序和公开文件，包括 `config/friends.json`、`config/moments.json`、`config/anime.json`、`config/compass.json` 和 `config/albums.json`。以后只改配置值或原稿无需重编译。
 
 ## 内容规则
 
-- 草稿、hidden 和尚未到发布时间的文章/瞬间不参与公开索引和统计。
-- 文章按置顶优先、发布时间倒序、ID 升序排列；客户端保持这个顺序。
+- 草稿、隐藏和尚未到发布时间的文章与动态不参与公开索引和统计。
+- 文章、动态和相册共用 [密码判断](../run/server/generator/posts.py)。只有省略 `password`、设为 `null` 或空字符串才表示未设密码。数字 `0`、字符串 `"0"` 和仅含空格的字符串都视为已设密码。`encrypted` 为 `true` 时，即使没有密码也按加密处理。
+- 文章和动态按置顶优先、发布时间倒序、ID 升序排列。客户端保持这个顺序。
 - 分类优先使用文章分类，其次系列默认分类，最后为“未分类”。
 - 标签去重，分类/标签/系列的数量来自完整公开文章集，不随客户端筛选变化。
 - 日历用 `calendar.json` 中的发文数生成按年归一化的月份热力图。日期列表复用 `posts.json` 中的文章标识与标题。切月跳过空月，点击月份标题可回到配置中的今天。统计卡按站点生成日期计算最近更新的相对天数。
 - 公开且未加密的文章按[正文树统计字数](markdown.md#手动管理)，包含折叠和选项卡正文，排除代码块、网址和排版占位，空正文为 0。
-- 加密文章不导出正文和密码；隐藏首页内容时使用固定摘要、空字数和空封面。
+- 加密动态不发布，也不计入统计。加密文章保留索引，不导出正文和密码。隐藏首页内容时使用固定摘要、空字数和空封面。
 - 未设封面时输出 null。已指定的本地封面不可读或地址无效时也输出 null，同时报告 `MD_COVER`。
 - 日历由脚本按站点时区的文章发布日期聚合到 calendar.json，CalendarCard 内部切月展示对应日期，不再由页面筛选月份，也不扫描文章或统计数量。
 - 运行天数、日历“今天”标记和统计以生成日为准，发布后不会自动每日增长；重新运行脚本并部署即可更新。
