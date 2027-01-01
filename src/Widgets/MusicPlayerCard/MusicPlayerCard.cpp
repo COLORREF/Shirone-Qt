@@ -354,9 +354,10 @@ void MusicPlayerCard::updateTimeLabel(int position)
 void MusicPlayerCard::updateEnabledState()
 {
     const bool empty = _track.title.trimmed().isEmpty();
+    const bool canPreview = !empty && _track.durationSeconds > 0;
     for (auto *button: _controls)
-        button->setEnabled(!empty);
-    _progress->setEnabled(!empty && _track.durationSeconds > 0);
+        button->setEnabled(button == _playButton ? canPreview : !empty);
+    _progress->setEnabled(canPreview);
     _muteButton->setEnabled(!empty);
     _volume->setEnabled(!empty);
 }
