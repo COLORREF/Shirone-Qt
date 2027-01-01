@@ -19,6 +19,19 @@
 但增加了需要重画的控件，滚动间隔没有稳定缩短。不能据此把所有局部更新改成全屏更新。
 [Qt 光栅引擎的图像复制条件](https://github.com/qt/qtbase/blob/v6.12.1/src/gui/painting/qpaintengine_raster.cpp#L2118-L2145)
 
+## 长列表转场的快照范围
+
+[PageEffect](../src/Widgets/TransitionStackedWidget/TransitionStackedWidget.cpp) 对高于窗口的控件只截取可能进入窗口的区域，顶部留出动画位移，随滚动位置和设备像素比更新。短卡片继续使用 Qt 提供的源贴图。两条路径都对整组内容应用原来的透明度和位移。
+
+在 Windows 桌面 Release 的 Qt 离屏测试中，滚动窗口为 760 × 620 逻辑像素，设备像素比为 2。每批追加 5 条纯文本动态，共 40 条，滚到中部后切换到空白页。每轮使用独立进程，比较切换前后的进程历史峰值工作集。
+
+| 取样方式 | 第一次 | 第二次 |
+| --- | ---: | ---: |
+| 整张 744 × 5570 的卡片 | 63.93 MiB | 63.88 MiB |
+| 限制到窗口及位移范围 | 8.72 MiB | 8.62 MiB |
+
+数据只反映该桌面场景的峰值增量，包含 Qt 及其他分配开销。浏览器内存需另行测量。[桌面回归](../tests/qt/DisplayTests.cpp) 的 `longPageTransition` 检查深滚动时的绘制范围和转场结束状态，不依赖进程工作集的具体数值。
+
 ## WASM 窗口缓冲实验
 
 Qt 6.12.1 的 WASM 平台用 `RGBA8888` 作为窗口缓冲，绘制开始时清空脏区。
