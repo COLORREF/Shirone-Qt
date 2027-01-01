@@ -9,198 +9,38 @@ import sys
 import unicodedata
 from collections import Counter
 from copy import deepcopy
-from datetime import date, datetime, time
+from dataclasses import dataclass
+from datetime import date, datetime
 from html import escape
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlsplit
-from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
 import yaml
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
-from .albums import ALBUM_ID, generated_album, scan_albums
+from .albums import ALBUM_ID, generated_album
 from .article import Article
 from .article_links import article_url, valid_image_url
+from .code_blocks import highlight_code
+from .config import OUTPUT, SOURCE, load_config, validate
 from .contract import SCHEMA_VERSION, validate_article
 from .diagnostics import Report, Source, grouped_diagnostics
-from .file_plan import changed_files, write_files
-from .reading import add_reading_links, license_override
-from .code_blocks import highlight_code
-from .posts import EXTENSIONS, imported_image, is_encrypted, post_id as article_id, split_post
-from .processing import article_nodes
 from .figures import render_figures
-from .config import OUTPUT, SOURCE, load_config, validate
-from .markdown_text import count_words, search_from_blocks, summary_from_blocks, words_from_blocks
-
-
-def read_post(path, *, with_line=False):
-    text = path.read_text(encoding="utf-8-sig")
-    try:
-        meta, body = split_post(text, required=True)
-        if with_line:
-            return meta, body, 1 + text.count("\n", 0, len(text) - len(body))
-        return meta, body
-    except (ValueError, yaml.YAMLError) as exc:
-        raise ValueError(f"{path}: {exc}") from exc
-
-
-def timestamp(value, tz):
-    if isinstance(value, datetime):
-        result = value
-    elif isinstance(value, date):
-        result = datetime.combine(value, time())
-    else:
-        result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    return result.replace(tzinfo=tz) if result.tzinfo is None else result.astimezone(tz)
+from .file_plan import changed_files, write_files
+from .images import article_image, public_image
+from .markdown_text import count_words, summary_from_blocks, words_from_blocks
+from .posts import (
+    EXTENSIONS, imported_image, is_encrypted, post_id as article_id, publication_order, read_post, timestamp,
+)
+from .processing import article_nodes
+from .reading import add_reading_links, license_override
+from .sections import (
+    album_index, anime_list, compass_groups, friend_list, home_sections, index_moments, moment_feed, normalized_tags,
+)
 
 
 def identifier(prefix, name):
     return prefix + "-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
-
-
-def public_image(value, output, relative_dir=None):
-    if not value:
-        return None
-    value = str(value)
-    parsed = urlsplit(value)
-    if parsed.scheme in ("http", "https"):
-        return value
-    if parsed.scheme:
-        return None
-    if parsed.netloc:
-        return "https:" + value
-    path = unquote(parsed.path).lstrip("/")
-    if value.startswith("/images/") and (output / "Images").is_dir():
-        path = "Images/" + path[len("images/"):]
-    if relative_dir is not None and not value.startswith("/") and not path.startswith("Images/"):
-        path = (Path("Images/Posts") / relative_dir / path).as_posix()
-    target = (output / path).resolve()
-    if not target.is_relative_to(output.resolve()):
-        raise ValueError(f"图片路径越界: {value}")
-    if not target.is_file():
-        return None
-    # 资源更新后可直接刷新，不依赖程序重编译或清空浏览器缓存。
-    version = hashlib.sha256(target.read_bytes()).hexdigest()[:12]
-    return quote(target.relative_to(output.resolve()).as_posix()) + "?v=" + version
-
-
-def article_image(value, output, relative_dir, *, verify=False):
-    url = public_image(value, output, relative_dir)
-    width = height = 0
-    if url and not urlsplit(url).scheme:
-        path = output / unquote(urlsplit(url).path)
-        try:
-            with Image.open(path) as image:
-                width, height = image.size
-                if verify:
-                    if max(width, height) > 32768:
-                        raise ValueError("图片尺寸超限")
-                    image.load()
-        except UnidentifiedImageError:
-            # SVG 由 Qt 确定显示尺寸。校验图片时要求文件可解析且根元素为 svg。
-            if verify and (path.suffix.lower() != ".svg" or ElementTree.parse(path).getroot().tag not in
-                           ("svg", "{http://www.w3.org/2000/svg}svg")):
-                raise
-    return {"url": url or "", "width": width, "height": height}
-
-
-def normalized_tags(tags):
-    return list(dict.fromkeys(unicodedata.normalize("NFC", tag.strip()) for tag in tags))
-
-
-def filter_tags(items):
-    return sorted({tag for item in items for tag in item["tags"]}, key=lambda tag: (tag.casefold(), tag))
-
-
-def publication_order(item):
-    return not item["pinned"], -datetime.fromisoformat(item["published_at"]).timestamp(), item["id"]
-
-
-def checked_image(value, output):
-    if not valid_image_url(value) or any(c.isspace() for c in urlsplit(value).netloc):
-        return {"url": ""}
-    try:
-        image = article_image(value, output, None, verify=True)
-        if valid_image_url(image["url"]):
-            return image
-    except (OSError, ValueError, SyntaxError, LookupError, Image.DecompressionBombError):
-        pass
-    return {"url": ""}
-
-
-def visible_links(links, disabled):
-    """移除已关闭页面的站内入口和由此清空的菜单，保留外部同名链接。"""
-    visible = []
-    for link in links:
-        if link.get("children"):
-            link["children"] = visible_links(link["children"], disabled)
-            if not link["children"]:
-                continue
-        url = urlsplit(link.get("url", ""))
-        if not url.scheme and not url.netloc:
-            path = unquote(url.path).removeprefix("./").strip("/")
-            if path in disabled or ("albums" in disabled and path.startswith("albums/")):
-                continue
-            if path in ("", "index.html") and disabled.intersection(parse_qs(url.query, keep_blank_values=True)):
-                continue
-        visible.append(link)
-    return visible
-
-
-def moment_feed(source, output, options, now, report):
-    root = source / "moments"
-    items = []
-    for path in sorted(root.rglob("*.md")):
-        if not path.is_file():
-            continue
-        meta, body, first_line = read_post(path, with_line=True)
-        # 先排除非公开动态，不解析正文、标签或资源。
-        if meta.get("draft") or meta.get("hidden") or is_encrypted(meta):
-            continue
-        relative = path.relative_to(source).as_posix()
-        try:
-            published = timestamp(meta.get("publishedAt", meta.get("published", meta.get("date"))), now.tzinfo)
-        except ValueError as exc:
-            raise ValueError(f"{relative} 缺少有效的动态发布时间") from exc
-        if published > now:
-            continue
-        tags, images = meta.get("tags", []), meta.get("images", [])
-        if not isinstance(tags, list) or not all(isinstance(tag, str) and tag.strip() for tag in tags):
-            raise ValueError(f"{relative} 的 tags 应为非空文字组成的列表")
-        if not isinstance(images, list):
-            raise ValueError(f"{relative} 的 images 应为图片列表")
-        if not isinstance(meta.get("pinned", False), bool):
-            raise ValueError(f"{relative} 的 pinned 应为布尔值")
-        for key in ("mood", "location"):
-            if not isinstance(meta.get(key, ""), str):
-                raise ValueError(f"{relative} 的 {key} 应为文字")
-
-        parser = Article(lambda value: checked_image(value, output), source / "snippets",
-                         tree_root=source / "code-trees", report=report, path=relative, first_line=first_line)
-        blocks = parser.parse(body)["blocks"]
-        photos = []
-        for number, item in enumerate(images, 1):
-            if not isinstance(item, dict) or not isinstance(item.get("alt", ""), str):
-                raise ValueError(f"{relative} 的 images 第 {number} 项应包含图片地址和可选的替代文字")
-            image = checked_image(item.get("src"), output)
-            alt = item.get("alt", "")
-            if not image["url"]:
-                report.warn(Source(relative, 1), "MD_IMAGE", f"动态第 {number} 张图片无效，已改用替代文字。")
-                blocks.append({"type": "paragraph", "spans": [{"text": alt or "〔图片不可用〕"}]})
-                continue
-            thumbnail = None
-            if image["url"].startswith("Images/moments/"):
-                name = Path(urlsplit(image["url"]).path).relative_to("Images/moments").with_suffix("")
-                thumbnail = checked_image(f"Images/moments/thumbnails/{name.as_posix()}-384.webp", output)["url"]
-            photos.append({**image, "alt": alt, "thumbnail": thumbnail or image["url"]})
-        items.append({
-            "id": path.relative_to(root).with_suffix("").as_posix(), "published_at": published.isoformat(),
-            "pinned": meta.get("pinned", False), "location": meta.get("location", ""), "mood": meta.get("mood", ""),
-            "tags": normalized_tags(tags), "images": photos, "blocks": blocks,
-        })
-    items.sort(key=publication_order)
-    return {**options, "items": items, "tags": filter_tags(items)}
 
 
 def article_json(article):
@@ -247,68 +87,25 @@ class SiteFiles(dict):
         self.diagnostics = diagnostics
 
 
-def prepare(source: Path, output: Path, config, now=None):
-    """仅在内存中生成发布数据，编辑器预览不改动磁盘或原始配置。"""
-    if source.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(source.resolve()):
-        raise ValueError("私有内容目录和公开目录不能相同或互相包含")
-    validate(config, output)
-    data = deepcopy(config)
-    site, banner = data["site"], data["banner"]
-    tz = ZoneInfo(site["timezone"])
-    now = now.astimezone(tz) if now else datetime.now(tz)
-    home_text = {"title": banner["title"] or site["name"], "subtitles": banner["subtitles"],
-                 "timezone": site["timezone"], "today": now.date().isoformat()}
-    images = {device: {mode: [path.lstrip("/") for path in banner[f"{device}_{mode}"]]
-                       for mode in ("light", "dark")} for device in ("desktop", "mobile")}
-    fonts = data["fonts"]
-    fonts["files"] = [path.lstrip("/") for path in fonts["files"]]
-    profile, announcement, music = data["profile"], data["announcement"], data["music"]
-    footer = data["footer"]
-    footer["copyright"] = footer["copyright"].format(year=now.year, name=profile["name"], site=site["name"])
-    top_bar = {"title": site["name"], "subtitle": site["description"], **data["top_bar"]}
-    disabled = {key for key in ("anime", "compass", "albums") if not data[key]["enabled"]}
-    if disabled:
-        top_bar["links"] = visible_links(top_bar["links"], disabled)
-    for key in ("avatar_url", "drawer_illustration"):
-        profile[key] = public_image(profile.get(key), output)
-    for track in music.get("tracks", []):
-        track["cover_url"] = public_image(track.get("cover_url"), output)
-    friends = data["friends"]
-    for item in friends["items"]:
-        item["host"] = urlsplit(item["url"]).hostname.removeprefix("www.")
-        # 编辑器保存的是本地文件名，其中的 #、% 等字符也属于路径。
-        item["avatar_url"] = public_image(quote(item["avatar_url"]), output) or ""
-        item["tags"] = normalized_tags(item["tags"])
-    friends["tags"] = filter_tags(friends["items"])
-    anime = data["anime"]
-    if not anime["enabled"]:
-        anime["items"] = []
-    for item in anime["items"]:
-        # 观看日期只留在本地配置。封面沿用动态配图校验，缺失或损坏时由卡片绘制占位图。
-        del item["period_start"], item["period_end"]
-        item["cover_url"] = checked_image(quote(item["cover_url"]), output)["url"]
-        item["genres"] = normalized_tags(genre.strip().lstrip("#") for genre in item["genres"])
-    anime["statuses"] = list(dict.fromkeys(item["status"] for item in anime["items"]))
-    compass = data["compass"]
-    compass["groups"] = [g for g in compass["groups"] if g["entries"]] if compass["enabled"] else []
-    for group in compass["groups"]:
-        group.setdefault("icon", "")
-        group.setdefault("blurb", "")
-        for entry in group["entries"]:
-            entry["host"] = urlsplit(entry["url"]).hostname
-            entry["note"] = entry.get("note", "").strip()
-            # 指定图片时不再使用内置图标，图片无效则由卡片显示站点首字母。
-            image = entry.get("image_url", "")
-            entry["image_url"] = checked_image(quote(image), output)["url"]
-            entry["icon"] = "" if image else entry.get("icon", "")
+@dataclass
+class PostBatch:
+    """供统一排版、正文编码和索引生成复用的文章数据，原稿路径仅用于诊断。"""
+    posts: list
+    articles: dict
+    article_paths: dict
+    imported: dict
+    series_order: dict
+    definitions: dict
 
+
+def scan_posts(source, output, options, now, report):
+    tz = now.tzinfo
     definitions = {}
     for path in sorted((source / "series").glob("*.md")):
         definitions[path.stem] = read_post(path)[0]
 
     posts, articles, imported, series_order = [], {}, {}, {}
     article_paths = {}
-    report = Report()
     for path in sorted((source / "posts").rglob("*")):
         if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
             continue
@@ -325,7 +122,7 @@ def prepare(source: Path, output: Path, config, now=None):
             series_order[post_id] = meta["seriesOrder"]
         category = str(meta.get("category") or definitions.get(series_id, {}).get("defaultCategory") or "未分类").strip()
         category = unicodedata.normalize("NFC", category)
-        tags = sorted({unicodedata.normalize("NFC", str(tag).strip()) for tag in (meta.get("tags") or []) if str(tag).strip()})
+        tags = sorted(normalized_tags(str(tag) for tag in (meta.get("tags") or []) if str(tag).strip()))
         encrypted = is_encrypted(meta)
         hidden_body = encrypted and meta.get("hideHomeContent", False)
         description = "该文章内容已加密，请输入密码后查看。" if hidden_body else meta.get("description") or ""
@@ -379,76 +176,96 @@ def prepare(source: Path, output: Path, config, now=None):
             "cover_url": cover_url, "body_url": body_url,
         })
         if meta.get("license") is not None:
-            posts[-1]["license"] = license_override(meta["license"], data["article"], post_id)
-    moments = moment_feed(source, output, data["moments"], now, report)
-    # 动态和文章共用同一批图表、公式与代码排版，复用上次发布的公式缓存。
-    documents = {**articles, "moments": moments}
-    figures = render_figures(documents, output, report)
+            posts[-1]["license"] = license_override(meta["license"], options, post_id)
+    return PostBatch(posts, articles, article_paths, imported, series_order, definitions)
+
+
+def typeset_documents(batch, moments, output, report):
+    """动态和文章共用同一批图表、公式与代码排版，复用上次发布的公式缓存。"""
+    documents = {**batch.articles, "moments": moments}
+    assets = render_figures(documents, output, report)
     highlight_code(documents, report)
-    for item in moments["items"]:
-        try:
-            validate_article(item)
-            item["text"] = search_from_blocks(item["blocks"])
-        except (ValueError, RecursionError) as exc:
-            raise ValueError(f"moments/{item['id']}.md: {exc}") from exc
-    if imported:
-        referenced = set(image_urls(articles))
-        figures.update({path: data for path, data in imported.items() if path.relative_to(output).as_posix() in referenced})
-    albums = data["albums"]
-    albums["items"] = []
-    details = {}
-    if albums["enabled"]:
-        for item, detail, hidden in scan_albums(source, output, figures):
-            item["tags"] = normalized_tags(item["tags"])
-            details[f"albums/{item['id']}"] = {**item, **detail}
-            if not hidden:
-                albums["items"].append(item)
-        albums["items"].sort(key=lambda item: item["title"].casefold())
-        albums["items"].sort(key=lambda item: item["date"], reverse=True)
-    albums["tags"] = filter_tags(albums["items"])
+    index_moments(moments)
+    if batch.imported:
+        referenced = set(image_urls(batch.articles))
+        assets.update({path: content for path, content in batch.imported.items()
+                       if path.relative_to(output).as_posix() in referenced})
+    return assets
+
+
+def article_bodies(batch):
     bodies = {}
-    for post in posts:
+    for post in batch.posts:
         if name := post["body_url"]:
             try:
-                bodies[name] = article_json(articles[name])
+                bodies[name] = article_json(batch.articles[name])
             except (ValueError, RecursionError) as exc:
-                raise ValueError(f"{article_paths[name]}: {exc}") from exc
+                raise ValueError(f"{batch.article_paths[name]}: {exc}") from exc
             version = hashlib.sha256(bodies[name].encode()).hexdigest()[:12]
             post["body_url"] = f"config/{name}.json?v={version}"
+    return bodies
+
+
+def post_indexes(batch, options, site, moment_count, now):
+    posts, definitions = batch.posts, batch.definitions
     posts.sort(key=publication_order)
     if len({p["id"] for p in posts}) != len(posts):
         raise ValueError("文章 ID 重复，请检查 index.md 与同名文章")
 
-    add_reading_links(posts, series_order, data["article"])
-    data["post_list"]["article"] = data["article"]
+    add_reading_links(posts, batch.series_order, options)
     categories = Counter(p["category_name"] for p in posts)
     tags = Counter(t for p in posts for t in p["tags"])
     series = Counter(p["series_id"] for p in posts if p["series_id"])
     dates = [datetime.fromisoformat(p["published_at"]) for p in posts]
-    activity = [max(datetime.fromisoformat(p["published_at"]), datetime.fromisoformat(p["updated_at"] or p["published_at"])) for p in posts]
+    activity = [max(published, datetime.fromisoformat(post["updated_at"])) if post["updated_at"] else published
+                for published, post in zip(dates, posts)]
     calendar = Counter(moment.date().isoformat() for moment in dates)
     started = min(dates).date() if dates else None
     if site["started_on"]:
         started = date.fromisoformat(site["started_on"])
     stats = {
-        "posts": len(posts), "moments": len(moments["items"]), "categories": len(categories),
+        "posts": len(posts), "moments": moment_count, "categories": len(categories),
         "tags": len(tags), "series": len(series), "words": sum(p["word_count"] or 0 for p in posts),
         "started_on": started.isoformat() if started else None,
         "running_days": max(0, (now.date() - started).days) if started else 0,
         "last_activity": max(activity).date().isoformat() if activity else "—",
     }
-    files = {
-        "banner": images, "fonts": fonts, "post_list": data["post_list"], "sidebar": data["sidebar"],
-        "display": data["display"], "footer": footer, "top_bar": top_bar, "home_text": home_text,
-        "profile": profile, "announcement": announcement, "music": music, "friends": friends, "moments": moments,
-        "anime": anime, "compass": compass, "albums": albums,
-        "categories": [{"id": identifier("category", name), "name": name, "count": count} for name, count in sorted(categories.items())],
-        "tags": [{"id": identifier("tag", name), "name": name, "count": count} for name, count in sorted(tags.items())],
-        "series": [{"id": sid, "name": definitions[sid].get("title", sid), "count": count} for sid, count in sorted(series.items(), key=lambda item: definitions[item[0]].get("title", item[0]))],
+
+    def taxonomy(kind, counts):
+        return [{"id": identifier(kind, name), "name": name, "count": count} for name, count in sorted(counts.items())]
+
+    series_items = [{"id": sid, "name": definitions[sid].get("title", sid), "count": count}
+                    for sid, count in series.items()]
+    return {
+        "categories": taxonomy("category", categories), "tags": taxonomy("tag", tags),
+        "series": sorted(series_items, key=lambda item: item["name"]),
         "stats": stats, "posts": posts, "archive": archive_index(posts),
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
-    return SiteFiles({**articles, **details, **files}, bodies, figures, report.entries)
+
+
+def prepare(source: Path, output: Path, config, now=None):
+    """仅在内存中生成发布数据，编辑器预览不改动磁盘或原始配置。"""
+    if source.resolve().is_relative_to(output.resolve()) or output.resolve().is_relative_to(source.resolve()):
+        raise ValueError("私有内容目录和公开目录不能相同或互相包含")
+    validate(config, output)
+    data = deepcopy(config)
+    tz = ZoneInfo(data["site"]["timezone"])
+    now = now.astimezone(tz) if now else datetime.now(tz)
+    files = home_sections(data, output, now)
+    friends = friend_list(data["friends"], output)
+    anime = anime_list(data["anime"], output)
+    compass = compass_groups(data["compass"], output)
+
+    report = Report()
+    batch = scan_posts(source, output, data["article"], now, report)
+    moments = moment_feed(source, output, data["moments"], now, report)
+    assets = typeset_documents(batch, moments, output, report)
+    albums, details = album_index(source, output, data["albums"], assets)
+    bodies = article_bodies(batch)
+    files.update(friends=friends, moments=moments, anime=anime, compass=compass, albums=albums)
+    files.update(post_indexes(batch, data["article"], data["site"], len(moments["items"]), now))
+    return SiteFiles({**batch.articles, **details, **files}, bodies, assets, report.entries)
 
 
 def render_index(output, site):

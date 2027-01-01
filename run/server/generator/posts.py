@@ -2,6 +2,7 @@
 import hashlib
 import ntpath
 import re
+from datetime import date, datetime, time
 from pathlib import Path, PureWindowsPath
 from urllib.parse import unquote, urlsplit
 
@@ -30,6 +31,31 @@ def split_post(text, required=False):
     if required:
         raise ValueError("缺少有效的 YAML 元数据，请在文章管理中补齐标题和发布时间")
     return {}, text
+
+
+def read_post(path, *, with_line=False):
+    text = path.read_text(encoding="utf-8-sig")
+    try:
+        meta, body = split_post(text, required=True)
+        if with_line:
+            return meta, body, 1 + text.count("\n", 0, len(text) - len(body))
+        return meta, body
+    except (ValueError, yaml.YAMLError) as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+
+
+def timestamp(value, tz):
+    if isinstance(value, datetime):
+        result = value
+    elif isinstance(value, date):
+        result = datetime.combine(value, time())
+    else:
+        result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    return result.replace(tzinfo=tz) if result.tzinfo is None else result.astimezone(tz)
+
+
+def publication_order(item):
+    return not item["pinned"], -datetime.fromisoformat(item["published_at"]).timestamp(), item["id"]
 
 
 def suggested_title(body, path):
