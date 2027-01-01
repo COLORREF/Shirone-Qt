@@ -36,19 +36,8 @@ MomentCard::MomentCard(const Home::Moment &item, const Home::Profile &profile, I
     {
         _view = new Markdown::View(this);
         body->addWidget(_view);
-        connect(
-            _view, &Markdown::View::linkActivated, _view,
-            [this](const QString &href) {
-                const QUrl url(href);
-                if (!MarkdownHost::isLocalAnchor(url))
-                    return emit linkRequested(url);
-                // 每条动态独立生成脚注编号，片段只在当前正文中查找。
-                const int y = _view->revealAnchor(url.fragment(QUrl::FullyDecoded));
-                if (y >= 0)
-                    emit scrollToPositionRequested(_view->mapTo(this, QPoint(0, y)).y());
-            },
-            Qt::QueuedConnection);
-        host.bind(_view);
+        host.bindBody(_view, this, [this](const QUrl &url) { emit linkRequested(url); },
+                      [this](int y) { emit scrollToPositionRequested(y); });
     }
     if (!item.images.isEmpty())
     {

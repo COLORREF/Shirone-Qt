@@ -17,6 +17,8 @@ class MarkdownHost final
 {
 public:
     void bind(Markdown::View *view);
+    void bindBody(Markdown::View *view, QWidget *owner, std::function<void(const QUrl &)> open,
+                  std::function<void(int)> scroll);
     static Markdown::Style style(const ResponsiveLayout::Metrics &metrics);
     static Markdown::Style style();
     static QUrl mediaUrl(const QString &source);

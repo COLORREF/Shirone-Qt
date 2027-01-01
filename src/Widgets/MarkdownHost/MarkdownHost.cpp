@@ -48,6 +48,21 @@ void MarkdownHost::bindLightbox(Markdown::Lightbox *box, std::function<QUrl(int,
                      });
 }
 
+// 独立正文的脚注和章节只在当前视图中查找，向宿主上报相对本页的滚动位置。
+void MarkdownHost::bindBody(Markdown::View *view, QWidget *owner, std::function<void(const QUrl &)> open,
+                            std::function<void(int)> scroll)
+{
+    bind(view);
+    QObject::connect(view, &Markdown::View::linkActivated, view, [view, owner, open, scroll](const QString &href) {
+        const QUrl url(href);
+        if (!isLocalAnchor(url))
+            return open(url);
+        const int y = view->revealAnchor(url.fragment(QUrl::FullyDecoded));
+        if (y >= 0)
+            scroll(view->mapTo(owner, QPoint(0, y)).y());
+    }, Qt::QueuedConnection);
+}
+
 void MarkdownHost::bind(Markdown::View *view)
 {
     bindAudio(view);
