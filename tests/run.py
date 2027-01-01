@@ -68,6 +68,15 @@ def editor():
         new_item.inputs["rating"].setValue(9.8)
         new_item.inputs["status"].setCurrentText("搁置")
         assert new_item.read()["rating"] == 9.8 and new_item.read()["status"] == "onHold"
+        for name in ("timeline", "projects", "devices", "games", "skills"):
+            for key in ("categories", "items"):
+                for row in draft[name][key]:
+                    assert Form(SECTIONS[name][1][key].item, row, WWW).read() == row, f"编辑 {name} 时字段发生变化"
+        game = Form(SECTIONS["games"][1]["items"].item, {}, WWW)
+        assert game.read()["rating"] is None and game.read()["hours"] is None
+        game.inputs["hours"].setValue(0)
+        game.inputs["rating"].setValue(4.5)
+        assert game.read()["hours"] == 0 and game.read()["rating"] == 4.5
         # 罗盘有两层列表。分别打开分组和站点，检查图标选项与本地图片路径能否还原。
         groups = window.forms["compass"].inputs["groups"]
         fields = groups.field.item
@@ -141,8 +150,9 @@ def check_deployment(app, variant):
             assert hashlib.sha256(data).hexdigest() == manifest[f"{ext}_sha256"], f"{stem}.{ext} 与清单不一致"
             if ext == "wasm":
                 assert data[:8] == b"\0asm\1\0\0\0"
-    configs = ("albums announcement anime archive banner calendar categories compass display fonts footer friends home_text "
-               "moments music post_list posts profile series sidebar stats tags top_bar").split()
+    configs = ("about albums announcement anime archive banner calendar categories compass devices display fonts "
+               "footer friends games home_text moments music post_list posts profile projects series sidebar skills "
+               "stats tags timeline top_bar").split()
     paths = ["/", "/player.html", "/qtloader.js", "/wasm-build.json"]
     for path in paths + [f"/config/{name}.json" for name in configs]:
         with client.head(path) as response:

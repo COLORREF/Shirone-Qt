@@ -240,6 +240,28 @@ async function compass(page) {
     assert.deepEqual([...new URL(page.url()).searchParams].sort(), [...params].sort());
 }
 
+async function morePages(page) {
+    const menu = await (await page.request.get(new URL('config/top_bar.json', site).href)).json();
+    const keys = ['timeline', 'projects', 'devices', 'games', 'skills', 'about'];
+    // 以下点击坐标对应示例的桌面导航。自定义站点可自由增删栏目。
+    if (!keys.every((key, i) => menu.links[7]?.children?.[i]?.url === '/' + key + '/')) return open(page);
+    await page.route('**/config/display.json', async route => {
+        const response = await route.fetch();
+        await route.fulfill({response, json: {...await response.json(), background: 'solid', reduce_motion: true}});
+    });
+    await open(page, '?projects=1&category=theme&q=Shirone&from=menu&page=2');
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has('page'));
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams),
+                     {projects: '1', category: 'theme', q: 'Shirone', from: 'menu'});
+    for (const [i, key] of keys.entries()) {
+        await page.mouse.move(960, 33);
+        await page.mouse.click(962, 90 + i * 48);
+        await page.waitForFunction(name => new URL(location.href).searchParams.has(name), key);
+        assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {[key]: '1', from: 'menu'});
+        await page.mouse.move(705, 98);
+    }
+}
+
 async function albums(page) {
     const {enabled, items} = await (await page.request.get(new URL('config/albums.json', site).href)).json();
     if (!enabled) {
@@ -395,6 +417,7 @@ try {
     await scenario('动态加载更多、配图和返回首页', 1280, 1440, momentBatch);
     await scenario('番剧状态、搜索直达和本地封面', 1440, 1050, anime);
     await scenario('站点罗盘分组、域名搜索和分享链接', 390, 844, compass);
+    await scenario('更多菜单六页切换与分类分享地址', 1320, 1040, morePages);
     await scenario('相册直达、缩略图、原图翻页和返回筛选结果', 390, 844, albums);
     await scenario('本地视频封面、点击播放和关闭后恢复', 390, 720, videoPoster, 'dark');
     await scenario('平台视频预加载、点击、全屏、滚动和离页', 640, 1000, video);
