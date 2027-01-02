@@ -818,6 +818,17 @@ class PublicationContract(unittest.TestCase):
                 self.preview()
         self.assertFalse(self.output.exists())
 
+    def test_site_title_update_preserves_loading_page_and_escapes_name(self):
+        files = generate(self.root, self.output, self.now)
+        config = load_config(self.root)
+        config["site"]["name"] = "示例 & Demo"
+        page = publication(self.output, config, files)[self.output / "index.html"]
+        self.assertIn("<title>示例 &amp; Demo</title>", page)
+        loader = page.split("<!-- site:loader -->")[1].split("<!-- /site:loader -->")[0]
+        self.assertEqual(loader.count("示例 &amp; Demo"), 1)
+        self.assertIn('id="loadingProgress"', page)
+        self.assertIn("startup.js", page)
+
     def test_startup_lists_only_top_level_configs_with_published_byte_sizes_and_versions(self):
         self.album("Sample", title="示例")
         files = self.preview()

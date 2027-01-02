@@ -285,7 +285,7 @@ def render_index(output, site):
     head = [f"<title>{name}</title>", f'<meta name="description" content="{escape(site["description"])}">']
     icon = public_image(site["icon"], output) or "data:,"
     head.append(f'<link rel="icon" href="{escape(icon)}">')
-    loader = [f'<h1 class="loader-title">{name}</h1>', f'<p class="loader-meta">Qt for WebAssembly · {name}</p>']
+    loader = [f'<h1 id="loaderTitle" class="loader-title">{name}</h1>']
     for block, lines, indent in [("head", head, "    "), ("loader", loader, "        ")]:
         start, end = f"<!-- site:{block} -->", f"<!-- /site:{block} -->"
         if html.count(start) != 1 or html.count(end) != 1 or html.index(start) >= html.index(end):

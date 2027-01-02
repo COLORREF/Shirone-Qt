@@ -17,23 +17,22 @@
     <style>
       :root {
         color-scheme: light dark;
-        --text: #344156;
-        --muted: #687386;
-        --panel: rgba(255, 255, 255, 0.72);
-        --panel-border: rgba(255, 255, 255, 0.72);
-        --accent: #86b9ff;
-        --accent-2: #ffb4cf;
-        --accent-3: #b9dfc6;
-        --shadow: rgba(57, 72, 98, 0.18);
+        --text: #282338;
+        --muted: #454054;
+        --track: rgb(44 32 70 / 16%);
+        --surface: rgb(255 255 255 / 48%);
+        --inverse: #fff;
+        --tint: rgb(255 255 255 / 10%);
       }
 
       @media (prefers-color-scheme: dark) {
         :root {
-          --text: #eff5ff;
-          --muted: #c4cfdd;
-          --panel: rgba(16, 24, 36, 0.62);
-          --panel-border: rgba(255, 255, 255, 0.14);
-          --shadow: rgba(0, 0, 0, 0.38);
+          --text: #fffaff;
+          --muted: #f3ecfc;
+          --track: rgb(255 255 255 / 24%);
+          --surface: rgb(24 16 43 / 38%);
+          --inverse: #282338;
+          --tint: rgb(17 10 36 / 58%);
         }
       }
 
@@ -110,90 +109,83 @@
         position: absolute;
         inset: 0;
         pointer-events: none;
-        background: rgba(255, 255, 255, 0.001);
+        background: var(--tint);
         backdrop-filter: blur(30px) saturate(1.26);
       }
 
       .loader-shell {
         position: relative;
         z-index: 1;
-        max-height: calc(100vh - 2rem);
+        width: min(26rem, calc(100vw - 3rem));
+        max-height: calc(100% - 2rem);
         overflow: auto;
-        min-width: 0;
-        width: min(32rem, calc(100vw - 2rem));
-        padding: 2rem;
         text-align: center;
-        background: var(--panel);
-        border: 1px solid var(--panel-border);
-        border-radius: 24px;
-        box-shadow: 0 24px 80px var(--shadow);
-        backdrop-filter: blur(22px) saturate(1.15);
-        animation: rise 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
-      }
-
-      .loader-mark {
-        position: relative;
-        width: 6.5rem;
-        height: 6.5rem;
-        margin: 0 auto 1.35rem;
-      }
-
-      .loader-mark::before,
-      .loader-mark::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: 38% 62% 46% 54% / 48% 42% 58% 52%;
-        background: linear-gradient(135deg, var(--accent), var(--accent-2) 52%, var(--accent-3));
-        box-shadow: 0 16px 42px rgba(80, 116, 160, 0.2);
-        animation: petal 4.8s ease-in-out infinite;
-      }
-
-      .loader-mark::after {
-        inset: 1rem;
-        background:
-          radial-gradient(circle at 38% 36%, rgba(255, 255, 255, 0.95) 0 8%, transparent 9%),
-          radial-gradient(circle at 62% 36%, rgba(255, 255, 255, 0.95) 0 8%, transparent 9%),
-          linear-gradient(135deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.12));
-        border: 1px solid rgba(255, 255, 255, 0.56);
-        animation: breathe 2.2s ease-in-out infinite;
+        animation: rise 600ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
       }
 
       .loader-title {
         margin: 0;
-        font-size: clamp(2rem, 7vw, 3.75rem);
-        font-weight: 800;
-        line-height: 1;
-        letter-spacing: 0;
-        text-shadow: 0 2px 18px rgba(255, 255, 255, 0.58);
+        font: 750 clamp(3.5rem, 15vw, 5rem)/1.1 "Segoe UI Variable Display", system-ui, sans-serif;
+        letter-spacing: -0.055em;
+        overflow-wrap: anywhere;
       }
 
       .loader-meta {
-        margin: 0.7rem 0 1.75rem;
-        font-size: 0.9rem;
-        font-weight: 600;
+        margin: 0.7rem 0 clamp(2rem, 7vh, 3.5rem);
+        padding-left: 0.25em;
         color: var(--muted);
+        font-size: 0.68rem;
+        font-weight: 650;
+        letter-spacing: 0.25em;
+        text-transform: uppercase;
       }
 
       .loader-row {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 0.6rem;
+        gap: 0.75rem;
         text-align: left;
+        font-size: 0.9rem;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
 
       #loadingRatio {
         flex-shrink: 0;
-        font-size: 0.95rem;
-        font-weight: 700;
+        font-size: 1.125rem;
+        font-weight: 650;
+      }
+
+      .loader-bar {
+        position: relative;
+        height: 0.32rem;
+        margin: 0.78rem 0;
+        overflow: hidden;
+        background: var(--track);
+        border-radius: 999px;
+      }
+
+      .loader-bar::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: currentColor;
+        transform-origin: left;
+        transform: scaleX(var(--fraction));
+      }
+
+      .loader-bar:not([aria-valuenow])::before {
+        inset: 0 auto 0 -40%;
+        width: 40%;
+        animation: loading 1.45s ease-in-out infinite;
       }
 
       .loader-file {
         min-height: 1.25rem;
         color: var(--muted);
-        font-size: 0.82rem;
+        font: 500 0.78rem/1.5 "Cascadia Mono", Consolas, monospace;
       }
 
       #loadingFile {
@@ -207,177 +199,74 @@
         white-space: nowrap;
       }
 
-      .loader-bar {
-        position: relative;
-        margin: 0.65rem 0;
-        width: 100%;
-        height: 0.55rem;
-        overflow: hidden;
-        background: rgba(255, 255, 255, 0.48);
-        border: 1px solid rgba(255, 255, 255, 0.5);
-        border-radius: 999px;
-      }
-
-      .loader-bar::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        background: linear-gradient(90deg, #689ae7, #a280d3 60%, #ed88ad);
-        transform-origin: left;
-        transform: scaleX(var(--fraction));
-      }
-
-      .loader-bar:not([aria-valuenow])::before {
-        inset: 0 auto 0 -40%;
-        width: 42%;
-        background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
-        animation: loading 1.45s ease-in-out infinite;
-      }
-
-      #qtspinner[data-stage="error"] :is(.loader-bar, .loader-file, #loadingRatio) {
+      #qtspinner[data-stage="error"] :is(.loader-bar, .loader-file, #loadingRatio),
+      #qtspinner:not([data-stage="error"]) :is(.status-actions, .wasm-diagnostics) {
         display: none;
-      }
-
-      #qtstatus {
-        min-height: 1.35rem;
-        font-size: 0.95rem;
-        font-weight: 600;
-        line-height: 1.45;
-        word-break: break-word;
       }
 
       #qtstatus.is-error {
-        --error-bg: rgba(255, 231, 238, 0.72);
-        max-height: 11rem;
         width: 100%;
+        padding: 1rem 1.2rem;
+        background: var(--surface);
+        border-radius: 1rem;
+        line-height: 1.65;
         font-weight: 400;
-        overflow: auto;
-        padding: 0.75rem 0.85rem;
-        color: #7f263b;
-        text-align: left;
+        overflow-wrap: anywhere;
         white-space: pre-wrap;
-        background: var(--error-bg);
-        border: 1px solid rgba(255, 145, 174, 0.36);
-        border-radius: 12px;
-        background-clip: padding-box;
-        clip-path: inset(0 round 12px);
-        scrollbar-width: none;
-        -ms-overflow-style: none;
       }
 
-      #qtstatus.is-error::-webkit-scrollbar {
-        display: none;
+      #qtstatus.is-error::first-line {
+        font-weight: 650;
+      }
+
+      .status-actions {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 1.25rem auto;
+      }
+
+      .status-actions button {
+        min-height: 2.65rem;
+        padding: 0 1.15rem;
+        border: 0;
+        border-radius: 999px;
+        color: var(--text);
+        background: var(--surface);
+        font: inherit;
+        font-size: 0.86rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .status-actions button:hover { opacity: 0.84; }
+
+      #retryButton {
+        background: var(--text);
+        color: var(--inverse);
       }
 
       .wasm-diagnostics {
-        margin-top: 1rem;
         color: var(--muted);
         font-size: 0.8rem;
-        text-align: left;
       }
 
       .wasm-diagnostics summary { cursor: pointer; }
 
       .wasm-diagnostics pre {
-        max-height: 13rem;
-        overflow: auto;
+        padding: 1rem;
+        background: var(--surface);
+        border-radius: 1rem;
+        text-align: left;
+        line-height: 1.55;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         user-select: text;
       }
 
-      .status-actions {
-        display: none;
-        gap: 0.6rem;
-        justify-content: flex-end;
-        margin-top: 0.75rem;
-      }
-
-      .status-actions.is-visible {
-        display: flex;
-      }
-
-      .status-actions button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 2.25rem;
-        padding: 0 0.95rem;
-        color: #6b3652;
-        font: inherit;
-        font-size: 0.86rem;
-        font-weight: 700;
-        letter-spacing: 0;
-        cursor: pointer;
-        background: rgba(255, 255, 255, 0.56);
-        border: 1px solid rgba(255, 180, 207, 0.44);
-        border-radius: 999px;
-        box-shadow: 0 8px 24px rgba(107, 54, 82, 0.1);
-        transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
-      }
-
-      .status-actions button:hover {
-        background: rgba(255, 244, 248, 0.8);
-        box-shadow: 0 10px 30px rgba(107, 54, 82, 0.14);
-        transform: translateY(-1px);
-      }
-
-      .status-actions button:active {
-        transform: translateY(0);
-      }
-
-      .status-actions button:focus-visible {
-        outline: 2px solid rgba(134, 185, 255, 0.78);
-        outline-offset: 3px;
-      }
-
-      #retryButton {
-        color: white;
-        background: #705386;
-        border-color: transparent;
-      }
-
-      noscript {
-        display: block;
-        margin-top: 1rem;
-        color: #7f263b;
-      }
-
       @keyframes loading {
-        0% {
-          transform: translateX(0);
-        }
-
-        100% {
-          transform: translateX(335%);
-        }
-      }
-
-      @keyframes petal {
-        0%,
-        100% {
-          transform: rotate(0deg) scale(1);
-          border-radius: 38% 62% 46% 54% / 48% 42% 58% 52%;
-        }
-
-        50% {
-          transform: rotate(8deg) scale(1.04);
-          border-radius: 58% 42% 56% 44% / 46% 56% 44% 54%;
-        }
-      }
-
-      @keyframes breathe {
-        0%,
-        100% {
-          transform: scale(1);
-          opacity: 0.86;
-        }
-
-        50% {
-          transform: scale(0.9);
-          opacity: 1;
-        }
+        to { transform: translateX(350%); }
       }
 
       @keyframes colorField {
@@ -405,25 +294,19 @@
         }
       }
 
-      @media (max-width: 480px) {
+      @media (max-width: 440px) {
+        .loader-file { font-size: 0.72rem; }
+      }
+
+      @media (max-width: 370px) {
         .loader-file {
-          flex-wrap: wrap;
+          flex-direction: column;
+          align-items: flex-start;
           gap: 0.2rem;
+          min-height: 2.5rem;
         }
 
-        #loadingFile {
-          flex-basis: 100%;
-        }
-
-        .loader-shell {
-          padding: 1.5rem;
-          border-radius: 18px;
-        }
-
-        .loader-mark {
-          width: 5.2rem;
-          height: 5.2rem;
-        }
+        #loadingFile { max-width: 100%; }
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -439,12 +322,11 @@
   </head>
   <body onload="init()">
     <figure id="qtspinner" data-stage="startup">
-      <section class="loader-shell" aria-label="Qt WebAssembly loading">
-        <div class="loader-mark" aria-hidden="true"></div>
+      <section class="loader-shell" aria-labelledby="loaderTitle">
         <!-- site:loader -->
-        <h1 class="loader-title">Shirone</h1>
-        <p class="loader-meta">Qt for WebAssembly · Shirone</p>
+        <h1 id="loaderTitle" class="loader-title">Shirone</h1>
         <!-- /site:loader -->
+        <p class="loader-meta">Qt for WebAssembly</p>
         <div class="loader-row">
           <div id="qtstatus" role="status">正在准备启动环境</div>
           <span id="loadingRatio"></span>
@@ -454,11 +336,11 @@
           <span id="loadingFile">qtloader.js</span>
           <span id="loadingSize"></span>
         </div>
-        <div class="status-actions" id="statusActions">
+        <div class="status-actions">
           <button id="copyErrorButton" type="button">复制错误信息</button>
           <button id="retryButton" type="button">重新加载</button>
         </div>
-        <details class="wasm-diagnostics" id="wasmDiagnostics">
+        <details class="wasm-diagnostics">
           <summary>浏览器诊断信息</summary>
           <pre id="wasmDiagnosticsText"></pre>
         </details>
@@ -513,9 +395,7 @@
             const spinner = document.querySelector('#qtspinner');
             const screen = document.querySelector('#screen');
             const status = document.querySelector('#qtstatus');
-            const statusActions = document.querySelector('#statusActions');
             const copyErrorButton = document.querySelector('#copyErrorButton');
-            const diagnostics = document.querySelector('#wasmDiagnostics');
             const diagnosticsText = document.querySelector('#wasmDiagnosticsText');
             let lastErrorMessage = '';
 
@@ -524,7 +404,7 @@
             const size = document.querySelector('#loadingSize');
             const ratio = document.querySelector('#loadingRatio');
 
-            // 每个阶段单独计量。按解压后字节计量，未知大小时显示文件计数。
+            // 每个阶段按解压后字节计量，未知大小时显示文件计数。
             function progress(stage, label, name = '', received = 0, total = 0, done = 0, count = 0) {
                 if (spinner.dataset.stage === 'error') return;
                 if (spinner.dataset.stage !== stage) spinner.dataset.stage = stage;
@@ -550,7 +430,6 @@
                 screen.classList.remove('is-ready');
                 status.textContent = message;
                 status.classList.add('is-error');
-                statusActions.classList.add('is-visible');
                 const report = collectWasmDiagnostics();
                 diagnosticsText.textContent = report;
                 lastErrorMessage = details + '\n\n浏览器诊断信息\n' + report;
