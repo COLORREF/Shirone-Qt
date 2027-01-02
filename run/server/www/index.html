@@ -17,23 +17,11 @@
     <style>
       :root {
         color-scheme: light dark;
-        --text: #282338;
-        --muted: #454054;
-        --track: rgb(44 32 70 / 16%);
+        --text: #344156;
+        --muted: #414c60;
+        --track: rgb(52 65 86 / 16%);
         --surface: rgb(255 255 255 / 48%);
         --inverse: #fff;
-        --tint: rgb(255 255 255 / 10%);
-      }
-
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --text: #fffaff;
-          --muted: #f3ecfc;
-          --track: rgb(255 255 255 / 24%);
-          --surface: rgb(24 16 43 / 38%);
-          --inverse: #282338;
-          --tint: rgb(17 10 36 / 58%);
-        }
       }
 
       * {
@@ -109,7 +97,7 @@
         position: absolute;
         inset: 0;
         pointer-events: none;
-        background: var(--tint);
+        background: rgba(255, 255, 255, 0.001);
         backdrop-filter: blur(30px) saturate(1.26);
       }
 
