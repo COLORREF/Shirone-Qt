@@ -35,6 +35,18 @@ CMake 的 WASM POST_BUILD 将带 `-singlethread` 或 `-multithread` 后缀的 JS
 本机 Flask 预览服务根据构建清单设置隔离头，详见[平台视频](#平台视频)。GitHub Pages 的 Service Worker 隔离方案在
 COLORREF.github.io 测试仓库中维护。
 
+## 启动与下载进度
+
+[加载页](../run/server/www/index.html) 读取 `wasm-build.json` 与 `startup.json`。[启动脚本](../run/server/www/startup.js) 并行请求 JS、WASM 和首批配置、字体。WASM 边下载边编译，编译结果传给 `qtLoad`。配置和字体合计最多四个并发请求，为启动脚本和 WASM 保留连接。
+
+`noInitialRun` 让 Emscripten 先创建运行时。收到响应头后，浏览器等运行时就绪再读取响应流。每个分块通过 `Uint8Array.set` 写入 `startupBuffer` 借出的 `QByteArray` 内存视图。堆扩容导致视图失效时重新借用。这样每块仍需从浏览器复制一次，但 JS 无需合并整份文件或写入虚拟文件系统。所有启动文件交付后调用 `callMain`，Qt 按相对路径取走数据，完成配置解析、字体注册和首屏布局后通知加载页显示窗口。文章正文、相册详情、图片及音视频仍由页面按需加载。
+
+进度按应用、配置和字体分别显示。分母取清单中的原始大小，避免 gzip 响应的压缩长度造成误差。外链字体大小未知时显示文件计数。传输中连续 60 秒没有新数据会报错，等待运行时的时间不计入资源流超时。下载、配置解析或字体注册失败时，加载页显示出错文件，提供重新加载和复制诊断信息的操作。
+
+修改内容或字体后重新导出静态文件，更新入口页及启动脚本时同步部署对应的 WASM 构建。只更新内容无需重新编译。部署时保留 `startup.js`、`startup.json` 和 `wasm-build.json`，与入口页放在同一目录。外部字体需支持浏览器跨域请求。
+
+## 构建与切换
+
 先前两种套件均通过本机 Edge 渲染、分类、分页测试。新增 SVG 波浪实验的测试结果
 另见 banner-waves.md。编译时可选插件的 protoc 探测及 pthread+内存增长警告不影响
 当前构建成功，但不代表多线程已带来业务性能收益。

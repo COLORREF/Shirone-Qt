@@ -4,7 +4,7 @@
 
 Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 WebAssembly，界面与交互参考 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone)。站点内容由静态 JSON 和媒体文件提供，Flask 仅用于本地预览。
 
-当前已完成首页框架、轮播图、字体与图片加载，以及资料、音乐播放、公告、分类、系列、标签、统计和文章列表的静态数据接入。部署前运行 Python 脚本生成 JSON，Qt 客户端直接加载；分类筛选、分页在客户端处理，日历数量和运行天数由脚本预先计算。
+当前已完成首页框架、轮播图、字体与图片加载，以及资料、音乐播放、公告、分类、系列、标签、统计和文章列表的静态数据接入。部署前运行 Python 脚本生成 JSON 和启动清单。分类筛选、分页在客户端处理，日历数量和运行天数由脚本预先计算。
 
 当前资源映射见 `resource/SHIRONE-ASSETS.md`。界面图标编入 qrc，由 `src/Widgets/SvgIcon` 统一着色和缓存。
 
@@ -58,10 +58,10 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 打字机文字组件
 - 波浪形视觉组件
 - 系统深浅色监听与应用主题切换基础
-- 启动时并行异步加载全部配置，再并行下载字体，应用字体后创建首页；图片异步加载
+- 网页并行请求应用、启动配置和字体，实时显示[下载进度](docs/wasm.md#启动与下载进度)。桌面版依次加载配置和字体。两端都在字体就绪后创建首页，图片按需加载
 - Flask 静态文件预览；轮播图和字体从静态 JSON 清单加载
 - Python 部署前导出首页各部分独立 JSON、公开文章摘要及统计
-- 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片，`NetworkManager` 负责异步下载。`ContentWidget` 协调首页分页和归档导航，`ArchivePage` 展示分组卡片和分类、系列、标签索引，`CalendarCard` 从日历计数生成年度热力图，按发布日期关联文章摘要
+- 控件统一通过 `AppResources` 访问资源。内部由 `ConfigManager`、`FontManager`、`ImageManager` 分别处理配置、字体和图片。`StartupResourceLoader` 统一提供启动文件，`NetworkManager` 负责桌面端及页面运行时的异步下载。`ContentWidget` 协调首页分页和归档导航，`ArchivePage` 展示分组卡片和分类、系列、标签索引，`CalendarCard` 从日历计数生成年度热力图，按发布日期关联文章摘要
 - 首页控件由数据驱动：分类栏筛选、文章分页、日历切月、统计/分类/系列/标签/公告/音乐/资料卡动态更新
 - [Markdown 阅读](docs/markdown.md)支持按需加载 GitHub 仓库信息、行内语音及视频播放。正文语音和直链视频统一使用 Qt Multimedia。桌面端点击 YouTube、Bilibili 和 AcFun 卡片后，系统默认浏览器会打开视频原页。WASM 支持正文内嵌播放和封面预加载。见 [WASM 补丁与实测](docs/wasm.md#正文音视频)
 - Windows 桌面端与 WebAssembly 运行路径的基础适配
@@ -75,7 +75,7 @@ Shirone-Qt 是一个使用 Qt/C++ 实现的个人博客前端，面向桌面和 
 - 生产托管平台的发布流程
 - 更多浏览器与移动端的 WebAssembly 兼容性验证
 
-所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。
+所有配置通过 `ResourcePath.h` 引入手动维护的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`。`BasicFramework` 构造时调用 `AppResources`，在配置解析、字体注册完成后创建轮播等首页子控件。WASM 入口将就绪或失败信号转给加载页。
 
 图片按[统一规则](src/ImageProcessing/README.md)加载。浏览器根据 HTTP 响应头管理缓存，桌面端使用同一请求逻辑。Qt 只合并在途请求，不建立跨页面的原图缓存。图片进入视口时加载，滚远或隐藏后释放。横幅通过 QML 管理当前图和预取图，加载失败时清空背景并停止轮播。
 

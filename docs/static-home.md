@@ -200,7 +200,8 @@ npm ci --ignore-scripts
 - `www/config/` 下有 29 份启动配置，按需加载的[文章正文](markdown.md)与[相册详情](#相册)分别存放在 `articles/` 和 `albums/`。设置栏目中，`site` 提供站点元信息，`article` 的[文章页尾设置](markdown.md#文章页尾)随 `post_list.json` 发布，其余栏目生成同名文件。`home_text.json` 合并横幅文案、站点时区和生成日期。轮播图按设备和主题分组，`fonts.json` 包含 `files` 和字族设置。
 - `archive.json`、`posts.json`、`categories.json`、`series.json`、`tags.json`、`calendar.json`、`stats.json` 由公开内容和站点设置推导。编辑器只预览这些结果。文章支持 Markdown 和 MDX，动态和关于页使用 Markdown。
 - 保留 `www/index.html` 中的 `site:head` 和 `site:loader` 成对注释。生成器只更新这两个区块，其他加载器代码保持原样。
-- 升级 Qt 程序时请同步部署完整的 `www/config/`。即使关闭[更多菜单](#更多菜单)中的页面，也要部署 `timeline.json`、`projects.json`、`devices.json`、`games.json`、`skills.json` 和 `about.json`。以后只改配置值或原稿无需重编译。
+- 导出时生成 [startup.json](../run/server/www/startup.json)，记录本次发布的顶层配置和去重后的字体列表。本地文件带字节数和内容版本。更换字体文件后也要重新导出。
+- 升级 Qt 程序时请同步部署启动清单和完整的 `www/config/`。即使关闭[更多菜单](#更多菜单)中的页面，也要部署 `timeline.json`、`projects.json`、`devices.json`、`games.json`、`skills.json` 和 `about.json`。以后只改配置值或原稿无需重编译。
 
 ## 内容规则
 
@@ -245,10 +246,10 @@ npm ci --ignore-scripts
 
 ## 启动顺序与路径
 
-1. main 创建 QApplication 和 Widget，显示窗口并进入事件循环。
-2. BasicFramework 构造时启动资源初始化，暂不创建轮播等首页子控件。
-3. BasicFramework 调用 AppResources::initialize，ConfigManager 通过 QMetaEnum 遍历 ConfigId 并行请求配置。回调捕获各自的配置 ID，实际网络并发由 QNetworkAccessManager 调度。
-4. 配置全部就绪后，AppResources 把字体地址交给 FontManager 并行下载。字体注册并应用后，AppResources 发出 ready。任一必要资源失败时取消本批剩余请求，发出无参数的 failed，窗口显示统一提示。失败后可以重新调用 initialize。
+1. 浏览器在 [startup.js](../run/server/www/startup.js) 中并行请求应用和清单内的资源，写入 Emscripten 内存后调用 `main`。桌面端直接进入 `main`。
+2. `main` 创建 QApplication 和 Widget。`BasicFramework` 构造时调用 `AppResources::initialize`。`ConfigManager` 通过 `QMetaEnum` 遍历 `ConfigId`，得到配置的相对路径。
+3. [StartupResourceLoader](../src/Core/AppResources/Internal/StartupResourceLoader.cpp) 按批交付字节。网页端取走相应路径的预取数据，桌面端由 `NetworkManager` 并行请求。两端使用相同的 JSON 解析和字体注册逻辑。
+4. 配置全部就绪后，`AppResources` 把字体路径交给 `FontManager`。成功注册并应用字体时发出 `ready`。失败时 `failed(file)` 携带资源路径，桌面端取消同批余下请求，网页端可重新加载。
 5. BasicFramework 按原顺序创建轮播控件、标题、ContentWidget 和波浪控件；轮播控件在构造时检测到资源已就绪，自行取得图片地址，进入视口后加载首图并按需预取下一张。后续每张图片及主题/断点切组都不经过 BasicFramework。
 
 所有请求都是异步的，不使用 QEventLoop::exec 等同步等待，也不需要 Asyncify。配置路径通过 src/Core/ResourcePath.h 中引入的枚举统一访问，使用 configPath(ConfigId::banner) 等调用从枚举名称生成路径，并统一生成 config/<名称>.json 路径。媒体路径来自 JSON，按站点入口目录解析（不是 config/ 目录）。banner.json 启动时读取一次，切换主题/断点只更换已解析的地址表；图片仍以6秒周期预取和取消，保留双槽位、1.2秒淡出与放大动画。
@@ -264,6 +265,9 @@ npm ci --ignore-scripts
 ```text
 www/
 ├── index.html
+├── startup.js
+├── startup.json     # 静态生成器写入配置与字体清单
+├── wasm-build.json  # CMake 写入当前构建信息
 ├── config/      # 29 份启动配置及文章、相册详情子目录
 ├── Images/
 └── font/
