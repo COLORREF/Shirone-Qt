@@ -351,7 +351,8 @@ def publication(output, config, files):
     directory = output / "config/articles"
     collect(directory, r"post-[0-9a-f]{16}\.json", f"正文发布路径越界: {directory}")
     plan[output / "index.html"] = render_index(output, config["site"])
-    plan[output / "player.html"] = (OUTPUT / "player.html").read_text(encoding="utf-8")
+    for name in ("player.html", "startup.js"):
+        plan[output / name] = (OUTPUT / name).read_text(encoding="utf-8")
     plan[output / "startup.json"] = json.dumps(startup, ensure_ascii=False, indent=2) + "\n"
     return plan
 

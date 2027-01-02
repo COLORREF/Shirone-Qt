@@ -1,9 +1,9 @@
 #include "ConfigManager.h"
+#include "StartupResourceLoader.h"
 #include "CollectionData.h"
 #include "GalleryData.h"
 #include <QJsonArray>
 #include <QJsonObject>
-#include "Core/NetworkManager/NetworkManager.h"
 #include <QApplication>
 #include <QHash>
 #include <utility>
@@ -390,32 +390,23 @@ void ConfigManager::initialize(const QUrl &baseUrl)
     _fonts.clear();
     _home.resourceBase = baseUrl;
     const auto configs = QMetaEnum::fromType<ConfigId>();
-    _pending = configs.keyCount();
-    // 每批请求共享一个上下文，失败时销毁它以取消本批剩余下载。
-    auto *batch = new QObject(this);
+    QStringList paths;
     for (int i = 0; i < configs.keyCount(); ++i)
-    {
-        const auto id = static_cast<ConfigId>(configs.value(i));
-        const auto url = baseUrl.resolved(QUrl(ResourcePath::Server::configPath(id)));
-        NetworkManager::instance().get(url, batch, [this, batch, id](const QByteArray &data) {
-            const auto json = QJsonDocument::fromJson(data);
-            if (json.isNull())
-            {
-                if (!data.isEmpty())
-                    qWarning() << "配置格式错误" << ResourcePath::Server::configPath(id);
-                delete batch;
-                emit failed();
-                return;
-            }
-            applyConfig(id, json);
-            if (--_pending == 0)
-            {
-                delete batch;
-                resolvePostTags(_home);
-                emit ready();
-            }
-        });
-    }
+        paths.append(ResourcePath::Server::configPath(static_cast<ConfigId>(configs.value(i))));
+
+    auto *loader = new StartupResourceLoader(this);
+    connect(loader, &StartupResourceLoader::failed, this, &ConfigManager::failed);
+    connect(loader, &StartupResourceLoader::ready, this, [this] {
+        resolvePostTags(_home);
+        emit ready();
+    });
+    loader->load(baseUrl, paths, 30000, [this, configs](int index, const QByteArray &data) {
+        const auto json = QJsonDocument::fromJson(data);
+        if (json.isNull())
+            return false;
+        applyConfig(static_cast<ConfigId>(configs.value(index)), json);
+        return true;
+    });
 }
 
 const QList<QUrl> &ConfigManager::bannerImages(bool mobile, bool dark) const
@@ -433,8 +424,8 @@ void ConfigManager::applyConfig(ConfigId id, const QJsonDocument &json)
         _families = {config["families"].toVariant().toStringList(), config["medium_family"].toString(),
                      config["calendar_families"].toVariant().toStringList(),
                      config["mono_families"].toVariant().toStringList()};
-        for (const auto &font: config["files"].toArray())
-            _fonts.append(_home.resourceBase.resolved(QUrl(font.toString())));
+        _fonts = config["files"].toVariant().toStringList();
+        _fonts.removeDuplicates();
         return;
     }
     if (id != ConfigId::banner)

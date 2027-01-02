@@ -91,7 +91,7 @@ void AppResources::onConfigReady()
     _state = InitializationState::LoadingFonts;
     const auto &config = ConfigManager::instance();
     UiFont::families = config.families();
-    FontManager::instance().initialize(config.fonts());
+    FontManager::instance().initialize(_baseUrl, config.fonts());
 }
 
 void AppResources::onFontsReady()
@@ -100,8 +100,8 @@ void AppResources::onFontsReady()
     emit ready();
 }
 
-void AppResources::onInitializationFailed()
+void AppResources::onInitializationFailed(const QString &file)
 {
     _state = InitializationState::Failed;
-    emit failed();
+    emit failed(file);
 }

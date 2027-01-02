@@ -65,11 +65,21 @@
       #screen {
         width: 100%;
         height: 100%;
+        /* 初始化时 Qt 需要实际的容器尺寸，首屏布局完成后才显示。 */
+        visibility: hidden;
+      }
+
+      #screen.is-ready {
+        visibility: visible;
+      }
+
+      #qtspinner[hidden] {
         display: none;
       }
 
       #qtspinner {
         position: fixed;
+        z-index: 1;
         inset: 0;
         display: grid;
         place-items: center;
@@ -109,6 +119,7 @@
         z-index: 1;
         max-height: calc(100vh - 2rem);
         overflow: auto;
+        min-width: 0;
         width: min(32rem, calc(100vw - 2rem));
         padding: 2rem;
         text-align: center;
@@ -158,14 +169,47 @@
       }
 
       .loader-meta {
-        margin: 0.7rem 0 1.25rem;
+        margin: 0.7rem 0 1.75rem;
         font-size: 0.9rem;
         font-weight: 600;
         color: var(--muted);
       }
 
+      .loader-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.6rem;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #loadingRatio {
+        flex-shrink: 0;
+        font-size: 0.95rem;
+        font-weight: 700;
+      }
+
+      .loader-file {
+        min-height: 1.25rem;
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      #loadingFile {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      #loadingSize {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+
       .loader-bar {
         position: relative;
+        margin: 0.65rem 0;
         width: 100%;
         height: 0.55rem;
         overflow: hidden;
@@ -177,25 +221,37 @@
       .loader-bar::before {
         content: "";
         position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #689ae7, #a280d3 60%, #ed88ad);
+        transform-origin: left;
+        transform: scaleX(var(--fraction));
+      }
+
+      .loader-bar:not([aria-valuenow])::before {
         inset: 0 auto 0 -40%;
         width: 42%;
-        border-radius: inherit;
         background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
         animation: loading 1.45s ease-in-out infinite;
       }
 
+      #qtspinner[data-stage="error"] :is(.loader-bar, .loader-file, #loadingRatio) {
+        display: none;
+      }
+
       #qtstatus {
         min-height: 1.35rem;
-        margin-top: 1rem;
         font-size: 0.95rem;
+        font-weight: 600;
         line-height: 1.45;
-        color: var(--muted);
         word-break: break-word;
       }
 
       #qtstatus.is-error {
         --error-bg: rgba(255, 231, 238, 0.72);
         max-height: 11rem;
+        width: 100%;
+        font-weight: 400;
         overflow: auto;
         padding: 0.75rem 0.85rem;
         color: #7f263b;
@@ -233,6 +289,7 @@
 
       .status-actions {
         display: none;
+        gap: 0.6rem;
         justify-content: flex-end;
         margin-top: 0.75rem;
       }
@@ -241,7 +298,7 @@
         display: flex;
       }
 
-      .copy-error-button {
+      .status-actions button {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -260,19 +317,25 @@
         transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
       }
 
-      .copy-error-button:hover {
+      .status-actions button:hover {
         background: rgba(255, 244, 248, 0.8);
         box-shadow: 0 10px 30px rgba(107, 54, 82, 0.14);
         transform: translateY(-1px);
       }
 
-      .copy-error-button:active {
+      .status-actions button:active {
         transform: translateY(0);
       }
 
-      .copy-error-button:focus-visible {
+      .status-actions button:focus-visible {
         outline: 2px solid rgba(134, 185, 255, 0.78);
         outline-offset: 3px;
+      }
+
+      #retryButton {
+        color: white;
+        background: #705386;
+        border-color: transparent;
       }
 
       noscript {
@@ -343,6 +406,15 @@
       }
 
       @media (max-width: 480px) {
+        .loader-file {
+          flex-wrap: wrap;
+          gap: 0.2rem;
+        }
+
+        #loadingFile {
+          flex-basis: 100%;
+        }
+
         .loader-shell {
           padding: 1.5rem;
           border-radius: 18px;
@@ -366,17 +438,25 @@
     </style>
   </head>
   <body onload="init()">
-    <figure id="qtspinner" aria-live="polite">
+    <figure id="qtspinner" data-stage="startup">
       <section class="loader-shell" aria-label="Qt WebAssembly loading">
         <div class="loader-mark" aria-hidden="true"></div>
         <!-- site:loader -->
         <h1 class="loader-title">Shirone</h1>
         <p class="loader-meta">Qt for WebAssembly · Shirone</p>
         <!-- /site:loader -->
-        <div class="loader-bar" aria-hidden="true"></div>
-        <div id="qtstatus" role="status"></div>
+        <div class="loader-row">
+          <div id="qtstatus" role="status">正在准备启动环境</div>
+          <span id="loadingRatio"></span>
+        </div>
+        <div class="loader-bar" id="loadingProgress" role="progressbar" aria-labelledby="qtstatus"></div>
+        <div class="loader-row loader-file">
+          <span id="loadingFile">qtloader.js</span>
+          <span id="loadingSize"></span>
+        </div>
         <div class="status-actions" id="statusActions">
-          <button class="copy-error-button" id="copyErrorButton" type="button">复制错误信息</button>
+          <button id="copyErrorButton" type="button">复制错误信息</button>
+          <button id="retryButton" type="button">重新加载</button>
         </div>
         <details class="wasm-diagnostics" id="wasmDiagnostics">
           <summary>浏览器诊断信息</summary>
@@ -421,6 +501,13 @@
             ].join('\n');
         }
 
+        function formatSize(bytes)
+        {
+            if (bytes < 1000) return bytes + ' B';
+            if (bytes < 1000000) return (bytes / 1000).toFixed(1) + ' KB';
+            return (bytes / 1000000).toFixed(2) + ' MB';
+        }
+
         async function init()
         {
             const spinner = document.querySelector('#qtspinner');
@@ -432,24 +519,54 @@
             const diagnosticsText = document.querySelector('#wasmDiagnosticsText');
             let lastErrorMessage = '';
 
-            const showUi = (ui) => {
-                [spinner, screen].forEach(element => element.style.display = 'none');
-                if (screen === ui)
-                    screen.style.position = 'static';
-                ui.style.display = ui === spinner ? 'grid' : 'block';
+            const bar = document.querySelector('#loadingProgress');
+            const file = document.querySelector('#loadingFile');
+            const size = document.querySelector('#loadingSize');
+            const ratio = document.querySelector('#loadingRatio');
+
+            // 每个阶段单独计量。按解压后字节计量，未知大小时显示文件计数。
+            function progress(stage, label, name = '', received = 0, total = 0, done = 0, count = 0) {
+                if (spinner.dataset.stage === 'error') return;
+                if (spinner.dataset.stage !== stage) spinner.dataset.stage = stage;
+                if (status.textContent !== label) status.textContent = label;
+                if (file.textContent !== name) file.textContent = file.title = name;
+                const fraction = total ? received / total : count ? done / count : null;
+                if (fraction === null) {
+                    bar.removeAttribute('aria-valuenow');
+                    ratio.textContent = '';
+                } else {
+                    const percent = Math.min(100, Math.floor(fraction * 100));
+                    bar.style.setProperty('--fraction', Math.min(1, fraction));
+                    bar.setAttribute('aria-valuenow', percent);
+                    ratio.textContent = total ? percent + '%' : done + ' / ' + count;
+                }
+                size.textContent = total ? formatSize(received) + ' / ' + formatSize(total)
+                                         : received ? formatSize(received) : '';
             }
 
-            const setStatus = (message, isError = false) => {
+            function showError(message, details = message) {
+                spinner.dataset.stage = 'error';
+                spinner.hidden = false;
+                screen.classList.remove('is-ready');
                 status.textContent = message;
-                status.classList.toggle('is-error', isError);
-                statusActions.classList.toggle('is-visible', isError);
+                status.classList.add('is-error');
+                statusActions.classList.add('is-visible');
                 const report = collectWasmDiagnostics();
                 diagnosticsText.textContent = report;
-                diagnostics.open = isError;
-                lastErrorMessage = isError ? `${message}\n\n浏览器诊断信息\n${report}` : '';
-                copyErrorButton.textContent = '复制错误信息';
-                copyErrorButton.disabled = !isError;
+                lastErrorMessage = details + '\n\n浏览器诊断信息\n' + report;
             }
+
+            function onUiReady() {
+                progress('render', '正在显示页面');
+                // Qt 已初始化窗口，在下一轮绘制后移除覆盖层。
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    if (spinner.dataset.stage !== 'render') return;
+                    screen.classList.add('is-ready');
+                    spinner.hidden = true;
+                }));
+            }
+
+            document.querySelector('#retryButton').addEventListener('click', () => location.reload());
 
             const copyText = async text => {
                 if (navigator.clipboard && window.isSecureContext) {
@@ -482,59 +599,11 @@
             });
 
             try {
-                showUi(spinner);
-                setStatus('正在加载 Qt WebAssembly...');
-
-                const response = await fetch('wasm-build.json', { cache: 'no-store' });
-                if (!response.ok) throw new Error('没有可用的 WASM 构建，请先编译并部署。');
-                const build = await response.json();
-                if (!['singlethread', 'multithread'].includes(build.variant)
-                    || build.stem !== `Shirone-Qt-${build.variant}`)
-                    throw new Error('无效的 WASM 构建信息');
-                if (build.variant === 'multithread') {
-                    if (!window.isSecureContext)
-                        throw new Error('多线程 WASM 需要安全上下文。手机通过局域网 IP 访问 HTTP 不满足条件，请使用手机信任的 HTTPS 地址；http://localhost 例外仅适用于浏览器所在设备。');
-                    if (!window.crossOriginIsolated)
-                        throw new Error('跨源隔离未生效。请确认网页响应包含 COOP: same-origin 和 COEP: require-corp，并检查浏览器兼容性。');
-                    if (typeof SharedArrayBuffer !== 'function')
-                        throw new Error('当前浏览器未开放 SharedArrayBuffer，无法运行多线程 WASM。');
-                }
-                await new Promise((resolve, reject) => {
-                    const script = document.createElement('script');
-                    script.src = `${build.stem}.js?v=${build.js_sha256}`;
-                    script.onload = resolve;
-                    script.onerror = () => reject(new Error(`无法加载 ${build.stem}.js`));
-                    document.head.appendChild(script);
-                });
-                const instance = await qtLoad({
-                    locateFile: (file, prefix) => file.endsWith('.wasm')
-                        ? `${build.stem}.wasm?v=${build.wasm_sha256}` : (prefix || '') + file,
-                    qt: {
-                        onLoaded: () => {
-                            setStatus('加载完成');
-                            showUi(screen);
-                        },
-                        onExit: exitData =>
-                        {
-                            let exitMessage = 'Qt WebAssembly 已退出';
-                            exitMessage +=
-                                exitData.code !== undefined ? `，退出码：${exitData.code}` : '';
-                            exitMessage +=
-                                exitData.text !== undefined ? `\n${exitData.text}` : '';
-                            setStatus(exitMessage, exitData.code !== 0);
-                            showUi(spinner);
-                        },
-                        entryFunction: window.Shirone_Qt_entry,
-                        containerElements: [screen],
-                        
-                    }
-                });
+                const { startApplication } = await import('./startup.js');
+                await startApplication({screen, progress, onUiReady, showError});
             } catch (e) {
                 console.error(e);
-                console.error(e.stack);
-                const message = e && e.stack ? e.stack : String(e);
-                setStatus(`Qt WebAssembly 加载失败\n${message}`, true);
-                showUi(spinner);
+                showError(e.message || String(e), e.stack || String(e));
             }
         }
     </script>

@@ -825,6 +825,7 @@ class PublicationContract(unittest.TestCase):
         self.assertFalse(self.output.exists())
         write_files(plan)
         manifest = json.loads((self.output / "startup.json").read_bytes())
+        self.assertTrue((self.output / "startup.js").is_file())
         self.assertFalse(manifest["fonts"])
         expected = []
         for path in sorted((self.output / "config").glob("*.json")):

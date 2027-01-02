@@ -1,7 +1,7 @@
 #include "FontManager.h"
+#include "StartupResourceLoader.h"
 #include "Core/UiFont.h"
 #include <QFontDatabase>
-#include "Core/NetworkManager/NetworkManager.h"
 #include <QApplication>
 
 FontManager &FontManager::instance()
@@ -14,33 +14,14 @@ FontManager::FontManager() :
     QObject(qApp)
 {}
 
-void FontManager::initialize(const QList<QUrl> &urls)
+void FontManager::initialize(const QUrl &baseUrl, const QStringList &paths)
 {
-    _pending = urls.size();
-    if (urls.isEmpty())
-    {
-        applyDefaultFont();
-        return;
-    }
-    auto *batch = new QObject(this);
-    for (const auto &url: urls)
-    {
-        NetworkManager::instance().get(url, batch, [this, batch, url](const QByteArray &data) {
-            if (data.isEmpty() || QFontDatabase::addApplicationFontFromData(data) < 0)
-            {
-                if (!data.isEmpty())
-                    qWarning() << "字体注册失败" << url;
-                delete batch;
-                emit failed();
-                return;
-            }
-            if (--_pending == 0)
-            {
-                delete batch;
-                applyDefaultFont();
-            }
-        });
-    }
+    auto *loader = new StartupResourceLoader(this);
+    connect(loader, &StartupResourceLoader::failed, this, &FontManager::failed);
+    connect(loader, &StartupResourceLoader::ready, this, &FontManager::applyDefaultFont);
+    loader->load(baseUrl, paths, 120000, [](int, const QByteArray &data) {
+        return QFontDatabase::addApplicationFontFromData(data) >= 0;
+    });
 }
 
 void FontManager::applyDefaultFont()

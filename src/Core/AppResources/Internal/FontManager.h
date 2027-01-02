@@ -11,19 +11,17 @@ class FontManager final : public QObject
 public:
     static FontManager &instance();
 
-    void initialize(const QList<QUrl> &urls);
+    void initialize(const QUrl &baseUrl, const QStringList &paths);
 
 signals:
     void ready();
 
-    void failed();
+    void failed(const QString &file);
 
 private:
     FontManager();
 
     void applyDefaultFont();
-
-    qsizetype _pending = 0;
 };
 
 #endif // SHIRONE_QT_FONTMANAGER_H

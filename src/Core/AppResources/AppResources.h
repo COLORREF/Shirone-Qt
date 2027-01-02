@@ -52,7 +52,7 @@ public:
 signals:
     void ready();
 
-    void failed();
+    void failed(const QString &file);
 
     // image 是静态图或首帧。仅多帧图片附带编码数据，供需要播放的接收者使用。
     void imageReady(QObject *requester, const QUrl &url, const QImage &image, const QByteArray &animation);
@@ -64,7 +64,7 @@ private:
 
     void onFontsReady();
 
-    void onInitializationFailed();
+    void onInitializationFailed(const QString &file);
 
     InitializationState _state = InitializationState::Idle;
     QUrl _baseUrl;

@@ -24,7 +24,7 @@ public:
 
     [[nodiscard]] const QList<QUrl> &bannerImages(bool mobile, bool dark) const;
 
-    [[nodiscard]] const QList<QUrl> &fonts() const
+    [[nodiscard]] const QStringList &fonts() const
     {
         return _fonts;
     }
@@ -37,7 +37,7 @@ public:
 signals:
     void ready();
 
-    void failed();
+    void failed(const QString &file);
 
 private:
     ConfigManager();
@@ -46,9 +46,8 @@ private:
 
     Home::HomeData _home;
     BannerSources _banner;
-    QList<QUrl> _fonts;
+    QStringList _fonts;
     UiFont::Families _families;
-    int _pending = 0;
 };
 
 #endif // SHIRONE_QT_CONFIGMANAGER_H
