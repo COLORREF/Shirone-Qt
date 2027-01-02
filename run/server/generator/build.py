@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -26,7 +27,7 @@ from .config import OUTPUT, SOURCE, load_config, validate
 from .contract import SCHEMA_VERSION, validate_article
 from .diagnostics import Report, Source, grouped_diagnostics
 from .figures import render_figures
-from .file_plan import changed_files, write_files
+from .file_plan import FileCopy, changed_files, write_files
 from .images import article_image, public_image
 from .markdown_text import count_words, summary_from_blocks, words_from_blocks
 from .posts import (
@@ -305,12 +306,33 @@ def json_files(directory, objects):
     return {directory / "config" / f"{name}.json": encode(name, value) for name, value in objects.items()}
 
 
+def startup_manifest(output, configs, font_paths):
+    """从本次发布的内容生成清单，正文和相册详情仍按需读取。"""
+    entries = []
+    directory = output / "config"
+    for path in sorted((path for path in configs if path.parent == directory), key=lambda path: path.name):
+        data = configs[path].encode("utf-8")
+        entries.append({"path": path.relative_to(output).as_posix(), "size": len(data),
+                        "version": hashlib.sha256(data).hexdigest()[:12]})
+
+    fonts = []
+    for path in dict.fromkeys(font_paths):
+        entry = {"path": path}
+        if not urlsplit(path).scheme:
+            with (output / path).open("rb") as stream:
+                font = FileCopy.scan(stream)
+            entry.update(size=font.size, version=font.digest[:12])
+        fonts.append(entry)
+    return {"configs": entries, "fonts": fonts}
+
+
 def publication(output, config, files):
     # 解析异常时仍能预览诊断，但不能用占位内容覆盖已发布的正文。
     for diagnostic in files.diagnostics:
         if diagnostic.code == "MD_INTERNAL":
             raise ValueError(f"正文生成异常，已停止发布。{diagnostic}")
     plan = json_files(output, files)
+    startup = startup_manifest(output, plan, files["fonts"]["files"])
     plan.update(files.images)
 
     # 只清理生成器命名的旧资源，正文下架、转草稿或加密后也要移除已发布的明文。
@@ -330,6 +352,7 @@ def publication(output, config, files):
     collect(directory, r"post-[0-9a-f]{16}\.json", f"正文发布路径越界: {directory}")
     plan[output / "index.html"] = render_index(output, config["site"])
     plan[output / "player.html"] = (OUTPUT / "player.html").read_text(encoding="utf-8")
+    plan[output / "startup.json"] = json.dumps(startup, ensure_ascii=False, indent=2) + "\n"
     return plan
 
 

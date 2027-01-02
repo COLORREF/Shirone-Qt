@@ -51,6 +51,9 @@ def public_file(path, output):
 
 
 def changed_files(plan):
+    # 启动清单按实际发布的 UTF-8 字节计算大小和版本，不能忽略这些配置的 CRLF 差异。
+    startup_dirs = {path.parent / "config" for path in plan if path.name == "startup.json"}
+
     def changed(path, value):
         if value is None:
             return path.exists()
@@ -58,6 +61,8 @@ def changed_files(plan):
             return True
         if isinstance(value, FileCopy):
             return not value.matches(path)
+        if isinstance(value, str) and path.parent in startup_dirs:
+            return path.read_bytes() != value.encode("utf-8")
         current = path.read_bytes() if isinstance(value, bytes) else path.read_text(encoding="utf-8")
         return current != value
 
@@ -76,6 +81,8 @@ def preview_text(path, value, changed):
     if value is None and path.suffix.lower() not in (".json", ".html", ".md", ".mdx"):
         return f"{path.name}  {path.stat().st_size} bytes"
     old = path.read_text(encoding="utf-8")
+    if value is not None and old == text:
+        return f"{path.name}  统一换行符为 LF"
     return "".join(difflib.unified_diff(old.splitlines(True), text.splitlines(True),
                                         fromfile="原文件", tofile="更新后"))
 

@@ -818,6 +818,56 @@ class PublicationContract(unittest.TestCase):
                 self.preview()
         self.assertFalse(self.output.exists())
 
+    def test_startup_lists_only_top_level_configs_with_published_byte_sizes_and_versions(self):
+        self.album("Sample", title="示例")
+        files = self.preview()
+        plan = publication(self.output, load_config(self.root), files)
+        self.assertFalse(self.output.exists())
+        write_files(plan)
+        manifest = json.loads((self.output / "startup.json").read_bytes())
+        self.assertFalse(manifest["fonts"])
+        expected = []
+        for path in sorted((self.output / "config").glob("*.json")):
+            data = path.read_bytes()
+            expected.append({"path": f"config/{path.name}", "size": len(data),
+                             "version": hashlib.sha256(data).hexdigest()[:12]})
+        self.assertEqual(manifest["configs"], expected)
+        self.assertFalse(changed_files(plan))
+
+    def test_startup_normalizes_only_published_config_line_endings(self):
+        files = generate(self.root, self.output, self.now)
+        plan = publication(self.output, load_config(self.root), files)
+        path = self.output / "config/fonts.json"
+        source = self.root / "config/fonts.json"
+        plan[source] = plan[path]
+        crlf = plan[path].replace("\n", "\r\n").encode()
+        path.write_bytes(crlf)
+        source.write_bytes(crlf)
+        changes = changed_files(plan)
+        self.assertEqual(set(changes), {path})
+        self.assertIn("LF", preview_text(path, changes[path], True))
+        write_files(changes)
+        self.assertEqual(path.read_bytes(), plan[path].encode())
+        self.assertEqual(source.read_bytes(), crlf)
+
+    def test_startup_deduplicates_fonts_preserving_paths_order_and_remote_urls(self):
+        path = "font/字体 示例.ttf"
+        remote = "https://example.org/font.ttf?v=1"
+        local = self.output / path
+        local.parent.mkdir(parents=True)
+        config = load_config(self.root)
+        config["fonts"]["files"] = [remote, "/" + path, path, remote]
+        for data in (b"font1", b"font2"):
+            local.write_bytes(data)
+            files = prepare(self.root, self.output, config, self.now)
+            plan = publication(self.output, config, files)
+            self.assertEqual(json.loads(plan[self.output / "config/fonts.json"])["files"], [remote, path, path, remote])
+            manifest = json.loads(plan[self.output / "startup.json"])
+            self.assertEqual(manifest["fonts"], [
+                {"path": remote},
+                {"path": path, "size": len(data), "version": hashlib.sha256(data).hexdigest()[:12]},
+            ])
+
     def test_music_versions_local_tracks_and_preserves_remote_and_legacy_entries(self):
         local = self.output / "audio/示例 #1.wav"
         local.parent.mkdir(parents=True)

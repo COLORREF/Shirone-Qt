@@ -1,0 +1,181 @@
+{
+  "configs": [
+    {
+      "path": "config/about.json",
+      "size": 7239,
+      "version": "73a8c9b2ca41"
+    },
+    {
+      "path": "config/albums.json",
+      "size": 1475,
+      "version": "83ae03983fbc"
+    },
+    {
+      "path": "config/anime.json",
+      "size": 2414,
+      "version": "37948feebb70"
+    },
+    {
+      "path": "config/announcement.json",
+      "size": 241,
+      "version": "394cbd9a5255"
+    },
+    {
+      "path": "config/archive.json",
+      "size": 5300,
+      "version": "627f2ee99b88"
+    },
+    {
+      "path": "config/banner.json",
+      "size": 466,
+      "version": "509e158178d9"
+    },
+    {
+      "path": "config/calendar.json",
+      "size": 653,
+      "version": "72e1940af52b"
+    },
+    {
+      "path": "config/categories.json",
+      "size": 267,
+      "version": "7a1370c87133"
+    },
+    {
+      "path": "config/compass.json",
+      "size": 3309,
+      "version": "0af9468cb9dd"
+    },
+    {
+      "path": "config/devices.json",
+      "size": 3130,
+      "version": "4695208af45f"
+    },
+    {
+      "path": "config/display.json",
+      "size": 234,
+      "version": "c8599b0b96a8"
+    },
+    {
+      "path": "config/fonts.json",
+      "size": 477,
+      "version": "ddef43623291"
+    },
+    {
+      "path": "config/footer.json",
+      "size": 275,
+      "version": "80df2dffa3b2"
+    },
+    {
+      "path": "config/friends.json",
+      "size": 1093,
+      "version": "2bf7160d534e"
+    },
+    {
+      "path": "config/games.json",
+      "size": 1902,
+      "version": "133728cf1cc9"
+    },
+    {
+      "path": "config/home_text.json",
+      "size": 436,
+      "version": "d4fd8536acb9"
+    },
+    {
+      "path": "config/moments.json",
+      "size": 11056,
+      "version": "4f9dbe41f99c"
+    },
+    {
+      "path": "config/music.json",
+      "size": 1502,
+      "version": "f887011bef0d"
+    },
+    {
+      "path": "config/post_list.json",
+      "size": 501,
+      "version": "6d4e7675eb15"
+    },
+    {
+      "path": "config/posts.json",
+      "size": 18849,
+      "version": "d880c2d936eb"
+    },
+    {
+      "path": "config/profile.json",
+      "size": 460,
+      "version": "586de40d8713"
+    },
+    {
+      "path": "config/projects.json",
+      "size": 2091,
+      "version": "625481536577"
+    },
+    {
+      "path": "config/series.json",
+      "size": 177,
+      "version": "765930329302"
+    },
+    {
+      "path": "config/sidebar.json",
+      "size": 385,
+      "version": "086e799bb5e9"
+    },
+    {
+      "path": "config/skills.json",
+      "size": 4864,
+      "version": "899274fb16f3"
+    },
+    {
+      "path": "config/stats.json",
+      "size": 186,
+      "version": "22d1e0c4ce26"
+    },
+    {
+      "path": "config/tags.json",
+      "size": 2291,
+      "version": "936a6f88ce83"
+    },
+    {
+      "path": "config/timeline.json",
+      "size": 4417,
+      "version": "5d050e3d03ab"
+    },
+    {
+      "path": "config/top_bar.json",
+      "size": 1962,
+      "version": "5dc98f616048"
+    }
+  ],
+  "fonts": [
+    {
+      "path": "font/Shirone/Yozai-Medium.ttf",
+      "size": 15225614,
+      "version": "4db268ccf6e3"
+    },
+    {
+      "path": "font/Shirone/Outfit-400.ttf",
+      "size": 33052,
+      "version": "57dcec2c2bfc"
+    },
+    {
+      "path": "font/Shirone/Outfit-500.ttf",
+      "size": 32864,
+      "version": "c2ba9a60bae3"
+    },
+    {
+      "path": "font/Shirone/Outfit-700.ttf",
+      "size": 33228,
+      "version": "bca90c39c280"
+    },
+    {
+      "path": "font/Shirone/JetBrainsMono-Regular.ttf",
+      "size": 273900,
+      "version": "a0bf60ef0f83"
+    },
+    {
+      "path": "font/Shirone/JetBrainsMono-SemiBold.ttf",
+      "size": 277092,
+      "version": "1b3bfa1ed566"
+    }
+  ]
+}

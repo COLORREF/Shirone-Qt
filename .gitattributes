@@ -1,0 +1,3 @@
+# Keep the startup manifest's byte lengths and cache versions stable across checkouts.
+/run/server/www/config/*.json text eol=lf
+/run/server/www/startup.json text eol=lf
