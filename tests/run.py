@@ -149,11 +149,27 @@ def check_deployment(app, variant):
             data = response.get_data()
             assert hashlib.sha256(data).hexdigest() == manifest[f"{ext}_sha256"], f"{stem}.{ext} 与清单不一致"
             if ext == "wasm":
+                assert manifest["wasm_bytes"] == len(data), "WASM 文件大小与下载进度清单不一致"
                 assert data[:8] == b"\0asm\1\0\0\0"
     configs = ("about albums announcement anime archive banner calendar categories compass devices display fonts "
                "footer friends games home_text moments music post_list posts profile projects series sidebar skills "
                "stats tags timeline top_bar").split()
-    paths = ["/", "/player.html", "/qtloader.js", "/wasm-build.json"]
+    startup = client.get("/startup.json").get_json()
+    fonts = client.get("/config/fonts.json").get_json()["files"]
+    expected_configs = sorted(f"config/{name}.json" for name in configs)
+    assert sorted(item["path"] for item in startup["configs"]) == expected_configs, \
+        "启动清单应恰好包含顶层配置，文章正文和相册详情按需加载"
+    assert [item["path"] for item in startup["fonts"]] == list(dict.fromkeys(fonts))
+    for item in startup["configs"] + startup["fonts"]:
+        path = item["path"]
+        if path.startswith(("https://", "http://")):
+            continue
+        with client.get("/" + path) as response:
+            assert response.status_code == 200, path
+            data = response.get_data()
+            assert len(data) == item["size"], path
+            assert hashlib.sha256(data).hexdigest()[:12] == item["version"], path
+    paths = ["/", "/player.html", "/qtloader.js", "/wasm-build.json", "/startup.js", "/startup.json"]
     for path in paths + [f"/config/{name}.json" for name in configs]:
         with client.head(path) as response:
             assert response.status_code == 200 and response.content_length > 0, path

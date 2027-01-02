@@ -52,9 +52,33 @@ async function open(page, query = '') {
     assert(await page.locator('#screen').isVisible(), await page.locator('#qtstatus').textContent());
 }
 
+// 只暂停第一次匹配的请求，重试、刷新和多余请求仍走真实服务。
+async function holdOnce(page, matches, resume = route => route.continue()) {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route(matches, async route => {
+        await gate;
+        await resume(route);
+    }, {times: 1});
+    return release;
+}
+
 async function home(page) {
-    const [manifest, index] = await Promise.all([
-        responseFor(page, 'wasm-build.json'), responseFor(page, 'config/posts.json'), open(page)
+    const requests = [];
+    page.on('request', request => requests.push(new URL(request.url())));
+    // 保持 WASM 请求未完成，验证配置和字体的下载不依赖 Qt 启动。
+    const release = await holdOnce(page, url => url.pathname.endsWith('.wasm'));
+    const resources = responseFor(page, 'startup.json').then(response => response.json());
+    const parallel = resources.then(({configs, fonts}) => Promise.all(
+        [configs[0], fonts[0]].filter(Boolean).map(({path}) => {
+            const {pathname} = new URL(path, site);
+            const matches = url => url.pathname === pathname;
+            return requests.some(matches) || page.waitForRequest(request => matches(new URL(request.url())));
+        })
+    )).finally(release);
+    const [manifest, index, music] = await Promise.all([
+        responseFor(page, 'wasm-build.json'), responseFor(page, 'config/posts.json'),
+        responseFor(page, 'config/music.json'), parallel, open(page)
     ]);
     const {variant, stem} = await manifest.json();
     if (expected) assert.equal(variant, expected);
@@ -68,11 +92,65 @@ async function home(page) {
         await page.waitForFunction(path => performance.getEntriesByType('resource').some(entry =>
             new URL(entry.name).pathname === path), new URL(first.cover_url, site).pathname);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const modules = requests.map(url => url.pathname).filter(path => path.endsWith('.wasm'));
+    assert.deepEqual(modules, [new URL(stem + '.wasm', site).pathname], '首页应只下载一次 WASM');
+    const {configs, fonts} = await resources;
+    for (const {path, version} of [...configs, ...fonts]) {
+        const {origin, pathname} = new URL(path, site);
+        const matches = requests.filter(url => url.origin === origin && url.pathname === pathname);
+        assert.equal(matches.length, 1, `启动资源应只下载一次 ${path}`);
+        if (version) assert.equal(matches[0].searchParams.get('v'), version, path);
+    }
+    for (const {audio_url} of (await music.json()).tracks) {
+        if (!audio_url) continue;
+        const audio = new URL(audio_url, site);
+        assert(!requests.some(url => url.origin === audio.origin && url.pathname === audio.pathname),
+               '首页启动时不应下载音频');
+    }
     assert(first.body_url, '首页第一篇文章应有可公开的正文');
     const [body] = await Promise.all([
         responseFor(page, first.body_url), page.mouse.click(563, 760)
     ]);
     assert((await body.json()).blocks.length > 0);
+}
+
+async function startup(page) {
+    page.setDefaultTimeout(15000);
+    const manifest = await (await page.request.get(new URL('startup.json', site).href)).json();
+    const fonts = manifest.fonts.map(font => new URL(font.path, site)).filter(url => url.origin === site.origin);
+    if (!fonts.length) return open(page);
+    const [first, ...others] = fonts;
+    const name = decodeURIComponent(first.pathname.split('/').at(-1));
+    const matches = url => url.pathname === first.pathname;
+    const release = await holdOnce(page, matches, route => route.fulfill({
+        status: 200, contentType: 'font/ttf', body: 'invalid font'
+    }));
+    try {
+        await Promise.all([
+            page.waitForRequest(request => matches(new URL(request.url()))),
+            page.waitForEvent('requestfinished', request => new URL(request.url()).pathname.endsWith('.wasm')),
+            ...others.map(font => page.waitForEvent('requestfinished',
+                request => new URL(request.url()).pathname === font.pathname)),
+            page.goto(site.href, {waitUntil: 'domcontentloaded'})
+        ]);
+        await page.locator('#qtspinner[data-stage="fonts"]').waitFor();
+        await page.locator('#loadingFile').filter({hasText: name}).waitFor();
+        assert(await page.locator('.wasm-diagnostics').isHidden());
+        assert(await page.locator('.loader-shell').evaluate(el => el.scrollWidth <= el.clientWidth));
+        assert.equal(await page.locator('#screen').evaluate(el => getComputedStyle(el).visibility), 'hidden');
+        assert.equal(await page.locator('#loadingProgress').getAttribute('role'), 'progressbar');
+        await page.waitForFunction(() => {
+            const value = Number(document.querySelector('#loadingProgress').getAttribute('aria-valuenow'));
+            return value > 0 && value < 100;
+        });
+    } finally {
+        release();
+    }
+    await page.locator('#qtstatus.is-error').filter({hasText: name}).waitFor();
+    assert(await page.locator('.wasm-diagnostics').isVisible());
+    await Promise.all([responseFor(page, first.href), page.locator('#retryButton').click()]);
+    await page.locator('#screen').waitFor();
+    await page.locator('#qtspinner').waitFor({state: 'hidden'});
 }
 
 // 在内存中缩小画面并逐行统计像素，按实际渲染状态等待。
@@ -169,10 +247,10 @@ async function momentBatch(page) {
         tags: [], blocks: [{type: 'paragraph', spans: [{text: 'Batch ' + i}]}],
         images: i === 1 ? [] : [{url: preview, thumbnail: preview, alt: 'Second', width: 32, height: 32}]
     });
-    await page.route('**/config/moments.json', route => route.fulfill({
+    await page.route('**/config/moments.json*', route => route.fulfill({
         json: {title: '动态', description: 'Moments', page_size: 1, tags: [], items: [body(1), body(2)]}
     }));
-    await page.route('**/config/display.json', async route => {
+    await page.route('**/config/display.json*', async route => {
         const response = await route.fetch();
         await route.fulfill({response, json: {...await response.json(), theme_mode: 'light',
                                                background: 'banner', reduce_motion: false}});
@@ -241,7 +319,7 @@ async function compass(page) {
 }
 
 async function solidBackground(page) {
-    await page.route('**/config/display.json', async route => {
+    await page.route('**/config/display.json*', async route => {
         const response = await route.fetch();
         await route.fulfill({response, json: {...await response.json(), background: 'solid', reduce_motion: true}});
     });
@@ -255,10 +333,10 @@ async function music(page) {
     if (!config.enabled || tracks.length < 2) return open(page);
     const [first, second] = tracks.map(t => new URL(t.audio_url, site).href);
     await solidBackground(page);
-    await page.route('**/config/sidebar.json', route => route.fulfill({
+    await page.route('**/config/sidebar.json*', route => route.fulfill({
         json: {left: ['music'], sticky: ['tags'], right: ['stats']}
     }));
-    await page.route('**/config/music.json', route => route.fulfill({
+    await page.route('**/config/music.json*', route => route.fulfill({
         json: {...config, tracks, default_track_id: tracks[0].id, default_mode: 'sequence', default_volume: .6}
     }));
     const requests = [];
@@ -393,7 +471,7 @@ async function videoPoster(page) {
     page.on('request', request => {
         if (request.url() === clip) videos.push(request);
     });
-    await page.route('**/config/display.json', async route => {
+    await page.route('**/config/display.json*', async route => {
         const response = await route.fetch();
         await route.fulfill({response, json: {...await response.json(), theme_mode: 'dark',
                                                background: 'solid', texture_opacity: 0, reduce_motion: true}});
@@ -487,6 +565,7 @@ try {
         console.log('WebGL 使用 SwiftShader 软件渲染');
     }
     await scenario('首页打开文章', 1440, 1024, home);
+    await scenario('启动时显示下载进度、字体失败提示和重试', 390, 844, startup);
     await scenario('移动端 MDX 和系统主题切换', 390, 844, gallery, 'dark');
     await scenario('友链筛选直达、头像和分享链接', 1280, 900, friends);
     await scenario('动态筛选直达、配图和分享链接', 1280, 960, moments);
